@@ -71,5 +71,9 @@ Check(immutable.Targets.Count == 3, "snapshot defensively copies incoming contai
 Check(copy.TryRestore(new MagicSnapshot(1, 100, MagicModel.MaxCastCount, saved.Targets)) &&
       copy.Cast(heat, "amber", true)[0].Status == CastStatus.CounterLimit && copy.Mana == 100,
     "cast counter bounded");
+var shared = new MagicModel();
+Check(shared.TrySpend(3) && shared.Mana == 97, "validated world debit shares mana");
+Check(!shared.TrySpend(0) && !shared.TrySpend(-1) && !shared.TrySpend(98) && shared.Mana == 97,
+    "invalid or unfunded world debit does not mutate balance");
 Console.WriteLine($"RESULT {checks - failures}/{checks} checks passed");
 return failures == 0 ? 0 : 1;

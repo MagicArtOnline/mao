@@ -71,3 +71,5 @@ Next: use an official Voxel Tools build matching the chosen Godot version,
 including its .NET compatibility, and repeat the same acceptance scenarios
 with real plugin APIs; choose terrain representation after evidence. See
 [the Voxel Tools documentation](https://voxel-tools.readthedocs.io/en/latest/).
+
+See [World Lab 03](../world-lab/README.md) for reuse of these components with shared magic energy, temporary excavation/fill tools, material accounting, and one integrated save.

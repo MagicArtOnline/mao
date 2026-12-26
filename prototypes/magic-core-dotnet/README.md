@@ -17,7 +17,7 @@ dotnet run --project MAO.Core.Checks/MAO.Core.Checks.csproj --configuration Rele
 The executable prints each check and returns exit code 1 on failure.
 [GitHub Actions](../../.github/workflows/magic-core-checks.yml) is configured
 to run the suite on Windows and Linux. **The SDK is not installed in the
-current workspace. This port and its 22 checks have not been compiled or
+current workspace. This port and its 24 checks have not been compiled or
 executed locally.** See the workflow result before accepting the gate.
 
 ## Interface
@@ -39,3 +39,5 @@ that the physical effect and debit are committed atomically in the product.
 The original GDScript sandbox remains runnable until the actual Godot .NET
 adapter is connected and parity tests run. Do not keep two production
 implementations: retire the temporary one after the replacement passes.
+
+The [World Lab](../world-lab/README.md) has a generated Godot .NET project with an explicit reference to MAO.Core and a candidate C# bridge. CI also builds that adapter; runtime validation remains pending.

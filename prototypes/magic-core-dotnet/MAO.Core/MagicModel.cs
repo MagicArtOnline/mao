@@ -144,6 +144,14 @@ public sealed class MagicModel
         return new(action, CastStatus.Applied, cost, impulse: PushImpulse);
     }
 
+    /// <summary>Lab-only debit for a validated synchronous world operation.</summary>
+    public bool TrySpend(int amount)
+    {
+        if (amount <= 0 || amount > Mana) return false;
+        Mana -= amount;
+        return true;
+    }
+
     public MagicSnapshot Snapshot() => new(Version, Mana, CastCount, _targets);
 
     /// <summary>Validate all fields before replacing any live state. No replay.</summary>

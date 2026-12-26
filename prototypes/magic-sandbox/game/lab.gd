@@ -4,7 +4,7 @@ const Model = preload("res://core/magic_model.gd")
 const SAVE_FILE := "user://magic-sandbox-v1.save"
 const MOVE_SPEED := 4.0
 const BODY_MASS := 70.0
-var model = Model.new()
+var model: RefCounted
 var player: CharacterBody3D
 var camera: Camera3D
 var objects: Dictionary = {}
@@ -21,7 +21,11 @@ var last_target: String = ""
 var last_contact := false
 var spawn_positions := {"amber": Vector3(-0.8, 0.45, -3), "slate": Vector3(0.8, 0.45, -3), "bench": Vector3(0, 0.5, -5.5)}
 
+func _new_model() -> RefCounted:
+	return Model.new()
+
 func _ready() -> void:
+	model = _new_model()
 	_build_room()
 	_build_player()
 	_build_hud()
@@ -298,7 +302,7 @@ func _capture_state() -> Dictionary:
 func _restore_state(data: Dictionary) -> bool:
 	if data.get("version") != 1 or not data.get("model") is Dictionary or not data.get("bodies") is Dictionary:
 		return false
-	var candidate = Model.new()
+	var candidate = _new_model()
 	if not candidate.restore(data.model): return false
 	if not _valid_transform(data.get("player")) or not data.get("recoil") is Vector3 or not data.recoil.is_finite():
 		return false
@@ -306,7 +310,7 @@ func _restore_state(data: Dictionary) -> bool:
 	if not (pitch is float or pitch is int) or not is_finite(float(pitch)) or absf(float(pitch)) > 1.45:
 		return false
 	var selected: Variant = data.get("recipe")
-	if not selected in [["heat"], ["push"], ["heat", "push"]]:
+	if not selected in [[], ["heat"], ["push"], ["heat", "push"], ["push", "heat"]]:
 		return false
 	if data.bodies.size() != 2: return false
 	for id in ["amber", "slate"]:
@@ -356,7 +360,7 @@ func _load() -> void:
 		_report("Invalid or incompatible save; state unchanged.")
 
 func _reset() -> void:
-	model = Model.new()
+	model = _new_model()
 	for id in ["amber", "slate"]:
 		var body: RigidBody3D = objects[id]
 		body.transform = Transform3D(Basis.IDENTITY, spawn_positions[id])

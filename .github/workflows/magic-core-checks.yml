@@ -4,10 +4,16 @@ on:
   push:
     paths:
       - 'prototypes/magic-core-dotnet/**'
+      - 'prototypes/world-lab/**'
+      - 'prototypes/magic-sandbox/**'
+      - 'prototypes/terrain-sandbox/**'
       - '.github/workflows/magic-core-checks.yml'
   pull_request:
     paths:
       - 'prototypes/magic-core-dotnet/**'
+      - 'prototypes/world-lab/**'
+      - 'prototypes/magic-sandbox/**'
+      - 'prototypes/terrain-sandbox/**'
       - '.github/workflows/magic-core-checks.yml'
   workflow_dispatch:
 
@@ -28,3 +34,8 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Build and execute acceptance checks
         run: dotnet run --project prototypes/magic-core-dotnet/MAO.Core.Checks/MAO.Core.Checks.csproj --configuration Release
+
+      - name: Materialize Godot .NET adapter project
+        run: python prototypes/world-lab/build.py --mode dotnet
+      - name: Compile Godot .NET adapter
+        run: dotnet build prototypes/world-lab/.build/dotnet/MAO.WorldLab.csproj --configuration Release

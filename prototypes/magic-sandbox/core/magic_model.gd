@@ -52,6 +52,13 @@ func cast(actions: Array, target_id: String, contact: bool, reaction_valid: bool
 		results.append(row)
 	return results
 
+# Synchronous lab-only debit for an already validated world operation.
+func try_spend(amount: int) -> bool:
+	if amount <= 0 or amount > mana:
+		return false
+	mana -= amount
+	return true
+
 func snapshot() -> Dictionary:
 	return {"version": VERSION, "mana": mana, "cast_count": cast_count, "targets": targets.duplicate(true)}
 

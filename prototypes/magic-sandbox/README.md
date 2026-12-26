@@ -86,3 +86,5 @@ without script errors. No GPU/display or Windows playtest was available.
 
 - [C# core candidate](../magic-core-dotnet/README.md): source port and 22 checks awaiting SDK/CI; not connected to this adapter yet.
 - [Terrain Sandbox 02](../terrain-sandbox/README.md): separate runnable site, 22/22 terrain headless checks; actual Voxel Tools integration remains pending.
+
+The [World Lab](../world-lab/README.md) now composes this source with terrain and offers explicit standard and candidate .NET backends. The two original suites remain runnable.
