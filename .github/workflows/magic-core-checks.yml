@@ -1,0 +1,30 @@
+name: Magic core checks
+
+on:
+  push:
+    paths:
+      - 'prototypes/magic-core-dotnet/**'
+      - '.github/workflows/magic-core-checks.yml'
+  pull_request:
+    paths:
+      - 'prototypes/magic-core-dotnet/**'
+      - '.github/workflows/magic-core-checks.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  magic-core:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build and execute acceptance checks
+        run: dotnet run --project prototypes/magic-core-dotnet/MAO.Core.Checks/MAO.Core.Checks.csproj --configuration Release
