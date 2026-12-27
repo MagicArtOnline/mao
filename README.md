@@ -26,6 +26,11 @@ The layout follows
 applied conservatively: files moved and rewired, no behaviour change. There is no `server/` yet.
 The dependency rule is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+## Play it (Windows)
+
+A CI-built Windows x64 export of the lab is available as a workflow artifact; see [game/PLAY.md](game/PLAY.md).
+Build it yourself with `scripts/build-windows.sh` (Linux).
+
 ## Run the checks
 
 Toolchain: .NET SDK 10, Godot 4.8 (standard for GDScript, .NET build for the lab), Python 3. See
