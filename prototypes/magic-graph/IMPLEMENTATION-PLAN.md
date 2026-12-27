@@ -1,9 +1,8 @@
 # Implementation plan: Magic Graph v1 in MAO.Core
 
-Status: **PROPOSED plan.** Nothing here has been built. No .NET SDK is installed in the current workspace
-(`magic-core-dotnet/README.md`), so every step is verified by the CI workflow
-(`.github/workflows/magic-core-checks.yml`) until an SDK is available. Do not claim a step done from a local run
-that did not happen. Design: [DESIGN.md](DESIGN.md). Acceptance data: [SCENARIOS.json](SCENARIOS.json).
+Status: **PROPOSED plan; steps 1-8 implemented 2026-12-27** (see "Implementation record" at the end). The original text
+said no .NET SDK was installed; that note was outdated: .NET SDK 10.0.405 and Godot 4.8 .NET are available, so steps were
+verified by local runs (CI has not run the new steps yet). Do not claim a step done from a run that did not happen. Design: [DESIGN.md](DESIGN.md). Acceptance data: [SCENARIOS.json](SCENARIOS.json).
 
 Constraints from the repository: `MAO.Core` targets .NET Standard 2.1, `LangVersion 10`, nullable on, **no NuGet
 dependency, no Godot, clock, file or JSON API**. The checks project targets .NET 10. Another worktree is changing
@@ -80,3 +79,23 @@ checks project for now.
 - Cannot compile locally: rely on CI; keep each step small enough to read-review.
 - OPEN-3 (ordering) and OPEN-6 (dormant) are temporary choices; keep them as small, isolated functions.
 - The scenario file is the contract: change it only together with DESIGN.md and say why in the commit.
+
+## Implementation record (2026-12-27)
+
+Real results, .NET SDK 10.0.405 on Linux. Plan corrections found while building:
+
+- JSON: the plan's fallback was taken. Parsing and writing live only in `MAO.Core.Checks` (`GraphJson`, `SnapshotJson`), no NuGet
+  anywhere in `MAO.Core`; `MAO.Core.Json` was not created. Prototype choice, not a product decision.
+- Steps 3 and 4 are one commit: the runtime is what makes the compatibility path work. Step 6 (trace) was emitted by the runtime
+  from the start; its commit holds the checks. Step 7 passes the graph as plain Godot data (no JSON in the bridge) instead of "graph-JSON Cast".
+- `MagicModel.Snapshot()` still writes version 1 while the model has no runtime state (beat 0, no active or dormant instance);
+  otherwise version 2. This keeps the parity output unchanged. A bare version 2 without an instance list is refused (parity requires it).
+- Legacy `Cast` does not count against the 4-active-instance bound: its instance is done at once.
+- Done instances are kept in memory only (last 64) and never saved; ids restart at 1 after a version 1 restore.
+- Tests first: the legacy golden table (4480 rows, `legacy-golden.txt`) was captured from the unchanged `Cast` before step 3; the scenario
+  runner was committed red (0/20) before any runtime existed.
+- Results: 24/24 original checks; legacy golden 4480/4480; validator 57/57; runtime 45/45; scenarios 20/20; parity 0 unexpected
+  (3 known); World Lab `test_world.gd` 24/24 and `test_graph_bridge.gd` 8/8 on Godot 4.8 .NET headless.
+- Not done: step 9, CI confirmation, a restore check that skips unsupported nodes while still validating the rest of a saved graph
+  (a dormant-reason failure ends validation, so later structural damage in the same saved graph is not detected), persistence of graph
+  instances through the World Lab bridge snapshot.

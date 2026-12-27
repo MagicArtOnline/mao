@@ -8,7 +8,7 @@ Rules come from [DESIGN.md](DESIGN.md); numbers are the lab constants of the cur
 Expected values were computed with a throwaway reference interpreter of DESIGN.md (not committed, because
 this task is documents only) and cross-checked by hand against `MagicModel.cs` and the 24 checks in
 `MAO.Core.Checks/Program.cs` (GS01 = mana 97 and amber 30; GS02 = mana 98 and bench 22; GS12 = the funded-push case).
-The runner in step 4 is the first independent confirmation; a mismatch means DESIGN.md or the file is wrong, and
+The C# runner (2026-12-27) is the first independent confirmation: 20/20 scenarios agree with the implementation, no expectation was edited; a mismatch means DESIGN.md or the file is wrong, and
 it must be settled there, not by editing a number to pass.
 
 ## Format (`mao.graph-scenarios/1`)

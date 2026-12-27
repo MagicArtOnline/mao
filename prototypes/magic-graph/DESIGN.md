@@ -1,8 +1,7 @@
 # Magic Graph v1 — a minimal typed spell-graph for the prototype
 
 Status: **PROPOSED prototype design. Not an approved decision and not a production contract.**
-Written 2026-12-27 against baseline D01–D139 (GAME-DESIGN 1.76). Documents only: no prototype code
-was changed. Numbers are lab constants (AGENTS.md: keep prototype numbers separate from production
+Written 2026-12-27 against baseline D01–D139 (GAME-DESIGN 1.76). Implemented in `prototypes/magic-core-dotnet` the same day (steps 1-8 of the plan; all 20 scenarios pass, no rule above had to change). Numbers are lab constants (AGENTS.md: keep prototype numbers separate from production
 decisions).
 
 How to read the citations. Every rule carries its source in brackets:
@@ -542,6 +541,12 @@ should settle it; this review changes no plan document.
 ---
 
 ## 14. Acceptance
+
+Status 2026-12-27: (a) holds, 20/20 scenarios reproduced by the C# runner; (b) holds, 24/24 existing checks unchanged and a 4480-row
+legacy golden table equal. Temporary prototype choices recorded while implementing (none is a product decision): JSON only in the
+checks project; legacy `Cast` bypasses the active-instance bound; `Snapshot()` writes version 1 while there is no runtime state;
+a version 2 snapshot must carry its instance list; a delivery pending in a snapshot must be due after the snapshot beat; an
+advance to a beat that is not later than the current one changes nothing; retained done instances are capped at 64.
 
 The design is accepted for implementation when (a) every scenario in `SCENARIOS.json` is reproduced by a C#
 runner (IMPLEMENTATION-PLAN step 4) and (b) the 24 existing checks still pass on the compatibility path. Neither

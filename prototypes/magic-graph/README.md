@@ -2,7 +2,7 @@
 
 ## תקציר בעברית
 
-מסמכי תכנון בלבד (אין קוד) להחלפת המתכון הקשיח (חמם + דחוף) בגרף טיפוסי אחד לפי D47, עם צמתי תנאי (`כאשר`, `השווה`)
+מסמכי תכנון להחלפת המתכון הקשיח (חמם + דחוף) בגרף טיפוסי אחד לפי D47, עם צמתי תנאי (`כאשר`, `השווה`)
 ותזמון (`המתן`) על שעון פעימות, ותגובה בפעימה הבאה (D49). ההצעה כוללת: סוגי צמתים ופורטים עם יחידות, כללי קשתות,
 אימות (מעגלים, אי־התאמת טיפוס, גודל חסום, גרסאות לא מוכרות), חיוב מאנה ויישום אטומי כמו במודל הנוכחי, סדר לפי סדר
 הצמתים השמור (D81), וסריאליזציה בגרסאות ושמירה/טעינה (D76-D77). 20 תרחישי נייר הניתנים להרצה
@@ -17,4 +17,10 @@
 | [SCENARIOS.md](SCENARIOS.md) / [SCENARIOS.json](SCENARIOS.json) | 20 language-neutral executable paper scenarios |
 | [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md) | ordered C# steps, compatibility path, tests first, parallelism |
 
-Status: proposal. No prototype code was changed; no decision was recorded; no results were run on a real implementation.
+Status: **prototype implemented (2026-12-27), still a proposal, not an approved decision.** Steps 1-8 of
+[IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md) are built in `prototypes/magic-core-dotnet` (`MAO.Core/Graph/`,
+runner in `MAO.Core.Checks`). Executed locally with .NET SDK 10.0.405: **20/20 scenarios pass** against the C# code, 24/24 original
+checks, 4480/4480 legacy `Cast` rows, 57/57 validator checks, 45/45 runtime/snapshot checks. No expectation in `SCENARIOS.json`
+disagreed with the implementation, so the file is unchanged. Temporary prototype choices (not product decisions): JSON only
+in the checks project (no NuGet in `MAO.Core`), every OPEN item at its recommended temporary choice, OPEN-3 and OPEN-6 in isolated functions.
+Still unverified: the CI run of the new steps, Windows, performance, and the items of plan step 9 (not started).
