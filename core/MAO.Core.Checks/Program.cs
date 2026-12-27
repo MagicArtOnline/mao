@@ -91,7 +91,7 @@ Console.WriteLine($"LEGACY-GOLDEN {goldenTotal - goldenBad}/{goldenTotal} rows e
 var validatorOk = ValidatorChecks.Run();
 var runtimeOk = GraphChecks.Run();
 
-// Graph scenarios (prototypes/magic-graph/SCENARIOS.json), copied next to the executable by the csproj.
+// Graph scenarios (contracts/spell-graph/SCENARIOS.json), copied next to the executable by the csproj.
 var (scenPassed, scenTotal) = ScenarioRunner.Run(Path.Combine(AppContext.BaseDirectory, "SCENARIOS.json"), Console.Out);
 Console.WriteLine($"SCENARIOS {scenPassed}/{scenTotal} passed");
 return failures == 0 && goldenBad == 0 && validatorOk && runtimeOk && scenPassed == scenTotal ? 0 : 1;

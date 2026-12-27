@@ -2,7 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 /// <summary>
-/// Runs prototypes/magic-graph/SCENARIOS.json (format mao.graph-scenarios/1) against the core through
+/// Runs contracts/spell-graph/SCENARIOS.json (format mao.graph-scenarios/1) against the core through
 /// <see cref="ScenarioHost"/>. Comparison is deep equality, key order irrelevant, array order significant.
 /// The host builds the "actual" JSON in the same shape as the file's expectations; a key that the file
 /// leaves out must be absent (or empty) in the actual value too.

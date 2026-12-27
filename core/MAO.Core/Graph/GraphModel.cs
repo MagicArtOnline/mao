@@ -4,7 +4,7 @@ using System.Collections.ObjectModel;
 
 namespace MAO.Core;
 
-// Magic Graph v1 data model (prototypes/magic-graph/DESIGN.md sections 3-5, 9). Plain data only:
+// Magic Graph v1 data model (docs/magic-graph/DESIGN.md sections 3-5, 9). Plain data only:
 // no parsing, no clock, no files. Array order of nodes and edges is significant (DESIGN 8.3).
 // Everything here is a temporary prototype choice, not an approved decision.
 

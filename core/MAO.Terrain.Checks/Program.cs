@@ -188,7 +188,7 @@ static string? FindScenario()
 {
     for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)
     {
-        var p = Path.Combine(d.FullName, "scenarios", "terrain-contract.json");
+        var p = Path.Combine(d.FullName, "contracts", "terrain", "terrain-contract.json");
         if (File.Exists(p)) return p;
     }
     return null;
