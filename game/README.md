@@ -5,11 +5,50 @@ repository restructure this folder **is** the Godot project (open `game/project.
 it references [MAO.Core](../core/MAO.Core/README.md) through a ProjectReference in
 `MAO.WorldLab.csproj`. The former `build.py` file-copy assembly is gone.
 
-Layout: `scripts/` (lab, world, terrain model, chunk view, site work), `scenes/`,
-`adapters/` (the C# `MagicBridge` and its GDScript wrapper, the only code that touches
-MAO.Core), `tests/`. `scripts/lab.gd`, `terrain_model.gd` and `chunk_view.gd` began as
-copies of the frozen spikes in `labs/` and are the game's own now: nothing outside
-`labs/` and `tools/` may depend on `labs/`.
+Layout: `scripts/` (lab, world, chunk view, site work), `scenes/`,
+`adapters/` (`MagicBridge` + its GDScript wrapper, the only code that touches MAO.Core;
+`TerrainBridge` + `terrain_port.gd`, the only code that touches MAO.Terrain; the two Voxel
+Tools views), `tests/`. `scripts/lab.gd` and `chunk_view.gd` began as copies of the frozen
+spikes in `labs/` and are the game's own now: nothing outside `labs/` and `tools/` may
+depend on `labs/`.
+
+## Terrain: the lab runs on the Terrain port
+
+The lab no longer has a private terrain model. It asks the port (`adapters/terrain_port.gd`)
+for solidity and applies dig/fill through it. The rules and the saved edits are
+[MAO.Terrain](../core/MAO.Terrain/README.md) (C#), reached through `adapters/TerrainBridge.cs`
+the same way the magic model reaches MAO.Core: the **delta list is the single source of truth**,
+the bounds guard, foundation lock and no-op rule are judged there **before** any view or plugin
+sees a request (the plugin guards no bounds), and `site_work.gd` keeps only the lab's own rules
+(costs 3 / 2, retained material, mana order) and asks `probe()` instead of copying terrain rules.
+A refused edit never reaches the mana debit.
+
+D140 (Voxel Tools GDExtension behind our own Terrain interface, delta list as truth) is the direction; no production dependency or engine decision is recorded here.
+A **backend** is only the *view* (render + collision) of that list, a cache that can be rebuilt:
+
+| Backend | View | Needs |
+|---|---|---|
+| `handmade` | `scripts/chunk_view.gd`: face mesh + trimesh collider per 8x8 chunk | nothing |
+| `voxeltools` | `adapters/voxel_view.gd`: Voxel Tools blocky terrain over the whole site, no stream | the addon |
+| `hybrid` | `adapters/hybrid_view.gd`: base boxes, plugin only in regions that hold an edit | the addon |
+
+Chosen at startup: `MAO_TERRAIN_BACKEND` (env), else project setting `mao/terrain/backend`, else
+`auto` = `voxeltools` if the GDExtension loads, else `handmade`. Asking for a plugin backend
+without the addon falls back to `handmade` with a warning. The addon is **git-ignored and never
+required** (CI and a fresh checkout run without it): to use it,
+`labs/terrain-voxeltools/setup.sh --game` downloads the pinned release, checks its SHA-256 and
+copies it to `game/addons/` (then open or `--import` the project once). The HUD shows the backend.
+
+**Saves** are version 2: `{version, lab, terrain: <delta list text>, material}`. Version 1 (the
+old Vector3i-keyed terrain snapshot) is migrated into a delta list on load; a newer version, an
+unknown baseline, a forged material count or any invalid list is refused with a reason
+(`last_load_error`), and the live world is left untouched (a lab snapshot that fails after the
+terrain was accepted rolls the terrain back).
+
+What stays GDScript: the view scripts, backend choice and the thin port wrapper (engine side),
+the lab's mana/material transaction (lab rules, not terrain rules), and `ridge_generator.gd`, a
+**copy** of the baseline needed because the plugin generates blocks on worker threads (and the
+hybrid's base boxes use it); the test compares every cell of it with the port, so a drift fails.
 
 ## Get started
 
@@ -58,6 +97,8 @@ dotnet build game/MAO.WorldLab.csproj
 XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_world.gd
 # Magic Graph bridge (marshalling only, added 2026-12-27): 8/8
 XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_graph_bridge.gd
+# the terrain seam: backend choice, no-addon fallback, bounds guard, atomic refusals, saves (v1 migration), each backend
+XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_terrain_backends.gd
 ```
 
 After the Magic Graph bridge wiring `test_world.gd` was re-run: 24/24 again. The composer still emits a legacy recipe through `Cast`; the graph entry points (`CastGraph`, `Advance`) are only exercised by the bridge test, and graph instances are not part of the bridge snapshot.
@@ -82,12 +123,12 @@ saves. Windows users should back up the lab's test save first.
 The lab uses synchronous single-threaded validation and debit,
 coarse voxel mass bookkeeping, temporary costs and a two-action linear
 recipe composer. It does not implement production spell graphs, scheduling,
-material simulation, infinite terrain, Voxel Tools, physics rollback,
+material simulation, infinite terrain, physics rollback,
 networked authority or full save recovery. One shared snapshot captures
-magic and rigid-body state, terrain deltas and retained material. Loading
-returns the player to the safe lab platform. Terrain source and rendering
-remain in the temporary Godot/GDScript layer.
+magic and rigid-body state, the terrain delta list and retained material. Loading
+returns the player to the safe lab platform. Not verified: GPU rendering, any
+Windows run, large worlds, plugin behaviour beyond this 16x8x16 site, performance
+(headless only, no timing claims).
 
-Next: evaluate actual
-Voxel Tools compatibility, then expand actions to typed graph inputs and
+Next: expand actions to typed graph inputs and
 condition/timing nodes rather than hardcoding further spell recipes.

@@ -25,6 +25,9 @@ python3 tools/parity/run.py
 dotnet build game/MAO.WorldLab.csproj
 XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_world.gd
 XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_graph_bridge.gd
+# the lab on the Terrain port: backend choice, fallback, rules, saves; each Voxel Tools backend runs only if the addon is installed
+labs/terrain-voxeltools/setup.sh --game     # once; git-ignored addon, SHA-256 verified; the game works without it
+XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_terrain_backends.gd
 # terrain: C# checks + contract against golden; with the addon, all three Godot backends live
 tools/terrain/run_all.sh        # run labs/terrain-voxeltools/setup.sh once first
 # repo rules (also in CI)
@@ -33,7 +36,7 @@ tools/run_all.sh [--godot]      # everything above in one go
 ```
 
 Expected on 2026-12-27: core 24/24, graph scenarios 20/20, parity 0 unexpected (3 known divergences),
-game 24/24 (+ bridge 8/8), terrain C# 21/21, contract 74 steps with 0 divergences on three backends.
+game 24/24 (+ bridge 8/8, terrain seam 146/146 with the addon, 81/81 without), terrain C# 22/22, contract 74 steps with 0 divergences on three backends.
 
 ## Where things are
 
