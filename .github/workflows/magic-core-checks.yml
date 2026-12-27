@@ -7,6 +7,7 @@ on:
       - 'prototypes/world-lab/**'
       - 'prototypes/magic-sandbox/**'
       - 'prototypes/terrain-sandbox/**'
+      - 'prototypes/parity/**'
       - '.github/workflows/magic-core-checks.yml'
   pull_request:
     paths:
@@ -14,6 +15,7 @@ on:
       - 'prototypes/world-lab/**'
       - 'prototypes/magic-sandbox/**'
       - 'prototypes/terrain-sandbox/**'
+      - 'prototypes/parity/**'
       - '.github/workflows/magic-core-checks.yml'
   workflow_dispatch:
 
@@ -35,7 +37,12 @@ jobs:
       - name: Build and execute acceptance checks
         run: dotnet run --project prototypes/magic-core-dotnet/MAO.Core.Checks/MAO.Core.Checks.csproj --configuration Release
 
+      # Compares MAO.Core with the committed output of the GDScript reference model.
+      # Godot itself is not downloaded or run in CI.
+      - name: Parity (C# core vs GDScript golden file)
+        run: python prototypes/parity/run.py
+
       - name: Materialize Godot .NET adapter project
-        run: python prototypes/world-lab/build.py --mode dotnet
+        run: python prototypes/world-lab/build.py
       - name: Compile Godot .NET adapter
         run: dotnet build prototypes/world-lab/.build/dotnet/MAO.WorldLab.csproj --configuration Release
