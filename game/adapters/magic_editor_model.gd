@@ -1,0 +1,21 @@
+extends RefCounted
+## The spell workbench's document model: a thin GDScript wrapper over the C# bridge to MAO.Core's GraphEditor.
+## Holds no rules. Every operation returns {ok, reason, where, text}; "text" is the core's own words.
+var bridge = preload("res://adapters/EditorBridge.cs").new()
+func kinds() -> Array: return bridge.Kinds()
+func example_names() -> Array: return bridge.ExampleNames()
+func state() -> Dictionary: return bridge.State()
+func to_graph() -> Dictionary: return bridge.ToGraph()
+func layout() -> Dictionary: return bridge.Layout()
+func load_graph(graph: Dictionary, layout_data: Dictionary = {}) -> Dictionary: return bridge.Load(graph, layout_data)
+func add_node(kind: String, x: int = 0, y: int = 0) -> Dictionary: return bridge.Add(kind, x, y)
+func remove_node(id: String) -> Dictionary: return bridge.Remove(id)
+func move_node(id: String, x: int, y: int) -> Dictionary: return bridge.Move(id, x, y)
+func connect_ports(from: String, to: String) -> Dictionary: return bridge.Connect(from, to)
+func disconnect_ports(from: String, to: String) -> Dictionary: return bridge.Disconnect(from, to)
+func set_input(input: String, source: String) -> Dictionary: return bridge.SetInput(input, source)
+func set_param(id: String, key: String, value: Variant) -> Dictionary: return bridge.SetParam(id, key, value)
+func undo() -> bool: return bridge.Undo()
+func redo() -> bool: return bridge.Redo()
+func new_document() -> void: bridge.New()
+func example(name: String) -> Dictionary: return bridge.Example(name)

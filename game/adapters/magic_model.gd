@@ -32,3 +32,5 @@ func advance(beat: int, contact: bool, reaction_valid: bool = true) -> Dictionar
 	return bridge.Advance(beat, contact, reaction_valid)
 func beat() -> int:
 	return bridge.GetBeat()
+func active_instances() -> int:
+	return bridge.ActiveInstances()
