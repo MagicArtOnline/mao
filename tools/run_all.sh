@@ -13,7 +13,7 @@ python3 tools/terrain/compare.py | tail -1
 if [ "${1:-}" = "--godot" ]; then
   python3 tools/parity/run.py --live --bridge | tail -1
   dotnet build game/MAO.WorldLab.csproj -v q | tail -1
-  for t in test_world test_graph_bridge; do
+  for t in test_world test_graph_bridge test_terrain_backends; do
     XDG_DATA_HOME="$(mktemp -d)" ${GODOT_MONO:-godot-mono} --headless --path game --script res://tests/$t.gd | tail -1
   done
   tools/terrain/run_all.sh
