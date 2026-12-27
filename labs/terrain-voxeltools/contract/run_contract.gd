@@ -1,5 +1,5 @@
 extends SceneTree
-## Runs the language-neutral scenario (terrain-core-dotnet/scenarios/terrain-contract.json) against one backend and
+## Runs the language-neutral scenario (contracts/terrain/terrain-contract.json) against one backend and
 ## writes the normalized trace the comparator reads.
 ##   godot --headless --path <project> --script <this file> -- <backend.gd path> <scenario.json> <trace-out.json>
 ## The backend is loaded by absolute path so the same runner serves the hand-made sandbox project and this one.

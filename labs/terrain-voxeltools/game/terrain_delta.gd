@@ -1,5 +1,5 @@
 extends RefCounted
-## GDScript twin of MAO.Terrain.DeltaTerrain (prototypes/terrain-core-dotnet): baseline + our own delta list,
+## GDScript twin of MAO.Terrain.DeltaTerrain (core/MAO.Terrain): baseline + our own delta list,
 ## engine independent (no nodes, no plugin). The shared scenario file keeps the two implementations honest.
 ## Baseline is the "field-lab-v1" ridge of terrain-sandbox.
 const Generator = preload("res://game/ridge_generator.gd")

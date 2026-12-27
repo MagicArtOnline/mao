@@ -1,6 +1,6 @@
 extends SceneTree
 ## Same scenario against the hand-made sandbox (terrain-sandbox). Run from the repo root:
-##   godot --headless --path prototypes/terrain-sandbox --script $PWD/prototypes/terrain-voxeltools/bench/bench_handmade.gd
+##   godot --headless --path labs/terrain-sandbox --script $PWD/labs/terrain-voxeltools/bench/bench_handmade.gd
 ## (--script runs in the sandbox project, so res:// is the sandbox; nothing is written into the repo.)
 const Site = preload("res://game/site.tscn")
 const CYCLES := 20
