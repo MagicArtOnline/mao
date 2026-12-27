@@ -120,6 +120,8 @@ static class GraphChecks
             h.Check(State(mid) == midState, "  ... and the live model is unchanged");
         }
         h.Check(!mid.TryRestore(new MagicSnapshot(1, 50, 0, saved.Targets, 4, 1, null)), "version 1 with a beat is refused");
+        h.Check(!mid.TryRestore(new MagicSnapshot(2, 50, 0, saved.Targets)) && State(mid) == midState,
+            "version 2 without an instance list is refused (parity 'restore version 2')");
         var ok = Parse(json.Replace("\"kind\":\"heat@1\"", "\"kind\":\"heat@2\""));
         var dormantTarget = new MagicModel();
         h.Check(dormantTarget.TryRestore(ok) && dormantTarget.Instances()[0].Status == InstanceStatus.Dormant &&

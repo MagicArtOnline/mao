@@ -351,7 +351,8 @@ public sealed class MagicModel : IGraphWorld
         result = new List<GraphInstance>();
         if (snapshot.Beat < 0 || snapshot.Beat > MaxBeat || snapshot.NextInstanceId < 1) return false;
         var saved = snapshot.Instances;
-        if (saved is null) return true;
+        // Version 2 always carries its instance list (possibly empty); a bare "version 2" is not a snapshot of this build.
+        if (saved is null) return false;
         if (saved.Count > GraphLimits.MaxActiveInstances + GraphLimits.MaxRetainedDone) return false;
         var ids = new HashSet<int>();
         var active = 0;
