@@ -48,9 +48,17 @@ public sealed class NodeKindInfo
 
 public static class NodeRegistry
 {
+    // Declared before Kinds: static initialisers run in textual order and Build() fills it.
+    private static readonly List<string> Order = new();
     private static readonly Dictionary<string, NodeKindInfo> Kinds = Build();
 
     public static bool TryGet(string name, out NodeKindInfo info) => Kinds.TryGetValue(name, out info!);
+
+    /// <summary>
+    /// Read-only query for tools (the spell editor's palette): every registered kind name in registration order.
+    /// Versions and the reserved flag come from <see cref="NodeKindInfo"/>.
+    /// </summary>
+    public static IReadOnlyList<string> KindNames() => Order;
 
     /// <summary>Splits "name@version". A missing or unparsable version gives version -1.</summary>
     public static void SplitKind(string kind, out string name, out int version)
@@ -99,7 +107,7 @@ public static class NodeRegistry
     private static Dictionary<string, NodeKindInfo> Build()
     {
         var d = new Dictionary<string, NodeKindInfo>(StringComparer.Ordinal);
-        void Add(NodeKindInfo k) => d[k.Name] = k;
+        void Add(NodeKindInfo k) { d[k.Name] = k; Order.Add(k.Name); }
         var v1 = new[] { 1 };
 
         Add(new("start", v1, true, new[] { Out("out", PortType.Flow) }));

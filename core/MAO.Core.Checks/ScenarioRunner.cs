@@ -28,7 +28,7 @@ static class ScenarioRunner
         return (passed, scenarios.Count);
     }
 
-    static void RunOne(JsonNode sc, List<string> errors)
+    internal static void RunOne(JsonNode sc, List<string> errors)
     {
         var host = new ScenarioHost();
         host.Reset(sc["initial"]);
