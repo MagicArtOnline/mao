@@ -61,8 +61,20 @@ sealed class ScenarioHost
             if (i.Status == InstanceStatus.Active)
             {
                 var pending = new JsonArray();
-                foreach (var p in i.Pending) pending.Add(new JsonObject { ["to"] = p.To, ["due"] = p.Due });
+                foreach (var p in i.Pending)
+                {
+                    var po = new JsonObject { ["to"] = p.To, ["due"] = p.Due };
+                    if (p.Left >= 0) po["left"] = p.Left;
+                    pending.Add(po);
+                }
                 o["pending"] = pending;
+                if (i.Cells.Count > 0)
+                {
+                    var cells = new JsonObject();
+                    foreach (var c in i.Cells)
+                        cells[c.Key] = new JsonObject { ["band"] = c.Value.Band, ["lo"] = c.Value.Lo, ["hi"] = c.Value.Hi, ["beat"] = c.Value.Beat };
+                    o["cells"] = cells;
+                }
             }
             instances.Add(o);
         }
@@ -99,6 +111,25 @@ sealed class ScenarioHost
     public JsonNode TakeSnapshot(string name)
     {
         _named[name] = _model.Snapshot();
+        return new JsonObject();
+    }
+
+    /// <summary>
+    /// Stands in for the world outside the core (heat loss, mana refill): rewrites body temperatures and mana of
+    /// the live model through the public snapshot/restore path, leaving beat, counters and instances as they are.
+    /// </summary>
+    public JsonNode World(JsonNode op)
+    {
+        var snap = _model.Snapshot();
+        var targets = new Dictionary<string, TargetState>(StringComparer.Ordinal);
+        foreach (var kv in snap.Targets)
+        {
+            var temp = op["targets"]?[kv.Key]?["temperature"]?.GetValue<int>() ?? kv.Value.Temperature;
+            targets[kv.Key] = new TargetState(temp, kv.Value.HeatCapacity, kv.Value.Movable);
+        }
+        var mana = op["mana"]?.GetValue<int>() ?? snap.Mana;
+        var next = new MagicSnapshot(snap.Version, mana, snap.CastCount, targets, snap.Beat, snap.NextInstanceId, snap.Instances);
+        if (!_model.TryRestore(next)) throw new InvalidOperationException("world op refused by TryRestore");
         return new JsonObject();
     }
 

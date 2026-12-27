@@ -44,10 +44,21 @@ public static class GraphValidator
         for (var i = 0; i < nodes.Count; i++)
             if (!Contains(infos[i].Versions, versions[i])) return new(GraphReason.UnknownNodeVersion, nodes[i]!.Id);
         for (var i = 0; i < nodes.Count; i++)
-            if (infos[i].Reserved) return new(GraphReason.ReservedNodeKind, nodes[i]!.Id);
+            if (infos[i].IsReserved(versions[i])) return new(GraphReason.ReservedNodeKind, nodes[i]!.Id);
         // 9
         for (var i = 0; i < nodes.Count; i++)
             if (!infos[i].ParamsValid(nodes[i]!)) return new(GraphReason.BadParam, nodes[i]!.Id);
+        // 9a, 9b: repetition and memory bounds (OPEN-5, OPEN-7). After the generic BadParam pass, so a malformed
+        // value (zero, negative, not an integer) stays BadParam and only a well-formed but too large one is TooMany*.
+        for (var i = 0; i < nodes.Count; i++)
+            if (infos[i].Name == "wait" && versions[i] == 2 &&
+                NodeRegistry.TryInt(nodes[i]!.Params["repeat"], out var rep) && rep > GraphLimits.MaxRepeat)
+                return new(GraphReason.TooManyRepeats, nodes[i]!.Id);
+        var cells = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < nodes.Count; i++)
+            if ((infos[i].Name == "recall" || (infos[i].Name == "remember" && versions[i] == 2)) &&
+                cells.Add((string)nodes[i]!.Params["cell"]!) && cells.Count > GraphLimits.MaxCells)
+                return new(GraphReason.TooManyCells, nodes[i]!.Id);
         // 10
         var starts = 0;
         for (var i = 0; i < nodes.Count; i++) if (infos[i].Name == "start") starts++;
@@ -91,6 +102,15 @@ public static class GraphValidator
         for (var i = 0; i < nodes.Count; i++) succ[i] = new List<int>();
         foreach (var e in ends) { succ[e.FromNode].Add(e.ToNode); indeg[e.ToNode]++; }
         var depth = new int[nodes.Count];
+        // Repeat product along a path: nested repeating waits multiply, and the product is bounded (check 17).
+        var repeats = new long[nodes.Count];
+        var upstream = new long[nodes.Count];
+        for (var i = 0; i < nodes.Count; i++)
+        {
+            upstream[i] = 1;
+            repeats[i] = infos[i].Name == "wait" && versions[i] == 2 && NodeRegistry.TryInt(nodes[i]!.Params["repeat"], out var rp) ? rp : 1;
+        }
+        var worst = 1L;
         var queue = new Queue<int>();
         for (var i = 0; i < nodes.Count; i++) if (indeg[i] == 0) { queue.Enqueue(i); depth[i] = 1; }
         var visited = 0;
@@ -100,14 +120,19 @@ public static class GraphValidator
             var u = queue.Dequeue();
             visited++;
             if (depth[u] > longest) longest = depth[u];
+            var through = Math.Min(upstream[u] * repeats[u], 1_000L); // clamp: only 'above the bound' matters
+            if (through > worst) worst = through;
             foreach (var v in succ[u])
             {
+                if (through > upstream[v]) upstream[v] = through;
                 if (depth[u] + 1 > depth[v]) depth[v] = depth[u] + 1;
                 if (--indeg[v] == 0) queue.Enqueue(v);
             }
         }
         if (visited != nodes.Count) return new(GraphReason.Cycle);
         if (longest > GraphLimits.MaxDepth) return new(GraphReason.TooDeep);
+        // 17
+        if (worst > GraphLimits.MaxRepeat) return new(GraphReason.TooManyRepeats);
         return new(GraphReason.None);
     }
 

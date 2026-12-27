@@ -62,6 +62,7 @@ static class ScenarioRunner
             case "advance": return host.Advance(beat, env.contact, env.reaction);
             case "snapshot": return host.TakeSnapshot(op["name"]!.GetValue<string>());
             case "new_model": return host.NewModel();
+            case "world": return host.World(op);
             case "restore_named": return host.RestoreNamed(op["name"]!.GetValue<string>());
             case "restore": return host.Restore(op["snapshot"]!);
             default: throw new InvalidOperationException("unknown op " + op["op"]);

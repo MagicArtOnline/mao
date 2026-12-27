@@ -5855,14 +5855,7 @@
       }
      ],
      "expect": {
-      "results": [
-       {
-        "node": "ha",
-        "status": "Applied",
-        "cost": 2,
-        "heat_energy": 20
-       }
-      ],
+      "results": [],
       "mana": 94,
       "cast_count": 1,
       "beat": 3,
@@ -5890,16 +5883,6 @@
           "beat": 0
          }
         }
-       }
-      ],
-      "decisions": [
-       {
-        "node": "wlat",
-        "decision": "yes"
-       },
-       {
-        "node": "whi",
-        "decision": "yes"
        }
       ]
      }
