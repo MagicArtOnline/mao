@@ -87,4 +87,8 @@ Console.WriteLine($"RESULT {checks - failures}/{checks} checks passed");
 var (goldenTotal, goldenBad, goldenSamples) = LegacyGolden.Verify(Path.Combine(AppContext.BaseDirectory, "legacy-golden.txt"));
 foreach (var sample in goldenSamples) Console.WriteLine("  DIFF " + sample);
 Console.WriteLine($"LEGACY-GOLDEN {goldenTotal - goldenBad}/{goldenTotal} rows equal");
-return failures == 0 && goldenBad == 0 ? 0 : 1;
+
+// Graph scenarios (prototypes/magic-graph/SCENARIOS.json), copied next to the executable by the csproj.
+var (scenPassed, scenTotal) = ScenarioRunner.Run(Path.Combine(AppContext.BaseDirectory, "SCENARIOS.json"), Console.Out);
+Console.WriteLine($"SCENARIOS {scenPassed}/{scenTotal} passed");
+return failures == 0 && goldenBad == 0 && scenPassed == scenTotal ? 0 : 1;

@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <None Include="legacy-golden.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../magic-graph/SCENARIOS.json" Link="SCENARIOS.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../MAO.Core/MAO.Core.csproj" />
