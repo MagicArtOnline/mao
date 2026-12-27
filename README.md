@@ -3,7 +3,7 @@
 A game about researching and inventing magic in a persistent world. This repository holds the **code**:
 the engine-independent C# core, the Godot adapters, the shared acceptance data and the experiments.
 The **design** (plan, decisions, open questions; mostly Hebrew) lives in
-[`MagicArtOnline/mao-plan`](https://github.com/MagicArtOnline/mao-plan). Both are private.
+[`MagicArtOnline/mao-plan`](https://github.com/MagicArtOnline/mao-plan). This repository is public; `mao-plan` is private, so links into it only work for the team.
 
 Phase: bounded technical experiments next to the design work (authorised 2026-12-26). Nothing here is a
 product decision: engine, language and terrain choices are working assumptions until a D-record in
