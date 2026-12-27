@@ -16,7 +16,10 @@ public enum CastStatus
     InvalidMovementOrReaction,
     ThermalLimit,
     InsufficientMana,
-    CounterLimit
+    CounterLimit,
+    // Added with the graph runtime; existing values keep their numbers.
+    GraphInvalid,
+    TooManyInstances
 }
 
 /// <summary>Pure logical result. The adapter must apply the accepted physical intent exactly once.</summary>
@@ -58,8 +61,20 @@ public sealed class MagicSnapshot
     public int Mana { get; }
     public int CastCount { get; }
     public IReadOnlyDictionary<string, TargetState> Targets { get; }
+    /// <summary>Version 2 only: the logical beat. 0 for version 1.</summary>
+    public int Beat { get; }
+    /// <summary>Version 2 only: next instance id. 1 for version 1.</summary>
+    public int NextInstanceId { get; }
+    /// <summary>Version 2 only: saved (active or dormant) instances; null for version 1. Done instances are never saved.</summary>
+    public IReadOnlyList<InstanceInfo>? Instances { get; }
 
     public MagicSnapshot(int version, int mana, int castCount, IReadOnlyDictionary<string, TargetState> targets)
+        : this(version, mana, castCount, targets, 0, 1, null)
+    {
+    }
+
+    public MagicSnapshot(int version, int mana, int castCount, IReadOnlyDictionary<string, TargetState> targets,
+        int beat, int nextInstanceId, IEnumerable<InstanceInfo>? instances)
     {
         if (targets is null) throw new ArgumentNullException(nameof(targets));
         Version = version;
@@ -68,6 +83,9 @@ public sealed class MagicSnapshot
         var copy = new Dictionary<string, TargetState>(StringComparer.Ordinal);
         foreach (var pair in targets) copy.Add(pair.Key, pair.Value);
         Targets = new ReadOnlyDictionary<string, TargetState>(copy);
+        Beat = beat;
+        NextInstanceId = nextInstanceId;
+        Instances = instances is null ? null : new List<InstanceInfo>(instances).AsReadOnly();
     }
 }
 
@@ -76,9 +94,12 @@ public sealed class MagicSnapshot
 /// Not production scheduling, conservation, authority, or arbitrary graph execution.
 /// No Godot, graphics, physics, filesystem or clock dependencies.
 /// </summary>
-public sealed class MagicModel
+public sealed class MagicModel : IGraphWorld
 {
+    /// <summary>The legacy snapshot version (no graph runtime). Snapshot() still writes it when there is no runtime state.</summary>
     public const int Version = 1;
+    /// <summary>Snapshot with beat and pending instances. Written only when there is something to save.</summary>
+    public const int SnapshotVersion = 2;
     public const int MaxMana = 100;
     public const int HeatCost = 2;
     public const int PushCost = 1;
@@ -100,6 +121,30 @@ public sealed class MagicModel
 
     public bool TryGetTarget(string id, out TargetState state) => _targets.TryGetValue(id, out state);
 
+    /// <summary>Largest beat the model accepts; keeps beat + wait inside int range.</summary>
+    public const int MaxBeat = 1_000_000_000;
+
+    private readonly List<GraphInstance> _instances = new();
+    private int _beat;
+    private int _nextInstanceId = 1;
+
+    public int Beat => _beat;
+    public int NextInstanceId => _nextInstanceId;
+
+    /// <summary>Copies of all instances (active, done, dormant) in id order.</summary>
+    public IReadOnlyList<InstanceInfo> Instances()
+    {
+        var list = new List<InstanceInfo>(_instances.Count);
+        foreach (var i in _instances) list.Add(Info(i));
+        return list.AsReadOnly();
+    }
+
+    private static InstanceInfo Info(GraphInstance i) => new(i.Id, i.Status, i.Reason, i.TargetId, i.Graph, i.Pending);
+
+    /// <summary>
+    /// Compatibility path: the legacy recipe API, now evaluated as a graph (DESIGN 11). Same signature and
+    /// results as before; the 1..2 / no-duplicate rules live here, not in the graph validator.
+    /// </summary>
     public IReadOnlyList<BranchResult> Cast(
         IReadOnlyList<SpellAction>? actions, string? targetId, bool contact, bool reactionValid = true)
     {
@@ -109,12 +154,107 @@ public sealed class MagicModel
         if (CastCount >= MaxCastCount)
             return Array.AsReadOnly(new[] { new BranchResult(SpellAction.Unknown, CastStatus.CounterLimit) });
 
-        CastCount++;
+        // A legacy graph has no wait, so its instance is done at once: the active-instance bound does not apply.
+        var cast = SpawnCore(LegacyRecipe.ToGraph(actions), targetId, new Env(contact, reactionValid), false);
+        if (!cast.Accepted) throw new InvalidOperationException("legacy recipe graph was refused: " + cast.Reason);
+        var rows = cast.Trace.Rows;
         var results = new List<BranchResult>(actions.Count);
-        for (var i = 0; i < actions.Count; i++)
-            results.Add(Apply(actions[i], targetId, contact, reactionValid));
+        var next = 0;
+        foreach (var action in actions)
+        {
+            if (action != SpellAction.Heat && action != SpellAction.Push)
+            {
+                results.Add(new BranchResult(action, CastStatus.UnknownAction));
+                continue;
+            }
+            var row = rows[next++];
+            results.Add(new BranchResult(row.Action, row.Status, row.ManaCost, row.HeatEnergy, row.Impulse));
+        }
         return results.AsReadOnly();
     }
+
+    /// <summary>
+    /// Create an instance and evaluate the current beat for it (DESIGN 7.4). Order: validate, counter bound,
+    /// instance bound, then CastCount++ and evaluation. A refusal debits nothing and creates nothing.
+    /// </summary>
+    public GraphCastResult Spawn(SpellGraph? graph, string? targetId, Env env) => SpawnCore(graph, targetId, env, true);
+
+    private GraphCastResult SpawnCore(SpellGraph? graph, string? targetId, Env env, bool enforceInstanceBound)
+    {
+        var trace = new GraphTrace();
+        var check = GraphValidator.Validate(graph);
+        if (!check.Ok)
+        {
+            trace.Add(new GraphRow(null, SpellAction.Unknown, CastStatus.GraphInvalid, check.Reason));
+            return new GraphCastResult(false, CastStatus.GraphInvalid, check.Reason, 0, trace);
+        }
+        if (CastCount >= MaxCastCount)
+        {
+            trace.Add(new GraphRow(null, SpellAction.Unknown, CastStatus.CounterLimit));
+            return new GraphCastResult(false, CastStatus.CounterLimit, GraphReason.None, 0, trace);
+        }
+        if (enforceInstanceBound && ActiveCount() >= GraphLimits.MaxActiveInstances)
+        {
+            trace.Add(new GraphRow(null, SpellAction.Unknown, CastStatus.TooManyInstances));
+            return new GraphCastResult(false, CastStatus.TooManyInstances, GraphReason.None, 0, trace);
+        }
+
+        CastCount++;
+        var inst = new GraphInstance(_nextInstanceId++, graph!, targetId)
+        {
+            Compiled = CompiledGraph.Build(graph!),
+            Status = InstanceStatus.Active
+        };
+        _instances.Add(inst);
+        var requests = new List<Request>();
+        GraphRuntime.Plan(inst, _beat, env, true, this, trace, requests);
+        GraphRuntime.Apply(this, requests, _beat, env, trace);
+        Finish(inst);
+        return new GraphCastResult(true, CastStatus.Applied, GraphReason.None, inst.Id, trace);
+    }
+
+    /// <summary>
+    /// The world reaches <paramref name="beat"/> (DESIGN 7.4): every active instance plans against the committed
+    /// state, then all requests apply in order. A beat that does not move forward changes nothing.
+    /// </summary>
+    public GraphTrace Advance(int beat, Env env)
+    {
+        var trace = new GraphTrace();
+        if (beat <= _beat || beat > MaxBeat) return trace;
+        _beat = beat;
+        var requests = new List<Request>();
+        foreach (var inst in _instances)
+            if (inst.Status == InstanceStatus.Active)
+                GraphRuntime.Plan(inst, _beat, env, false, this, trace, requests);
+        GraphRuntime.Apply(this, requests, _beat, env, trace);
+        foreach (var inst in _instances.ToArray())
+            if (inst.Status == InstanceStatus.Active) Finish(inst);
+        return trace;
+    }
+
+    private int ActiveCount()
+    {
+        var n = 0;
+        foreach (var i in _instances) if (i.Status == InstanceStatus.Active) n++;
+        return n;
+    }
+
+    /// <summary>No pending delivery left means done (DESIGN 7.3 step 5). Only a bounded tail of done instances is kept.</summary>
+    private void Finish(GraphInstance inst)
+    {
+        if (inst.Pending.Count > 0) return;
+        inst.Status = InstanceStatus.Done;
+        var done = 0;
+        foreach (var i in _instances) if (i.Status == InstanceStatus.Done) done++;
+        for (var k = 0; done > GraphLimits.MaxRetainedDone && k < _instances.Count; )
+        {
+            if (_instances[k].Status == InstanceStatus.Done) { _instances.RemoveAt(k); done--; }
+            else k++;
+        }
+    }
+
+    BranchResult IGraphWorld.ApplyAction(SpellAction action, string? targetId, bool contact, bool reactionValid) =>
+        Apply(action, targetId, contact, reactionValid);
 
     private BranchResult Apply(SpellAction action, string? targetId, bool contact, bool reactionValid)
     {
@@ -152,13 +292,23 @@ public sealed class MagicModel
         return true;
     }
 
-    public MagicSnapshot Snapshot() => new(Version, Mana, CastCount, _targets);
+    /// <summary>
+    /// Version 1 while there is no runtime state (beat 0, no active or dormant instance), so old consumers and the
+    /// parity suite see an unchanged shape; version 2 otherwise. Done instances are not saved [D76].
+    /// </summary>
+    public MagicSnapshot Snapshot()
+    {
+        var saved = new List<InstanceInfo>();
+        foreach (var i in _instances) if (i.Status != InstanceStatus.Done) saved.Add(Info(i));
+        if (_beat == 0 && saved.Count == 0) return new MagicSnapshot(Version, Mana, CastCount, _targets);
+        return new MagicSnapshot(SnapshotVersion, Mana, CastCount, _targets, _beat, _nextInstanceId, saved);
+    }
 
     /// <summary>Validate all fields before replacing any live state. No replay.</summary>
     public bool TryRestore(MagicSnapshot? snapshot)
     {
-        if (snapshot is null || snapshot.Version != Version || snapshot.Mana < 0 ||
-            snapshot.Mana > MaxMana || snapshot.CastCount < 0 || snapshot.CastCount > MaxCastCount)
+        if (snapshot is null || (snapshot.Version != Version && snapshot.Version != SnapshotVersion) ||
+            snapshot.Mana < 0 || snapshot.Mana > MaxMana || snapshot.CastCount < 0 || snapshot.CastCount > MaxCastCount)
             return false;
         var candidate = NewTargets();
         if (snapshot.Targets.Count != candidate.Count) return false;
@@ -170,9 +320,92 @@ public sealed class MagicModel
                 return false;
             candidate[pair.Key] = state;
         }
+        var beat = 0;
+        var nextId = 1;
+        var instances = new List<GraphInstance>();
+        if (snapshot.Version == SnapshotVersion)
+        {
+            if (!TryRestoreInstances(snapshot, out instances)) return false;
+            beat = snapshot.Beat;
+            nextId = snapshot.NextInstanceId;
+        }
+        else if (snapshot.Beat != 0 || (snapshot.Instances != null && snapshot.Instances.Count > 0))
+            return false; // a version 1 snapshot carries no runtime state [PT-8]
+
         _targets = candidate;
         Mana = snapshot.Mana;
         CastCount = snapshot.CastCount;
+        _instances.Clear();
+        _instances.AddRange(instances);
+        _beat = beat;
+        _nextInstanceId = nextId;
+        return true;
+    }
+
+    /// <summary>
+    /// Version 2 runtime state (DESIGN 10.2). Builds the instances without touching the model; any inconsistency
+    /// refuses the whole snapshot. An instance whose graph uses a node the build cannot run becomes dormant (OPEN-6).
+    /// </summary>
+    private static bool TryRestoreInstances(MagicSnapshot snapshot, out List<GraphInstance> result)
+    {
+        result = new List<GraphInstance>();
+        if (snapshot.Beat < 0 || snapshot.Beat > MaxBeat || snapshot.NextInstanceId < 1) return false;
+        var saved = snapshot.Instances;
+        // Version 2 always carries its instance list (possibly empty); a bare "version 2" is not a snapshot of this build.
+        if (saved is null) return false;
+        if (saved.Count > GraphLimits.MaxActiveInstances + GraphLimits.MaxRetainedDone) return false;
+        var ids = new HashSet<int>();
+        var active = 0;
+        foreach (var s in saved)
+        {
+            if (s is null || s.Id < 1 || s.Id >= snapshot.NextInstanceId || !ids.Add(s.Id) || s.Graph is null) return false;
+            var inst = new GraphInstance(s.Id, s.Graph, s.TargetId);
+            if (s.Status == InstanceStatus.Dormant)
+            {
+                if (!GraphRuntime.CausesDormant(s.DormantReason)) return false;
+                inst.Status = InstanceStatus.Dormant;
+                inst.Reason = s.DormantReason;
+            }
+            else if (s.Status == InstanceStatus.Active)
+            {
+                var check = GraphValidator.Validate(s.Graph);
+                if (!check.Ok)
+                {
+                    // Not a corrupt save but a build that cannot run it: keep it, produce nothing, guess nothing.
+                    if (!GraphRuntime.CausesDormant(check.Reason)) return false;
+                    inst.Status = InstanceStatus.Dormant;
+                    inst.Reason = check.Reason;
+                }
+                else
+                {
+                    inst.Compiled = CompiledGraph.Build(s.Graph);
+                    if (s.Pending.Count == 0 || !PendingValid(inst.Compiled, s.Pending, snapshot.Beat)) return false;
+                    inst.Pending.AddRange(s.Pending);
+                    inst.Status = InstanceStatus.Active;
+                    if (++active > GraphLimits.MaxActiveInstances) return false;
+                }
+            }
+            else return false; // done instances are never saved
+            result.Add(inst);
+        }
+        result.Sort((a, b) => a.Id.CompareTo(b.Id));
+        return true;
+    }
+
+    /// <summary>Every pending delivery must name a flow input of the graph and lie in the future of the snapshot beat.</summary>
+    private static bool PendingValid(CompiledGraph c, IReadOnlyList<Delivery> pending, int beat)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var d in pending)
+        {
+            if (d is null || d.To is null || d.Due <= beat || d.Due > MaxBeat + GraphLimits.MaxWaitBeats || !seen.Add(d.To))
+                return false;
+            var dot = d.To.IndexOf('.');
+            if (dot <= 0 || dot == d.To.Length - 1 || !c.Index.TryGetValue(d.To.Substring(0, dot), out var node)) return false;
+            NodeRegistry.TryGet(c.Names[node], out var info);
+            var port = GraphValidator.FindPort(info.PortsOf(c.Nodes[node]), d.To.Substring(dot + 1));
+            if (port is null || !port.IsInput || port.Type != PortType.Flow) return false;
+        }
         return true;
     }
 }

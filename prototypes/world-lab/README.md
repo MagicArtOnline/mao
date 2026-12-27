@@ -53,7 +53,11 @@ primitives, economy or final material laws.
 python prototypes/world-lab/build.py
 dotnet build prototypes/world-lab/.build/dotnet/MAO.WorldLab.csproj
 XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path prototypes/world-lab/.build/dotnet --script res://tests/test_world.gd
+# Magic Graph bridge (marshalling only, added 2026-12-27): 8/8
+XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path prototypes/world-lab/.build/dotnet --script res://tests/test_graph_bridge.gd
 ```
+
+After the Magic Graph bridge wiring `test_world.gd` was re-run: 24/24 again. The composer still emits a legacy recipe through `Cast`; the graph entry points (`CastGraph`, `Advance`) are only exercised by the bridge test, and graph instances are not part of the bridge snapshot.
 
 Executed 2026-12-27 on Linux with Godot 4.8 .NET and .NET SDK 10.0.405:
 **24/24 integrated tests passed** (the 23 original tests plus one that checks the

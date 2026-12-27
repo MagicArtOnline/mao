@@ -1,0 +1,114 @@
+using System.Text.Json.Nodes;
+using MAO.Core;
+
+/// <summary>Adapter between the scenario runner (JSON) and MAO.Core.</summary>
+sealed class ScenarioHost
+{
+    static readonly string[] Bodies = { "amber", "slate", "bench" };
+    MagicModel _model = new();
+    readonly Dictionary<string, MagicSnapshot> _named = new();
+    readonly JsonArray _results = new();
+    readonly JsonArray _decisions = new();
+
+    /// <summary>Starting state: mana, cast_count, beat and body temperatures, installed through the public restore path.</summary>
+    public void Reset(JsonNode? initial)
+    {
+        _model = new MagicModel();
+        if (initial is not JsonObject o || o.Count == 0) return;
+        var snap = _model.Snapshot();
+        var targets = new Dictionary<string, TargetState>(StringComparer.Ordinal);
+        foreach (var kv in snap.Targets)
+        {
+            var temp = o["targets"]?[kv.Key]?["temperature"]?.GetValue<int>() ?? kv.Value.Temperature;
+            targets[kv.Key] = new TargetState(temp, kv.Value.HeatCapacity, kv.Value.Movable);
+        }
+        var mana = o["mana"]?.GetValue<int>() ?? snap.Mana;
+        var count = o["cast_count"]?.GetValue<int>() ?? snap.CastCount;
+        var beat = o["beat"]?.GetValue<int>() ?? 0;
+        var start = beat == 0
+            ? new MagicSnapshot(1, mana, count, targets)
+            : new MagicSnapshot(MagicModel.SnapshotVersion, mana, count, targets, beat, 1, Array.Empty<InstanceInfo>());
+        if (!_model.TryRestore(start))
+            throw new InvalidOperationException("scenario initial state refused by TryRestore");
+    }
+
+    public void BeginStep() { _results.Clear(); _decisions.Clear(); }
+
+    void Record(GraphTrace trace)
+    {
+        foreach (var d in trace.Decisions)
+            _decisions.Add(new JsonObject { ["node"] = d.Node, ["decision"] = d.Decision.ToString().ToLowerInvariant() });
+        foreach (var r in trace.Rows)
+        {
+            var row = new JsonObject { ["node"] = r.Node, ["status"] = r.Status.ToString() };
+            if (r.Status == CastStatus.GraphInvalid) row["reason"] = r.Reason.ToString();
+            if (r.Node is not null) row["cost"] = r.ManaCost;
+            if (r.Status == CastStatus.Applied && r.Action == SpellAction.Heat) row["heat_energy"] = r.HeatEnergy;
+            if (r.Status == CastStatus.Applied && r.Action == SpellAction.Push) row["impulse"] = (double)r.Impulse;
+            _results.Add(row);
+        }
+    }
+
+    public JsonNode StepState()
+    {
+        var targets = new JsonObject();
+        foreach (var id in Bodies) { _model.TryGetTarget(id, out var t); targets[id] = t.Temperature; }
+        var instances = new JsonArray();
+        foreach (var i in _model.Instances())
+        {
+            var o = new JsonObject { ["id"] = i.Id, ["status"] = i.Status.ToString().ToLowerInvariant() };
+            if (i.Status == InstanceStatus.Dormant) o["reason"] = i.DormantReason.ToString();
+            if (i.Status == InstanceStatus.Active)
+            {
+                var pending = new JsonArray();
+                foreach (var p in i.Pending) pending.Add(new JsonObject { ["to"] = p.To, ["due"] = p.Due });
+                o["pending"] = pending;
+            }
+            instances.Add(o);
+        }
+        var state = new JsonObject
+        {
+            ["results"] = _results.DeepClone(),
+            ["mana"] = _model.Mana,
+            ["cast_count"] = _model.CastCount,
+            ["beat"] = _model.Beat,
+            ["targets"] = targets,
+            ["instances"] = instances
+        };
+        // A step without `when` decisions leaves the key out of the expectation; an empty list must match that.
+        if (_decisions.Count > 0) state["decisions"] = _decisions.DeepClone();
+        return state;
+    }
+
+    public JsonNode Cast(JsonNode graph, string? target, bool contact, bool reaction)
+    {
+        var result = _model.Spawn(GraphJson.Parse(graph), target, new Env(contact, reaction));
+        Record(result.Trace);
+        var o = new JsonObject { ["accepted"] = result.Accepted };
+        if (result.Accepted) o["instance"] = result.InstanceId;
+        else o["reason"] = result.Status == CastStatus.GraphInvalid ? result.Reason.ToString() : result.Status.ToString();
+        return o;
+    }
+
+    public JsonNode Advance(int beat, bool contact, bool reaction)
+    {
+        Record(_model.Advance(beat, new Env(contact, reaction)));
+        return new JsonObject();
+    }
+
+    public JsonNode TakeSnapshot(string name)
+    {
+        _named[name] = _model.Snapshot();
+        return new JsonObject();
+    }
+
+    public JsonNode NewModel() { _model = new MagicModel(); return new JsonObject(); }
+
+    public JsonNode RestoreNamed(string name) => new JsonObject { ["restored"] = _model.TryRestore(_named[name]) };
+
+    public JsonNode Restore(JsonNode snapshot)
+    {
+        var parsed = SnapshotJson.Parse(snapshot);
+        return new JsonObject { ["restored"] = parsed is not null && _model.TryRestore(parsed) };
+    }
+}

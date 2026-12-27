@@ -1,0 +1,106 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using MAO.Core;
+
+/// <summary>Snapshot JSON of DESIGN 10.1 (version 1 and 2). Lives with the checks: MAO.Core has no JSON.</summary>
+static class SnapshotJson
+{
+    static bool TryInt(JsonNode? n, out int value)
+    {
+        value = 0;
+        if (n is not JsonValue v || v.GetValueKind() != JsonValueKind.Number) return false;
+        if (v.TryGetValue<int>(out value)) return true;
+        value = 0;
+        return false;
+    }
+
+    static string? Str(JsonNode? n) => n is JsonValue v && v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : null;
+
+    /// <summary>Null when the shape is wrong (the caller reports "not restored").</summary>
+    public static MagicSnapshot? Parse(JsonNode? node)
+    {
+        if (node is not JsonObject o) return null;
+        if (!TryInt(o["version"], out var version) || !TryInt(o["mana"], out var mana) ||
+            !TryInt(o["cast_count"], out var casts) || o["targets"] is not JsonObject to) return null;
+        var targets = new Dictionary<string, TargetState>(StringComparer.Ordinal);
+        foreach (var kv in to)
+        {
+            if (kv.Value is not JsonObject t || !TryInt(t["temperature"], out var temp) ||
+                !TryInt(t["heat_capacity"], out var cap) ||
+                t["movable"] is not JsonValue mv || mv.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False)) return null;
+            targets[kv.Key] = new TargetState(temp, cap, mv.GetValue<bool>());
+        }
+        if (version != 2) return new MagicSnapshot(version, mana, casts, targets);
+        if (!TryInt(o["beat"], out var beat) || !TryInt(o["next_instance_id"], out var next)) return null;
+        var instances = new List<InstanceInfo>();
+        if (o["instances"] is JsonArray ia)
+            foreach (var n in ia)
+            {
+                var inst = ParseInstance(n);
+                if (inst is null) return null;
+                instances.Add(inst);
+            }
+        else if (o["instances"] is not null) return null;
+        return new MagicSnapshot(version, mana, casts, targets, beat, next, instances);
+    }
+
+    static InstanceInfo? ParseInstance(JsonNode? n)
+    {
+        if (n is not JsonObject o || !TryInt(o["id"], out var id)) return null;
+        InstanceStatus status;
+        switch (Str(o["status"]))
+        {
+            case "active": status = InstanceStatus.Active; break;
+            case "dormant": status = InstanceStatus.Dormant; break;
+            case "done": status = InstanceStatus.Done; break;
+            default: return null;
+        }
+        var reason = GraphReason.None;
+        if (o["reason"] is not null && !Enum.TryParse(Str(o["reason"]), out reason)) return null;
+        var graph = GraphJson.Parse(o["graph"]);
+        if (graph is null) return null;
+        var pending = new List<Delivery>();
+        if (o["pending"] is JsonArray pa)
+            foreach (var p in pa)
+            {
+                if (p is not JsonObject po || Str(po["to"]) is not { } to || !TryInt(po["due"], out var due)) return null;
+                pending.Add(new Delivery(to, due));
+            }
+        else if (o["pending"] is not null) return null;
+        return new InstanceInfo(id, status, reason, Str(o["context"]?["target"]), graph, pending);
+    }
+
+    public static JsonObject ToJson(MagicSnapshot s)
+    {
+        var targets = new JsonObject();
+        foreach (var kv in s.Targets)
+            targets[kv.Key] = new JsonObject
+            {
+                ["temperature"] = kv.Value.Temperature, ["heat_capacity"] = kv.Value.HeatCapacity, ["movable"] = kv.Value.Movable
+            };
+        var o = new JsonObject { ["version"] = s.Version, ["mana"] = s.Mana, ["cast_count"] = s.CastCount };
+        if (s.Version == 2)
+        {
+            o["beat"] = s.Beat;
+            o["next_instance_id"] = s.NextInstanceId;
+        }
+        o["targets"] = targets;
+        if (s.Version == 2)
+        {
+            var ia = new JsonArray();
+            foreach (var i in s.Instances ?? Array.Empty<InstanceInfo>())
+            {
+                var io = new JsonObject { ["id"] = i.Id, ["status"] = i.Status.ToString().ToLowerInvariant() };
+                if (i.Status == InstanceStatus.Dormant) io["reason"] = i.DormantReason.ToString();
+                io["context"] = new JsonObject { ["target"] = i.TargetId };
+                io["graph"] = GraphJson.ToJson(i.Graph);
+                var pa = new JsonArray();
+                foreach (var d in i.Pending) pa.Add(new JsonObject { ["to"] = d.To, ["due"] = d.Due });
+                io["pending"] = pa;
+                ia.Add(io);
+            }
+            o["instances"] = ia;
+        }
+        return o;
+    }
+}

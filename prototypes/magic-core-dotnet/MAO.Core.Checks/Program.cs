@@ -1,5 +1,11 @@
 using MAO.Core;
 
+if (args.Length == 2 && args[0] == "--emit-legacy-golden")
+{
+    LegacyGolden.Emit(args[1]);
+    return 0;
+}
+
 // Dependency-free executable acceptance suite; exits non-zero on failed checks.
 var checks = 0;
 var failures = 0;
@@ -76,4 +82,16 @@ Check(shared.TrySpend(3) && shared.Mana == 97, "validated world debit shares man
 Check(!shared.TrySpend(0) && !shared.TrySpend(-1) && !shared.TrySpend(98) && shared.Mana == 97,
     "invalid or unfunded world debit does not mutate balance");
 Console.WriteLine($"RESULT {checks - failures}/{checks} checks passed");
-return failures == 0 ? 0 : 1;
+
+// Legacy equivalence: Cast must keep reproducing the table captured from the pre-graph implementation.
+var (goldenTotal, goldenBad, goldenSamples) = LegacyGolden.Verify(Path.Combine(AppContext.BaseDirectory, "legacy-golden.txt"));
+foreach (var sample in goldenSamples) Console.WriteLine("  DIFF " + sample);
+Console.WriteLine($"LEGACY-GOLDEN {goldenTotal - goldenBad}/{goldenTotal} rows equal");
+
+var validatorOk = ValidatorChecks.Run();
+var runtimeOk = GraphChecks.Run();
+
+// Graph scenarios (prototypes/magic-graph/SCENARIOS.json), copied next to the executable by the csproj.
+var (scenPassed, scenTotal) = ScenarioRunner.Run(Path.Combine(AppContext.BaseDirectory, "SCENARIOS.json"), Console.Out);
+Console.WriteLine($"SCENARIOS {scenPassed}/{scenTotal} passed");
+return failures == 0 && goldenBad == 0 && validatorOk && runtimeOk && scenPassed == scenTotal ? 0 : 1;
