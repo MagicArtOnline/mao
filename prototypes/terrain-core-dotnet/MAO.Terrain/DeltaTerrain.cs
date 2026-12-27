@@ -1,0 +1,193 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+
+namespace MAO.Terrain
+{
+    /// <summary>
+    /// Reference implementation of the Terrain port: a baseline plus our own delta list. No meshes, no chunks, no
+    /// engine. Deterministic: same baseline + same accepted edits gives the same export, byte for byte.
+    /// Bounds and foundation are guarded here because engine plugins do not guard them.
+    /// </summary>
+    public sealed class DeltaTerrain : ITerrain
+    {
+        public const int MaxBoxVolume = 512;
+
+        private readonly ITerrainBaseline _baseline;
+        private readonly ITerrainRayProvider? _engineRays;
+        // Present only when solidity differs from the baseline; this is what Export() writes.
+        private Dictionary<Cell, bool> _edits = new Dictionary<Cell, bool>();
+
+        /// <param name="engineRays">Optional adapter ray provider (physics). Without one, a grid walk over this model answers.</param>
+        public DeltaTerrain(ITerrainBaseline baseline, ITerrainRayProvider? engineRays = null)
+        {
+            _baseline = baseline;
+            _engineRays = engineRays;
+        }
+
+        public ITerrainBaseline Baseline => _baseline;
+        public int EditCount => _edits.Count;
+        /// <summary>Incremented on every accepted mutation; adapters use it to know when to re-sync.</summary>
+        public long Revision { get; private set; }
+
+        public bool Contains(Cell c) =>
+            c.X >= 0 && c.Y >= 0 && c.Z >= 0 && c.X < _baseline.SizeX && c.Y < _baseline.SizeY && c.Z < _baseline.SizeZ;
+
+        public bool IsSolid(Cell cell)
+        {
+            if (!Contains(cell)) return false;
+            return _edits.TryGetValue(cell, out var v) ? v : _baseline.IsSolid(cell);
+        }
+
+        public EditResult Edit(Cell cell, bool solid)
+        {
+            if (!Contains(cell)) return new EditResult(EditStatus.OutsideSite);
+            if (cell.Y < _baseline.LockedLayers) return new EditResult(EditStatus.FoundationLocked);
+            if (IsSolid(cell) == solid) return new EditResult(EditStatus.NoChange);
+            Set(cell, solid);
+            Revision++;
+            return new EditResult(EditStatus.Ok, new[] { cell });
+        }
+
+        /// <summary>Atomic: either every cell of the box is in range and editable, or nothing is touched.</summary>
+        public EditResult EditBox(Cell min, Cell max, bool solid)
+        {
+            if (min.X > max.X || min.Y > max.Y || min.Z > max.Z) return new EditResult(EditStatus.InvalidVolume);
+            if (!Contains(min) || !Contains(max)) return new EditResult(EditStatus.OutsideSite);
+            long volume = (long)(max.X - min.X + 1) * (max.Y - min.Y + 1) * (max.Z - min.Z + 1);
+            if (volume > MaxBoxVolume) return new EditResult(EditStatus.VolumeTooLarge);
+            if (min.Y < _baseline.LockedLayers) return new EditResult(EditStatus.FoundationLocked);
+            var changed = new List<Cell>();
+            for (var x = min.X; x <= max.X; x++)
+                for (var y = min.Y; y <= max.Y; y++)
+                    for (var z = min.Z; z <= max.Z; z++)
+                    {
+                        var c = new Cell(x, y, z);
+                        if (IsSolid(c) != solid) changed.Add(c);
+                    }
+            if (changed.Count == 0) return new EditResult(EditStatus.NoChange);
+            foreach (var c in changed) Set(c, solid);
+            Revision++;
+            return new EditResult(EditStatus.Ok, changed);
+        }
+
+        private void Set(Cell cell, bool solid)
+        {
+            if (solid == _baseline.IsSolid(cell)) _edits.Remove(cell);
+            else _edits[cell] = solid;
+        }
+
+        public RayHit? Raycast(Vec3 from, Vec3 to) =>
+            _engineRays != null ? _engineRays.Raycast(from, to) : GridRay.Cast(IsSolid, from, to);
+
+        public TerrainDelta Export()
+        {
+            var list = new List<DeltaEdit>(_edits.Count);
+            foreach (var kv in _edits) list.Add(new DeltaEdit(kv.Key, kv.Value));
+            list.Sort((a, b) => a.Cell.CompareTo(b.Cell));
+            return new TerrainDelta(TerrainDelta.CurrentVersion, _baseline.Id, list);
+        }
+
+        /// <summary>Canonical wire format: fixed key order, edits ascending by (x,y,z), no whitespace.</summary>
+        public string ExportJson()
+        {
+            var d = Export();
+            var sb = new StringBuilder();
+            sb.Append("{\"version\":").Append(d.Version.ToString(CultureInfo.InvariantCulture));
+            sb.Append(",\"baseline\":\"").Append(d.Baseline.Replace("\\", "\\\\").Replace("\"", "\\\"")).Append('"');
+            sb.Append(",\"edits\":[");
+            for (var i = 0; i < d.Edits.Count; i++)
+            {
+                var e = d.Edits[i];
+                if (i > 0) sb.Append(',');
+                sb.Append('[').Append(e.Cell.X.ToString(CultureInfo.InvariantCulture)).Append(',')
+                  .Append(e.Cell.Y.ToString(CultureInfo.InvariantCulture)).Append(',')
+                  .Append(e.Cell.Z.ToString(CultureInfo.InvariantCulture)).Append(',')
+                  .Append(e.Solid ? "true" : "false").Append(']');
+            }
+            return sb.Append("]}").ToString();
+        }
+
+        public ImportResult Import(TerrainDelta delta)
+        {
+            var raw = new List<RawEdit>(delta.Edits.Count);
+            foreach (var e in delta.Edits) raw.Add(new RawEdit(true, e.Cell.X, e.Cell.Y, e.Cell.Z, e.Solid));
+            return ImportCore(delta.Version, delta.Baseline, raw);
+        }
+
+        public ImportResult ImportJson(string json)
+        {
+            if (!MiniJson.TryParse(json, out var root) || !(root is Dictionary<string, object?> obj))
+                return new ImportResult(ImportStatus.Malformed, "not a JSON object");
+            obj.TryGetValue("version", out var version);
+            obj.TryGetValue("baseline", out var baseline);
+            obj.TryGetValue("edits", out var edits);
+            long? v = AsInteger(version);
+            if (v == null) return new ImportResult(ImportStatus.VersionMismatch, "version missing or not an integer");
+            if (!(baseline is string b)) return new ImportResult(ImportStatus.BaselineMismatch, "baseline missing or not a string");
+            // Version and baseline are judged before the edit list is even looked at.
+            var early = CheckHeader(v.Value, b);
+            if (early != null) return early;
+            if (!(edits is List<object?> list)) return new ImportResult(ImportStatus.Malformed, "edits is not an array");
+            var raw = new List<RawEdit>(Math.Min(list.Count, MaxEdits() + 1));
+            if (list.Count > MaxEdits()) return new ImportResult(ImportStatus.TooManyEdits, "more edits than editable cells");
+            foreach (var item in list)
+            {
+                if (item is List<object?> t && t.Count == 4 && t[3] is bool solid &&
+                    AsInteger(t[0]) is long x && AsInteger(t[1]) is long y && AsInteger(t[2]) is long z)
+                    raw.Add(new RawEdit(true, x, y, z, solid));
+                else
+                    raw.Add(new RawEdit(false, 0, 0, 0, false));
+            }
+            return ImportCore(v.Value, b, raw);
+        }
+
+        private int MaxEdits() => _baseline.SizeX * (_baseline.SizeY - _baseline.LockedLayers) * _baseline.SizeZ;
+
+        private static long? AsInteger(object? o)
+        {
+            if (o is long l) return l;
+            // A reader that cannot tell 7 from 7.0 (GDScript's JSON) still sends integers; accept integral doubles.
+            if (o is double d && d == Math.Floor(d) && Math.Abs(d) < 1e15) return (long)d;
+            return null;
+        }
+
+        private ImportResult? CheckHeader(long version, string baseline)
+        {
+            if (version != TerrainDelta.CurrentVersion) return new ImportResult(ImportStatus.VersionMismatch, "unsupported version");
+            if (baseline != _baseline.Id) return new ImportResult(ImportStatus.BaselineMismatch, "saved against a different baseline");
+            return null;
+        }
+
+        private readonly struct RawEdit
+        {
+            public readonly bool WellFormed; public readonly long X, Y, Z; public readonly bool Solid;
+            public RawEdit(bool wf, long x, long y, long z, bool s) { WellFormed = wf; X = x; Y = y; Z = z; Solid = s; }
+        }
+
+        /// <summary>All validation happens into a scratch dictionary; the live edits are replaced only on success.</summary>
+        private ImportResult ImportCore(long version, string baseline, List<RawEdit> edits)
+        {
+            var early = CheckHeader(version, baseline);
+            if (early != null) return early;
+            if (edits.Count > MaxEdits()) return new ImportResult(ImportStatus.TooManyEdits, "more edits than editable cells");
+            var scratch = new Dictionary<Cell, bool>(edits.Count);
+            for (var i = 0; i < edits.Count; i++)
+            {
+                var e = edits[i];
+                if (!e.WellFormed) return new ImportResult(ImportStatus.Malformed, $"edit {i} is not [x,y,z,bool]");
+                if (e.X < 0 || e.Y < 0 || e.Z < 0 || e.X >= _baseline.SizeX || e.Y >= _baseline.SizeY || e.Z >= _baseline.SizeZ)
+                    return new ImportResult(ImportStatus.OutOfBounds, $"edit {i} outside the site");
+                var cell = new Cell((int)e.X, (int)e.Y, (int)e.Z);
+                if (cell.Y < _baseline.LockedLayers) return new ImportResult(ImportStatus.FoundationLocked, $"edit {i} in the locked foundation");
+                if (e.Solid == _baseline.IsSolid(cell)) return new ImportResult(ImportStatus.RedundantEdit, $"edit {i} equals the baseline");
+                if (scratch.ContainsKey(cell)) return new ImportResult(ImportStatus.DuplicateEdit, $"edit {i} repeats a cell");
+                scratch[cell] = e.Solid;
+            }
+            _edits = scratch;
+            Revision++;
+            return new ImportResult(ImportStatus.Ok);
+        }
+    }
+}

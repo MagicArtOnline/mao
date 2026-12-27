@@ -1,0 +1,858 @@
+{
+ "schema": 1,
+ "family": "terrain-sandbox 22-check scenario family",
+ "baseline": {
+  "id": "field-lab-v1",
+  "size": [
+   16,
+   8,
+   16
+  ],
+  "locked_layers": 1,
+  "max_box_volume": 512,
+  "rule": "height 2; x3..12,z3..10 height 4; x5..10,z5..8 height 5; cell solid when y < height"
+ },
+ "steps": [
+  {
+   "op": "solid",
+   "cell": [
+    7,
+    3,
+    8
+   ],
+   "expect": true,
+   "note": "ridge is solid"
+  },
+  {
+   "op": "solid",
+   "cell": [
+    7,
+    6,
+    8
+   ],
+   "expect": false,
+   "note": "air above the ridge"
+  },
+  {
+   "op": "solid",
+   "cell": [
+    -1,
+    2,
+    3
+   ],
+   "expect": false,
+   "note": "outside the site is never solid"
+  },
+  {
+   "op": "edit",
+   "cell": [
+    -1,
+    2,
+    3
+   ],
+   "solid": false,
+   "expect": "outside_site",
+   "note": "out-of-bounds refused (the plugin does not guard this)"
+  },
+  {
+   "op": "edit",
+   "cell": [
+    16,
+    2,
+    3
+   ],
+   "solid": false,
+   "expect": "outside_site"
+  },
+  {
+   "op": "edit",
+   "cell": [
+    1,
+    0,
+    1
+   ],
+   "solid": false,
+   "expect": "foundation_locked"
+  },
+  {
+   "op": "edit",
+   "cell": [
+    1,
+    6,
+    1
+   ],
+   "solid": false,
+   "expect": "no_change"
+  },
+  {
+   "op": "edit_count",
+   "expect": 0
+  },
+  {
+   "op": "ray",
+   "from": [
+    7.5,
+    2.5,
+    12.0
+   ],
+   "to": [
+    7.5,
+    2.5,
+    2.0
+   ],
+   "expect": {
+    "hit": true,
+    "z": 11.0
+   },
+   "note": "ridge hit z=11"
+  },
+  {
+   "op": "edit",
+   "cell": [
+    7,
+    2,
+    10
+   ],
+   "solid": false,
+   "expect": "ok",
+   "note": ""
+  },
+  {
+   "op": "edit",
+   "cell": [
+    7,
+    2,
+    9
+   ],
+   "solid": false,
+   "expect": "ok",
+   "note": ""
+  },
+  {
+   "op": "edit",
+   "cell": [
+    7,
+    2,
+    8
+   ],
+   "solid": false,
+   "expect": "ok",
+   "note": "dig across the chunk seam at z=8"
+  },
+  {
+   "op": "edit",
+   "cell": [
+    7,
+    2,
+    7
+   ],
+   "solid": false,
+   "expect": "ok",
+   "note": ""
+  },
+  {
+   "op": "solid",
+   "cell": [
+    7,
+    3,
+    8
+   ],
+   "expect": true,
+   "note": "roof survives"
+  },
+  {
+   "op": "solid",
+   "cell": [
+    7,
+    2,
+    8
+   ],
+   "expect": false
+  },
+  {
+   "op": "solid",
+   "cell": [
+    7,
+    2,
+    7
+   ],
+   "expect": false
+  },
+  {
+   "op": "ray",
+   "from": [
+    7.5,
+    2.5,
+    12.0
+   ],
+   "to": [
+    7.5,
+    2.5,
+    2.0
+   ],
+   "expect": {
+    "hit": true,
+    "z": 7.0
+   },
+   "note": "ray reaches z=7"
+  },
+  {
+   "op": "edit_count",
+   "expect": 4
+  },
+  {
+   "op": "export",
+   "save_as": "tunnel",
+   "expect_edits": 4
+  },
+  {
+   "op": "edit",
+   "cell": [
+    7,
+    2,
+    10
+   ],
+   "solid": true,
+   "expect": "ok",
+   "note": "fill restores"
+  },
+  {
+   "op": "ray",
+   "from": [
+    7.5,
+    2.5,
+    12.0
+   ],
+   "to": [
+    7.5,
+    2.5,
+    2.0
+   ],
+   "expect": {
+    "hit": true,
+    "z": 11.0
+   },
+   "note": "fill restores z=11"
+  },
+  {
+   "op": "edit_count",
+   "expect": 3
+  },
+  {
+   "op": "new_session",
+   "note": "fresh terrain from the baseline only"
+  },
+  {
+   "op": "ray",
+   "from": [
+    7.5,
+    2.5,
+    12.0
+   ],
+   "to": [
+    7.5,
+    2.5,
+    2.0
+   ],
+   "expect": {
+    "hit": true,
+    "z": 11.0
+   },
+   "note": "fresh session sees the baseline"
+  },
+  {
+   "op": "import_saved",
+   "name": "tunnel",
+   "expect": {
+    "accepted": true,
+    "reason": "ok"
+   }
+  },
+  {
+   "op": "ray",
+   "from": [
+    7.5,
+    2.5,
+    12.0
+   ],
+   "to": [
+    7.5,
+    2.5,
+    2.0
+   ],
+   "expect": {
+    "hit": true,
+    "z": 7.0
+   },
+   "note": "save/reload to z=7"
+  },
+  {
+   "op": "edit_count",
+   "expect": 4
+  },
+  {
+   "op": "export_equals",
+   "name": "tunnel",
+   "note": "re-export is identical to the saved list"
+  },
+  {
+   "op": "import",
+   "label": "wrong version",
+   "expect": {
+    "accepted": false,
+    "reason": "version_mismatch"
+   },
+   "delta": {
+    "version": 2,
+    "baseline": "field-lab-v1",
+    "edits": [
+     [
+      7,
+      2,
+      10,
+      false
+     ]
+    ]
+   }
+  },
+  {
+   "op": "edit_count",
+   "expect": 4,
+   "note": "refused import leaves the model unchanged"
+  },
+  {
+   "op": "import",
+   "label": "missing version",
+   "expect": {
+    "accepted": false,
+    "reason": "version_mismatch"
+   },
+   "delta": {
+    "baseline": "field-lab-v1",
+    "edits": []
+   }
+  },
+  {
+   "op": "edit_count",
+   "expect": 4,
+   "note": "refused import leaves the model unchanged"
+  },
+  {
+   "op": "import",
+   "label": "other baseline",
+   "expect": {
+    "accepted": false,
+    "reason": "baseline_mismatch"
+   },
+   "delta": {
+    "version": 1,
+    "baseline": "other-site",
+    "edits": [
+     [
+      7,
+      2,
+      10,
+      false
+     ]
+    ]
+   }
+  },
+  {
+   "op": "edit_count",
+   "expect": 4,
+   "note": "refused import leaves the model unchanged"
+  },
+  {
+   "op": "import",
+   "label": "edit in foundation",
+   "expect": {
+    "accepted": false,
+    "reason": "foundation_locked"
+   },
+   "delta": {
+    "version": 1,
+    "baseline": "field-lab-v1",
+    "edits": [
+     [
+      7,
+      2,
+      10,
+      false
+     ],
+     [
+      0,
+      0,
+      0,
+      false
+     ]
+    ]
+   }
+  },
+  {
+   "op": "edit_count",
+   "expect": 4,
+   "note": "refused import leaves the model unchanged"
+  },
+  {
+   "op": "import",
+   "label": "edit outside site",
+   "expect": {
+    "accepted": false,
+    "reason": "out_of_bounds"
+   },
+   "delta": {
+    "version": 1,
+    "baseline": "field-lab-v1",
+    "edits": [
+     [
+      7,
+      2,
+      10,
+      false
+     ],
+     [
+      16,
+      2,
+      3,
+      false
+     ]
+    ]
+   }
+  },
+  {
+   "op": "edit_count",
+   "expect": 4,
+   "note": "refused import leaves the model unchanged"
+  },
+  {
+   "op": "import",
+   "label": "negative coordinate",
+   "expect": {
+    "accepted": false,
+    "reason": "out_of_bounds"
+   },
+   "delta": {
+    "version": 1,
+    "baseline": "field-lab-v1",
+    "edits": [
+     [
+      -1,
+      2,
+      3,
+      false
+     ]
+    ]
+   }
+  },
+  {
+   "op": "edit_count",
+   "expect": 4,
+   "note": "refused import leaves the model unchanged"
+  },
+  {
+   "op": "import",
+   "label": "value equals baseline (solid ridge cell kept solid)",
+   "expect": {
+    "accepted": false,
+    "reason": "redundant_edit"
+   },
+   "delta": {
+    "version": 1,
+    "baseline": "field-lab-v1",
+    "edits": [
+     [
+      7,
+      3,
+      8,
+      true
+     ]
+    ]
+   }
+  },
+  {
+   "op": "edit_count",
+   "expect": 4,
+   "note": "refused import leaves the model unchanged"
+  },
+  {
+   "op": "import",
+   "label": "non-boolean value",
+   "expect": {
+    "accepted": false,
+    "reason": "malformed"
+   },
+   "delta": {
+    "version": 1,
+    "baseline": "field-lab-v1",
+    "edits": [
+     [
+      7,
+      2,
+      10,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "op": "edit_count",
+   "expect": 4,
+   "note": "refused import leaves the model unchanged"
+  },
+  {
+   "op": "import",
+   "label": "short entry",
+   "expect": {
+    "accepted": false,
+    "reason": "malformed"
+   },
+   "delta": {
+    "version": 1,
+    "baseline": "field-lab-v1",
+    "edits": [
+     [
+      7,
+      2,
+      10
+     ]
+    ]
+   }
+  },
+  {
+   "op": "edit_count",
+   "expect": 4,
+   "note": "refused import leaves the model unchanged"
+  },
+  {
+   "op": "import",
+   "label": "fractional coordinate",
+   "expect": {
+    "accepted": false,
+    "reason": "malformed"
+   },
+   "delta": {
+    "version": 1,
+    "baseline": "field-lab-v1",
+    "edits": [
+     [
+      7.5,
+      2,
+      10,
+      false
+     ]
+    ]
+   }
+  },
+  {
+   "op": "edit_count",
+   "expect": 4,
+   "note": "refused import leaves the model unchanged"
+  },
+  {
+   "op": "import",
+   "label": "duplicate cell",
+   "expect": {
+    "accepted": false,
+    "reason": "duplicate_edit"
+   },
+   "delta": {
+    "version": 1,
+    "baseline": "field-lab-v1",
+    "edits": [
+     [
+      7,
+      2,
+      10,
+      false
+     ],
+     [
+      7,
+      2,
+      10,
+      false
+     ]
+    ]
+   }
+  },
+  {
+   "op": "edit_count",
+   "expect": 4,
+   "note": "refused import leaves the model unchanged"
+  },
+  {
+   "op": "import",
+   "label": "edits not an array",
+   "expect": {
+    "accepted": false,
+    "reason": "malformed"
+   },
+   "delta": {
+    "version": 1,
+    "baseline": "field-lab-v1",
+    "edits": {
+     "7": 1
+    }
+   }
+  },
+  {
+   "op": "edit_count",
+   "expect": 4,
+   "note": "refused import leaves the model unchanged"
+  },
+  {
+   "op": "import",
+   "label": "not JSON",
+   "expect": {
+    "accepted": false,
+    "reason": "malformed"
+   },
+   "raw": "{not json"
+  },
+  {
+   "op": "edit_count",
+   "expect": 4,
+   "note": "refused import leaves the model unchanged"
+  },
+  {
+   "op": "import",
+   "label": "JSON but not an object",
+   "expect": {
+    "accepted": false,
+    "reason": "malformed"
+   },
+   "raw": "[1,2,3]"
+  },
+  {
+   "op": "edit_count",
+   "expect": 4,
+   "note": "refused import leaves the model unchanged"
+  },
+  {
+   "op": "import_generated",
+   "kind": "too_many",
+   "expect": {
+    "accepted": false,
+    "reason": "too_many_edits"
+   },
+   "note": "1793 entries > 16*7*16=1792 editable cells"
+  },
+  {
+   "op": "edit_count",
+   "expect": 4
+  },
+  {
+   "op": "ray",
+   "from": [
+    7.5,
+    2.5,
+    12.0
+   ],
+   "to": [
+    7.5,
+    2.5,
+    2.0
+   ],
+   "expect": {
+    "hit": true,
+    "z": 7.0
+   },
+   "note": "still z=7 after every refused import"
+  },
+  {
+   "op": "import",
+   "label": "empty list is a valid save with no edits",
+   "delta": {
+    "version": 1,
+    "baseline": "field-lab-v1",
+    "edits": []
+   },
+   "expect": {
+    "accepted": true,
+    "reason": "ok"
+   }
+  },
+  {
+   "op": "edit_count",
+   "expect": 0
+  },
+  {
+   "op": "ray",
+   "from": [
+    7.5,
+    2.5,
+    12.0
+   ],
+   "to": [
+    7.5,
+    2.5,
+    2.0
+   ],
+   "expect": {
+    "hit": true,
+    "z": 11.0
+   },
+   "note": "empty import restores the baseline"
+  },
+  {
+   "op": "edit_box",
+   "min": [
+    7,
+    2,
+    7
+   ],
+   "max": [
+    7,
+    2,
+    10
+   ],
+   "solid": false,
+   "expect": "ok",
+   "note": "same tunnel as one box volume"
+  },
+  {
+   "op": "ray",
+   "from": [
+    7.5,
+    2.5,
+    12.0
+   ],
+   "to": [
+    7.5,
+    2.5,
+    2.0
+   ],
+   "expect": {
+    "hit": true,
+    "z": 7.0
+   },
+   "note": ""
+  },
+  {
+   "op": "export_equals",
+   "name": "tunnel",
+   "note": "box path and per-cell path export the same list"
+  },
+  {
+   "op": "edit_box",
+   "min": [
+    7,
+    2,
+    7
+   ],
+   "max": [
+    7,
+    2,
+    10
+   ],
+   "solid": false,
+   "expect": "no_change"
+  },
+  {
+   "op": "edit_box",
+   "min": [
+    7,
+    2,
+    7
+   ],
+   "max": [
+    7,
+    2,
+    16
+   ],
+   "solid": false,
+   "expect": "outside_site",
+   "note": "one corner outside: nothing applied"
+  },
+  {
+   "op": "edit_box",
+   "min": [
+    2,
+    0,
+    2
+   ],
+   "max": [
+    3,
+    1,
+    3
+   ],
+   "solid": false,
+   "expect": "foundation_locked",
+   "note": "touches y=0: whole box refused"
+  },
+  {
+   "op": "edit_box",
+   "min": [
+    7,
+    2,
+    10
+   ],
+   "max": [
+    7,
+    2,
+    7
+   ],
+   "solid": false,
+   "expect": "invalid_volume",
+   "note": "min > max"
+  },
+  {
+   "op": "edit_box",
+   "min": [
+    0,
+    1,
+    0
+   ],
+   "max": [
+    15,
+    7,
+    15
+   ],
+   "solid": false,
+   "expect": "volume_too_large",
+   "note": "1792 cells > 512"
+  },
+  {
+   "op": "edit_count",
+   "expect": 4,
+   "note": "no refused box changed anything"
+  },
+  {
+   "op": "edit_box",
+   "min": [
+    7,
+    2,
+    7
+   ],
+   "max": [
+    7,
+    2,
+    10
+   ],
+   "solid": true,
+   "expect": "ok",
+   "note": "fill the box back"
+  },
+  {
+   "op": "ray",
+   "from": [
+    7.5,
+    2.5,
+    12.0
+   ],
+   "to": [
+    7.5,
+    2.5,
+    2.0
+   ],
+   "expect": {
+    "hit": true,
+    "z": 11.0
+   },
+   "note": ""
+  },
+  {
+   "op": "edit_count",
+   "expect": 0
+  }
+ ]
+}
