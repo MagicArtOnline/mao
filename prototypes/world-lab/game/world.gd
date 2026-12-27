@@ -2,7 +2,6 @@ extends "res://game/lab.gd"
 
 const Terrain = preload("res://core/terrain_model.gd")
 const ChunkView = preload("res://game/chunk_view.gd")
-const Backend = preload("res://core/backend.gd")
 const SiteWork = preload("res://core/site_work.gd")
 const WORLD_SAVE := "user://world-lab-v1.save"
 const TERRAIN_ORIGIN := Vector3(-8, -2, -18)
@@ -14,7 +13,7 @@ var tool := "spell"
 var target_marker: MeshInstance3D
 
 func _new_model() -> RefCounted:
-	return Backend.new()
+	return Model.new()
 
 func _build_room() -> void:
 	var environment := WorldEnvironment.new()

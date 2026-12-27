@@ -1,5 +1,11 @@
 extends RefCounted
-## Fail visibly if the .NET adapter cannot load. Never silently fall back.
+## The lab's magic model: a thin GDScript wrapper over the C# MAO.Core bridge.
+## Generated into res://core/magic_model.gd by build.py. Fails visibly if the .NET
+## adapter cannot load; there is no GDScript fallback model.
+## The shared lab scripts read these two numbers from the model script. MAX_MANA is
+## checked against MAO.Core in tests/test_world.gd; TOUCH_RANGE is a lab-only proxy.
+const MAX_MANA := 100
+const TOUCH_RANGE := 2.4
 var bridge = preload("res://MagicBridge.cs").new()
 var mana: int:
 	get: return bridge.GetMana()
@@ -9,6 +15,8 @@ var targets: Dictionary:
 	get: return bridge.GetTargets()
 func backend_name() -> String:
 	return bridge.BackendName()
+func max_mana() -> int:
+	return bridge.MaxMana()
 func cast(actions: Array, target_id: String, contact: bool, reaction_valid: bool = true) -> Array:
 	return bridge.Cast(actions, target_id, contact, reaction_valid)
 func try_spend(amount: int) -> bool:

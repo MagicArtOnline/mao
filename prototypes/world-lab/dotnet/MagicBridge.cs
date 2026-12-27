@@ -12,6 +12,7 @@ public partial class MagicBridge : RefCounted
     private readonly MagicModel _model = new();
 
     public string BackendName() => "CSharp";
+    public int MaxMana() => MagicModel.MaxMana;
     public int GetMana() => _model.Mana;
     public int GetCastCount() => _model.CastCount;
     public bool TrySpend(int amount) => _model.TrySpend(amount);
