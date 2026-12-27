@@ -98,12 +98,20 @@ static class ScenarioRunner
                 var wk = want.GetValueKind();
                 if (wk == JsonValueKind.Number)
                 {
-                    if (got.GetValueKind() != JsonValueKind.Number || want.GetValue<double>() != got.GetValue<double>())
+                    if (got.GetValueKind() != JsonValueKind.Number || Num(want) != Num(got))
                         errors.Add($" {path}: want {want.ToJsonString()}, got {got.ToJsonString()}");
                 }
                 else if (want.ToJsonString() != got.ToJsonString())
                     errors.Add($" {path}: want {want.ToJsonString()}, got {got.ToJsonString()}");
                 return;
         }
+    }
+
+    static double Num(JsonNode n)
+    {
+        var v = n.AsValue();
+        if (v.TryGetValue<double>(out var d)) return d;
+        if (v.TryGetValue<int>(out var i)) return i;
+        return v.GetValue<long>();
     }
 }
