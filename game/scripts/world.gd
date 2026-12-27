@@ -67,11 +67,12 @@ func _build_hud() -> void:
 	super._build_hud()
 	# Replace inherited guidance without duplicating the HUD implementation.
 	var help: Label = hud.get_parent().get_child(1)
-	help.text = "WASD / mouse  move & look     1  heat     2  push     3  heat+push     Q/E  toggle heat/push\n4  excavate*     5  fill*     LMB  execute     RMB  read     F5/F9  save/load     R  reset     Esc"
+	help.text = "WASD / mouse  move & look     1  heat     2  push     3  heat+push     Q/E  toggle heat/push\n4  excavate*     5  fill*     LMB  execute     RMB  read     F5/F9  save/load     R  reset     Esc     Tab  workbench"
 	_report("* Terrain tools are experiment-only, not unlocked starter spells.")
 	_update_hud()
 
 func _input(event: InputEvent) -> void:
+	if _workbench_swallows(event): return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_1, KEY_2, KEY_3: tool = "spell"

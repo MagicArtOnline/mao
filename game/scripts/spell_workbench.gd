@@ -1,0 +1,520 @@
+extends Control
+## The in-game spell workbench: a thin view over the editor model (adapters/magic_editor_model.gd -> MAO.Core
+## GraphEditor). It builds controls, forwards what the player does to the model and shows what the model and the
+## magic model answer. It holds no rules and never touches the world: the only way anything changes is Cast, which
+## goes through magic_model.cast_graph / advance (MagicBridge -> MagicModel), exactly like any other cast.
+##
+## Nothing here has been looked at on a screen (no display on the build box). Tests build this tree and drive it
+## with the signals the controls emit (tests/test_spell_workbench.gd).
+const Text = preload("res://scripts/workbench_text.gd")
+const EditorModel = preload("res://adapters/magic_editor_model.gd")
+const FORMAT := "mao.workbench/1"
+const MAX_FILE := 65536
+## Lab constant: wall-clock seconds per magic beat while "run beats automatically" is on.
+const BEAT_SECONDS := 1.0
+
+signal opened
+signal closed
+
+## The host (the lab) supplies: model (its current magic model, replaced on reset/load, so always read through
+## the host), workbench_env(target_id) -> {contact, reaction_valid, direction}, workbench_apply_row(row, target, dir).
+var host: Object
+var editor: RefCounted
+var save_path := "user://spell-workbench-v1.json"
+var is_open := false
+var auto_beat := true
+var trace_lines: PackedStringArray = []
+var run := {"active": false, "target": "", "direction": Vector3.FORWARD}
+var message_text := ""
+var _beat_clock := 0.0
+var _kinds: Array = []
+var _cards: VBoxContainer
+var _validation: Label
+var _message: Label
+var _trace: Label
+var _target: OptionButton
+var _examples: OptionButton
+var _undo: Button
+var _redo: Button
+var _first_focus: Control
+
+func setup(owner_host: Object, editor_model: RefCounted = null) -> void:
+	host = owner_host
+	editor = editor_model if editor_model != null else EditorModel.new()
+	_kinds = editor.kinds()
+	_build()
+	visible = false
+	refresh()
+
+func t(key: String, args: Array = []) -> String:
+	return Text.t(key, args)
+
+# ------------------------------------------------------------------ building the tree
+
+func _button(label_key: String, node_name: String, parent: Node, handler: Callable) -> Button:
+	var b := Button.new()
+	b.name = node_name
+	b.text = t(label_key)
+	b.pressed.connect(handler)
+	parent.add_child(b)
+	return b
+
+func _build() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	var panel := PanelContainer.new()
+	panel.name = "panel"
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(panel)
+	var page := VBoxContainer.new()
+	page.name = "page"
+	panel.add_child(page)
+	var title := Label.new()
+	title.name = "title"
+	title.text = t("title")
+	page.add_child(title)
+	var hint := Label.new()
+	hint.name = "hint"
+	hint.text = t("hint")
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	page.add_child(hint)
+	var bar := HBoxContainer.new()
+	bar.name = "bar"
+	page.add_child(bar)
+	_undo = _button("undo", "undo", bar, _on_undo)
+	_redo = _button("redo", "redo", bar, _on_redo)
+	_button("new", "new", bar, _on_new)
+	_examples = OptionButton.new()
+	_examples.name = "example_option"
+	for example_name in editor.example_names():
+		_examples.add_item(example_name)
+	bar.add_child(_examples)
+	_button("example_load", "example_load", bar, _on_example)
+	_button("save", "save", bar, save_graph)
+	_button("load", "load", bar, load_graph_file)
+	_button("close", "close", bar, close)
+	var body := HBoxContainer.new()
+	body.name = "body"
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(body)
+	# palette
+	var palette_scroll := ScrollContainer.new()
+	palette_scroll.name = "palette_scroll"
+	palette_scroll.custom_minimum_size = Vector2(170, 0)
+	body.add_child(palette_scroll)
+	var palette := VBoxContainer.new()
+	palette.name = "palette"
+	palette_scroll.add_child(palette)
+	var palette_title := Label.new()
+	palette_title.text = t("palette")
+	palette.add_child(palette_title)
+	for k in _kinds:
+		var b := _button("palette", "palette_" + _safe(k.kind), palette, _on_add.bind(k.kind))
+		b.text = k.kind
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		if _first_focus == null: _first_focus = b
+	# cards
+	var cards_scroll := ScrollContainer.new()
+	cards_scroll.name = "cards_scroll"
+	cards_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(cards_scroll)
+	_cards = VBoxContainer.new()
+	_cards.name = "cards"
+	_cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cards_scroll.add_child(_cards)
+	# side: validation, cast, trace
+	var side := VBoxContainer.new()
+	side.name = "side"
+	side.custom_minimum_size = Vector2(340, 0)
+	body.add_child(side)
+	var vt := Label.new()
+	vt.text = t("validation_title")
+	side.add_child(vt)
+	_validation = Label.new()
+	_validation.name = "validation"
+	_validation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	side.add_child(_validation)
+	var tl := Label.new()
+	tl.text = t("target")
+	side.add_child(tl)
+	_target = OptionButton.new()
+	_target.name = "target_option"
+	side.add_child(_target)
+	_button("cast", "cast", side, cast)
+	_button("step", "step", side, step_beat)
+	var auto := CheckButton.new()
+	auto.name = "auto_beat"
+	auto.text = t("auto_beat")
+	auto.button_pressed = auto_beat
+	auto.toggled.connect(func(on: bool) -> void: auto_beat = on)
+	side.add_child(auto)
+	_message = Label.new()
+	_message.name = "message"
+	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	side.add_child(_message)
+	var tt := Label.new()
+	tt.text = t("trace_title")
+	side.add_child(tt)
+	var trace_scroll := ScrollContainer.new()
+	trace_scroll.name = "trace_scroll"
+	trace_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side.add_child(trace_scroll)
+	_trace = Label.new()
+	_trace.name = "trace"
+	_trace.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_trace.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	trace_scroll.add_child(_trace)
+
+static func _safe(kind: String) -> String:
+	return kind.replace("@", "_")
+
+# ------------------------------------------------------------------ open / close / keys
+
+func open() -> void:
+	if is_open: return
+	is_open = true
+	visible = true
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_fill_targets()
+	refresh()
+	if _first_focus != null and is_inside_tree(): _first_focus.grab_focus()
+	opened.emit()
+
+func close() -> void:
+	if not is_open: return
+	is_open = false
+	visible = false
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	closed.emit()
+
+func toggle() -> void:
+	if is_open: close()
+	else: open()
+
+## Esc closes; Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) undo and redo; Ctrl+Enter casts. Tab is NOT bound while open:
+## it moves focus between controls. Returns true when the key was used.
+func handle_key(event: InputEvent) -> bool:
+	if not is_open or not event is InputEventKey or not event.pressed or event.echo: return false
+	if event.keycode == KEY_ESCAPE:
+		close(); return true
+	if event.ctrl_pressed:
+		match event.keycode:
+			KEY_Z:
+				if event.shift_pressed: _on_redo()
+				else: _on_undo()
+				return true
+			KEY_Y:
+				_on_redo(); return true
+			KEY_ENTER, KEY_KP_ENTER:
+				cast(); return true
+	return false
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if handle_key(event): get_viewport().set_input_as_handled()
+
+# ------------------------------------------------------------------ the document
+
+func _say(text: String) -> void:
+	message_text = text
+	if _message != null: _message.text = text
+
+func _report(result: Dictionary) -> bool:
+	if not result.ok: _say(t("param_refused", [result.text]))
+	return result.ok
+
+func _on_add(kind: String) -> void:
+	var count: int = editor.state().nodes.size()
+	if _report(editor.add_node(kind, (count % 5) * 220, (count / 5) * 140)):
+		_say("")
+		refresh()
+
+func _on_undo() -> void:
+	editor.undo()
+	refresh()
+
+func _on_redo() -> void:
+	editor.redo()
+	refresh()
+
+func _on_new() -> void:
+	editor.new_document()
+	_say("")
+	refresh()
+
+func _on_example() -> void:
+	var example_name: String = _examples.get_item_text(_examples.selected) if _examples.selected >= 0 else ""
+	if _report(editor.example(example_name)):
+		_say(t("example_loaded", [example_name]))
+		refresh()
+
+func _on_remove(id: String) -> void:
+	if _report(editor.remove_node(id)):
+		refresh()
+
+func _on_input_selected(index: int, option: OptionButton, input: String) -> void:
+	var source := str(option.get_item_metadata(index))
+	if _report(editor.set_input(input, source)): _say("")
+	refresh()
+
+func _on_int_changed(value: float, id: String, key: String) -> void:
+	if _report(editor.set_param(id, key, int(value))): _refresh_validation()
+
+func _on_choice_selected(index: int, option: OptionButton, id: String, key: String) -> void:
+	if _report(editor.set_param(id, key, option.get_item_text(index))): _refresh_validation()
+
+func _on_text_committed(text: String, id: String, key: String, optional: bool) -> void:
+	var value: Variant = null if (optional and text == "") else text
+	if _report(editor.set_param(id, key, value)): _refresh_validation()
+
+# ------------------------------------------------------------------ drawing the document
+
+func refresh() -> void:
+	if _cards == null: return
+	var focused := ""
+	if is_inside_tree() and get_viewport() != null:
+		var owner_control := get_viewport().gui_get_focus_owner()
+		if owner_control != null and _cards.is_ancestor_of(owner_control): focused = str(owner_control.name)
+	for child in _cards.get_children():
+		_cards.remove_child(child)
+		child.queue_free()
+	var state: Dictionary = editor.state()
+	for node in state.nodes:
+		_cards.add_child(_card(node, state))
+	_undo.disabled = not state.can_undo
+	_redo.disabled = not state.can_redo
+	_refresh_validation(state)
+	if focused != "":
+		var again := _cards.find_child(focused, true, false)
+		if again is Control: again.grab_focus()
+
+func _refresh_validation(state: Dictionary = {}) -> void:
+	if state.is_empty(): state = editor.state()
+	var v: Dictionary = state.validation
+	_validation.text = t("validation_ok") if v.ok else t("validation_bad", [v.text])
+
+func _kind_entry(kind: String) -> Dictionary:
+	for k in _kinds:
+		if k.kind == kind: return k
+	return {}
+
+func _card(node: Dictionary, state: Dictionary) -> Control:
+	var card := PanelContainer.new()
+	card.name = "card_" + node.id
+	var box := VBoxContainer.new()
+	card.add_child(box)
+	var head := HBoxContainer.new()
+	box.add_child(head)
+	var label := Label.new()
+	label.name = "head_" + node.id
+	label.text = "%s : %s" % [node.id, node.kind]
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(label)
+	var remove := Button.new()
+	remove.name = "remove_" + node.id
+	remove.text = t("remove")
+	remove.pressed.connect(_on_remove.bind(node.id))
+	head.add_child(remove)
+	for spec in _kind_entry(node.kind).get("params", []):
+		box.add_child(_param_row(node, spec))
+	for port in node.inputs:
+		box.add_child(_input_row(node, port, state))
+	if not node.outputs.is_empty():
+		var outs := PackedStringArray()
+		for port in node.outputs: outs.append("%s (%s)" % [port.name, port.type])
+		var out_label := Label.new()
+		out_label.name = "outputs_" + node.id
+		out_label.text = "out: " + ", ".join(outs)
+		box.add_child(out_label)
+	return card
+
+func _param_row(node: Dictionary, spec: Dictionary) -> Control:
+	var row := HBoxContainer.new()
+	var label := Label.new()
+	label.text = spec.key
+	label.custom_minimum_size = Vector2(80, 0)
+	row.add_child(label)
+	var current: Variant = node.params.get(spec.key)
+	var control_name: String = "param_%s_%s" % [node.id, spec.key]
+	match spec.type:
+		"int":
+			var spin := SpinBox.new()
+			spin.name = control_name
+			spin.min_value = -99
+			spin.max_value = 999
+			spin.step = 1
+			spin.set_value_no_signal(float(current) if current != null else 0.0)
+			spin.value_changed.connect(_on_int_changed.bind(node.id, spec.key))
+			row.add_child(spin)
+		"choice":
+			var opt := OptionButton.new()
+			opt.name = control_name
+			for c in spec.choices: opt.add_item(c)
+			var at: int = spec.choices.find(current)
+			if at >= 0: opt.select(at)
+			opt.item_selected.connect(_on_choice_selected.bind(opt, node.id, spec.key))
+			row.add_child(opt)
+		_:
+			var edit := LineEdit.new()
+			edit.name = control_name
+			edit.text = str(current) if current != null else ""
+			var optional: bool = spec.default == null
+			edit.text_submitted.connect(_on_text_committed.bind(node.id, spec.key, optional))
+			edit.focus_exited.connect(func() -> void: _on_text_committed(edit.text, node.id, spec.key, optional))
+			row.add_child(edit)
+	return row
+
+func _input_row(node: Dictionary, port: Dictionary, state: Dictionary) -> Control:
+	var row := HBoxContainer.new()
+	var label := Label.new()
+	label.text = "%s (%s)%s" % [port.name, port.type, "" if port.required else " optional"]
+	label.custom_minimum_size = Vector2(170, 0)
+	row.add_child(label)
+	var opt := OptionButton.new()
+	var input: String = "%s.%s" % [node.id, port.name]
+	opt.name = "input_%s_%s" % [node.id, port.name]
+	opt.add_item(t("none"))
+	opt.set_item_metadata(0, "")
+	var selected := 0
+	for other in state.nodes:
+		if other.id == node.id: continue
+		for out in other.outputs:
+			var endpoint: String = "%s.%s" % [other.id, out.name]
+			opt.add_item("%s (%s)" % [endpoint, out.type])
+			opt.set_item_metadata(opt.item_count - 1, endpoint)
+			if endpoint == port.source: selected = opt.item_count - 1
+	opt.select(selected)
+	opt.item_selected.connect(_on_input_selected.bind(opt, input))
+	row.add_child(opt)
+	return row
+
+func _fill_targets() -> void:
+	var keep := _target.get_item_text(_target.selected) if _target.selected >= 0 else ""
+	_target.clear()
+	var ids: Array = host.model.targets.keys()
+	ids.sort()
+	for id in ids: _target.add_item(id)
+	var at := ids.find(keep)
+	if at >= 0: _target.select(at)
+	elif _target.item_count > 0: _target.select(0)
+
+func selected_target() -> String:
+	if _target.item_count == 0: _fill_targets()
+	return _target.get_item_text(_target.selected) if _target.selected >= 0 else ""
+
+# ------------------------------------------------------------------ casting on the beat clock
+
+func format_trace(beat: int, trace: Dictionary) -> PackedStringArray:
+	var lines := PackedStringArray()
+	for r in trace.get("reads", []):
+		if r.absent: lines.append(t("read_absent", [beat, r.node, r.target]))
+		else: lines.append(t("read_line", [beat, r.node, r.target, r.band, r.lo, r.hi]))
+	for d in trace.get("decisions", []):
+		lines.append(t("decision", [beat, d.node, d.decision]))
+	for row in trace.get("rows", []):
+		var extra := ""
+		if row.has("energy"): extra += ", energy %d" % row.energy
+		if row.has("impulse"): extra += ", impulse %s" % str(snappedf(row.impulse, 0.01))
+		var node: String = row.node if row.node != "" else "graph"
+		var action: String = row.get("action", "")
+		if row.status == "ok":
+			lines.append(t("row_ok", [beat, node, action, row.cost, extra]))
+		else:
+			var why: String = row.status
+			if row.reason != "": why += ": " + row.reason
+			lines.append(t("row_refused", [beat, node, action, why, extra]))
+	return lines
+
+func _log(lines: PackedStringArray) -> void:
+	trace_lines.append_array(lines)
+	if _trace != null: _trace.text = "\n".join(trace_lines) if not trace_lines.is_empty() else t("trace_empty")
+
+func _apply(trace: Dictionary) -> void:
+	for row in trace.get("rows", []):
+		if row.status == "ok" and host.has_method("workbench_apply_row"):
+			host.workbench_apply_row(row, run.target, run.direction)
+
+## Casts the document through the magic model. A refusal (invalid graph, counter or instance limit) is shown with
+## the core's reason and debits nothing, because the core refuses before it touches mana.
+func cast() -> Dictionary:
+	var model = host.model
+	if model.active_instances() > 0:
+		_say(t("busy"))
+		return {"accepted": false, "reason": "busy"}
+	var id := selected_target()
+	var env: Dictionary = host.workbench_env(id)
+	var graph: Dictionary = editor.to_graph()
+	var result: Dictionary = model.cast_graph(graph, id, env.contact, env.reaction_valid)
+	var beat: int = model.beat()
+	if not result.accepted:
+		var reason: String = str(result.reason)
+		_log(PackedStringArray([t("cast_refused", [reason])]))
+		_say(t("cast_refused", [reason]))
+		return result
+	run = {"active": true, "target": id, "direction": env.get("direction", Vector3.FORWARD)}
+	_beat_clock = 0.0
+	_log(PackedStringArray([t("cast_accepted", [result.instance, beat])]))
+	_log(format_trace(beat, result))
+	_apply(result)
+	_finish_if_done()
+	return result
+
+## One beat of the lab's clock: the world reaches the next beat, with contact judged now.
+func step_beat() -> Dictionary:
+	var model = host.model
+	if not run.active and model.active_instances() == 0:
+		return {}
+	var beat: int = model.beat() + 1
+	var env: Dictionary = host.workbench_env(run.target)
+	var trace: Dictionary = model.advance(beat, env.contact, env.reaction_valid)
+	_log(format_trace(beat, trace))
+	_apply(trace)
+	_finish_if_done()
+	return trace
+
+func _finish_if_done() -> void:
+	if run.active and host.model.active_instances() == 0:
+		run.active = false
+		_log(PackedStringArray([t("finished", [host.model.beat()])]))
+
+## Called by the host every physics frame, open or not: a running spell keeps its clock.
+func tick(delta: float) -> void:
+	if not run.active or not auto_beat: return
+	_beat_clock += delta
+	while _beat_clock >= BEAT_SECONDS and run.active:
+		_beat_clock -= BEAT_SECONDS
+		step_beat()
+
+# ------------------------------------------------------------------ save / load (its own file; the world save is untouched)
+
+func save_graph() -> bool:
+	var data := {"format": FORMAT, "graph": editor.to_graph(), "layout": editor.layout()}
+	var file := FileAccess.open(save_path + ".tmp", FileAccess.WRITE)
+	if file == null:
+		_say(t("save_failed")); return false
+	file.store_string(JSON.stringify(data, "\t"))
+	file.flush()
+	var error := file.get_error()
+	file.close()
+	if error != OK or DirAccess.rename_absolute(ProjectSettings.globalize_path(save_path + ".tmp"), ProjectSettings.globalize_path(save_path)) != OK:
+		_say(t("save_failed")); return false
+	_say(t("saved", [save_path]))
+	return true
+
+func load_graph_file() -> bool:
+	var file := FileAccess.open(save_path, FileAccess.READ)
+	if file == null or file.get_length() > MAX_FILE:
+		_say(t("no_save")); return false
+	var parser := JSON.new()
+	var data: Variant = parser.data if parser.parse(file.get_as_text()) == OK else null
+	file.close()
+	if not data is Dictionary or str(data.get("format", "")) != FORMAT or not data.get("graph") is Dictionary:
+		_say(t("bad_file", [str(data.get("format", "?")) if data is Dictionary else "not JSON"])); return false
+	var layout: Variant = data.get("layout", {})
+	var result: Dictionary = editor.load_graph(data.graph, layout if layout is Dictionary else {})
+	if not result.ok:
+		_say(t("load_refused", [result.text])); return false
+	_say(t("loaded"))
+	refresh()
+	return true
