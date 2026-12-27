@@ -16,6 +16,7 @@ def build(mode: str) -> Path:
         "game/world.gd": ROOT / "game/world.gd",
         "game/world.tscn": ROOT / "game/world.tscn",
         "tests/test_world.gd": ROOT / "tests/test_world.gd",
+        "tests/test_graph_bridge.gd": ROOT / "tests/test_graph_bridge.gd",
     }
     # The magic model is always the C# MAO.Core behind a bridge. The temporary GDScript
     # model (prototypes/magic-sandbox/core/magic_model.gd) is no longer part of this project.

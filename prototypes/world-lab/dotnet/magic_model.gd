@@ -25,3 +25,10 @@ func snapshot() -> Dictionary:
 	return bridge.Snapshot()
 func restore(data: Dictionary) -> bool:
 	return bridge.Restore(data)
+## Magic Graph v1 (additive; cast() above is the legacy compatibility path).
+func cast_graph(graph: Dictionary, target_id: String, contact: bool, reaction_valid: bool = true) -> Dictionary:
+	return bridge.CastGraph(graph, target_id, contact, reaction_valid)
+func advance(beat: int, contact: bool, reaction_valid: bool = true) -> Dictionary:
+	return bridge.Advance(beat, contact, reaction_valid)
+func beat() -> int:
+	return bridge.GetBeat()

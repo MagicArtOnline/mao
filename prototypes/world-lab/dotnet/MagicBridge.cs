@@ -1,6 +1,9 @@
 using Godot;
 using MAO.Core;
 using System;
+using System.Collections.Generic;
+using CoreGraphNode = MAO.Core.GraphNode;
+using CoreGraphEdge = MAO.Core.GraphEdge;
 using GArray = Godot.Collections.Array;
 using GDictionary = Godot.Collections.Dictionary;
 
@@ -77,6 +80,8 @@ public partial class MagicBridge : RefCounted
         CastStatus.ThermalLimit => "thermal limit",
         CastStatus.InsufficientMana => "insufficient mana",
         CastStatus.CounterLimit => "cast counter limit",
+        CastStatus.GraphInvalid => "graph invalid",
+        CastStatus.TooManyInstances => "too many instances",
         _ => "unknown result"
     };
 
@@ -117,5 +122,99 @@ public partial class MagicBridge : RefCounted
             targets[id] = new TargetState(temp, capacity, row["movable"].AsBool());
         }
         return _model.TryRestore(new MagicSnapshot(version, mana, casts, targets));
+    }
+
+    // ---- Magic Graph v1 (prototypes/magic-graph). Additive: Cast above stays the legacy compatibility path. ----
+    // The graph arrives as plain Godot data (Dictionary/Array/String/int), for example from Json.parse_string in
+    // GDScript, so MAO.Core and this bridge need no JSON library. Numbers that arrive as integral floats are
+    // read as integers; any other shape is handed to the core's validator, which names the reason.
+
+    public int GetBeat() => _model.Beat;
+
+    /// <summary>Spawn a graph. Returns {accepted, reason, instance, rows, decisions, reads}.</summary>
+    public GDictionary CastGraph(GDictionary graph, string target, bool contact, bool reactionValid)
+    {
+        var result = _model.Spawn(ToGraph(graph), target, new Env(contact, reactionValid));
+        var d = TraceToDictionary(result.Trace);
+        d["accepted"] = result.Accepted;
+        d["instance"] = result.InstanceId;
+        d["reason"] = result.Status == CastStatus.GraphInvalid ? result.Reason.ToString() : result.Accepted ? "" : result.Status.ToString();
+        return d;
+    }
+
+    /// <summary>The world reaches this beat; the adapter supplies contact and anchor validity for it.</summary>
+    public GDictionary Advance(int beat, bool contact, bool reactionValid) =>
+        TraceToDictionary(_model.Advance(beat, new Env(contact, reactionValid)));
+
+    private static GDictionary TraceToDictionary(GraphTrace trace)
+    {
+        var rows = new GArray();
+        foreach (var r in trace.Rows)
+        {
+            var row = new GDictionary
+            {
+                ["node"] = r.Node ?? "",
+                ["status"] = StatusText(r.Status),
+                ["cost"] = r.ManaCost,
+                ["reason"] = r.Reason == GraphReason.None ? "" : r.Reason.ToString()
+            };
+            if (r.HeatEnergy > 0) row["energy"] = r.HeatEnergy;
+            if (r.Impulse > 0) row["impulse"] = r.Impulse;
+            rows.Add(row);
+        }
+        var decisions = new GArray();
+        foreach (var x in trace.Decisions)
+            decisions.Add(new GDictionary { ["node"] = x.Node, ["decision"] = x.Decision.ToString().ToLowerInvariant() });
+        var reads = new GArray();
+        foreach (var x in trace.Reads)
+            reads.Add(new GDictionary { ["node"] = x.Node, ["target"] = x.Target ?? "", ["absent"] = x.Absent, ["band"] = x.Band, ["lo"] = x.Lo, ["hi"] = x.Hi });
+        return new GDictionary { ["rows"] = rows, ["decisions"] = decisions, ["reads"] = reads };
+    }
+
+    private static string? AsString(Variant v) => v.VariantType == Variant.Type.String ? v.AsString() : null;
+
+    private static SpellGraph ToGraph(GDictionary d)
+    {
+        List<CoreGraphNode?>? nodes = null;
+        if (d.ContainsKey("nodes") && d["nodes"].VariantType == Variant.Type.Array)
+        {
+            nodes = new List<CoreGraphNode?>();
+            foreach (var item in d["nodes"].AsGodotArray())
+            {
+                if (item.VariantType != Variant.Type.Dictionary) { nodes.Add(null); continue; }
+                var n = item.AsGodotDictionary();
+                var ps = new Dictionary<string, object?>(StringComparer.Ordinal);
+                if (n.ContainsKey("params") && n["params"].VariantType == Variant.Type.Dictionary)
+                    foreach (var key in n["params"].AsGodotDictionary().Keys)
+                        ps[key.AsString()] = ToParam(n["params"].AsGodotDictionary()[key]);
+                nodes.Add(new CoreGraphNode(n.ContainsKey("id") ? AsString(n["id"]) : null, n.ContainsKey("kind") ? AsString(n["kind"]) : null, ps));
+            }
+        }
+        List<CoreGraphEdge?>? edges = null;
+        if (d.ContainsKey("edges") && d["edges"].VariantType == Variant.Type.Array)
+        {
+            edges = new List<CoreGraphEdge?>();
+            foreach (var item in d["edges"].AsGodotArray())
+            {
+                if (item.VariantType != Variant.Type.Dictionary) { edges.Add(null); continue; }
+                var e = item.AsGodotDictionary();
+                edges.Add(new CoreGraphEdge(e.ContainsKey("from") ? AsString(e["from"]) : null, e.ContainsKey("to") ? AsString(e["to"]) : null));
+            }
+        }
+        return new SpellGraph(d.ContainsKey("schema") ? AsString(d["schema"]) : null, nodes, edges);
+    }
+
+    private static object? ToParam(Variant v)
+    {
+        switch (v.VariantType)
+        {
+            case Variant.Type.String: return v.AsString();
+            case Variant.Type.Bool: return v.AsBool();
+            case Variant.Type.Int: return v.AsInt64();
+            case Variant.Type.Float:
+                var f = v.AsDouble();
+                return f == Math.Floor(f) && Math.Abs(f) < 1e15 ? (object)(long)f : f;
+            default: return new object();
+        }
     }
 }
