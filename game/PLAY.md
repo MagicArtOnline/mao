@@ -7,8 +7,8 @@ you cast two test spells (heat, push) and try two temporary terrain tools. See
 ## Download
 
 1. Open the repository's **Actions** tab, pick the latest successful **Build lab**
-   run on `main` and download the artifact `MAO-Lab-<commit>-windows-x64`
-   (kept 14 days). Tagged releases named `lab-*` carry the same zip under **Releases**.
+   run on `main` and download the artifact `MAO-Lab-windows-x64`
+   (kept 14 days); it contains `MAO-Lab-<commit>-windows-x64.zip`. Tagged releases named `lab-*` carry the same zip under **Releases**.
 2. Unzip it anywhere (not inside a protected folder). Keep the folder together: the exe,
    `MAO-Lab.pck` and the `data_MAO.WorldLab_windows_x86_64` folder must stay side by side.
 
