@@ -13,6 +13,10 @@ func check(ok: bool, description: String) -> void:
 const GRAPH_WAIT_HEAT := '{"schema":"mao.spellgraph/1","nodes":[{"id":"start","kind":"start@1"},{"id":"f","kind":"find@1"},{"id":"w","kind":"wait@1","params":{"beats":2}},{"id":"h","kind":"heat@1"}],"edges":[{"from":"start.out","to":"w.in"},{"from":"w.out","to":"h.in"},{"from":"f.target","to":"h.target"}]}'
 const GRAPH_BAD := '{"schema":"mao.spellgraph/1","nodes":[{"id":"start","kind":"start@1"},{"id":"h","kind":"heat@1"}],"edges":[{"from":"start.out","to":"h.in"}]}'
 
+const GRAPH_REPEAT := '{"schema":"mao.spellgraph/1","nodes":[{"id":"start","kind":"start@1"},{"id":"f","kind":"find@1"},{"id":"w","kind":"wait@2","params":{"beats":1,"repeat":3}},{"id":"h","kind":"heat@1"}],"edges":[{"from":"start.out","to":"w.in"},{"from":"w.out","to":"h.in"},{"from":"f.target","to":"h.target"}]}'
+const GRAPH_TOO_MANY := '{"schema":"mao.spellgraph/1","nodes":[{"id":"start","kind":"start@1"},{"id":"f","kind":"find@1"},{"id":"w","kind":"wait@2","params":{"beats":1,"repeat":17}},{"id":"h","kind":"heat@1"}],"edges":[{"from":"start.out","to":"w.in"},{"from":"w.out","to":"h.in"},{"from":"f.target","to":"h.target"}]}'
+const GRAPH_CONFLICT := '{"schema":"mao.spellgraph/1","nodes":[{"id":"start","kind":"start@1"},{"id":"f","kind":"find@1"},{"id":"r","kind":"read@1","params":{"property":"temperature"}},{"id":"m1","kind":"remember@2","params":{"cell":"c"}},{"id":"m2","kind":"remember@2","params":{"cell":"c"}}],"edges":[{"from":"start.out","to":"m1.in"},{"from":"start.out","to":"m2.in"},{"from":"f.target","to":"r.target"},{"from":"r.obs","to":"m1.value"},{"from":"r.obs","to":"m2.value"}]}'
+
 func _initialize() -> void:
 	call_deferred("_run")
 
@@ -39,5 +43,19 @@ func _run() -> void:
 	check(legacy[0].status == "ok" and legacy[1].status == "ok" and model.mana == 95, "legacy cast still works next to graph casts")
 	var late: Dictionary = model.advance(4, false)
 	check(late.rows.is_empty(), "advance with no active instance changes nothing")
+	# Repeat and memory nodes reach the core as plain data (JSON floats for repeat/beats arrive as integers).
+	var rep = load("res://adapters/magic_model.gd").new()
+	var many: Dictionary = rep.cast_graph(JSON.parse_string(GRAPH_TOO_MANY), "slate", true)
+	check(not many.accepted and many.reason == "TooManyRepeats" and rep.cast_count == 0 and rep.mana == 100,
+		"repeat above the bound is refused with its reason, nothing counted")
+	check(rep.cast_graph(JSON.parse_string(GRAPH_REPEAT), "slate", true).accepted, "wait@2 with repeat 3 is accepted")
+	var fired := 0
+	for b in range(1, 6):
+		fired += rep.advance(b, true).rows.size()
+	check(fired == 3 and rep.mana == 94 and rep.targets.slate.temperature == 35, "repeat 3 heats exactly three times, each debited")
+	var conflict: Dictionary = rep.cast_graph(JSON.parse_string(GRAPH_CONFLICT), "slate", true)
+	check(conflict.accepted and conflict.rows.size() == 2 and conflict.rows[0].status == "memory conflict"
+		and conflict.rows[1].status == "memory conflict" and conflict.rows[0].cost == 0 and rep.mana == 94,
+		"two writers to one cell: both refused with a readable status, nothing debited")
 	print("RESULT %d/%d checks passed" % [checks - failures, checks])
 	quit(0 if failures == 0 else 1)

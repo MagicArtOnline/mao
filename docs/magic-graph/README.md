@@ -14,13 +14,14 @@
 | File | Content |
 |---|---|
 | [DESIGN.md](DESIGN.md) | node kinds, port types, edge rules, validation, beat semantics, mana/atomicity, JSON, snapshots, OPEN items, plan contradictions |
-| [SCENARIOS.md](../../contracts/spell-graph/SCENARIOS.md) / [SCENARIOS.json](../../contracts/spell-graph/SCENARIOS.json) | 20 language-neutral executable paper scenarios |
+| [SCENARIOS.md](../../contracts/spell-graph/SCENARIOS.md) / [SCENARIOS.json](../../contracts/spell-graph/SCENARIOS.json) | 27 language-neutral executable paper scenarios |
 | [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md) | ordered C# steps, compatibility path, tests first, parallelism |
 
 Status: **prototype implemented (2026-12-27), still a proposal, not an approved decision.** Steps 1-8 of
 [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md) are built in `core/MAO.Core` (`MAO.Core/Graph/`,
-runner in `MAO.Core.Checks`). Executed locally with .NET SDK 10.0.405: **20/20 scenarios pass** against the C# code, 24/24 original
-checks, 4480/4480 legacy `Cast` rows, 57/57 validator checks, 45/45 runtime/snapshot checks. No expectation in `SCENARIOS.json`
-disagreed with the implementation, so the file is unchanged. Temporary prototype choices (not product decisions): JSON only
+runner in `MAO.Core.Checks`). Executed locally with .NET SDK 10.0.405: **27/27 scenarios pass** against the C# code, 24/24 original
+checks, 4480/4480 legacy `Cast` rows, 57/57 validator checks, 45/45 runtime/snapshot checks, 58/58 repeat/memory checks. GS01-GS20
+are unchanged; GS21-GS27 (repeating wait and remembered cells, plan step 9) were added later and one of them, GS25, had a wrong
+expectation that was fixed (the restore step must not carry rows; see the commit message). Temporary prototype choices (not product decisions): JSON only
 in the checks project (no NuGet in `MAO.Core`), every OPEN item at its recommended temporary choice, OPEN-3 and OPEN-6 in isolated functions.
-Still unverified: the CI run of the new steps, Windows, performance, and the items of plan step 9 (not started).
+Still unverified: the CI run of the new steps, Windows, performance, and the rest of plan step 9 (typed amount ports, a restore that validates the rest of a graph after a dormant reason).

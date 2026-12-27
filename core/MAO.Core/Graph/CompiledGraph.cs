@@ -8,6 +8,7 @@ internal sealed class CompiledGraph
 {
     public GraphNode[] Nodes = Array.Empty<GraphNode>();
     public string[] Names = Array.Empty<string>();
+    public int[] Versions = Array.Empty<int>();
     public Dictionary<string, int> Index = new(StringComparer.Ordinal);
     /// <summary>Source of an input port: the output (node, port) wired into it.</summary>
     public Dictionary<(int Node, string Port), (int Node, string Port)> Source = new();
@@ -23,10 +24,11 @@ internal sealed class CompiledGraph
         var n = graph.Nodes!.Count;
         c.Nodes = new GraphNode[n];
         c.Names = new string[n];
+        c.Versions = new int[n];
         for (var i = 0; i < n; i++)
         {
             c.Nodes[i] = graph.Nodes[i]!;
-            NodeRegistry.SplitKind(c.Nodes[i].Kind!, out c.Names[i], out _);
+            NodeRegistry.SplitKind(c.Nodes[i].Kind!, out c.Names[i], out c.Versions[i]);
             c.Index[c.Nodes[i].Id!] = i;
             if (c.Names[i] == "start") c.Start = i;
         }

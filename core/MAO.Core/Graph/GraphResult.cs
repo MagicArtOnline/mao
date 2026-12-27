@@ -19,7 +19,29 @@ public sealed class Delivery
 {
     public string To { get; }
     public int Due { get; }
-    public Delivery(string to, int due) { To = to; Due = due; }
+    /// <summary>
+    /// -1 for an ordinary activation. 0 or more marks the repeat tick of a wait@2 (To is that wait's "in"):
+    /// when due, its out edge fires and, if Left is above 0, the next tick is scheduled with Left - 1 (OPEN-5).
+    /// </summary>
+    public int Left { get; }
+    public Delivery(string to, int due, int left = -1) { To = to; Due = due; Left = left; }
+}
+
+/// <summary>
+/// A remembered observation (OPEN-7): the coarse band and range of a reading, with the beat it was taken.
+/// Never the exact value, and never a number invented for a cell that was not written [SA05][D67].
+/// </summary>
+public sealed class CellValue
+{
+    public bool Absent { get; }
+    public string Band { get; }
+    public int Lo { get; }
+    public int Hi { get; }
+    public int Beat { get; }
+    public CellValue(bool absent, string band, int lo, int hi, int beat)
+    {
+        Absent = absent; Band = band; Lo = lo; Hi = hi; Beat = beat;
+    }
 }
 
 /// <summary>One trace row. Action rows (heat/push) carry cost and effect; graph-level refusals have Node == null.</summary>
@@ -101,10 +123,15 @@ public sealed class InstanceInfo
     public string? TargetId { get; }
     public SpellGraph Graph { get; }
     public IReadOnlyList<Delivery> Pending { get; }
+    /// <summary>Memory cells in name order (ordinal). Empty for an instance that never remembered anything.</summary>
+    public IReadOnlyList<KeyValuePair<string, CellValue>> Cells { get; }
     public InstanceInfo(int id, InstanceStatus status, GraphReason dormantReason, string? targetId, SpellGraph graph,
-        IEnumerable<Delivery> pending)
+        IEnumerable<Delivery> pending, IEnumerable<KeyValuePair<string, CellValue>>? cells = null)
     {
         Id = id; Status = status; DormantReason = dormantReason; TargetId = targetId; Graph = graph;
         Pending = new List<Delivery>(pending).AsReadOnly();
+        var list = new List<KeyValuePair<string, CellValue>>(cells ?? new List<KeyValuePair<string, CellValue>>());
+        list.Sort((a, b) => string.CompareOrdinal(a.Key, b.Key));
+        Cells = list.AsReadOnly();
     }
 }
