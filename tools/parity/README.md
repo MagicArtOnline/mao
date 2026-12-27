@@ -1,8 +1,8 @@
 # MAO — core parity checks
 
 Runs the same scripted scenarios on the historical GDScript model
-([`magic-sandbox/core/magic_model.gd`](../magic-sandbox/core/magic_model.gd)) and on
-the C# core ([`MAO.Core`](../magic-core-dotnet/README.md)), and compares the results
+([`magic-sandbox/core/magic_model.gd`](../../labs/magic-sandbox/core/magic_model.gd)) and on
+the C# core ([`MAO.Core`](../../core/MAO.Core/README.md)), and compares the results
 field by field. This is what let the GDScript model be retired from the World Lab.
 
 ## Run
@@ -10,23 +10,23 @@ field by field. This is what let the GDScript model be retired from the World La
 From the repository root (needs the .NET 10 SDK and Python 3):
 
 ```sh
-python3 prototypes/parity/run.py
+python3 tools/parity/run.py
 ```
 
-This runs the C# side live and compares it with `golden/gdscript.json`, the
+This runs the C# side live and compares it with `contracts/parity/gdscript.json`, the
 committed output of the GDScript model. CI runs exactly this; it needs no Godot.
 
 With Godot 4.8 Standard (set `GODOT` to the binary if it is not on `PATH`):
 
 ```sh
-python3 prototypes/parity/run.py --live            # re-run GDScript too; fails if the golden file is stale
-python3 prototypes/parity/run.py --live --update-golden   # after a reviewed change to the GDScript model
+python3 tools/parity/run.py --live            # re-run GDScript too; fails if the golden file is stale
+python3 tools/parity/run.py --live --update-golden   # after a reviewed change to the GDScript model
 ```
 
 With Godot 4.8 .NET (`GODOT_MONO`, and `DOTNET_ROOT` pointing at the real SDK):
 
 ```sh
-python3 prototypes/parity/run.py --live --bridge
+python3 tools/parity/run.py --live --bridge
 ```
 
 `--bridge` also builds the World Lab .NET project and runs the scenarios through
@@ -37,7 +37,7 @@ Exit code 1 on any unexpected difference.
 
 ## What the scenarios cover
 
-`scenarios.json`: 28 scenarios, 253 steps, each from a fresh model. Heat and push
+`contracts/parity/scenarios.json`: 28 scenarios, 253 steps, each from a fresh model. Heat and push
 success; two-branch recipes in both orders; invalid recipes (empty, duplicate,
 three actions) not counting or debiting; unknown actions; the order of rejection
 reasons (action, target, contact, movable/reaction, thermal, mana); the thermal
@@ -66,7 +66,7 @@ Fixed:
    "reject malformed saves"; this was a bug in the reference, not the port.
 2. **The C# bridge reported unknown actions as `"unknown"`** where the GDScript
    model echoes the value it was given (`"fireball"`, `5`). Fixed in
-   `world-lab/dotnet/MagicBridge.cs`: rows echo the caller's action. The core
+   `game/adapters/MagicBridge.cs`: rows echo the caller's action. The core
    itself is typed and cannot carry the name; the bridge owns that.
 
 Known, documented, deliberate divergences (marked `known_divergence` in the
@@ -88,17 +88,17 @@ scenario file; the check fails if one silently stops differing):
 ## Not covered
 
 World, terrain, rigid bodies, save files on disk, and the GDScript wrapper
-beyond marshalling are covered by `world-lab/tests/test_world.gd`, not here.
+beyond marshalling are covered by `game/tests/test_world.gd`, not here.
 Scenarios use a fixed three-target table; action values other than strings
 and a `null` target id are not exercised (GDScript's typed signature forbids a
 null target).
 
 ## Layout
 
-- `scenarios.json` — the shared scenarios (a `{"$float": x}` value is a real float).
+- `contracts/parity/scenarios.json` (outside this folder) — the shared scenarios (a `{"$float": x}` value is a real float).
 - `godot/runner.gd` (+ `project.godot`) — GDScript runner; works on any object with
   `cast`/`try_spend`/`snapshot`/`restore`, so it serves both the model and the bridge.
 - `Parity.CSharp/` — console runner over MAO.Core. Its restore decoding mirrors the
   bridge's strict rules.
-- `golden/gdscript.json` — committed GDScript output (see `--update-golden`).
+- `contracts/parity/gdscript.json` (outside this folder) — committed GDScript output (see `--update-golden`).
 - `run.py` — runs the sides and diffs them.

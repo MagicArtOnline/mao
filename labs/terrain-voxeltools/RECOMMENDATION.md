@@ -60,7 +60,7 @@ terrain choice is recorded. Evidence: [README.md](README.md) (what was run) and 
 
 No decision is recorded here beyond [D140](https://github.com/MagicArtOnline/mao-plan/blob/main/plan/decisions/D140-APPROVED.md).
 
-- An engine-independent port exists ([terrain-core-dotnet](../terrain-core-dotnet/README.md)); the same 74-step
+- An engine-independent port exists ([MAO.Terrain](../../core/MAO.Terrain/README.md)); the same 74-step
   scenario produced identical normalized traces on the C# delta model, the hand-made sandbox (via a thin adapter) and
   the Voxel Tools backend, and the third-option variant. The 15 hand-made refusals carry no reason (restore returns a bool).
 - With our delta list as the only save, the plugin needs no stream: save 106 bytes for 4 edits and 418 bytes for 26,

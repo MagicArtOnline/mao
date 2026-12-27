@@ -2,7 +2,7 @@
 
 Status: **PROPOSED plan; steps 1-8 implemented 2026-12-27** (see "Implementation record" at the end). The original text
 said no .NET SDK was installed; that note was outdated: .NET SDK 10.0.405 and Godot 4.8 .NET are available, so steps were
-verified by local runs (CI has not run the new steps yet). Do not claim a step done from a run that did not happen. Design: [DESIGN.md](DESIGN.md). Acceptance data: [SCENARIOS.json](SCENARIOS.json).
+verified by local runs (CI has not run the new steps yet). Do not claim a step done from a run that did not happen. Design: [DESIGN.md](DESIGN.md). Acceptance data: [SCENARIOS.json](../../contracts/spell-graph/SCENARIOS.json).
 
 Constraints from the repository: `MAO.Core` targets .NET Standard 2.1, `LangVersion 10`, nullable on, **no NuGet
 dependency, no Godot, clock, file or JSON API**. The checks project targets .NET 10. Another worktree is changing
@@ -10,7 +10,7 @@ prototype code now, so start only after that work merges and rebase first. Keep 
 
 ## New types and where they go
 
-All under `prototypes/magic-core-dotnet/MAO.Core/Graph/` (new folder, new files; `MagicModel.cs` is only edited in step 3).
+All under `core/MAO.Core/Graph/` (new folder, new files; `MagicModel.cs` is only edited in step 3).
 
 | File | Types |
 |---|---|
@@ -50,7 +50,7 @@ checks project for now.
 6. **Trace.** Add `read` observations and `when` decisions to the returned trace `[D50]`; no UI.
 7. **Adapter wiring (not before the parity/voxel worktrees merge).** `MagicBridge.cs`: keep `Cast`, add `Advance(beat, contact,
    reactionValid)` and graph-JSON `Cast`. World Lab's composer still emits a recipe through the compat path; a graph editor is out of scope.
-8. **Document the result.** README of `magic-core-dotnet`: new check count, what is still unverified (no SDK until CI says so),
+8. **Document the result.** README of `core/MAO.Core`: new check count, what is still unverified (no SDK until CI says so),
    and the OPEN items still open. Add a `plan/CHANGELOG.md` note then, with real CI results only.
 9. **Later, separate work (not v1):** `remember` + the SA-T09/T10 scenarios, `wait` repetition (OPEN-5, unlocks Warmstone), typed
    amount ports, multi-source queue `[D81]`, rate budget `[D82]`.

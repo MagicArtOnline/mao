@@ -21,12 +21,12 @@ of edit order and of any mesher. Integral floats (`7.0`) count as integers, beca
 ## Run
 
 ```sh
-dotnet run --project MAO.Terrain.Checks -c Release      # 21 checks incl. the 74-step scenario
-python3 compare.py                                      # C# vs committed golden traces (what CI runs)
-./run_all.sh                                            # also runs every Godot backend if Godot + addon exist
+dotnet run --project core/MAO.Terrain.Checks -c Release # 21 checks incl. the 74-step scenario
+python3 tools/terrain/compare.py                          # C# vs committed golden traces (what CI runs)
+tools/terrain/run_all.sh                                # also runs every Godot backend if Godot + addon exist
 ```
 
-`scenarios/terrain-contract.json` is the language-neutral acceptance data (ridge z=11, four-cell dig across the
+[`contracts/terrain/terrain-contract.json`](../../contracts/terrain/README.md) is the language-neutral acceptance data (ridge z=11, four-cell dig across the
 chunk seam, ray z=7, fill z=11, save/reload z=7, 16 refused imports with no mutation, out-of-bounds, box edits).
-`golden/*.json` are normalized traces of the Godot backends (`compare.py --live --update-golden` regenerates them).
-Godot-side runner and backends: [`../terrain-voxeltools/contract/`](../terrain-voxeltools/README.md).
+`contracts/terrain/golden/*.json` are normalized traces of the Godot backends (`tools/terrain/compare.py --live --update-golden` regenerates them).
+Godot-side runner and backends: [`../terrain-voxeltools/contract/`](../../labs/terrain-voxeltools/README.md).

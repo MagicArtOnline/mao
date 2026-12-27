@@ -71,12 +71,12 @@ meshing happens on worker threads. Neither says anything about large worlds, GPU
 
 ## Terrain port, contract test and the third option (2026-12-27, after D140)
 
-The engine-independent port is [`../terrain-core-dotnet`](../terrain-core-dotnet/README.md). Here:
+The engine-independent port is [`core/MAO.Terrain`](../../core/MAO.Terrain/README.md). Here:
 `game/terrain_delta.gd` (GDScript twin of its delta model), `contract/` (one scenario runner, three backends),
 `game/hybrid_terrain.gd` (third option), `bench/bench_delta_save.gd`.
 
 ```sh
-../terrain-core-dotnet/run_all.sh                         # C# checks, contract on all backends, the 20-check suite
+tools/terrain/run_all.sh                         # C# checks, contract on all backends, the 20-check suite
 contract/run_backend.sh <handmade|voxeltools|hybrid> out.json godot-std   # one backend
 ```
 
@@ -87,7 +87,7 @@ contract/run_backend.sh <handmade|voxeltools|hybrid> out.json godot-std   # one 
 | scenario on hand-made sandbox via thin adapter | 74/74 steps match expectations |
 | scenario on Voxel Tools backend + full-site plugin-vs-delta sweep after every step + out-of-bounds check | 3/3 (74 steps, 74 sweeps, 1 check) |
 | scenario on hybrid backend + sweep + 11 extra checks | 13/13 |
-| `compare.py`: normalized traces vs the C# delta model | 0 divergences in all three; 15 hand-made refusals carry no reason |
+| `tools/terrain/compare.py`: normalized traces vs the C# delta model | 0 divergences in all three; 15 hand-made refusals carry no reason |
 
 Facts about the backends:
 - **Voxel Tools backend**: every edit is validated and recorded by our delta list first; only the cells it reports

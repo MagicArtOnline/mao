@@ -2,8 +2,8 @@
 
 Status: **PROPOSED acceptance data**, not approved decisions. [SCENARIOS.json](SCENARIOS.json) holds
 20 scenarios in a language-neutral format; this file explains the format and lists them. They are meant to
-become the shared acceptance data of the C# implementation ([IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md) step 4).
-Rules come from [DESIGN.md](DESIGN.md); numbers are the lab constants of the current `MagicModel`.
+become the shared acceptance data of the C# implementation ([IMPLEMENTATION-PLAN.md](../../docs/magic-graph/IMPLEMENTATION-PLAN.md) step 4).
+Rules come from [DESIGN.md](../../docs/magic-graph/DESIGN.md); numbers are the lab constants of the current `MagicModel`.
 
 Expected values were computed with a throwaway reference interpreter of DESIGN.md (not committed, because
 this task is documents only) and cross-checked by hand against `MagicModel.cs` and the 24 checks in

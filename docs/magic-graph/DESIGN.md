@@ -1,7 +1,7 @@
 # Magic Graph v1 — a minimal typed spell-graph for the prototype
 
 Status: **PROPOSED prototype design. Not an approved decision and not a production contract.**
-Written 2026-12-27 against baseline D01–D139 (GAME-DESIGN 1.76). Implemented in `prototypes/magic-core-dotnet` the same day (steps 1-8 of the plan; all 20 scenarios pass, no rule above had to change). Numbers are lab constants (AGENTS.md: keep prototype numbers separate from production
+Written 2026-12-27 against baseline D01–D139 (GAME-DESIGN 1.76). Implemented in `core/MAO.Core` the same day (steps 1-8 of the plan; all 20 scenarios pass, no rule above had to change). Numbers are lab constants (AGENTS.md: keep prototype numbers separate from production
 decisions).
 
 How to read the citations. Every rule carries its source in brackets:
@@ -10,11 +10,11 @@ How to read the citations. Every rule carries its source in brackets:
 |---|---|
 | `[D47]` … | an **approved** decision (`plan/decisions/`) |
 | `[SA03]`, `[K02]`, `[SA-T08]` … | a **proposed** paper contract in `plan/magics/` (not approved; GPT owns it) |
-| `[code: MagicModel.Cast]` … | behaviour of the current C# model (`prototypes/magic-core-dotnet/MAO.Core/MagicModel.cs`, mirrored in `magic_model.gd`) that this design keeps so the compatibility path reproduces today's results |
+| `[code: MagicModel.Cast]` … | behaviour of the current C# model (`core/MAO.Core/MagicModel.cs`, mirrored in `magic_model.gd`) that this design keeps so the compatibility path reproduces today's results |
 | `[PT-n]` | **prototype-temporary choice** where the plan is silent or open. Never an approved decision. Listed in section 12 |
 | `OPEN-n` | an unresolved question with options and a recommended temporary choice (section 12) |
 
-Related: [SCENARIOS.md](SCENARIOS.md) · [SCENARIOS.json](SCENARIOS.json) ·
+Related: [SCENARIOS.md](../../contracts/spell-graph/SCENARIOS.md) · [SCENARIOS.json](../../contracts/spell-graph/SCENARIOS.json) ·
 [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md).
 
 ---
@@ -23,7 +23,7 @@ Related: [SCENARIOS.md](SCENARIOS.md) · [SCENARIOS.json](SCENARIOS.json) ·
 
 Replace the hardcoded recipe (`SpellAction { Heat, Push }`, 1–2 actions, no duplicates, `[code: MagicModel.Cast]`)
 with **one typed graph** that every authoring route can emit: drawing, writing, wheel, shortcut `[D47][D134]`
-and the World Lab recipe composer (Q/E toggles, insertion order `[prototypes/world-lab/README.md]`).
+and the World Lab recipe composer (Q/E toggles, insertion order `[game/README.md]`).
 The graph adds **conditions** (`when`, `compare`) and **timing** (`wait`) so the starter grammar of
 `[D60]` is expressible, without hardcoding more recipes.
 
@@ -327,7 +327,7 @@ produces a physical intent. The adapter applies each accepted physical intent ex
 
 Requests within an instance are processed in the **order of the `nodes` array** (declaration index), never by
 edge order, hash order, or load order. This is the "saved configuration order" of `[D81]` and reproduces the
-current "execution order = recipe order" (`[world-lab README]` "insertion order determines execution").
+current "execution order = recipe order" (`[game README]` "insertion order determines execution").
 Consequence under scarcity: with 2 mana, `[heat, push]` applies heat and refuses push; `[push, heat]` applies
 push and refuses heat (heat needs 2, 1 left) — scenarios GS12/GS13. This is the same skip-and-continue
 behaviour as the existing check "funded independent push succeeds despite heat failure".

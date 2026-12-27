@@ -1,29 +1,29 @@
 # MAO — candidate C# magic core
 
 First engine-independent C# port of the logical slice in
-[Magic Sandbox 01](../magic-sandbox/README.md), using D51 as a boundary.
+[Magic Sandbox 01](../../labs/magic-sandbox/README.md), using D51 as a boundary.
 Core source targets .NET Standard 2.1, with no Godot, NuGet dependencies, scene,
 clock or file APIs. Its console acceptance suite targets .NET 10; this is a
 test host, not a Godot runtime selection.
 
 ## Run
 
-With a .NET 10 SDK, from this directory:
+With a .NET 10 SDK, from the repository root:
 
 ```sh
-dotnet run --project MAO.Core.Checks/MAO.Core.Checks.csproj --configuration Release
+dotnet run --project core/MAO.Core.Checks/MAO.Core.Checks.csproj --configuration Release
 ```
 
 The executable prints each check and returns exit code 1 on failure.
 [GitHub Actions](../../.github/workflows/magic-core-checks.yml) is configured
 to run the suite (and the parity check) on Windows and Linux. **Executed
-locally on 2026-12-27 with .NET SDK 10.0.405 on Linux: the 24 original checks, 4480/4480 legacy `Cast` rows, 57/57 graph validator checks, 45/45 runtime and snapshot checks and 20/20 [Magic Graph](../magic-graph/README.md) scenarios all pass.** The run prints one result line per section and exits non-zero if any section fails.
+locally on 2026-12-27 with .NET SDK 10.0.405 on Linux: the 24 original checks, 4480/4480 legacy `Cast` rows, 57/57 graph validator checks, 45/45 runtime and snapshot checks and 20/20 [Magic Graph](../../docs/magic-graph/README.md) scenarios all pass.** The run prints one result line per section and exits non-zero if any section fails.
 The same scenarios also run against the GDScript model; see
-[prototypes/parity](../parity/README.md).
+[tools/parity](../../tools/parity/README.md).
 
 ## Interface
 
-- **Magic Graph v1** (`MAO.Core/Graph/`, [design](../magic-graph/DESIGN.md), still a proposal): `SpellGraph` data model,
+- **Magic Graph v1** (`MAO.Core/Graph/`, [design](../../docs/magic-graph/DESIGN.md), still a proposal): `SpellGraph` data model,
   `GraphValidator` (first failing check of 19 reasons), `MagicModel.Spawn` / `Advance(beat, Env)` on a logical beat clock,
   per-action atomic apply in node declaration order, `read`/`when` trace, snapshot version 2 (beat, pending deliveries,
   dormant instances for node versions this build cannot run). No JSON or NuGet in the core: graph and snapshot JSON live in the
@@ -44,18 +44,18 @@ of a future Godot adapter; validating the logical effect alone does not prove
 that the physical effect and debit are committed atomically in the product.
 
 This is the production-candidate core. The original GDScript model
-([Magic Sandbox](../magic-sandbox/README.md)) is a historical spike kept only as
+([Magic Sandbox](../../labs/magic-sandbox/README.md)) is a historical spike kept only as
 the parity reference; the World Lab no longer uses it. Where the two differ on
 purpose (cast-counter guard, typed actions, strict integers) the divergences are
-listed in the [parity README](../parity/README.md).
+listed in the [parity README](../../tools/parity/README.md).
 
-The [World Lab](../world-lab/README.md) is a generated Godot .NET project with an
+The [World Lab](../../game/README.md) is a generated Godot .NET project with an
 explicit ProjectReference to MAO.Core and a C# bridge. It ran headless on Godot
 4.8 .NET on 2026-12-27 (24/24 lab tests); CI compiles it but does not run Godot.
 
 ## Checks and what is unverified
 
-`MAO.Core.Checks` runs: the 24 original checks (unchanged), `legacy-golden.txt` equivalence (regenerate only against the pre-graph
-`Cast`), the validator table, runtime/snapshot/trace/determinism checks, and `prototypes/magic-graph/SCENARIOS.json`
+`MAO.Core.Checks` runs: the 24 original checks (unchanged), `contracts/spell-graph/legacy-golden.txt` equivalence (regenerate only against the pre-graph
+`Cast`), the validator table, runtime/snapshot/trace/determinism checks, and `contracts/spell-graph/SCENARIOS.json`
 (copied next to the executable by the csproj). Not verified: a CI run of these sections, Windows, performance, and that the
 GDScript twin has no graph model (by design, D51). All Graph numbers and OPEN choices are prototype-temporary.
