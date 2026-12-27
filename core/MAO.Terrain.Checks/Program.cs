@@ -43,6 +43,19 @@ Cell C(int x, int y, int z) => new Cell(x, y, z);
     t.Edit(C(7, 2, 8), true);
     Check(t.EditCount == 0 && t.IsSolid(C(7, 2, 8)), "returning to baseline removes delta");
 }
+// ---- Validate: the same verdict as Edit, with no mutation (callers check their own preconditions between the two) ----
+{
+    var t = new DeltaTerrain(baseline);
+    var probes = new[] { (C(-1, 2, 3), false), (C(1, 0, 1), false), (C(1, 6, 1), false), (C(7, 2, 8), false), (C(7, 2, 8), true), (C(1, 6, 1), true) };
+    var agree = true;
+    foreach (var (cell, solid) in probes)
+    {
+        var verdict = t.Validate(cell, solid);
+        var edited = new DeltaTerrain(baseline).Edit(cell, solid).Status;
+        if (verdict != edited) agree = false;
+    }
+    Check(agree && t.EditCount == 0 && t.Revision == 0, "Validate agrees with Edit for every status and never mutates");
+}
 // ---- Determinism and independence from any mesher ----
 {
     var cells = new List<Cell>();

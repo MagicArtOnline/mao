@@ -40,11 +40,18 @@ namespace MAO.Terrain
             return _edits.TryGetValue(cell, out var v) ? v : _baseline.IsSolid(cell);
         }
 
+        public EditStatus Validate(Cell cell, bool solid)
+        {
+            if (!Contains(cell)) return EditStatus.OutsideSite;
+            if (cell.Y < _baseline.LockedLayers) return EditStatus.FoundationLocked;
+            if (IsSolid(cell) == solid) return EditStatus.NoChange;
+            return EditStatus.Ok;
+        }
+
         public EditResult Edit(Cell cell, bool solid)
         {
-            if (!Contains(cell)) return new EditResult(EditStatus.OutsideSite);
-            if (cell.Y < _baseline.LockedLayers) return new EditResult(EditStatus.FoundationLocked);
-            if (IsSolid(cell) == solid) return new EditResult(EditStatus.NoChange);
+            var status = Validate(cell, solid);
+            if (status != EditStatus.Ok) return new EditResult(status);
             Set(cell, solid);
             Revision++;
             return new EditResult(EditStatus.Ok, new[] { cell });
