@@ -82,6 +82,7 @@ public partial class MagicBridge : RefCounted
         CastStatus.CounterLimit => "cast counter limit",
         CastStatus.GraphInvalid => "graph invalid",
         CastStatus.TooManyInstances => "too many instances",
+        CastStatus.MemoryConflict => "memory conflict",
         _ => "unknown result"
     };
 
