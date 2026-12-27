@@ -1,5 +1,5 @@
 extends SceneTree
-const World = preload("res://game/world.tscn")
+const World = preload("res://scenes/world.tscn")
 var checks := 0
 var failures := 0
 
@@ -24,7 +24,7 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	check(scene.model.backend_name() == ProjectSettings.get_setting("mao/backend/name"), "requested backend actually loaded")
-	check(scene.model.max_mana() == load("res://core/magic_model.gd").MAX_MANA, "wrapper MAX_MANA matches MAO.Core")
+	check(scene.model.max_mana() == load("res://adapters/magic_model.gd").MAX_MANA, "wrapper MAX_MANA matches MAO.Core")
 	check(scene.objects.size() == 3 and scene.terrain_view.meshes.size() == 4, "one scene contains magic targets and terrain")
 	scene.recipe = []
 	scene._toggle_action("push")

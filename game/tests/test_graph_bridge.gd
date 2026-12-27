@@ -17,7 +17,7 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
-	var model = load("res://core/magic_model.gd").new()
+	var model = load("res://adapters/magic_model.gd").new()
 	# Json.parse_string yields floats for numbers: "beats": 2 arrives as 2.0 and must still be accepted.
 	var graph: Dictionary = JSON.parse_string(GRAPH_WAIT_HEAT)
 	var cast: Dictionary = model.cast_graph(graph, "amber", true)

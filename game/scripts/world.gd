@@ -1,8 +1,8 @@
-extends "res://game/lab.gd"
+extends "res://scripts/lab.gd"
 
-const Terrain = preload("res://core/terrain_model.gd")
-const ChunkView = preload("res://game/chunk_view.gd")
-const SiteWork = preload("res://core/site_work.gd")
+const Terrain = preload("res://scripts/terrain_model.gd")
+const ChunkView = preload("res://scripts/chunk_view.gd")
+const SiteWork = preload("res://scripts/site_work.gd")
 const WORLD_SAVE := "user://world-lab-v1.save"
 const TERRAIN_ORIGIN := Vector3(-8, -2, -18)
 var terrain = Terrain.new()

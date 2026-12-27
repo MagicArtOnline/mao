@@ -124,7 +124,7 @@ public partial class MagicBridge : RefCounted
         return _model.TryRestore(new MagicSnapshot(version, mana, casts, targets));
     }
 
-    // ---- Magic Graph v1 (prototypes/magic-graph). Additive: Cast above stays the legacy compatibility path. ----
+    // ---- Magic Graph v1 (docs/magic-graph). Additive: Cast above stays the legacy compatibility path. ----
     // The graph arrives as plain Godot data (Dictionary/Array/String/int), for example from Json.parse_string in
     // GDScript, so MAO.Core and this bridge need no JSON library. Numbers that arrive as integral floats are
     // read as integers; any other shape is handed to the core's validator, which names the reason.

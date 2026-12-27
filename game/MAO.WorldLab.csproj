@@ -6,6 +6,6 @@
     <AssemblyName>MAO.WorldLab</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../../magic-core-dotnet/MAO.Core/MAO.Core.csproj" />
+    <ProjectReference Include="../core/MAO.Core/MAO.Core.csproj" />
   </ItemGroup>
 </Project>

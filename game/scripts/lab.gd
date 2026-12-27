@@ -1,0 +1,376 @@
+extends Node3D
+## Experimental Godot adapter. The model owns mana and temperature.
+const Model = preload("res://adapters/magic_model.gd")
+const SAVE_FILE := "user://magic-sandbox-v1.save"
+const MOVE_SPEED := 4.0
+const BODY_MASS := 70.0
+var model: RefCounted
+var player: CharacterBody3D
+var camera: Camera3D
+var objects: Dictionary = {}
+var indicators: Dictionary = {}
+var materials: Dictionary = {}
+var recipe: Array = ["heat"]
+var recoil := Vector3.ZERO
+var hud: Label
+var status: Label
+var target_label: Label
+var cast_requested := false
+var read_requested := false
+var last_target: String = ""
+var last_contact := false
+var spawn_positions := {"amber": Vector3(-0.8, 0.45, -3), "slate": Vector3(0.8, 0.45, -3), "bench": Vector3(0, 0.5, -5.5)}
+
+func _new_model() -> RefCounted:
+	return Model.new()
+
+func _ready() -> void:
+	model = _new_model()
+	_build_room()
+	_build_player()
+	_build_hud()
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_report("Choose an action, approach a stone, and cast.")
+
+func _build_room() -> void:
+	var environment := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("#132333")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#a3bcd3")
+	env.ambient_light_energy = 0.8
+	environment.environment = env
+	add_child(environment)
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-57, -27, 0)
+	light.light_color = Color("#ffe6c4")
+	light.light_energy = 1.35
+	light.shadow_enabled = true
+	add_child(light)
+	_box(Vector3(14, 0.4, 16), Vector3(0, -0.2, -2), Color("#334d57"))
+	_box(Vector3(14, 3.5, 0.3), Vector3(0, 1.75, -10), Color("#415965"))
+	_box(Vector3(0.3, 3.5, 16), Vector3(-7, 1.75, -2), Color("#415965"))
+	_box(Vector3(0.3, 3.5, 16), Vector3(7, 1.75, -2), Color("#415965"))
+	_box(Vector3(14, 3.5, 0.3), Vector3(0, 1.75, 6), Color("#415965"))
+	# Floor markings and luminous-looking wall panel establish scale without assets.
+	for x in range(-6, 7, 2):
+		_decor_box(Vector3(0.025, 0.006, 14), Vector3(x, 0.004, -2), Color("#59737c"))
+	for z in range(-8, 5, 2):
+		_decor_box(Vector3(12, 0.006, 0.025), Vector3(0, 0.004, z), Color("#59737c"))
+	_decor_box(Vector3(5.4, 1.45, 0.05), Vector3(0, 2.2, -9.81), Color("#1a333e"))
+	_label3d(self, "M A O  /  FIELD LAB", Vector3(0, 2.5, -9.77), 0.012)
+	_label3d(self, "EXPERIMENT 01  •  HEAT / IMPULSE", Vector3(0, 1.98, -9.77), 0.008)
+	_make_target("amber", Vector3(0.7, 0.7, 0.7), Color("#b4906a"), 2.0)
+	_make_target("slate", Vector3(0.7, 0.7, 0.7), Color("#7297b3"), 4.0)
+	_make_target("bench", Vector3(2.0, 1.0, 0.9), Color("#576e63"), 0.0)
+
+func _box(size: Vector3, at: Vector3, tint: Color) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	add_child(body)
+	body.position = at
+	_add_shape(body, size)
+	_add_mesh(body, size, tint)
+	return body
+
+func _decor_box(size: Vector3, at: Vector3, tint: Color) -> void:
+	var node := Node3D.new()
+	add_child(node)
+	node.position = at
+	_add_mesh(node, size, tint)
+
+func _add_shape(body: CollisionObject3D, size: Vector3) -> void:
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+
+func _add_mesh(body: Node3D, size: Vector3, tint: Color) -> StandardMaterial3D:
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mesh.mesh = box
+	var material := StandardMaterial3D.new()
+	material.albedo_color = tint
+	material.roughness = 0.82
+	mesh.material_override = material
+	body.add_child(mesh)
+	return material
+
+func _label3d(parent: Node3D, string: String, at: Vector3, pixel_size: float) -> Label3D:
+	var label := Label3D.new()
+	label.text = string
+	label.position = at
+	label.pixel_size = pixel_size
+	label.font_size = 48
+	label.outline_size = 7
+	label.modulate = Color("#e7f4e9")
+	parent.add_child(label)
+	return label
+
+func _make_target(id: String, size: Vector3, tint: Color, mass: float) -> void:
+	var body: PhysicsBody3D
+	if mass > 0:
+		var rigid := RigidBody3D.new()
+		rigid.mass = mass
+		rigid.linear_damp = 0.6
+		rigid.angular_damp = 1.5
+		body = rigid
+	else:
+		body = StaticBody3D.new()
+	add_child(body)
+	body.position = spawn_positions[id]
+	body.set_meta("target_id", id)
+	_add_shape(body, size)
+	materials[id] = _add_mesh(body, size, tint)
+	objects[id] = body
+	var label := _label3d(self, id.capitalize(), body.position + Vector3.UP, 0.006)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	indicators[id] = label
+
+func _build_player() -> void:
+	player = CharacterBody3D.new()
+	player.name = "Player"
+	add_child(player)
+	player.position = Vector3(0, 0.95, 1)
+	var shape := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.3
+	capsule.height = 1.8
+	shape.shape = capsule
+	player.add_child(shape)
+	camera = Camera3D.new()
+	camera.position.y = 0.55
+	camera.current = true
+	player.add_child(camera)
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(root)
+	var top := VBoxContainer.new()
+	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	top.position = Vector2(24, 22)
+	top.add_theme_constant_override("separation", 8)
+	root.add_child(top)
+	hud = Label.new()
+	hud.add_theme_font_size_override("font_size", 22)
+	hud.add_theme_color_override("font_color", Color("#d9f5ea"))
+	top.add_child(hud)
+	var guidance := Label.new()
+	guidance.text = "WASD  move     Mouse  look     1 / 2 / 3  select recipe\nLMB  cast     RMB  read     F5  save     F9  load     R  reset     Esc  cursor"
+	guidance.add_theme_font_size_override("font_size", 16)
+	top.add_child(guidance)
+	var crosshair := Label.new()
+	crosshair.text = "+"
+	crosshair.add_theme_font_size_override("font_size", 28)
+	root.add_child(crosshair)
+	crosshair.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	crosshair.position -= crosshair.size / 2
+	target_label = Label.new()
+	target_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	target_label.add_theme_font_size_override("font_size", 17)
+	root.add_child(target_label)
+	target_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	target_label.offset_left = -300
+	target_label.offset_right = 300
+	target_label.offset_top = -145
+	target_label.offset_bottom = -110
+	status = Label.new()
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.add_theme_font_size_override("font_size", 19)
+	root.add_child(status)
+	status.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	status.offset_left = -460
+	status.offset_right = 460
+	status.offset_top = -95
+	status.offset_bottom = -20
+	for label in [hud, guidance, crosshair, target_label, status]:
+		label.add_theme_color_override("font_outline_color", Color("#10232f"))
+		label.add_theme_constant_override("outline_size", 6)
+	_update_hud()
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		player.rotate_y(-event.relative.x * 0.0025)
+		camera.rotation.x = clampf(camera.rotation.x - event.relative.y * 0.0025, -1.45, 1.45)
+	elif event is InputEventMouseButton and event.pressed:
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and event.button_index == MOUSE_BUTTON_LEFT:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		elif event.button_index == MOUSE_BUTTON_LEFT:
+			cast_requested = true
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			read_requested = true
+	elif event is InputEventKey and event.pressed and not event.echo:
+		match event.physical_keycode:
+			KEY_1: recipe = ["heat"]
+			KEY_2: recipe = ["push"]
+			KEY_3: recipe = ["heat", "push"]
+			KEY_F5: _save()
+			KEY_F9: _load()
+			KEY_R: _reset()
+			KEY_ESCAPE: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_update_hud()
+
+func _physics_process(delta: float) -> void:
+	var move := Vector3.ZERO
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		if Input.is_physical_key_pressed(KEY_W): move.z -= 1
+		if Input.is_physical_key_pressed(KEY_S): move.z += 1
+		if Input.is_physical_key_pressed(KEY_A): move.x -= 1
+		if Input.is_physical_key_pressed(KEY_D): move.x += 1
+	move = player.transform.basis * move.normalized() * MOVE_SPEED
+	player.velocity.x = move.x + recoil.x
+	player.velocity.z = move.z + recoil.z
+	if not player.is_on_floor():
+		player.velocity.y -= 9.8 * delta
+	else:
+		player.velocity.y = 0
+	player.velocity.y += recoil.y * delta
+	player.move_and_slide()
+	recoil = recoil.move_toward(Vector3.ZERO, 8.0 * delta)
+	_aim()
+	if cast_requested:
+		cast_requested = false
+		_apply_cast(last_target, last_contact, -camera.global_basis.z)
+	if read_requested:
+		read_requested = false
+		if last_contact:
+			_report("%s: %s" % [last_target.capitalize(), _heat_category(model.targets[last_target].temperature)])
+		else:
+			_report("Move into contact range to read.")
+	for id in objects:
+		indicators[id].global_position = objects[id].global_position + Vector3(0, 0.8, 0)
+		# Coarse category only; the exact internal temperature is not exposed to the player.
+		var hot: float = clampf((model.targets[id].temperature - 20.0) / 100.0, 0, 1)
+		materials[id].emission_enabled = hot > 0.0
+		materials[id].emission = Color("#ff782e")
+		materials[id].emission_energy_multiplier = hot * 0.55
+
+func _aim() -> void:
+	last_target = ""
+	last_contact = false
+	var origin := camera.global_position
+	var query := PhysicsRayQueryParameters3D.create(origin, origin - camera.global_basis.z * 12)
+	query.exclude = [player.get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty() and hit.collider.has_meta("target_id"):
+		last_target = hit.collider.get_meta("target_id")
+		last_contact = origin.distance_to(hit.position) <= Model.TOUCH_RANGE
+	target_label.text = "Aim at a stone or bench" if last_target.is_empty() else "%s  •  %s" % [last_target.capitalize(), "IN REACH" if last_contact else "OUT OF REACH"]
+
+func _heat_category(temperature: int) -> String:
+	if temperature < 35: return "cool"
+	if temperature < 65: return "warm"
+	return "hot"
+
+func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
+	var rows: Array = model.cast(recipe, id, contact, direction.length_squared() > 0.01)
+	var messages: PackedStringArray = []
+	for row in rows:
+		if row.status == "ok":
+			if row.action == "push":
+				objects[id].apply_central_impulse(direction.normalized() * row.impulse)
+				recoil -= direction.normalized() * row.impulse / BODY_MASS
+			messages.append("%s: applied (-%d mana)" % [row.action, row.cost])
+		else:
+			messages.append("%s: %s" % [row.action, row.status])
+	_report("  |  ".join(messages))
+	_update_hud()
+	return rows
+
+func _update_hud() -> void:
+	hud.text = "MAO  /  MAGIC LAB    •    Mana %d/%d    •    [%s]" % [model.mana, Model.MAX_MANA, " + ".join(PackedStringArray(recipe)).to_upper()]
+
+func _report(message: String) -> void:
+	status.text = message
+
+func _capture_state() -> Dictionary:
+	var body_states := {}
+	for id in objects:
+		if objects[id] is RigidBody3D:
+			var body: RigidBody3D = objects[id]
+			body_states[id] = {"transform": body.transform, "linear": body.linear_velocity, "angular": body.angular_velocity}
+	return {"version": 1, "model": model.snapshot(), "bodies": body_states, "player": player.transform, "pitch": camera.rotation.x, "recoil": recoil, "recipe": recipe.duplicate()}
+
+func _restore_state(data: Dictionary) -> bool:
+	if data.get("version") != 1 or not data.get("model") is Dictionary or not data.get("bodies") is Dictionary:
+		return false
+	var candidate = _new_model()
+	if not candidate.restore(data.model): return false
+	if not _valid_transform(data.get("player")) or not data.get("recoil") is Vector3 or not data.recoil.is_finite():
+		return false
+	var pitch: Variant = data.get("pitch")
+	if not (pitch is float or pitch is int) or not is_finite(float(pitch)) or absf(float(pitch)) > 1.45:
+		return false
+	var selected: Variant = data.get("recipe")
+	if not selected in [[], ["heat"], ["push"], ["heat", "push"], ["push", "heat"]]:
+		return false
+	if data.bodies.size() != 2: return false
+	for id in ["amber", "slate"]:
+		var row: Variant = data.bodies.get(id)
+		if not row is Dictionary or not _valid_transform(row.get("transform")): return false
+		for key in ["linear", "angular"]:
+			if not row.get(key) is Vector3 or not row[key].is_finite() or row[key].length() > 100: return false
+	model = candidate
+	recipe = selected.duplicate()
+	player.transform = data.player
+	player.velocity = Vector3.ZERO
+	camera.rotation.x = pitch
+	recoil = data.recoil
+	for id in ["amber", "slate"]:
+		var body: RigidBody3D = objects[id]
+		var row: Dictionary = data.bodies[id]
+		body.transform = row.transform
+		body.linear_velocity = row.linear
+		body.angular_velocity = row.angular
+		body.sleeping = false
+	_update_hud()
+	return true
+
+func _valid_transform(value: Variant) -> bool:
+	return value is Transform3D and value.is_finite() and value.origin.length() < 50 and absf(value.basis.determinant() - 1.0) < 0.05
+
+func _save() -> void:
+	var file := FileAccess.open(SAVE_FILE + ".tmp", FileAccess.WRITE)
+	if file == null:
+		_report("Could not open save."); return
+	file.store_var(_capture_state(), false)
+	file.flush()
+	var error := file.get_error()
+	file.close()
+	if error != OK or DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE_FILE + ".tmp"), ProjectSettings.globalize_path(SAVE_FILE)) != OK:
+		_report("Save failed."); return
+	_report("Saved committed lab state.")
+
+func _load() -> void:
+	var file := FileAccess.open(SAVE_FILE, FileAccess.READ)
+	if file == null or file.get_length() > 65536:
+		_report("No valid save."); return
+	var data: Variant = file.get_var(false)
+	if data is Dictionary and _restore_state(data):
+		_report("Loaded saved state.")
+	else:
+		_report("Invalid or incompatible save; state unchanged.")
+
+func _reset() -> void:
+	model = _new_model()
+	for id in ["amber", "slate"]:
+		var body: RigidBody3D = objects[id]
+		body.transform = Transform3D(Basis.IDENTITY, spawn_positions[id])
+		body.linear_velocity = Vector3.ZERO
+		body.angular_velocity = Vector3.ZERO
+		body.sleeping = false
+	player.transform = Transform3D(Basis.IDENTITY, Vector3(0, 0.95, 1))
+	player.velocity = Vector3.ZERO
+	camera.rotation = Vector3.ZERO
+	recoil = Vector3.ZERO
+	recipe = ["heat"]
+	_update_hud()
+	_report("Lab reset (existing save retained).")

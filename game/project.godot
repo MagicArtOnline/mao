@@ -1,7 +1,7 @@
 config_version=5
 [application]
 config/name="MAO | World Lab"
-run/main_scene="res://game/world.tscn"
+run/main_scene="res://scenes/world.tscn"
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=720
@@ -9,3 +9,9 @@ window/stretch/mode="canvas_items"
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+
+[mao]
+backend/name="CSharp"
+
+[dotnet]
+project/assembly_name="MAO.WorldLab"
