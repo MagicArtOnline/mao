@@ -64,7 +64,7 @@ func snapshot() -> Dictionary:
 
 func restore(data: Dictionary) -> bool:
 	# Reject malformed or incompatible saves without touching the live model.
-	if data.get("version") != VERSION or not _valid_int(data.get("mana"), 0, MAX_MANA) or not _valid_int(data.get("cast_count"), 0, 1000000000):
+	if not _valid_int(data.get("version"), VERSION, VERSION) or not _valid_int(data.get("mana"), 0, MAX_MANA) or not _valid_int(data.get("cast_count"), 0, 1000000000):
 		return false
 	var saved: Variant = data.get("targets")
 	if not saved is Dictionary or saved.size() != DEFAULT_TARGETS.size():
@@ -74,7 +74,8 @@ func restore(data: Dictionary) -> bool:
 		var row: Variant = saved.get(id)
 		if not row is Dictionary or not _valid_int(row.get("temperature"), 20, MAX_TEMP):
 			return false
-		if row.get("capacity") != next[id].capacity or row.get("movable") != next[id].movable:
+		# Compare only like types: a mistyped field is a rejection, not a script error.
+		if not _valid_int(row.get("capacity"), next[id].capacity, next[id].capacity) or not row.get("movable") is bool or row.get("movable") != next[id].movable:
 			return false
 		next[id].temperature = int(row.temperature)
 	mana = int(data.mana)
