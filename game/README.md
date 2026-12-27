@@ -95,7 +95,7 @@ primitives, economy or final material laws.
 ```sh
 dotnet build game/MAO.WorldLab.csproj
 XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_world.gd
-# Magic Graph bridge (marshalling only, added 2026-12-27): 8/8
+# Magic Graph bridge (marshalling only, added 2026-12-27, repeat and memory cases added after): 12/12
 XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_graph_bridge.gd
 # the terrain seam: backend choice, no-addon fallback, bounds guard, atomic refusals, saves (v1 migration), each backend
 XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_terrain_backends.gd

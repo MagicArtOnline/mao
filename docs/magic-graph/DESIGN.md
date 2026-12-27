@@ -45,8 +45,8 @@ The graph adds **conditions** (`when`, `compare`) and **timing** (`wait`) so the
   big ones expensive: the real cost curve is undecided).
 - No material model (G02, M01–M04), no real physics, no engine/adapter work, no networking, no multiplayer
   permissions, no counter-magic, no `harvest`/`light|sound|signal`/`shield` (learned actions, `[D65]`).
-- No `remember` execution in v1 (schema reserved, section 3.4).
-- No repetition/loops across beats (section 8.4, OPEN-5).
+- `remember@1` stays reserved. Memory exists only as the `remember@2` / `recall@1` prototype of section 3.5 (OPEN-7).
+- Repetition across beats exists only as `wait@2` (section 3.5, OPEN-5); there is no back-edge and no loop inside one beat.
 
 ---
 
@@ -94,7 +94,10 @@ semantically meaningful** (section 8.3) `[D81][PT-1]`.
 | `push@1` | transfer momentum with reaction | – | `in: flow`, `target: target`, `anchor?: anchor`, `route?: route` | `done: flow` | `[SA08][D48]` + `[code: Apply Push]` |
 | `channel@1` | name the funding route | `source` (`personal`) | – | `route: route` | `[SA07][D71]` only the personal pool exists in v1 |
 | `anchor@1` | reaction frame | – | – | `anchor: anchor` | `[SA10][D74]` |
-| `remember@1` | store a value across beats | `cell` | `in: flow`, `value: T` | `stored: T` | `[SA05]` — **reserved**, rejected as `ReservedNodeKind` in v1 |
+| `remember@1` | store a value across beats | `cell` | `in: flow`, `value: T` | `stored: T` | `[SA05]` — **reserved**, rejected as `ReservedNodeKind` (still, after `remember@2` exists) |
+| `wait@2` | delay, repeating | `beats` (1..10), `repeat` (1..16) | `in: flow` | `out: flow` | `[SA06][D47]` — OPEN-5, section 3.5 |
+| `remember@2` | store an observation in a named cell | `cell` | `in: flow`, `value: obs.temperature` | `done: flow` | `[SA05][SA-T09][SA-T10]` — OPEN-7, section 3.5 |
+| `recall@1` | read a committed cell | `cell` | – | `obs: obs.temperature` | `[SA05]` — data node, pulled; OPEN-7 |
 
 `find`, `read`, `compare`, `const`, `channel`, `anchor` are **data nodes**: they have no `flow` ports and are
 **pulled** (evaluated lazily) by whichever flow node needs them, against the committed state of the beat
@@ -111,8 +114,8 @@ hidden values", and `[K02]` "measure and infer in S_n, apply at the next boundar
 | read | `read` | touch, coarse; no contact means no observation (`absent`) |
 | compare | `compare` | |
 | when | `when` | |
-| remember | `remember` | **reserved**; its write/commit contract is still open (`[SA-T10]`, OPEN-7) |
-| wait | `wait` | no repeat in v1 (OPEN-5) |
+| remember | `remember` | `remember@1` reserved; `remember@2` + `recall@1` are the temporary prototype of section 3.5 (OPEN-7) |
+| wait | `wait` | `wait@1` once; `wait@2` repeats (section 3.5, OPEN-5) |
 | channel | `channel` | trivial: the personal pool is the only legal source |
 | push | `push` | |
 | heat | `heat` | |
@@ -130,8 +133,48 @@ are deferred (section 4.2).
 
 ### 3.4 Reserved and unknown
 
-A kind that exists in the plan but is not executable (`remember@1`) is `ReservedNodeKind`. A name not in
+A kind version that exists in the plan but is not executable (`remember@1`) is `ReservedNodeKind`. A name not in
 the registry is `UnknownNodeKind`. A known name with another version is `UnknownNodeVersion`.
+
+### 3.5 Repeat and memory (prototype step 9; OPEN-5, OPEN-7; temporary choices, not decisions)
+
+The first loop that lets a graph **repeat and remember**, so that a "keep the stone warm" controller (read, compare against a band,
+heat, wait, repeat) is data on the beat clock. Everything here is a **temporary prototype choice**; it can be removed by dropping the
+three registry entries and the snapshot version 3 branch.
+
+**`wait@2`** (OPEN-5, option (a) with a bound). Params `beats` 1..10 and `repeat` 1..16. One activation starts a chain: `out` fires
+`repeat` times, the first `beats` beats after the activation and then every `beats` beats, never in the activating beat
+`[SA06][D47]`. A tick is a pending delivery to the wait's own `in` carrying `left`, the number of firings still to come after it;
+when it is due the node fires `out` in that beat and schedules the next tick `beats` later while `left > 0`. Consequences:
+- Everything downstream is re-evaluated against the committed state of the beat it fires in; checks (contact, mana, target) are
+  redone at each tick `[D73][SA06]`. There is no back-edge, so the graph stays acyclic `[D47]`.
+- A tick does not cancel on a refused action: a pending request holds no mana `[D83]`; a refused heat is a row and the next tick still
+  comes. The loop is bounded by `repeat`, so a starved loop ends by itself.
+- A jump in time is not replayed: if the clock is advanced past several ticks, one tick fires at the new beat and the next is
+  scheduled from it `[D76]` (GS22).
+- `wait@1` refuses a `repeat` param (`BadParam`) rather than ignore it. `wait@1` behaviour is untouched.
+- Bounds (lab constants `[PT-6]`): `repeat` <= 16; the product of `repeat` along any path <= 16 (`TooManyRepeats`). Parallel waits
+  multiply nothing. The 4-instance bound is unchanged, and a repeating wait never creates instances `[SA06]` "no multiplied instances".
+
+**`remember@2` / `recall@1`** (OPEN-7). A cell is local to one instance and holds one **observation**: coarse band, range and the beat
+it was taken (`[SA05]`: "typed value including source and time of observation"; `[D67]` never the exact value). A graph names at most
+4 distinct cells (`TooManyCells`); a cell name follows the id syntax.
+- `remember@2` has `in: flow`, `value: obs.temperature` and `done: flow`. The value is read in the plan phase (against S_n); the write is
+  a request in the apply phase and **commits after every read of the beat** (`[SA-T09]`: readers see the committed value first, the new
+  one is available after application). Its row is `Applied` with cost 0; `done` fires at beat + 1 like an action's.
+- Two writers to the **same cell of one instance in one beat** are both refused, `MemoryConflict`, nothing is committed, no
+  "last one wins" `[SA-T10][SA05]`. Independent branches still run `[D135]`.
+- `recall@1` is a data node: the committed observation, or `absent` for a cell never written. `absent` makes `compare` `unknown`,
+  never 0 `[SA05][SA03]`. A reading taken without contact is remembered as `absent`.
+- Remembered data is an old observation, not a sensor: a decision two beats later sees the old band (GS23).
+- Cells are saved in snapshot version 3 and never shared between instances or restored by guesswork `[D76][D77]`. Memory costs no mana
+  (`[SA05]`: grammar without transfer work); size and rate are the bounds above.
+- Typing choice: the cell holds `obs.temperature` rather than a bare number, so `recall` feeds `compare.lhs` directly with no new
+  type, and a latch (remember the last reading, branch on it later) gives the hysteresis the Warmstone controller needs (GS21).
+  `remember@1`'s old signature (`value: temperature`) stays reserved, unchanged.
+
+Not done: remembering other value types, counters or arithmetic, a cell read by a graph other than its own, an explicit initial value
+other than "absent", memory limits derived from the plan (`[SA §6]` leaves them open).
 
 ---
 
@@ -219,6 +262,10 @@ It returns the **first** failing check in this fixed order, so results are deter
 | 14 | required inputs connected | `MissingInput` | `[SA-T24]` |
 | 15 | acyclic | `Cycle` | `[D47]` |
 | 16 | longest path ≤ 12 nodes | `TooDeep` | `[PT-6]` |
+| 17 | product of `repeat` along any path ≤ 16 | `TooManyRepeats` | `[PT-6]`, OPEN-5 |
+
+Checks 9a/9b sit directly after check 9 (so a malformed value stays `BadParam`): 9a a well-formed `repeat` above 16 is `TooManyRepeats`;
+9b more than 4 distinct cells is `TooManyCells`. Check 8 is per version: `remember@1` is reserved, `remember@2` is not.
 
 Bounds (`24/48/12`, wait ≤ 10, 4 active instances) are lab constants chosen to keep every evaluation
 trivially bounded `[D52]` ("no effect is silently dropped": a refused graph says why). They are **not**
@@ -404,6 +451,14 @@ requires measurement, condition, request, cost and result be shown `[K06]`); the
 
 `done` instances are not saved. `Env` is not saved.
 
+**Version 3** (written only when an instance uses `wait@2`, `remember@2` or `recall@1`; otherwise version 1 or 2 is written exactly as
+before, so older consumers and the parity suite see no change). It is version 2 plus: a pending delivery may carry `"left": n`
+(a repeat tick), an instance may carry `"cells": {"name": {"band","lo","hi","beat"}}`, and several deliveries to one input are legal when
+they differ in `(to, due, left)`. A version 2 snapshot keeps its meaning: ticks, cells and duplicate inputs in it are refused. Restore
+refuses (whole snapshot, live model unchanged): a `left` on anything but a `wait@2` `in` or above `repeat - 1`; a cell band/range not
+in the band table, taken after the snapshot beat, with a bad name, more than 4, or naming a cell the graph never uses; more than 64
+pending deliveries in one instance; version >= 4. Dormant instances keep their cells verbatim.
+
 ### 10.2 Rules
 
 1. **One consistent committed snapshot**: mana, counters, beat, pending deliveries and instances are captured
@@ -422,8 +477,8 @@ requires measurement, condition, request, cost and result be shown `[K06]`); the
 6. **Structurally broken saved graph** (cycle, dangling edge, wrong type, bad pending reference) → the whole
    snapshot is refused. Rationale: a graph that validated when it was created cannot legitimately be invalid
    later; this means corruption `[code: TryRestore]`.
-7. Memory/cells (`remember`) are not in v1; when they arrive, they migrate only through an explicit mapping
-   `[D77]`.
+7. Memory cells (`remember@2`) are saved from snapshot version 3 on; any later change of their meaning migrates only through an
+   explicit mapping `[D77]`.
 8. Per-instance `context.target` is saved; `Env` is re-supplied by the adapter at the next `Advance`.
 
 ---
@@ -463,9 +518,9 @@ because it is registry data or a constant.
 | OPEN-2 (G02) | what is the thermal target (body, segment, volume) and Θ/U/capacity relation | open, M01–M04 deferred `[D84]` | keep integer `HeatEnergy / capacity` | keep the current formula; "surface temperature of one body" only |
 | OPEN-3 (G03/G04) | order and allocation among several instances/consumers; shared opening state vs sequential debit for two actions on one target | `[D81–D83]` principle approved, numbers/permissions/partial contracts open | (a) sequential in `(instance, declaration)` order; (b) strict shared opening state per boundary; (c) D81 cyclic queue | (a). Results equal today's for single-instance casts. A same-target double heat in one beat is checked against the state after the earlier accepted action `[code]`, not the opening state |
 | OPEN-4 (G04) | beat length, fine-physics refinement, tolerance | open `[D80]` | – | the core counts beats only; real duration is the adapter's, never read by the core |
-| OPEN-5 | repetition/loops (`wait` with `repeat`, re-entry) needed for hysteresis (Warmstone `[specs/WARMSTONE]`) | `[D47]` allows repetition spread over beats; `[SA04]` "repeat only with wait"; mechanism undefined | (a) `wait` param `repeat` n; (b) explicit bounded back-edge; (c) re-spawn by an outer owner | defer; v1 has none. Warmstone is **not** expressible yet. Recommend (a) with a bound as the first extension |
+| OPEN-5 | repetition/loops (`wait` with `repeat`, re-entry) needed for hysteresis (Warmstone `[specs/WARMSTONE]`) | `[D47]` allows repetition spread over beats; `[SA04]` "repeat only with wait"; mechanism undefined | (a) `wait` param `repeat` n; (b) explicit bounded back-edge; (c) re-spawn by an outer owner | **(a) implemented as `wait@2`** (section 3.5, 2026-12-27 step 9) with `repeat` <= 16 and a path product <= 16. A Warmstone-style controller is now expressible as data (GS21); the numbers are lab constants. (b) and (c) not tried |
 | OPEN-6 (G06) | instance whose node version is unsupported after restore | `[D76/D77]` behaviour only; technology and migrations open | (a) dormant and kept; (b) refuse whole snapshot; (c) auto-upgrade | (a). (c) is forbidden by D77 without explicit mapping |
-| OPEN-7 | `remember`: commit boundary, conflicting writers, size/rate limits | `[SA05][SA-T09/T10]` proposed | – | reserved: `ReservedNodeKind`; schedule after scenarios SA-T09/T10 exist |
+| OPEN-7 | `remember`: commit boundary, conflicting writers, size/rate limits | `[SA05][SA-T09/T10]` proposed | – | **implemented as `remember@2` / `recall@1`** (section 3.5): observation-valued cells, commit after the beat's reads, conflicting writers both refused, 4 cells per graph. `remember@1` stays reserved. Size/rate limits remain engineering numbers |
 | OPEN-8 | does an old build preserve graph content it cannot execute when it re-saves | `[D77]` implies "do not silently erase" | (a) carry opaque dormant instance verbatim; (b) drop | (a) |
 | OPEN-9 | independent valid sub-graph of a *malformed* graph (`[EM05][FND04]`), and flop visuals `[D135]` | proposed only | (a) whole-graph rejection; (b) run the independent sub-graph | (a) for v1. Per-action sibling independence (valid-in-structure) is kept `[D135][code]` |
 | OPEN-10 | `find` with several candidates / criteria | `[SA01]` rule: no arbitrary pick | – | `find` accepts only an explicit `id` or the cast target |
@@ -475,7 +530,7 @@ because it is registry data or a constant.
 
 Prototype-temporary choices `[PT-n]` referenced above: PT-1 declaration order is the application order; PT-2
 `start` node and one-per-graph; PT-3 band table; PT-4 one edge per input; PT-5 optional `route`/`anchor` with
-implicit defaults; PT-6 size bounds; PT-7 id syntax; PT-8 version-1 snapshots load as empty runtime.
+implicit defaults; PT-6 size bounds; PT-7 id syntax; PT-8 version-1 snapshots load as empty runtime; PT-9 repeat bounds (16 and path product 16); PT-10 cell bounds (4 cells, observation-valued, commit after reads, both conflicting writers refused); PT-11 snapshot version 3 for repeat ticks and cells; PT-12 a refused action does not cancel the remaining ticks.
 
 ---
 
@@ -503,9 +558,10 @@ should settle it; this review changes no plan document.
    treats `cast beat n` evaluation as the n→n+1 boundary and names effects visible *to the graph* only at n+1.
    If Yehuda reads D49 as "even the first action waits a beat", GS01 changes (a one-beat shift for every cast).
 4. **D47 "repetition on following beats" vs fan-in ban and one-shot instances.** With one edge per input and
-   no loop primitive, the Warmstone controller `[specs/WARMSTONE]` (measure, remember, wait, repeat) cannot be built.
-   Not a contradiction with D47, but a gap between the approved starter grammar `[D60]` and what v1 can
-   express (OPEN-5).
+   no loop primitive, the Warmstone controller `[specs/WARMSTONE]` (measure, remember, wait, repeat) could not be built in v1.
+   Not a contradiction with D47, but a gap between the approved starter grammar `[D60]` and what v1 could
+   express (OPEN-5). Step 9 closes the gap for the prototype with `wait@2` and `remember@2` (section 3.5); whether
+   that is the right mechanism stays open.
 5. **D82 "no partial contract = all or nothing" vs D135 "what works happens".** Compatible only if "the action"
    is the unit; the prototype uses action node as the unit. `[FND04]` flags the missing definition of the
    component boundary and of charging the failed part. Needs GPT.
@@ -547,6 +603,21 @@ legacy golden table equal. Temporary prototype choices recorded while implementi
 checks project; legacy `Cast` bypasses the active-instance bound; `Snapshot()` writes version 1 while there is no runtime state;
 a version 2 snapshot must carry its instance list; a delivery pending in a snapshot must be due after the snapshot beat; an
 advance to a beat that is not later than the current one changes nothing; retained done instances are capped at 64.
+
+Step 9 (2026-12-27, repeat and memory). Real results: 27/27 scenarios (GS21-GS27 new, GS01-GS20 unchanged), 58/58 repeat/memory checks, the
+24, 4480, 57 and 45 of the earlier sections unchanged. Temporary prototype choices recorded while implementing (none is a product
+decision): new node versions instead of changing old ones (`wait@2`, `remember@2`; `remember@1` stays reserved; `wait@1` refuses a
+`repeat` param); repeat ticks are pending deliveries to the wait's own input with a remaining count (`left`); a time jump fires one tick,
+never a catch-up burst; a refused action does not stop later ticks (the loop is bounded by `repeat` and ends by itself; this is a
+**deviation from the task wording "insufficient mana stops the loop"**, chosen because `[D83]` says a pending request holds no mana and
+`[D73]` rejects per action); cells hold an observation (band, range, beat) rather than a number so that a latch feeds `compare`
+unchanged; a never-written cell is `absent`; conflicting writers both fail (`MemoryConflict` is a new `CastStatus` value at the end of
+the enum, `Remember` a new `SpellAction` value at the end); remember rows cost 0; snapshot version 3 is written only when an instance
+uses the new nodes (version 1 and 2 keep their meaning and their writers); the scenario runner got a `world` op (rewrites body
+temperatures and mana through the public restore path) because the core has no heat loss. One scenario expectation changed during the work:
+GS25's restore step first expected the rows of the last live beat; DESIGN 10.2 rule 2 (no replay) says a restore produces no rows, so the
+expectation was wrong and the runtime right. Unverified: CI, Windows, performance, and whether observation-valued cells are what the plan
+intends (`[SA05]` is a proposed contract).
 
 The design is accepted for implementation when (a) every scenario in `SCENARIOS.json` is reproduced by a C#
 runner (IMPLEMENTATION-PLAN step 4) and (b) the 24 existing checks still pass on the compatibility path. Neither

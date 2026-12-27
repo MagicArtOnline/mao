@@ -17,7 +17,7 @@
 ## Commands
 
 ```sh
-# C#: 24 original checks, legacy-Cast golden (4480 rows), validator, runtime, 20 graph scenarios
+# C#: 24 original checks, legacy-Cast golden (4480 rows), validator, runtime, repeat/memory, 27 graph scenarios
 dotnet run --project core/MAO.Core.Checks/MAO.Core.Checks.csproj -c Release
 # parity (needs only dotnet + python); add --live / --bridge when Godot is available
 python3 tools/parity/run.py
@@ -35,8 +35,8 @@ python3 scripts/checks/architecture.py && python3 scripts/checks/links.py
 tools/run_all.sh [--godot]      # everything above in one go
 ```
 
-Expected on 2026-12-27: core 24/24, graph scenarios 20/20, parity 0 unexpected (3 known divergences),
-game 24/24 (+ bridge 8/8, terrain seam 146/146 with the addon, 81/81 without), terrain C# 22/22, contract 74 steps with 0 divergences on three backends.
+Expected on 2026-12-27: core 24/24, graph scenarios 27/27 (GRAPH-REPEAT-MEMORY 58/58), parity 0 unexpected (3 known divergences),
+game 24/24 (+ bridge 12/12, terrain seam 146/146 with the addon, 81/81 without), terrain C# 22/22, contract 74 steps with 0 divergences on three backends.
 
 ## Where things are
 
