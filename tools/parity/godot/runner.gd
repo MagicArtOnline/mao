@@ -1,5 +1,5 @@
 extends SceneTree
-## Runs prototypes/parity/scenarios.json against a model that exposes
+## Runs contracts/parity/scenarios.json against a model that exposes
 ## cast / try_spend / snapshot / restore and writes normalized JSON.
 ## Usage: godot --headless --path <project> --script res://runner.gd -- \
 ##          --model=<res://... or /abs/model.gd> --scenarios=<file> --out=<file>

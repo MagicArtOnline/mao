@@ -13,14 +13,15 @@ A "refused:?" step comes from a backend that cannot name a refusal reason (the h
 import json, os, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PROTO = os.path.dirname(HERE)
-GOLDEN = os.path.join(HERE, "golden")
+REPO = os.path.dirname(os.path.dirname(HERE))
+CONTRACT = os.path.join(REPO, "contracts", "terrain")
+GOLDEN = os.path.join(CONTRACT, "golden")
 BACKENDS = ["handmade", "voxeltools", "hybrid"]
 GODOT = os.environ.get("GODOT", "godot-std")
 
 def run_csharp(tmp):
     out = os.path.join(tmp, "csharp.json")
-    r = subprocess.run(["dotnet", "run", "--project", os.path.join(HERE, "MAO.Terrain.Checks"), "-c", "Release", "--", "--trace", out],
+    r = subprocess.run(["dotnet", "run", "--project", os.path.join(REPO, "core", "MAO.Terrain.Checks"), "-c", "Release", "--", "--trace", out],
                        capture_output=True, text=True)
     print(r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr)
     if r.returncode != 0:
@@ -29,7 +30,7 @@ def run_csharp(tmp):
 
 def run_godot(name, tmp):
     out = os.path.join(tmp, name + ".json")
-    r = subprocess.run([os.path.join(PROTO, "terrain-voxeltools", "contract", "run_backend.sh"), name, out, GODOT], capture_output=True, text=True)
+    r = subprocess.run([os.path.join(REPO, "labs", "terrain-voxeltools", "contract", "run_backend.sh"), name, out, GODOT], capture_output=True, text=True)
     res = [l for l in r.stdout.splitlines() if l.startswith("RESULT")]
     print(f"  godot {name}: {res[-1] if res else 'NO RESULT'}")
     if r.returncode != 0 or not os.path.exists(out):
@@ -48,7 +49,7 @@ def diff(ref, other, scenario):
 
 def main():
     live = "--live" in sys.argv
-    scenario = json.load(open(os.path.join(HERE, "scenarios", "terrain-contract.json")))["steps"]
+    scenario = json.load(open(os.path.join(CONTRACT, "terrain-contract.json")))["steps"]
     bad = 0
     with tempfile.TemporaryDirectory() as tmp:
         cs = run_csharp(tmp)

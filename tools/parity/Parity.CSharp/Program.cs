@@ -15,7 +15,7 @@ return 0;
 
 static string StatusText(CastStatus s) => s switch
 {
-    // Same strings as prototypes/world-lab/dotnet/MagicBridge.cs and the GDScript model.
+    // Same strings as game/adapters/MagicBridge.cs and the GDScript model.
     CastStatus.Applied => "ok",
     CastStatus.InvalidRecipe => "invalid recipe",
     CastStatus.UnknownAction => "unknown action",

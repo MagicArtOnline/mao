@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Parity check: GDScript reference model vs C# MAO.Core on scenarios.json.
+"""Parity check: GDScript reference model vs C# MAO.Core on contracts/parity/scenarios.json.
 
-  python3 prototypes/parity/run.py            # C# vs the committed GDScript golden file (needs dotnet only)
-  python3 prototypes/parity/run.py --live     # also re-run GDScript with Godot, check golden is current, then diff
-  python3 prototypes/parity/run.py --live --bridge   # also run the real C# bridge inside Godot .NET
+  python3 tools/parity/run.py            # C# vs the committed GDScript golden file (needs dotnet only)
+  python3 tools/parity/run.py --live     # also re-run GDScript with Godot, check golden is current, then diff
+  python3 tools/parity/run.py --live --bridge   # also run the real C# bridge inside Godot .NET
 
 Exit 1 on any unexpected difference. Scenarios carrying "known_divergence" must
 differ (so a fixed or drifted divergence is noticed) and are reported, not failed.
@@ -13,10 +13,12 @@ import argparse, json, os, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-PROTO = HERE.parent
-REPO = PROTO.parent
-GOLDEN = HERE / "golden" / "gdscript.json"
-SCEN = HERE / "scenarios.json"
+REPO = HERE.parent.parent
+CONTRACT = REPO / "contracts" / "parity"
+GOLDEN = CONTRACT / "gdscript.json"
+SCEN = CONTRACT / "scenarios.json"
+GDSCRIPT_MODEL = REPO / "labs" / "magic-sandbox" / "core" / "magic_model.gd"
+GAME = REPO / "game"
 
 
 def find(env, names, extra=()):
@@ -118,7 +120,7 @@ def main():
         if not godot:
             sys.exit("--live needs Godot 4.8 Standard (set GODOT)")
         gd_out = scratch / "gd.json"
-        run_godot(godot, HERE / "godot", PROTO / "magic-sandbox/core/magic_model.gd", gd_out)
+        run_godot(godot, HERE / "godot", GDSCRIPT_MODEL, gd_out)
         gd = json.loads(gd_out.read_text())
         if args.update_golden:
             GOLDEN.write_text(json.dumps(gd, indent=1, sort_keys=True) + "\n")
@@ -137,12 +139,11 @@ def main():
         mono = find("GODOT_MONO", ["godot-mono"], [Path.home() / ".local/bin/godot-mono"])
         if not mono:
             sys.exit("--bridge needs Godot .NET (set GODOT_MONO)")
-        subprocess.run([sys.executable, REPO / "prototypes/world-lab/build.py", "--mode", "dotnet"], check=True, capture_output=True)
-        proj = REPO / "prototypes/world-lab/.build/dotnet"
+        proj = GAME
         run(["dotnet", "build", proj / "MAO.WorldLab.csproj"])
         env = tmp_env()
         br_out = scratch / "bridge.json"
-        run_godot(mono, proj, "res://core/magic_model.gd", br_out, env)
+        run_godot(mono, proj, "res://adapters/magic_model.gd", br_out, env)
         br = json.loads(br_out.read_text())
         print(f"GDScript model vs C# bridge in Godot .NET (backend reports {br['backend']!r})")
         failures += compare("gd", gd, "bridge", br, [])
