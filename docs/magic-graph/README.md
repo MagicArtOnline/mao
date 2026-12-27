@@ -24,4 +24,4 @@ checks, 4480/4480 legacy `Cast` rows, 57/57 validator checks, 45/45 runtime/snap
 are unchanged; GS21-GS27 (repeating wait and remembered cells, plan step 9) were added later and one of them, GS25, had a wrong
 expectation that was fixed (the restore step must not carry rows; see the commit message). Temporary prototype choices (not product decisions): JSON only
 in the checks project (no NuGet in `MAO.Core`), every OPEN item at its recommended temporary choice, OPEN-3 and OPEN-6 in isolated functions.
-Still unverified: the CI run of the new steps, Windows, performance, and the rest of plan step 9 (typed amount ports, a restore that validates the rest of a graph after a dormant reason).
+Since then an in-game editor model was added on top (`core/MAO.Core/Graph/GraphEditor.cs`, 52 checks, nothing in the graph rules changed). Still unverified: the CI run of the new steps, Windows, performance, and the rest of plan step 9 (typed amount ports, a restore that validates the rest of a graph after a dormant reason).

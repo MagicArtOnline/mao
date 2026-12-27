@@ -32,12 +32,37 @@ instead of falling back.
 | LMB / RMB | Execute selected action / read target |
 | F5 / F9 | Save / load the integrated world |
 | R | Reset the world (the existing save is kept) |
-| Esc | Release the cursor |
+| Esc | Release the cursor (closes the workbench when it is open) |
+| Tab | Open the spell workbench (see below) |
 
 Walk toward the stones on the platform and aim within reach. Behind them is the editable
 ridge: approach its exposed side, press 4 and click to carve a block, press 5 to put
 retained material back into an empty cell. Heat, push, excavate and fill all draw from
 one mana pool. Costs and tools are temporary engineering placeholders.
+
+## Spell workbench (Tab)
+
+Tab opens an overlay where you build a spell graph from the node kinds the core already has (heat, push, find, read,
+compare, when, wait, remember, recall, const, channel, anchor), see whether it is valid, cast it on a target and read the
+beat-by-beat trace. The mouse is released while it is open and the lab ignores 1/2/3, F5/F9 and R until you close it.
+
+| Control | Action |
+|---|---|
+| Tab (closed) | Open the workbench |
+| Esc | Close it |
+| Tab / Shift+Tab (open) | Move focus between controls (Tab does not close it) |
+| Enter / Space | Press the focused button; open a focused dropdown |
+| Palette buttons (left) | Add a node of that kind |
+| Dropdown under a card input | Choose the output that feeds it; a wrong type is refused and the reason is shown |
+| Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) | Undo / redo a structural edit |
+| Ctrl+Enter | Cast |
+| Example + Load example | Load "heat-after-wait" or the "keep-warm" controller |
+| Save / Load | The graph goes to its own file (`user://spell-workbench-v1.json`), not the world save |
+| Step beat | Advance the beat clock by one; "Run beats automatically" does it once a second |
+
+Validation text is the core validator's own words and place (for example `MissingInput at h.target`). A refused cast
+(invalid graph, too many instances) debits no mana. Casting needs the target within reach of the camera; the lab
+uses a proxy for contact. The old 1/2/3 recipes work exactly as before and do not use the workbench.
 
 ## What to expect
 
@@ -47,6 +72,13 @@ Loading returns you to the safe platform.
 
 ## Not verified
 
+**The workbench has never been looked at on a screen.** The box that built it has no display or GPU, so layout, text
+size and overlap, colours, focus rings, mouse feel and the cursor release/capture are all unchecked. Cards are a plain
+vertical list (the model stores positions, the view does not draw them), and you connect with dropdowns, not wires.
+What is tested headless: the model, the control tree driven by the signals the controls emit (button pressed, option
+selected, key events), the lab wiring, and the saves.
+
+
 This build was produced on Linux in CI and **has never been run on Windows by the agent
 that made it**; no display or GPU was available. The Linux headless test suite (24/24
 integrated tests) passed for the code, but the Windows export, rendering, input feel,
@@ -54,7 +86,7 @@ mouse capture and performance are untested. Expect rough edges.
 
 ## Known limits
 
-No production spell graph, no infinite terrain, no multiplayer, no sound. Terrain is the
+The workbench is a lab tool: one running spell at a time, graphs in their own file, no sound. No production spell graph, no infinite terrain, no multiplayer, no sound. Terrain is the
 temporary Godot/GDScript layer. Unsigned exe; the zip is about 100 MB because it bundles
 the Godot engine and the .NET runtime.
 

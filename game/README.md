@@ -5,7 +5,7 @@ repository restructure this folder **is** the Godot project (open `game/project.
 it references [MAO.Core](../core/MAO.Core/README.md) through a ProjectReference in
 `MAO.WorldLab.csproj`. The former `build.py` file-copy assembly is gone.
 
-Layout: `scripts/` (lab, world, chunk view, site work), `scenes/`,
+Layout: `scripts/` (lab, world, chunk view, site work, the spell workbench view and its text table), `scenes/`,
 `adapters/` (`MagicBridge` + its GDScript wrapper, the only code that touches MAO.Core;
 `TerrainBridge` + `terrain_port.gd`, the only code that touches MAO.Terrain; the two Voxel
 Tools views), `tests/`. `scripts/lab.gd` and `chunk_view.gd` began as copies of the frozen
@@ -49,6 +49,19 @@ What stays GDScript: the view scripts, backend choice and the thin port wrapper 
 the lab's mana/material transaction (lab rules, not terrain rules), and `ridge_generator.gd`, a
 **copy** of the baseline needed because the plugin generates blocks on worker threads (and the
 hybrid's base boxes use it); the test compares every cell of it with the port, so a drift fails.
+
+## Spell workbench
+
+Tab opens an in-lab editor for Magic Graph spells (controls and limits in [PLAY.md](PLAY.md)). It is split so the rules stay in
+the core: the document model is `core/MAO.Core/Graph/GraphEditor.cs` (engine-free, tested in `MAO.Core.Checks` as
+`GRAPH-EDITOR`), `adapters/EditorBridge.cs` + `adapters/magic_editor_model.gd` only marshal it, and `scripts/spell_workbench.gd`
+is a thin Control view (all text in `scripts/workbench_text.gd`). The view reaches the world only through Cast, which
+calls the same `cast_graph` / `advance` as any other cast on the lab's beat clock (one beat per second while it runs,
+or the Step button); a refused cast never debits. The bridge's graph rows gained an `action` name and `ActiveInstances()`
+(both read-only). The graph is saved to its own file, so the world save format is unchanged (still version 2).
+`tests/test_spell_workbench.gd` builds the view and drives it by emitting the controls' signals: 60/60. **No screenshot was
+possible here**: nothing visual is claimed. Limits: one running workbench spell at a time, contact is a distance proxy, graph
+instances are still not in the bridge snapshot (a world save taken mid-spell does not keep the running spell).
 
 ## Get started
 
@@ -95,6 +108,8 @@ primitives, economy or final material laws.
 ```sh
 dotnet build game/MAO.WorldLab.csproj
 XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_world.gd
+# the spell workbench: model bridge, view tree, lab wiring (60/60)
+XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_spell_workbench.gd
 # Magic Graph bridge (marshalling only, added 2026-12-27, repeat and memory cases added after): 12/12
 XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_graph_bridge.gd
 # the terrain seam: backend choice, no-addon fallback, bounds guard, atomic refusals, saves (v1 migration), each backend
@@ -130,5 +145,4 @@ returns the player to the safe lab platform. Not verified: GPU rendering, any
 Windows run, large worlds, plugin behaviour beyond this 16x8x16 site, performance
 (headless only, no timing claims).
 
-Next: expand actions to typed graph inputs and
-condition/timing nodes rather than hardcoding further spell recipes.
+Next: typed amount ports and more node kinds in core, then the editor follows the palette automatically.
