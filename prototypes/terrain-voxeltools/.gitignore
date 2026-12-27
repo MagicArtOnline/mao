@@ -1,0 +1,4 @@
+# Vendor binaries installed by setup.sh (about 54 MB); never committed.
+/addons/
+/.godot/
+/*.import

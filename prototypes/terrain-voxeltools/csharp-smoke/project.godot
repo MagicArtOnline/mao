@@ -1,0 +1,6 @@
+config_version=5
+[application]
+config/name="MAO voxel csharp smoke"
+run/main_scene="res://Smoke.tscn"
+[dotnet]
+project/assembly_name="VoxelCsSmoke"
