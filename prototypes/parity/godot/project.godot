@@ -1,0 +1,5 @@
+; Minimal project so `godot --headless --script` has a project root. Not a game.
+config_version=5
+
+[application]
+config/name="MAO Parity GDScript runner"
