@@ -3,23 +3,25 @@ name: Magic core checks
 on:
   push:
     paths:
-      - 'prototypes/magic-core-dotnet/**'
-      - 'prototypes/magic-graph/**'
-      - 'prototypes/world-lab/**'
-      - 'prototypes/magic-sandbox/**'
-      - 'prototypes/terrain-sandbox/**'
-      - 'prototypes/terrain-core-dotnet/**'
-      - 'prototypes/parity/**'
+      - 'core/**'
+      - 'contracts/**'
+      - 'game/**'
+      - 'tools/**'
+      - 'labs/**'
+      - 'docs/**'
+      - 'scripts/**'
+      - '*.md'
       - '.github/workflows/magic-core-checks.yml'
   pull_request:
     paths:
-      - 'prototypes/magic-core-dotnet/**'
-      - 'prototypes/magic-graph/**'
-      - 'prototypes/world-lab/**'
-      - 'prototypes/magic-sandbox/**'
-      - 'prototypes/terrain-sandbox/**'
-      - 'prototypes/terrain-core-dotnet/**'
-      - 'prototypes/parity/**'
+      - 'core/**'
+      - 'contracts/**'
+      - 'game/**'
+      - 'tools/**'
+      - 'labs/**'
+      - 'docs/**'
+      - 'scripts/**'
+      - '*.md'
       - '.github/workflows/magic-core-checks.yml'
   workflow_dispatch:
 
@@ -38,22 +40,30 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      # Dependency rule of docs/ARCHITECTURE.md (core stays engine-free, nothing depends on labs/) and Markdown links.
+      - name: Architecture check
+        run: python scripts/checks/architecture.py
+      - name: Markdown links
+        run: python scripts/checks/links.py
       - name: Build and execute acceptance checks
-        run: dotnet run --project prototypes/magic-core-dotnet/MAO.Core.Checks/MAO.Core.Checks.csproj --configuration Release
+        run: dotnet run --project core/MAO.Core.Checks/MAO.Core.Checks.csproj --configuration Release
 
       # Compares MAO.Core with the committed output of the GDScript reference model.
       # Godot itself is not downloaded or run in CI.
       - name: Parity (C# core vs GDScript golden file)
-        run: python prototypes/parity/run.py
+        run: python tools/parity/run.py
 
-      - name: Materialize Godot .NET adapter project
-        run: python prototypes/world-lab/build.py
-      - name: Compile Godot .NET adapter
-        run: dotnet build prototypes/world-lab/.build/dotnet/MAO.WorldLab.csproj --configuration Release
+      # The game is a real Godot project that references core/ directly; CI only compiles it (no Godot).
+      - name: Compile the game (Godot .NET adapter)
+        run: dotnet build game/MAO.WorldLab.csproj --configuration Release
 
       # Terrain port: delta model + shared scenario, then C# vs committed golden traces of the Godot backends.
       # Godot and the Voxel Tools addon are NOT downloaded in CI.
       - name: Terrain port checks (C#)
-        run: dotnet run --project prototypes/terrain-core-dotnet/MAO.Terrain.Checks/MAO.Terrain.Checks.csproj --configuration Release
+        run: dotnet run --project core/MAO.Terrain.Checks/MAO.Terrain.Checks.csproj --configuration Release
       - name: Terrain contract (C# vs golden Godot traces)
-        run: python prototypes/terrain-core-dotnet/compare.py
+        run: python tools/terrain/compare.py
