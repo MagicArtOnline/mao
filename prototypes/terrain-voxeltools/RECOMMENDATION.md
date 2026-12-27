@@ -55,3 +55,18 @@ terrain choice is recorded. Evidence: [README.md](README.md) (what was run) and 
 - Save format stability across plugin versions; delta-only persistence on top of the stream.
 - Whether the plugin keeps pace with Godot releases (v1.7x names 4.5+, not 4.8) and C#-from-extension
   progress; the `is_area_editable`/`bounds` behaviour noted in README.
+
+## Addendum 2026-12-27 (after D140): evidence from the port, facts only
+
+No decision is recorded here beyond [D140](../../plan/decisions/D140-APPROVED.md).
+
+- An engine-independent port exists ([terrain-core-dotnet](../terrain-core-dotnet/README.md)); the same 74-step
+  scenario produced identical normalized traces on the C# delta model, the hand-made sandbox (via a thin adapter) and
+  the Voxel Tools backend, and the third-option variant. The 15 hand-made refusals carry no reason (restore returns a bool).
+- With our delta list as the only save, the plugin needs no stream: save 106 bytes for 4 edits and 418 bytes for 26,
+  against 20,480 bytes of SQLite; the plugin's voxels matched the list after every scenario step.
+- The third option (item 3 above) was built for the small site and works there: base box collision from our data, plugin
+  meshing/collision only in blocks that hold edits (fresh site: no plugin terrain object at all). Costs seen: about
+  97 ms for the first edit of a region, plugin bounds snap to 16-voxel blocks, a region cannot yet go back to base-only.
+- Still not proven: everything under "Not proven" above (GPU, large worlds, LOD, export, multiplayer, plugin-version
+  stability of the generator/blocks), plus smooth/SDF edit volumes for the third option and a real heightmap base.

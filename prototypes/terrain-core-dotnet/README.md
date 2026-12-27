@@ -1,0 +1,32 @@
+# MAO.Terrain — engine-independent Terrain port (prototype)
+
+The small `Terrain` interface that [D140](../../plan/decisions/D140-APPROVED.md) asks for, as plain C#
+(.NET Standard 2.1, C# 10, nullable, no NuGet packages, no Godot references). An experiment, not a terrain
+decision. Engine adapters implement the same behaviour; the delta list is the single source of truth for
+saved edits, so any plugin cache (e.g. Voxel Tools' SQLite stream) is disposable.
+
+Surface (`ITerrain`): `IsSolid`, `Edit` (one cell), `EditBox` (atomic bounded volume), `Raycast`
+(via `ITerrainRayProvider`, implemented by the engine adapter; a grid walker is built in), `Export`/`ExportJson`,
+`Import`/`ImportJson`. Edits return explicit statuses (`ok`, `no_change`, `outside_site`, `foundation_locked`,
+`invalid_volume`, `volume_too_large`); the bounds guard lives here because the plugin has none.
+Import validates everything into a scratch copy and replaces the model only on success (`version_mismatch`,
+`baseline_mismatch`, `malformed`, `too_many_edits`, `out_of_bounds`, `foundation_locked`, `redundant_edit`,
+`duplicate_edit`). Export is canonical (ascending x,y,z; fixed key order), so it is deterministic and independent
+of edit order and of any mesher. Integral floats (`7.0`) count as integers, because GDScript's JSON cannot tell.
+
+```
+{"version":1,"baseline":"field-lab-v1","edits":[[7,2,7,false],[7,2,8,false]]}
+```
+
+## Run
+
+```sh
+dotnet run --project MAO.Terrain.Checks -c Release      # 21 checks incl. the 74-step scenario
+python3 compare.py                                      # C# vs committed golden traces (what CI runs)
+./run_all.sh                                            # also runs every Godot backend if Godot + addon exist
+```
+
+`scenarios/terrain-contract.json` is the language-neutral acceptance data (ridge z=11, four-cell dig across the
+chunk seam, ray z=7, fill z=11, save/reload z=7, 16 refused imports with no mutation, out-of-bounds, box edits).
+`golden/*.json` are normalized traces of the Godot backends (`compare.py --live --update-golden` regenerates them).
+Godot-side runner and backends: [`../terrain-voxeltools/contract/`](../terrain-voxeltools/README.md).
