@@ -46,11 +46,15 @@ public partial class MagicBridge : RefCounted
         }
 
         var result = new GArray();
-        foreach (var row in _model.Cast(parsed, target, contact, reactionValid))
+        var rows = _model.Cast(parsed, target, contact, reactionValid);
+        for (var i = 0; i < rows.Count; i++)
         {
+            var row = rows[i];
+            // Echo the caller's own action value (as the GDScript model does), so an unknown
+            // action is reported by name instead of the typed core's anonymous "Unknown".
             var item = new GDictionary
             {
-                ["action"] = row.Status == CastStatus.InvalidRecipe ? "recipe" : row.Action.ToString().ToLowerInvariant(),
+                ["action"] = row.Status is CastStatus.InvalidRecipe or CastStatus.CounterLimit ? "recipe" : actions[i],
                 ["status"] = StatusText(row.Status),
                 ["cost"] = row.ManaCost
             };
