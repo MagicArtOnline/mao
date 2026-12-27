@@ -68,3 +68,55 @@ meshing happens on worker threads. Neither says anything about large worlds, GPU
 
 `game/ridge_generator.gd` (generator), `game/site.gd` (wiring + app policy), `tests/`, `bench/`,
 `csharp-smoke/` (separate Godot .NET project built in a temp copy), `setup.sh`, `run_tests.sh`.
+
+## Terrain port, contract test and the third option (2026-12-27, after D140)
+
+The engine-independent port is [`../terrain-core-dotnet`](../terrain-core-dotnet/README.md). Here:
+`game/terrain_delta.gd` (GDScript twin of its delta model), `contract/` (one scenario runner, three backends),
+`game/hybrid_terrain.gd` (third option), `bench/bench_delta_save.gd`.
+
+```sh
+../terrain-core-dotnet/run_all.sh                         # C# checks, contract on all backends, the 20-check suite
+contract/run_backend.sh <handmade|voxeltools|hybrid> out.json godot-std   # one backend
+```
+
+| Run (Godot 4.8 Standard, headless, 2026-12-27) | Result |
+|---|---|
+| existing `tests/test_terrain_voxeltools.gd` | 20/20 passed (unchanged) |
+| C# `MAO.Terrain.Checks` (incl. 74-step scenario) | 21/21 passed |
+| scenario on hand-made sandbox via thin adapter | 74/74 steps match expectations |
+| scenario on Voxel Tools backend + full-site plugin-vs-delta sweep after every step + out-of-bounds check | 3/3 (74 steps, 74 sweeps, 1 check) |
+| scenario on hybrid backend + sweep + 11 extra checks | 13/13 |
+| `compare.py`: normalized traces vs the C# delta model | 0 divergences in all three; 15 hand-made refusals carry no reason |
+
+Facts about the backends:
+- **Voxel Tools backend**: every edit is validated and recorded by our delta list first; only the cells it reports
+  as changed reach `VoxelTool.set_voxel`. No SQLite stream is used; save = the delta list, load = replay onto a fresh
+  terrain. The plugin's own state equalled the delta list after all 74 steps. The out-of-bounds write the plugin
+  accepts is refused before it gets there.
+- **Hand-made adapter** only maps statuses, validates box edits itself (the sandbox has no box edit) and converts the
+  list to the sandbox snapshot. `restore()` returns a bool, so it cannot name reasons, and a Dictionary cannot hold a
+  duplicate cell, so the adapter's conversion (not the sandbox) refuses duplicates. The sandbox is unmodified.
+- **Hybrid (third option)**: base = heightfield compiled to `BoxShape3D` prisms (collision only, our data); a Voxel
+  Tools terrain is created only on the first edit, bounded to the edited 16-voxel block(s). Verified: a fresh site has no
+  plugin terrain; one dig activates region 1 only, region 0 keeps colliding through base boxes; the plugin bound snaps
+  to the 16-voxel block grid (so the smallest plugin unit is a block, not a cell); digging across the seam activates
+  region 2 and the ray reaches z=7. Hand-over from base boxes to the plugin collider waits until a probe ray on the
+  plugin's own collision layer hits. Not verified or not built: smooth/SDF meshing, base *visual* meshes, regions
+  returning to base-only after edits are reverted (once active a region stays active), non-contiguous regions (bounds
+  are a union box), a real heightmap larger than 16x16, GPU, `HeightMapShape3D` (not used: it interpolates between
+  samples and cannot give stepped cliffs; reasoning only, not tested).
+
+### Re-measurement with the delta list as save format (headless, no GPU, one run of 10 trials, 60 Hz tick quantised)
+
+| | Earlier (SQLite stream / hand-made snapshot) | Delta list (this run) |
+|---|---|---|
+| save, 4 edits | 20,480 bytes SQLite; hand-made snapshot 188 bytes | **106 bytes** (JSON text) |
+| save, 26 edits (earlier row said 28; overlapping cells make it 26) | 20,480 bytes; hand-made 716 bytes for 28 | **418 bytes** |
+| load to ray: fresh Voxel Tools site already meshed, import list, until ray z=7 | not measured earlier (startup to meshed 118-132 ms) | median 20.7 ms (min 13.3, max 20.8) |
+| same, hybrid (includes activating a region and the plugin meshing it) | n/a | median 96.6 ms (min 89.6, max 96.8) |
+| hybrid first edit in a fresh region until plugin collider live (single run) | n/a | about 97-103 ms; later edits in a live region 35 us call cost |
+
+The voxeltools "load" excludes building and meshing the site (separate 118-132 ms startup); the hybrid figure includes it
+for the edited region only. Sizes compare different encodings (JSON text vs binary `store_var`), so only the order of
+magnitude against SQLite's 20 KB pages is meaningful.
