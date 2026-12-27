@@ -1,5 +1,11 @@
 # MAO — Magic Sandbox 01
 
+> **Historical spike, superseded by [magic-core-dotnet](../magic-core-dotnet/README.md).**
+> Since 2026-12-27 the [World Lab](../world-lab/README.md) runs the C# core only. This
+> folder stays runnable as the first experiment and as the **parity reference**:
+> [prototypes/parity](../parity/README.md) compares its `core/magic_model.gd` with MAO.Core.
+> Do not build new features on it, and do not treat it as a production path.
+
 First runnable, isolated technical spike. Authorized after the 2026-12-26 engine
 discussion (desktop Godot, C#/.NET preferred for the production core). This
 workspace has standard Godot 4.8, not the .NET editor or SDK, so the spike uses
@@ -84,7 +90,9 @@ without script errors. No GPU/display or Windows playtest was available.
 
 ## Follow-up experiments
 
-- [C# core candidate](../magic-core-dotnet/README.md): source port and 22 checks awaiting SDK/CI; not connected to this adapter yet.
+- [C# core](../magic-core-dotnet/README.md): the port that replaced this model (24/24 checks, parity-tested against it).
 - [Terrain Sandbox 02](../terrain-sandbox/README.md): separate runnable site, 22/22 terrain headless checks; actual Voxel Tools integration remains pending.
 
-The [World Lab](../world-lab/README.md) now composes this source with terrain and offers explicit standard and candidate .NET backends. The two original suites remain runnable.
+The [World Lab](../world-lab/README.md) still reuses this folder's `game/lab.gd` adapter, but its magic model is now the C# core; `core/magic_model.gd` here is no longer part of that project. The original suites remain runnable (25/25 on 2026-12-27, after the parity-found fix below).
+
+Change after the parity run: `restore()` now rejects a mistyped `version`, `capacity` or `movable` instead of raising a script error.

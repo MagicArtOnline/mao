@@ -4,7 +4,7 @@ extends SceneTree
 ## Usage: godot --headless --path <project> --script res://runner.gd -- \
 ##          --model=<res://... or /abs/model.gd> --scenarios=<file> --out=<file>
 ## The model may be the historical GDScript model or the world-lab C# bridge
-## wrapper (res://core/backend.gd inside the generated .NET project).
+## wrapper (res://core/magic_model.gd inside the generated .NET project).
 
 func _init() -> void:
 	var args := {}

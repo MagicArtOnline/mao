@@ -16,9 +16,10 @@ dotnet run --project MAO.Core.Checks/MAO.Core.Checks.csproj --configuration Rele
 
 The executable prints each check and returns exit code 1 on failure.
 [GitHub Actions](../../.github/workflows/magic-core-checks.yml) is configured
-to run the suite on Windows and Linux. **The SDK is not installed in the
-current workspace. This port and its 24 checks have not been compiled or
-executed locally.** See the workflow result before accepting the gate.
+to run the suite (and the parity check) on Windows and Linux. **Executed
+locally on 2026-12-27 with .NET SDK 10.0.405 on Linux: 24/24 checks passed.**
+The same scenarios also run against the GDScript model; see
+[prototypes/parity](../parity/README.md).
 
 ## Interface
 
@@ -36,8 +37,12 @@ authoritative world simulation. Physical application is the responsibility
 of a future Godot adapter; validating the logical effect alone does not prove
 that the physical effect and debit are committed atomically in the product.
 
-The original GDScript sandbox remains runnable until the actual Godot .NET
-adapter is connected and parity tests run. Do not keep two production
-implementations: retire the temporary one after the replacement passes.
+This is the production-candidate core. The original GDScript model
+([Magic Sandbox](../magic-sandbox/README.md)) is a historical spike kept only as
+the parity reference; the World Lab no longer uses it. Where the two differ on
+purpose (cast-counter guard, typed actions, strict integers) the divergences are
+listed in the [parity README](../parity/README.md).
 
-The [World Lab](../world-lab/README.md) has a generated Godot .NET project with an explicit reference to MAO.Core and a candidate C# bridge. CI also builds that adapter; runtime validation remains pending.
+The [World Lab](../world-lab/README.md) is a generated Godot .NET project with an
+explicit ProjectReference to MAO.Core and a C# bridge. It ran headless on Godot
+4.8 .NET on 2026-12-27 (24/24 lab tests); CI compiles it but does not run Godot.

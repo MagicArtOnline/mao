@@ -142,7 +142,7 @@ def main():
         run(["dotnet", "build", proj / "MAO.WorldLab.csproj"])
         env = tmp_env()
         br_out = scratch / "bridge.json"
-        run_godot(mono, proj, "res://core/backend.gd", br_out, env)
+        run_godot(mono, proj, "res://core/magic_model.gd", br_out, env)
         br = json.loads(br_out.read_text())
         print(f"GDScript model vs C# bridge in Godot .NET (backend reports {br['backend']!r})")
         failures += compare("gd", gd, "bridge", br, [])

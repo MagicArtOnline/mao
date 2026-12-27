@@ -6,45 +6,25 @@ checked-in copies of their logic, and no edits to generated .build files.
 
 ## Get started
 
-Requirements: Python 3 and Godot 4.8 Standard or .NET. From repository root:
+The magic model is the C# [MAO.Core](../magic-core-dotnet/README.md), behind a
+GDScript wrapper and a C# bridge. There is no GDScript fallback: if the .NET
+adapter cannot load, the lab fails visibly. (Until 2026-12-27 a Standard-Godot
+GDScript mode existed; it was removed once the parity checks passed.)
 
-```sh
-python prototypes/world-lab/build.py --mode standard
-godot --path prototypes/world-lab/.build/standard
-```
-
-Or open `prototypes/world-lab/.build/standard/project.godot` and press F5.
-This path works with the Standard engine, and does not require .NET.
-
-## Real C# backend (candidate; verification pending)
-
-1. Install [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+1. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
    and [Godot 4.8 .NET](https://godotengine.org/download/) (not Standard).
-2. Verify `dotnet --version`; run the independent core checks:
+   Godot must be able to find `dotnet`: with a version manager, point
+   `DOTNET_ROOT` at the real SDK directory (a shim is not enough).
+2. Generate and build the Godot .NET project (`--mode dotnet` is the default and
+   only mode):
 
    ```sh
-   dotnet run --project prototypes/magic-core-dotnet/MAO.Core.Checks
-   ```
-3. Generate and build the actual Godot .NET project:
-
-   ```sh
-   python prototypes/world-lab/build.py --mode dotnet
+   python prototypes/world-lab/build.py
    dotnet build prototypes/world-lab/.build/dotnet/MAO.WorldLab.csproj
    ```
-4. Open `prototypes/world-lab/.build/dotnet/project.godot` in Godot **.NET**,
-   build scripts in the editor if necessary and press F5. The HUD should
-   explicitly show **[CSharp]**; this backend does not silently fall back to
-   GDScript. To run the integrated suite use the Godot .NET executable, as
-   shown under Tests. The generated C# project references the same real
+3. Open `prototypes/world-lab/.build/dotnet/project.godot` in Godot **.NET** and
+   press F5. The HUD shows **[CSharp]**. The generated project references the same
    MAO.Core library through ProjectReference rather than duplicating it.
-
-The standard project and .NET project use the same world scene and tests.
-The .NET bridge is currently source-only: the workspace does not have a .NET
-SDK or Godot .NET runner. Build and runtime verification are mandatory
-before promoting it. The CI workflow runs the 24 core checks and compiles
-the candidate adapter on Windows and Linux; an actual Godot .NET runtime
-test is still required. The terrain occupancy model remains in GDScript
-in both modes (not a full port of D51).
 
 ## Controls
 
@@ -70,27 +50,25 @@ primitives, economy or final material laws.
 ## Verification
 
 ```sh
-python prototypes/world-lab/build.py --mode standard
-XDG_DATA_HOME="$(mktemp -d)" godot --headless --path prototypes/world-lab/.build/standard --script res://tests/test_world.gd
+python prototypes/world-lab/build.py
+dotnet build prototypes/world-lab/.build/dotnet/MAO.WorldLab.csproj
+XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path prototypes/world-lab/.build/dotnet --script res://tests/test_world.gd
 ```
 
-**23/23 integrated tests passed** in Godot Standard 4.8 on Linux. The earlier
-magic (25/25) and terrain (22/22) suites also passed. Tests cover selection and
-ordering, actual rigid body impulse, physics rays through an excavated passage,
-shared mana accounting, no free terrain material on no-ops, unified snapshot
-and disk reload, and rejection without mutation. Total: 70 executed Godot
-checks. No desktop/GPU playtest or benchmark.
+Executed 2026-12-27 on Linux with Godot 4.8 .NET and .NET SDK 10.0.405:
+**24/24 integrated tests passed** (the 23 original tests plus one that checks the
+wrapper's `MAX_MANA` against MAO.Core). Nothing needed fixing in the project or
+bridge to get there; the first failure was environmental (Godot could not find
+`dotnet` through a version-manager shim). The earlier GDScript-model results
+(23/23 here, magic 25/25, terrain 22/22) are historical. Tests cover selection
+and ordering, actual rigid body impulse, physics rays through an excavated
+passage, shared mana accounting, no free terrain material on no-ops, unified
+snapshot and disk reload, and rejection without mutation. No desktop/GPU
+playtest or benchmark. CI compiles the adapter but does not run Godot (see
+[the workflow](../../.github/workflows/magic-core-checks.yml)).
 
-For the .NET mode, use a temporary save environment and the actual Godot .NET
-executable (replace GODOT_DOTNET with its path). First run the generate/build
-commands above; open/import the project in its .NET editor if needed.
-
-```sh
-XDG_DATA_HOME="$(mktemp -d)" "$GODOT_DOTNET" --headless --path prototypes/world-lab/.build/dotnet --script res://tests/test_world.gd
-```
-
-Do not run either test mode against personal saves. Windows users should back
-up the lab's test save first. The 23-test .NET mode remains unexecuted.
+Use a temporary save directory as shown; do not run the suite against personal
+saves. Windows users should back up the lab's test save first.
 
 ## Boundaries
 
@@ -102,9 +80,8 @@ material simulation, infinite terrain, Voxel Tools, physics rollback,
 networked authority or full save recovery. One shared snapshot captures
 magic and rigid-body state, terrain deltas and retained material. Loading
 returns the player to the safe lab platform. Terrain source and rendering
-remain in the temporary Godot/GDScript layer. The two modes share the same
-lab save name; use separate test user-data directories when comparing them.
+remain in the temporary Godot/GDScript layer.
 
-Next: compile and exercise .NET adapter, run backend parity, evaluate actual
+Next: evaluate actual
 Voxel Tools compatibility, then expand actions to typed graph inputs and
 condition/timing nodes rather than hardcoding further spell recipes.
