@@ -25,8 +25,10 @@ sealed class ScenarioHost
         var mana = o["mana"]?.GetValue<int>() ?? snap.Mana;
         var count = o["cast_count"]?.GetValue<int>() ?? snap.CastCount;
         var beat = o["beat"]?.GetValue<int>() ?? 0;
-        if (beat != 0) throw new NotImplementedException("initial.beat needs snapshot v2");
-        if (!_model.TryRestore(new MagicSnapshot(1, mana, count, targets)))
+        var start = beat == 0
+            ? new MagicSnapshot(1, mana, count, targets)
+            : new MagicSnapshot(MagicModel.SnapshotVersion, mana, count, targets, beat, 1, Array.Empty<InstanceInfo>());
+        if (!_model.TryRestore(start))
             throw new InvalidOperationException("scenario initial state refused by TryRestore");
     }
 
@@ -94,8 +96,19 @@ sealed class ScenarioHost
         return new JsonObject();
     }
 
-    public JsonNode TakeSnapshot(string name) => throw new NotImplementedException("snapshot v2");
+    public JsonNode TakeSnapshot(string name)
+    {
+        _named[name] = _model.Snapshot();
+        return new JsonObject();
+    }
+
     public JsonNode NewModel() { _model = new MagicModel(); return new JsonObject(); }
-    public JsonNode RestoreNamed(string name) => throw new NotImplementedException("snapshot v2");
-    public JsonNode Restore(JsonNode snapshot) => throw new NotImplementedException("snapshot v2");
+
+    public JsonNode RestoreNamed(string name) => new JsonObject { ["restored"] = _model.TryRestore(_named[name]) };
+
+    public JsonNode Restore(JsonNode snapshot)
+    {
+        var parsed = SnapshotJson.Parse(snapshot);
+        return new JsonObject { ["restored"] = parsed is not null && _model.TryRestore(parsed) };
+    }
 }

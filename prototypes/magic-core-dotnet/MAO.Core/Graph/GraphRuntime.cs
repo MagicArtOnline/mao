@@ -56,6 +56,14 @@ internal static class GraphRuntime
     }
 
     /// <summary>
+    /// OPEN-6 (G06): which refusals of a SAVED instance mean "this build cannot run it" (the instance goes dormant)
+    /// rather than "the save is corrupt" (the whole snapshot is refused). Temporary choice (a); D77 forbids auto-upgrade.
+    /// </summary>
+    internal static bool CausesDormant(GraphReason reason) =>
+        reason == GraphReason.UnknownSchema || reason == GraphReason.UnknownNodeKind ||
+        reason == GraphReason.UnknownNodeVersion || reason == GraphReason.ReservedNodeKind;
+
+    /// <summary>
     /// OPEN-3: order of requests inside one beat. Temporary choice (a): (instance id, node declaration index),
     /// each checked against the state left by the previously accepted request. Isolated so (b)/(c) can replace it.
     /// </summary>
