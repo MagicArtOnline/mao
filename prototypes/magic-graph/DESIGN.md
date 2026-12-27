@@ -1,0 +1,548 @@
+# Magic Graph v1 — a minimal typed spell-graph for the prototype
+
+Status: **PROPOSED prototype design. Not an approved decision and not a production contract.**
+Written 2026-12-27 against baseline D01–D139 (GAME-DESIGN 1.76). Documents only: no prototype code
+was changed. Numbers are lab constants (AGENTS.md: keep prototype numbers separate from production
+decisions).
+
+How to read the citations. Every rule carries its source in brackets:
+
+| Tag | Meaning |
+|---|---|
+| `[D47]` … | an **approved** decision (`plan/decisions/`) |
+| `[SA03]`, `[K02]`, `[SA-T08]` … | a **proposed** paper contract in `plan/magics/` (not approved; GPT owns it) |
+| `[code: MagicModel.Cast]` … | behaviour of the current C# model (`prototypes/magic-core-dotnet/MAO.Core/MagicModel.cs`, mirrored in `magic_model.gd`) that this design keeps so the compatibility path reproduces today's results |
+| `[PT-n]` | **prototype-temporary choice** where the plan is silent or open. Never an approved decision. Listed in section 12 |
+| `OPEN-n` | an unresolved question with options and a recommended temporary choice (section 12) |
+
+Related: [SCENARIOS.md](SCENARIOS.md) · [SCENARIOS.json](SCENARIOS.json) ·
+[IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md).
+
+---
+
+## 1. Goal and scope
+
+Replace the hardcoded recipe (`SpellAction { Heat, Push }`, 1–2 actions, no duplicates, `[code: MagicModel.Cast]`)
+with **one typed graph** that every authoring route can emit: drawing, writing, wheel, shortcut `[D47][D134]`
+and the World Lab recipe composer (Q/E toggles, insertion order `[prototypes/world-lab/README.md]`).
+The graph adds **conditions** (`when`, `compare`) and **timing** (`wait`) so the starter grammar of
+`[D60]` is expressible, without hardcoding more recipes.
+
+### In scope
+- Node kinds, ports, a small port type system with units.
+- Validation, and rejection reasons.
+- Evaluation on a **beat clock** with reaction on the next beat `[D49]`.
+- Mana debit, atomic application per action, ordering `[D78–D83][D135]`.
+- Versioned JSON serialization and snapshot interaction `[D76][D77][D16]`.
+
+### Explicitly out of scope (do not infer these from this document)
+- **No scheduler for concurrent sources.** One personal mana pool, instances processed in creation order.
+  The cyclic queue of `[D81]`, rate budgets `[D82]`, sharing between several consumers, and several
+  sources are not modelled. The ordering rule here is a placeholder (OPEN-3).
+- **No editor UI** and no drawing/wheel/shortcut front end. The World Lab composer is adapted only
+  through the compatibility path.
+- **No balance numbers.** Costs (heat 2, push 1), energy (20), cap (200), pool (100), band edges and
+  size bounds are the existing or lab-only constants, not game balance `[D137]` (small actions nearly free,
+  big ones expensive: the real cost curve is undecided).
+- No material model (G02, M01–M04), no real physics, no engine/adapter work, no networking, no multiplayer
+  permissions, no counter-magic, no `harvest`/`light|sound|signal`/`shield` (learned actions, `[D65]`).
+- No `remember` execution in v1 (schema reserved, section 3.4).
+- No repetition/loops across beats (section 8.4, OPEN-5).
+
+---
+
+## 2. Principles inherited from approved decisions
+
+| Principle | Source | Consequence in this design |
+|---|---|---|
+| One typed graph for all creation routes; same graph, same behaviour | `[D47][D134][SA-T31]` | A single JSON format. UI differences never reach the core. |
+| No loop inside one beat; repetition is spread over later beats | `[D47]` | Graphs are DAGs. Time only moves forward through `wait` and `done` edges. |
+| Every world change is a transfer from a source; mana carries energy; push pushes back | `[D48][SA08]` | Actions debit the personal pool; push requires a valid reaction anchor `[code: reaction_valid]`. |
+| Reaction to an event seen in beat *n* acts at earliest in beat *n+1*; instant defence only by pre-built shield | `[D49][K02][SA-T08]` | Effects of an action are readable by the graph only from the next beat (`done` edge). |
+| Execution trace is always visible to the player; facts about the world come only from measurement | `[D50][K06]` | `read` is the only way world facts enter the graph. Result rows plus `when` decisions are the trace. |
+| Core is independent of the engine and the only thing that mutates the world | `[D51]` | New types live in `MAO.Core`: no Godot, clock, filesystem, or NuGet dependency `[MAO.Core README]`. |
+| Same-boundary actions check against shared opening state; the valid whole is committed together; no random order | `[D78]` | Ordering is by a saved, explicit key (section 8.3), never by file-load order. |
+| Different times are not simultaneity | `[D80]` | A beat is a logical boundary; nothing is merged across beats. |
+| Queue by saved configuration order | `[D81]` | Node declaration order is the saved configuration order. |
+| An action with no partial contract is all-or-nothing; reservation is a claim on a window; unused rate does not accumulate | `[D82]` | Heat and push are atomic; a refused action debits nothing. |
+| A pending request does not lock future energy | `[D83][SA06]` | `wait` reserves nothing; the debit is decided at the due beat. |
+| Source lost earlier means no action; past effects are not undone | `[D73]` | A condition lost at due time rejects without debit; applied heat/impulse stay. |
+| Valid parts happen even if a sibling part is invalid; sometimes a visible flop | `[D135]` | Sibling branches are independent (section 8.5). The flop is out of scope (OPEN-9). |
+| Recipe, version and live instance are three different things | `[D16]` | Graph definition (immutable, versioned) vs instance (state). |
+| Save restores committed state with no double event; replaced version needs explicit memory mapping | `[D76][D77]` | Snapshot carries pending activations; unsupported versions go dormant (section 10). |
+| Starter-10: find, read, compare, when, remember, wait, channel, push, heat, anchor; 13 total, the action vocabulary must be easy to change | `[D64][D65][D60]` | Node registry is data-driven; kinds carry `@version`. |
+
+---
+
+## 3. Node model
+
+A **graph** is `{schema, nodes[], edges[]}`. A **node** is `{id, kind, params?}` where `kind` is
+`name@version` (for example `heat@1`). Ports are fixed per kind. The **order of the `nodes` array is
+semantically meaningful** (section 8.3) `[D81][PT-1]`.
+
+### 3.1 Kinds (v1 registry)
+
+| Kind | Role | Params | Inputs | Outputs | Source of the role |
+|---|---|---|---|---|---|
+| `start@1` | entry: fires once when the instance is created | – | – | `out: flow` | `[PT-2]` — an implementation entry point, not one of the 13 actions |
+| `const@1` | literal value | `type` (`temperature`\|`duration`), `value` (int) | – | `value: <type>` | `[SA §2]` "inserting constants is part of the composition interface, not action 14–16" |
+| `find@1` | choose a target | `id?` (string) | – | `target: target` | `[SA01]` default: one explicitly chosen target; `id` omitted = the cast context target `[code: targetId]` |
+| `read@1` | measure a property | `property` (`temperature`) | `target: target` | `obs: obs.temperature` | `[SA02][D67][D41]` coarse touch sensing; returns a typed observation |
+| `compare@1` | evaluate a condition | `op` (`lt`\|`le`\|`gt`\|`ge`) | `lhs: obs.temperature`, `rhs: temperature` | `result: condition` | `[SA03]` tri-state yes/no/unknown over a range |
+| `when@1` | gate a branch | – | `in: flow`, `cond: condition` | `yes`, `no`, `unknown`: `flow` | `[SA04][D60]` |
+| `wait@1` | delay | `beats` (int 1..10) | `in: flow` | `out: flow` | `[SA06][D60]` |
+| `heat@1` | transfer heat | – | `in: flow`, `target: target`, `route?: route` | `done: flow` | `[SA09][D41]` + `[code: Apply Heat]` |
+| `push@1` | transfer momentum with reaction | – | `in: flow`, `target: target`, `anchor?: anchor`, `route?: route` | `done: flow` | `[SA08][D48]` + `[code: Apply Push]` |
+| `channel@1` | name the funding route | `source` (`personal`) | – | `route: route` | `[SA07][D71]` only the personal pool exists in v1 |
+| `anchor@1` | reaction frame | – | – | `anchor: anchor` | `[SA10][D74]` |
+| `remember@1` | store a value across beats | `cell` | `in: flow`, `value: T` | `stored: T` | `[SA05]` — **reserved**, rejected as `ReservedNodeKind` in v1 |
+
+`find`, `read`, `compare`, `const`, `channel`, `anchor` are **data nodes**: they have no `flow` ports and are
+**pulled** (evaluated lazily) by whichever flow node needs them, against the committed state of the beat
+that node fires in. `when`, `wait`, `heat`, `push`, `start` are **flow nodes**.
+
+Why this split: `[SA §4]` step 2 "read the committed state S_n; inference works on observations, not
+hidden values", and `[K02]` "measure and infer in S_n, apply at the next boundary".
+
+### 3.2 What the starter-10 map to
+
+| Starter action `[D65]` | Node | Note |
+|---|---|---|
+| find | `find` | explicit single target only (`[SA01]`: several candidates never auto-chosen) |
+| read | `read` | touch, coarse; no contact means no observation (`absent`) |
+| compare | `compare` | |
+| when | `when` | |
+| remember | `remember` | **reserved**; its write/commit contract is still open (`[SA-T10]`, OPEN-7) |
+| wait | `wait` | no repeat in v1 (OPEN-5) |
+| channel | `channel` | trivial: the personal pool is the only legal source |
+| push | `push` | |
+| heat | `heat` | |
+| anchor | `anchor` | valid iff the adapter reports a valid reaction anchor |
+
+Not in the registry: `harvest`, `reap`, `shield` (discoveries, `[D65]`); the registry is data so they can be added
+without changing the evaluator `[D64]` ("add, remove and merge actions easily").
+
+### 3.3 Cost and effect constants (current code, lab-only)
+
+`HeatCost 2`, `PushCost 1`, `HeatEnergy 20`, temperature delta = `HeatEnergy / HeatCapacity` (integer
+division), `MaxTemperature 200`, `PushImpulse 3.0`, pool `100` `[code: MagicModel consts]`. They are
+properties of the node kind in v1, **not ports** (no amount input). Typed amount ports (`energy`, `impulse`)
+are deferred (section 4.2).
+
+### 3.4 Reserved and unknown
+
+A kind that exists in the plan but is not executable (`remember@1`) is `ReservedNodeKind`. A name not in
+the registry is `UnknownNodeKind`. A known name with another version is `UnknownNodeVersion`.
+
+---
+
+## 4. Port type system
+
+### 4.1 Types
+
+| Type | Meaning | Unit | Source |
+|---|---|---|---|
+| `flow` | an activation, carries no value | – | `[D47]` control edges |
+| `target` | a world entity id (or `absent`) | – | `[SA §2]` target: identity, not a live position, not a path |
+| `obs.temperature` | an observation: `{band, lo, hi}` plus `absent` | Θ (world temperature unit, int) | `[D67][SA02]`; band table is `[PT-3]` |
+| `temperature` | a literal temperature | Θ (int) | `[K01]` "world units Θ; not a real physical unit" |
+| `duration` | a literal count of beats | beats | `[K01]` Duration ≠ WorldInstant |
+| `condition` | `yes` \| `no` \| `unknown` | – | `[SA03]`; `unknown ≠ no` |
+| `anchor` | a valid-or-not reaction frame | – | `[SA10][D74]` |
+| `route` | a funding route (v1: personal pool) | – | `[SA07]` |
+
+Reserved for later, not usable in v1: `energy` (U), `impulse`, `direction`, `observation` of other properties,
+`power`. They exist so typed amount ports can be added with a version bump rather than a rewrite `[K01]`.
+
+### 4.2 Rules
+
+1. **No implicit conversion.** `temperature ≠ duration ≠ energy`. Mismatch is `TypeMismatch`
+   `[SA §2][SA-T06]`. The compare node's `rhs` is a *temperature*, so a `duration` constant is refused.
+2. **An observation is not the truth.** `read` never exposes the exact value; a range and a band `[D67]`.
+   `compare` over a range is `yes` only if every value in the range satisfies, `no` only if none does, otherwise
+   `unknown` `[SA03][SA-T05]`. A missing operand is `unknown`, never `0` `[SA03][K04]`.
+3. **`absent` is a value, not a type.** Any data output may be `absent` (target not found, no contact). `compare`
+   with `absent` yields `unknown`; an action with `absent` target yields `NoTarget` `[code: NoTarget]`.
+4. **`unknown` does not choose `no`.** `when` has three outputs; an unwired output simply does nothing
+   `[SA04]` ("unknown does not activate the no-branch automatically").
+5. **A band is not a measurement of the whole body.** v1 only has surface/touch temperature of one target;
+   no claim about interior (`[SA02]` pot-wall example, G02 open).
+
+### 4.3 Observation bands (prototype-temporary, OPEN-1)
+
+`cold [0,49]`, `warm [50,99]`, `hot [100,200]`. This is the "coarse temperature reading" of `[D41][D65]`.
+The mapping from true temperature to band, calibration and uncertainty curves belong to G01 and are open
+(`[OPEN-CONTRACTS G01]`). The prototype fixes a table so scenarios are reproducible. A band edge never moves
+without a version bump of `read`.
+
+---
+
+## 5. Edge rules
+
+An edge is `{from: "node.port", to: "node.port"}`, from an **output** to an **input**.
+
+1. Both endpoints must exist (`DanglingEdge`, `UnknownPort`).
+2. Types must be **identical** (`TypeMismatch`). `flow` only to `flow`.
+3. **Each input has at most one incoming edge** (`MultipleInputs`) `[PT-4]`. This forbids implicit OR-joins and
+   "last writer wins" ambiguity (`[SA05][SA-T10]` forbid "last by file order").
+   Consequence: a cycle can only be an isolated ring; it is also rejected as `Cycle` (rule 5).
+4. **An output may fan out** to any number of inputs. A `flow` fan-out is a parallel branch (Heat and Push from
+   one `start`); a data fan-out shares one evaluation of the pull within a beat.
+5. The whole graph must be acyclic over **all** edges `[D47]`.
+6. All required inputs are connected (`MissingInput`). Optional: `route`, `anchor`; when absent, the implicit
+   default is the personal pool and the adapter's reaction anchor `[PT-5]`.
+7. Exactly one `start` node (`StartCount`) `[PT-2]`.
+8. Unreachable nodes are allowed (they never fire). A linter may warn; the core does not.
+
+---
+
+## 6. Validation
+
+Validation is a pure function `Validate(graph) -> ok | (reason, nodeOrEdge)`. It never mutates anything and
+**runs before any cast counter or mana is touched**, as `InvalidRecipe` does today `[code: Cast]`.
+It returns the **first** failing check in this fixed order, so results are deterministic and portable:
+
+| # | Check | Reason code | Source |
+|---|---|---|---|
+| 1 | `schema` is `mao.spellgraph/1` | `UnknownSchema` | `[D16][D77]` |
+| 2 | `nodes`/`edges` present and well-typed | `Malformed` | `[code: null recipe]` |
+| 3 | node count ≤ 24 | `TooManyNodes` | `[code: size bound]`, `[PT-6]` |
+| 4 | edge count ≤ 48 | `TooManyEdges` | `[PT-6]` |
+| 5 | ids match `[a-z][a-z0-9_]{0,15}` and are unique | `BadNodeId`, `DuplicateNodeId` | `[PT-7]` |
+| 6 | kind is registered | `UnknownNodeKind` | `[code: UnknownAction]` |
+| 7 | version is supported | `UnknownNodeVersion` | `[D16][D77]` |
+| 8 | kind is not reserved | `ReservedNodeKind` | `[SA05]` |
+| 9 | params valid (wait 1..10, op in set, etc.) | `BadParam` | `[SA06]` "zero or negative duration is not a loop: invalid connection" |
+| 10 | exactly one `start` | `StartCount` | `[PT-2]` |
+| 11 | edge endpoints exist; ports exist; direction right | `DanglingEdge`, `UnknownPort` | `[K01]` |
+| 12 | one edge per input | `MultipleInputs` | `[PT-4]` |
+| 13 | port types equal | `TypeMismatch` | `[SA §2]` |
+| 14 | required inputs connected | `MissingInput` | `[SA-T24]` |
+| 15 | acyclic | `Cycle` | `[D47]` |
+| 16 | longest path ≤ 12 nodes | `TooDeep` | `[PT-6]` |
+
+Bounds (`24/48/12`, wait ≤ 10, 4 active instances) are lab constants chosen to keep every evaluation
+trivially bounded `[D52]` ("no effect is silently dropped": a refused graph says why). They are **not**
+memory/branch limits from the plan, which are open (`[SA §6]`: "memory limits, branch counts, resolution").
+
+**A graph is rejected whole.** There is no partial acceptance of a malformed graph. This is the graph-level
+sibling of `[code: InvalidRecipe]`. It differs from `[D135]` (valid parts happen) deliberately: D135 is about
+combinations that are valid in structure but not in the world (immovable bench, no mana); a graph that cannot
+be identified as a legal boundary is not run by guesswork `[SA §4 step 1]`. See OPEN-9 for the
+`[EM05]`/`[FND04]` proposal that would allow an independent valid sub-graph.
+
+A rejected graph returns one row `{node: null, status: "GraphInvalid", reason}`, **does not increment
+`CastCount`, debits nothing, creates no instance** `[code: InvalidRecipe]`.
+
+---
+
+## 7. Instances and the beat clock
+
+### 7.1 Definition vs instance `[D16]`
+
+- **Graph definition**: immutable JSON, identified by `schema` and per-node versions.
+- **Instance**: `{id, graph, context{target}, status, pending[]}`. `status`: `active`, `done`, `dormant`.
+- The model holds `beat` (int ≥ 0), `nextInstanceId`, and ≤ 4 active instances `[PT-6]`.
+
+### 7.2 The clock
+
+`beat` is a logical counter owned by the core `[D51]`. Its length in real time is **not** a core concern
+(beat length is open: `[D80]`, G04). The core never reads a clock. The adapter calls `Advance(beat)` and
+supplies the world facts it owns:
+
+```
+Env { contact: bool, reaction_valid: bool }   // supplied per call, never stored in the core
+```
+
+This is exactly the `contact`/`reactionValid` arguments of `Cast` today, but supplied **at every beat**, because
+the check must be redone when the beat arrives `[D73][SA06 "check source/dependencies again at the continuation"]`.
+Env is not part of a snapshot (it is a world fact, not spell state `[D76]`).
+
+### 7.3 One beat, for one instance
+
+For beat *n* the evaluator does, in this order:
+
+1. **Collect activations** of flow inputs: `start.out` targets (only at creation), plus all `pending`
+   deliveries with `due ≤ n`.
+2. **Plan** (read phase, against committed state S_n): visit activated flow nodes in topological order,
+   ties broken by node declaration index.
+   - `when`: pull `cond` (pulling `read`/`compare`/`find`/`const` against S_n), record the decision in the trace,
+     activate the targets of exactly one of `yes`/`no`/`unknown`, **in this same beat** (conditions are
+     grammar, not physics `[D60]`).
+   - `wait`: schedule a delivery to each target of `out` at `n + beats` (never the same beat) `[SA06][D47]`.
+   - `heat`/`push`: append a **request**.
+3. **Apply** (write phase): process the requests in **declaration order** (section 8.3). Each is checked and,
+   if valid, debited and applied atomically (section 8.2).
+4. For every **applied** action, schedule its `done` targets at `n + 1` `[D49]`.
+5. If the instance has no pending deliveries it becomes `done`.
+
+Effects of step 3 are invisible to step 2 of the same beat (reads see S_n) and reach the graph only through
+`done` at the next beat. That single rule is how `[D49]` "reaction no earlier than next beat" is enforced
+structurally, with no special case.
+
+### 7.4 Creating an instance (the Cast path)
+
+`Spawn(graph, context, env)`:
+`Validate` → `CounterLimit` check → active-instance bound → `CastCount++` → create instance → evaluate beat *n* for
+**that instance only**, return its rows. The order *validate, then counter* and "count increments before
+apply, even if every branch is later refused" are `[code: Cast]`.
+
+`Advance(beat, env)`: sets `beat`, then for **all** active instances does steps 1–2 (plan), then applies all
+requests in `(instance id, declaration index)` order. Planning all before applying any is the minimum shape
+of `[D78]` "shared opening state"; across several instances it is a placeholder (OPEN-3).
+
+---
+
+## 8. Mana, atomicity, ordering, rejection
+
+### 8.1 Rejection reasons (carry-over)
+
+| Today (`CastStatus`) | In the graph model | Debit? | Source |
+|---|---|---|---|
+| `Applied` | `Applied` | yes | `[code]` |
+| `InvalidRecipe` | `GraphInvalid` + `reason` (section 6) | never | `[code]` |
+| `UnknownAction` | `GraphInvalid/UnknownNodeKind` (build time); kept for legacy adapters | never | `[code]` |
+| `NoTarget` | `NoTarget` (target `absent` or id not in world) | never | `[code]` |
+| `OutOfContact` | `OutOfContact` (`env.contact == false` at the beat the node fires) | never | `[code]` |
+| `InvalidMovementOrReaction` | same (push on immovable, or anchor invalid) | never | `[code][D48]` |
+| `ThermalLimit` | same | never | `[code]` |
+| `InsufficientMana` | same | never | `[code][D82]` |
+| `CounterLimit` | same | never | `[code]` |
+| – | `TooManyInstances` (new) | never | `[PT-6]` |
+
+### 8.2 The per-action check order (unchanged, because results must match)
+
+For `heat` / `push`, in this order, first failure wins `[code: Apply]`:
+
+1. target present in the world else `NoTarget`
+2. `env.contact` else `OutOfContact`
+3. push only: target movable and reaction anchor valid, else `InvalidMovementOrReaction`
+4. heat only: `temperature + HeatEnergy / capacity ≤ MaxTemperature`, else `ThermalLimit`
+5. `Mana ≥ cost`, else `InsufficientMana`
+6. **commit**: `Mana -= cost`; apply the effect; emit `{cost, heat_energy | impulse}`
+
+An action is **atomic**: no partial heat, no partial debit `[D82]`. A refused action never debits and never
+produces a physical intent. The adapter applies each accepted physical intent exactly once `[MagicModel doc]`.
+
+### 8.3 Ordering `[D78][D81][PT-1]`
+
+Requests within an instance are processed in the **order of the `nodes` array** (declaration index), never by
+edge order, hash order, or load order. This is the "saved configuration order" of `[D81]` and reproduces the
+current "execution order = recipe order" (`[world-lab README]` "insertion order determines execution").
+Consequence under scarcity: with 2 mana, `[heat, push]` applies heat and refuses push; `[push, heat]` applies
+push and refuses heat (heat needs 2, 1 left) — scenarios GS12/GS13. This is the same skip-and-continue
+behaviour as the existing check "funded independent push succeeds despite heat failure".
+
+### 8.4 Mana across beats `[D72][D83]`
+
+- No reservation in v1. A request is validated and debited **at its due beat**, against the current pool.
+  A pending `wait` holds no mana `[D83][SA06]`.
+- Unused energy does not accumulate `[D82]`; nothing refunds a cancelled/rejected action (nothing was debited)
+  and nothing refunds an applied one `[D72]`.
+- Applied effects stay if later nodes fail or the instance goes dormant `[D73]`.
+
+### 8.5 Independence of sibling branches `[D135][code]`
+
+A refused action does not stop sibling actions. A refused action **does not fire its `done` edge**, so its
+dependants are skipped (`[SA-T24]` "find failed, push needing it is skipped; an independent valid branch can run").
+No rollback of anything already applied `[SA §4 step 5]`.
+
+### 8.6 Trace `[D50]`
+
+Rows already used by the scenarios: one row per action (`node`, `status`, `cost`, effect) plus one decision
+entry per `when` (`yes|no|unknown`). `read` observations are part of the trace in a later step (the plan
+requires measurement, condition, request, cost and result be shown `[K06]`); the exact UI is out of scope.
+
+---
+
+## 9. Serialization (versioned JSON)
+
+```json
+{
+  "schema": "mao.spellgraph/1",
+  "nodes": [
+    {"id": "start", "kind": "start@1"},
+    {"id": "f", "kind": "find@1", "params": {"id": "amber"}},
+    {"id": "w", "kind": "wait@1", "params": {"beats": 2}},
+    {"id": "h", "kind": "heat@1"}
+  ],
+  "edges": [
+    {"from": "start.out", "to": "w.in"},
+    {"from": "w.out", "to": "h.in"},
+    {"from": "f.target", "to": "h.target"}
+  ]
+}
+```
+
+1. Graph version = `schema` string; node version = suffix of `kind` `[D16][D64]`.
+2. Unknown fields are ignored on read but **dropped on rewrite is forbidden for unknown node kinds** (an old build
+   must not silently erase a newer graph) `[D77]`. OPEN-8 (technical).
+3. Canonical form for diffing and hashing: `nodes` in array order, `edges` in array order, keys as above. Array
+   order is semantic; **do not sort**.
+4. The same graph from the drawer, writer, wheel and shortcut serializes to the same bytes up to key order
+   `[D47][SA-T31]`.
+5. The core defines plain data types and the validator. **JSON parsing lives outside `MAO.Core`**, because
+   `MAO.Core` targets .NET Standard 2.1 with no NuGet dependencies `[MAO.Core README]` (IMPLEMENTATION-PLAN step 2).
+6. Compatibility path: `legacy recipe → graph` is a pure function (`start → [find] → heat/push` fan-out, nodes in
+   recipe order) with a fixed id scheme (`start`, `f`, `heat`, `push`) so its output is byte-stable.
+
+---
+
+## 10. Snapshot interaction `[D76][D77][D16]`
+
+### 10.1 Format
+
+`MagicSnapshot` today: `{version 1, mana, cast_count, targets}`. The graph model adds, as **version 2**:
+
+```json
+{"version": 2, "mana": 50, "cast_count": 3, "beat": 4, "next_instance_id": 2,
+ "targets": {"amber": {"temperature": 30, "heat_capacity": 2, "movable": true}, "...": "..."},
+ "instances": [
+   {"id": 1, "status": "active", "context": {"target": "amber"}, "graph": {"schema": "...", "nodes": [], "edges": []},
+    "pending": [{"to": "h.in", "due": 5}]}
+ ]}
+```
+
+`done` instances are not saved. `Env` is not saved.
+
+### 10.2 Rules
+
+1. **One consistent committed snapshot**: mana, counters, beat, pending deliveries and instances are captured
+   together `[D76][K06]`. A pending delivery is the "pending action" and "resume time" of `[D76]`.
+2. **No double event.** Restore never re-runs `Spawn`, never re-debits, never re-applies past effects, never
+   completes time that passed while off `[D76][SA-T12][SA-T27]` (scenario GS18).
+3. **Validate everything before replacing anything**; failure leaves the live model unchanged
+   `[code: TryRestore]` (GS17).
+4. **Version 1 snapshots load** into the new model as "no instances, beat 0" `[PT-8]`. Version ≥ 3 or unknown
+   is refused as today `[code: version mismatch]`.
+5. **Unsupported node version inside a saved instance** (`UnknownNodeVersion`, `UnknownNodeKind`, `ReservedNodeKind`,
+   `UnknownSchema`): world state restores; the instance becomes **`dormant`** with its `reason`, its pending
+   deliveries are dropped, it produces **no new effect and no guess** `[D76]` "an instance with invalid state or
+   version does not produce new effects by guesswork", `[D77]` "no automatic upgrade without an explicit
+   mapping" (scenario GS19). Recommended temporary choice, **OPEN-6**.
+6. **Structurally broken saved graph** (cycle, dangling edge, wrong type, bad pending reference) → the whole
+   snapshot is refused. Rationale: a graph that validated when it was created cannot legitimately be invalid
+   later; this means corruption `[code: TryRestore]`.
+7. Memory/cells (`remember`) are not in v1; when they arrive, they migrate only through an explicit mapping
+   `[D77]`.
+8. Per-instance `context.target` is saved; `Env` is re-supplied by the adapter at the next `Advance`.
+
+---
+
+## 11. Compatibility path (the current Cast API)
+
+`MagicModel.Cast(actions, targetId, contact, reactionValid)` stays source- and behaviour-compatible:
+
+1. Reject exactly as today if `actions` is null, count not in 1..2, or two equal actions (`InvalidRecipe`). These
+   constraints stay **in the compatibility adapter, not in the graph validator**: the graph may legally contain two
+   `heat` nodes; the legacy recipe may not `[code]`.
+2. Convert to the canonical graph (section 9.6), call the Spawn path with `Env{contact, reactionValid}` and
+   `context.target = targetId`.
+3. Map result rows back to `BranchResult` (`Action`, `Status`, `ManaCost`, `HeatEnergy`, `Impulse`) in the same order.
+4. `UnknownAction` remains for a legacy action enum value that is not Heat/Push.
+
+The 24 existing checks in `MAO.Core.Checks/Program.cs` must pass unchanged on this path, which is the
+acceptance bar for step 3 of the plan. Scenarios GS01, GS02, GS11–GS14, GS17, GS20 restate the relevant ones in
+the graph language. `TrySpend`, `Snapshot`, `TryRestore` keep their signatures; `TryRestore` grows to accept
+version 1 and 2.
+
+The GDScript twin (`magic_model.gd`) is **not** extended. It stays the temporary reference until parity is
+proven and is then retired (`[MAO.Core README]` "do not keep two production implementations"); the graph model
+exists only in C# `[D51]`. World Lab reaches it through the `MagicBridge` compat `Cast` only until a graph UI
+exists.
+
+---
+
+## 12. OPEN items and temporary prototype choices
+
+Everything here is **not** an approved decision. "Recommend" = the temporary prototype choice, easy to reverse
+because it is registry data or a constant.
+
+| ID | Question | Plan status | Options | Recommended temporary choice |
+|---|---|---|---|---|
+| OPEN-1 (G01) | band mapping, uncertainty, calibration of `read` | numbers open `[OPEN-CONTRACTS G01]` | (a) fixed 3-band table; (b) numeric range with per-method error; (c) table per target material | (a): `cold/warm/hot` at 50 and 100 `[PT-3]` |
+| OPEN-2 (G02) | what is the thermal target (body, segment, volume) and Θ/U/capacity relation | open, M01–M04 deferred `[D84]` | keep integer `HeatEnergy / capacity` | keep the current formula; "surface temperature of one body" only |
+| OPEN-3 (G03/G04) | order and allocation among several instances/consumers; shared opening state vs sequential debit for two actions on one target | `[D81–D83]` principle approved, numbers/permissions/partial contracts open | (a) sequential in `(instance, declaration)` order; (b) strict shared opening state per boundary; (c) D81 cyclic queue | (a). Results equal today's for single-instance casts. A same-target double heat in one beat is checked against the state after the earlier accepted action `[code]`, not the opening state |
+| OPEN-4 (G04) | beat length, fine-physics refinement, tolerance | open `[D80]` | – | the core counts beats only; real duration is the adapter's, never read by the core |
+| OPEN-5 | repetition/loops (`wait` with `repeat`, re-entry) needed for hysteresis (Warmstone `[specs/WARMSTONE]`) | `[D47]` allows repetition spread over beats; `[SA04]` "repeat only with wait"; mechanism undefined | (a) `wait` param `repeat` n; (b) explicit bounded back-edge; (c) re-spawn by an outer owner | defer; v1 has none. Warmstone is **not** expressible yet. Recommend (a) with a bound as the first extension |
+| OPEN-6 (G06) | instance whose node version is unsupported after restore | `[D76/D77]` behaviour only; technology and migrations open | (a) dormant and kept; (b) refuse whole snapshot; (c) auto-upgrade | (a). (c) is forbidden by D77 without explicit mapping |
+| OPEN-7 | `remember`: commit boundary, conflicting writers, size/rate limits | `[SA05][SA-T09/T10]` proposed | – | reserved: `ReservedNodeKind`; schedule after scenarios SA-T09/T10 exist |
+| OPEN-8 | does an old build preserve graph content it cannot execute when it re-saves | `[D77]` implies "do not silently erase" | (a) carry opaque dormant instance verbatim; (b) drop | (a) |
+| OPEN-9 | independent valid sub-graph of a *malformed* graph (`[EM05][FND04]`), and flop visuals `[D135]` | proposed only | (a) whole-graph rejection; (b) run the independent sub-graph | (a) for v1. Per-action sibling independence (valid-in-structure) is kept `[D135][code]` |
+| OPEN-10 | `find` with several candidates / criteria | `[SA01]` rule: no arbitrary pick | – | `find` accepts only an explicit `id` or the cast target |
+| OPEN-11 | `channel` beyond the personal pool, `anchor` strength, cost of `anchor` | `[D65]` "anchor strength undecided", `[SA07/10]` | – | `personal` only; anchor validity is an adapter fact |
+| OPEN-12 | rate budget and "all-or-nothing for a request larger than outlet capacity" `[D82]` | numbers open | – | no rate budget; only the pool |
+| OPEN-13 | whether the kind registry and bounds (24/48/12/10/4) are balance-relevant | not decided | – | treat as engineering limits, not design |
+
+Prototype-temporary choices `[PT-n]` referenced above: PT-1 declaration order is the application order; PT-2
+`start` node and one-per-graph; PT-3 band table; PT-4 one edge per input; PT-5 optional `route`/`anchor` with
+implicit defaults; PT-6 size bounds; PT-7 id syntax; PT-8 version-1 snapshots load as empty runtime.
+
+---
+
+## 13. Open issues: contradictions and gaps found while reviewing the plan
+
+Checked against `plan/GAME-DESIGN.md`, decisions D47–D51, D60, D64, D65, D78–D83, D135, `plan/magics/`,
+`topics/MAGIC-CONTRACTS.md` and the code. None is a blocker for the prototype. "Needs Yehuda / GPT" marks who
+should settle it; this review changes no plan document.
+
+1. **"13 actions" vs "grammar, not powers".** `[D64]` counts compare, when, remember, wait among the 13
+   *actions*; `[D60]` and `[SA §1]` call them *grammar*; `[SA §2]` adds constants and target choice as "composition
+   interface, not action 14–16". This design needs two more graph constructs that appear in no list: `start`
+   (entry) and the typed data wiring itself. Not a contradiction, but the registry needs a statement of
+   which kinds count against the 13. Needs GPT.
+2. **D78 "valid whole committed together" vs the code.** `MagicModel` debits sequentially per branch and
+   re-evaluates the pool between branches. With one source the outcome is equal; with two actions on one
+   target (double heat) sequential and shared-opening-state can differ (thermal cap, mana). D78 also says
+   results like destruction are resolved *afterwards*, which the current model has no concept of.
+   Needs GPT (G04/E02).
+3. **D49 vs the current synchronous `Cast`.** Today the cast applies in the same call. D49 only constrains
+   *reaction to an observed event*, so one cast applying at its own beat boundary is fine; but a graph that
+   reads, decides and acts in one beat (`GS03`) applies its action at the end of the beat that took the reading.
+   The plan is silent on whether "measure at n, apply at n" inside one graph invocation counts as "reaction on the
+   next beat" (`[SA04]` says apply "at earliest at the next boundary"; `[SA09]` K02 diagram agrees). The prototype
+   treats `cast beat n` evaluation as the n→n+1 boundary and names effects visible *to the graph* only at n+1.
+   If Yehuda reads D49 as "even the first action waits a beat", GS01 changes (a one-beat shift for every cast).
+4. **D47 "repetition on following beats" vs fan-in ban and one-shot instances.** With one edge per input and
+   no loop primitive, the Warmstone controller `[specs/WARMSTONE]` (measure, remember, wait, repeat) cannot be built.
+   Not a contradiction with D47, but a gap between the approved starter grammar `[D60]` and what v1 can
+   express (OPEN-5).
+5. **D82 "no partial contract = all or nothing" vs D135 "what works happens".** Compatible only if "the action"
+   is the unit; the prototype uses action node as the unit. `[FND04]` flags the missing definition of the
+   component boundary and of charging the failed part. Needs GPT.
+6. **D137 (small actions nearly free) vs the current cost table.** Heat 2 / push 1 of a pool of 100 is
+   not "nearly free". The numbers are lab-only; scenarios GS11–GS13 use mana 1–2 to *force* scarcity and so test
+   ordering, not economy. No contradiction; do not read the numbers as balance.
+7. **D82 rate budget.** The approved text requires a rate budget by world time; the code and this design have only
+   a pool. Gap (OPEN-12).
+8. **Per-cast `contact` boolean vs asynchronous graphs.** `Cast(contact)` assumes contact is constant. A graph
+   with `wait` needs a fresh world fact at each beat `[SA06][D73]`. The design moves `contact` into per-beat
+   `Env`. The adapters (`MagicBridge`, `world.gd`) must supply it at each `Advance`; today they do not run
+   per-beat at all.
+9. **D16 "recipe, version, instance" vs the current model,** which has no instance. Introducing instances
+   adds live state to snapshots; `[D76]` demands consistency but `[G06]` leaves the technology open. The
+   `dormant` state is this design's addition (OPEN-6).
+10. **D81 saved configuration order vs UI insertion order.** The composer's insertion order must become the node
+    array order, and any UI that reorders nodes changes behaviour under scarcity. This is the *intended* meaning of
+    D81 but should be written into the editor contract when an editor exists.
+11. **D50 trace.** "Execution trace always visible, facts only from measurement": `read` must expose its
+    observation in the trace, and `when` decisions must be shown. Rows today only cover actions. Needs the
+    trace schema (step 6 of the plan).
+12. **Document-staleness (cosmetic, not changed here).** `CLAUDE.md` still says the repository "holds only Markdown,
+    no code" while `AGENTS.md` (2026-12-26) authorizes `prototypes/`; `plan/CHANGELOG.md` says MAO.Core has
+    "22 checks" while its README and `Program.cs` have 24; `OPEN-CONTRACTS.md` header says "D01–D138" while
+    D139 exists; `STARTER-ACTIONS.md` asks that "constants/target selection" not be actions, yet `start`/`const`
+    appear in graph JSON. Suggest GPT/Claude refresh when convenient.
+13. **GDScript twin.** The Godot sandbox (`magic_model.gd`) and the world-lab composer are being changed by another
+    worktree. Because of D51 this design never touches GDScript; the parity effort should keep targeting only
+    the compatibility `Cast`.
+14. **`SA` says `when` evaluates "once per timed invocation"; `D60` says a character can *repeat* an action.** The
+    two are consistent only with a repeating `wait`. Same as issue 4.
+
+---
+
+## 14. Acceptance
+
+The design is accepted for implementation when (a) every scenario in `SCENARIOS.json` is reproduced by a C#
+runner (IMPLEMENTATION-PLAN step 4) and (b) the 24 existing checks still pass on the compatibility path. Neither
+is a gameplay claim: they are determinism checks of a prototype `[AGENTS.md: no invented performance results]`.

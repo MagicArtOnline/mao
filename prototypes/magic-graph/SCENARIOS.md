@@ -1,0 +1,77 @@
+# Magic Graph scenarios (paper, executable)
+
+Status: **PROPOSED acceptance data**, not approved decisions. [SCENARIOS.json](SCENARIOS.json) holds
+20 scenarios in a language-neutral format; this file explains the format and lists them. They are meant to
+become the shared acceptance data of the C# implementation ([IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md) step 4).
+Rules come from [DESIGN.md](DESIGN.md); numbers are the lab constants of the current `MagicModel`.
+
+Expected values were computed with a throwaway reference interpreter of DESIGN.md (not committed, because
+this task is documents only) and cross-checked by hand against `MagicModel.cs` and the 24 checks in
+`MAO.Core.Checks/Program.cs` (GS01 = mana 97 and amber 30; GS02 = mana 98 and bench 22; GS12 = the funded-push case).
+The runner in step 4 is the first independent confirmation; a mismatch means DESIGN.md or the file is wrong, and
+it must be settled there, not by editing a number to pass.
+
+## Format (`mao.graph-scenarios/1`)
+
+- `constants`: every lab constant a runner needs (pool, costs, band table, bounds, default targets).
+- A scenario: `id`, `title`, `cites` (decisions/contracts/code), optional `initial`
+  (`mana`, `cast_count`, `beat`, `targets.<id>.temperature`; everything else defaults), `steps`, optional `notes`.
+- A step: `beat`, `env` (`contact`, `reaction_valid`; persists to later steps, default both true), `ops`, `expect`.
+- Ops, executed in order inside the step:
+  - `cast` (`graph`, `context.target`): `Spawn`. `expect.accepted`/`reason`/`instance` on the op.
+  - `advance`: `Advance(step.beat, env)` (the world reaches that beat).
+  - `snapshot` (`name`), `new_model`, `restore_named` (`name`), `restore` (`snapshot`): `expect.restored` on the op.
+- Step `expect` is compared **after** the whole step: `results` (action rows, in application order, plus graph
+  rejection rows), `decisions` (`when` decisions), `mana`, `cast_count`, `beat`, `targets` (temperature of all three),
+  `instances` (`id`, `status`, `reason?`, `pending?`; `done` instances are listed, saved snapshots omit them).
+- Result row: `node`, `status` (a `CastStatus` name or `GraphInvalid`), `cost`, `heat_energy` or `impulse` when
+  applied, `reason` for `GraphInvalid`. Floating `impulse` is exactly 3.0.
+- A runner must treat key order as irrelevant and array order as significant.
+
+## Scenarios
+
+| ID | What it shows | Main sources |
+|---|---|---|
+| GS01 | Legacy recipe Heat+Push on amber, expressed as a graph | D47, D135, MagicModel.Cast |
+| GS02 | Heat+Push on immovable bench: the working part still happens | D135, D82, MAO.Core.Checks 'independent heat branch' |
+| GS03 | Condition gates push on a coarse reading: cold -> yes -> push | D60, D67, D49, SA03/SA04 |
+| GS04 | Same graph, warm target -> no-branch -> heat | D60, D67, SA03 |
+| GS05 | Coarse band straddles the threshold -> unknown -> neither branch runs | D67, D70, SA03, SA-T05, SA-T07 |
+| GS06 | Timing: wait 2 beats then heat; nothing happens (or is debited) before beat 2 | D47, D49, D60, SA06 |
+| GS07 | Timing: contact is lost during the wait; the check is redone at the due beat | D73, D82, SA06 |
+| GS08 | Reaction on the next beat: a reading taken after heat sees the new state only at beat 1 | D49, D50, D78, SA04, SA-T08 |
+| GS09 | Rejection, no debit: a duration constant wired into a temperature input | D47, SA §2 (no silent unit conversion), SA-T06 |
+| GS10 | Rejection, no debit: find names a target that does not exist | MagicModel NoTarget, D48 |
+| GS11 | Rejection, no debit: heat costs 2, only 1 mana available | D82, D72, MagicModel InsufficientMana |
+| GS12 | Ordering under limited mana: heat declared first takes the last 2 mana, push is refused | D78, D81 (saved configuration order), D82 |
+| GS13 | Ordering under limited mana: same graph, push declared first -> push wins, heat refused | D78, D81, D82 |
+| GS14 | Thermal limit: no debit when the target is at the cap | MagicModel ThermalLimit |
+| GS15 | Explicit channel + anchor wired into push; reaction anchor invalid -> rejected, no debit | D48, D74, SA07, SA08, SA10, MagicModel reactionValid |
+| GS16 | Malformed graphs are refused whole, with one named reason each; none changes mana or cast_count | D47 (no loop inside a beat), D16, SA §4 step 1, MagicModel InvalidRecipe |
+| GS17 | Snapshot v1 (current MagicSnapshot, no graph runtime) restores into the graph-capable model; a bad version is refused without mutation | D76, D77, MagicModel.TryRestore |
+| GS18 | Pending wait survives snapshot/restore and fires exactly once; no replay of the cast | D76, D82, D83, SA-T12, SA-T27 |
+| GS19 | Old node version in a restored instance: world state restores, the instance goes dormant and produces no effects | D16, D76, D77, G06 (OPEN) |
+| GS20 | Cast counter at its bound: refused, nothing debited | MagicModel CounterLimit |
+
+## Coverage against the request
+
+| Required coverage | Scenarios |
+|---|---|
+| Existing Heat+Push recipe as a graph, same results | GS01, GS02 (and GS11-GS14, GS17, GS20 restate existing checks) |
+| Condition gating a push on a coarse reading | GS03 (yes), GS04 (no), GS05 (unknown) |
+| Timing node delaying an action by N beats | GS06 (N=2), GS07, GS08 (next-beat reaction) |
+| Rejection with no debit: bad type / missing target / over budget | GS09 / GS10 / GS11 (also GS14, GS15, GS20) |
+| Ordering under limited mana | GS12, GS13 |
+| Malformed or cyclic graph | GS16 (12 named reasons including `Cycle`) |
+| Old-version graph restored from a snapshot | GS17 (v1 snapshot), GS19 (old node version, dormant), GS18 (pending wait, fires once) |
+
+## Reading notes
+
+- GS03-GS05 depend on the band table `[PT-3]`: threshold 50 is a band edge (certain), 30 is inside `cold` (unknown).
+- GS08: the gate reads **after** the heat has been applied, on the next beat. The same reading taken in beat 0
+  would have said `cold` and chosen `no`.
+- GS12/GS13: identical graph, different `nodes` array order; result order is declaration order (`[PT-1]`).
+- GS16 expects the *first* failing check per DESIGN.md section 6; each of the 12 casts is built to fail one check
+  (the second is a ring made reachable from `start`, which is already `MultipleInputs`).
+- GS18 sets `beat` back to 1 for the restored model: the snapshot carries the beat.
+- GS19: the dormant outcome is the recommended temporary choice for OPEN-6, not a decision.
