@@ -58,7 +58,7 @@ terrain choice is recorded. Evidence: [README.md](README.md) (what was run) and 
 
 ## Addendum 2026-12-27 (after D140): evidence from the port, facts only
 
-No decision is recorded here beyond [D140](../../plan/decisions/D140-APPROVED.md).
+No decision is recorded here beyond [D140](https://github.com/MagicArtOnline/mao-plan/blob/main/plan/decisions/D140-APPROVED.md).
 
 - An engine-independent port exists ([terrain-core-dotnet](../terrain-core-dotnet/README.md)); the same 74-step
   scenario produced identical normalized traces on the C# delta model, the hand-made sandbox (via a thin adapter) and

@@ -1,6 +1,6 @@
 # MAO.Terrain — engine-independent Terrain port (prototype)
 
-The small `Terrain` interface that [D140](../../plan/decisions/D140-APPROVED.md) asks for, as plain C#
+The small `Terrain` interface that [D140](https://github.com/MagicArtOnline/mao-plan/blob/main/plan/decisions/D140-APPROVED.md) asks for, as plain C#
 (.NET Standard 2.1, C# 10, nullable, no NuGet packages, no Godot references). An experiment, not a terrain
 decision. Engine adapters implement the same behaviour; the delta list is the single source of truth for
 saved edits, so any plugin cache (e.g. Voxel Tools' SQLite stream) is disposable.
