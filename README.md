@@ -9,20 +9,22 @@ Phase: bounded technical experiments next to the design work (authorised 2026-12
 product decision: engine, language and terrain choices are working assumptions until a D-record in
 `mao-plan` says otherwise (D140 covers the terrain experiment's direction only).
 
-## Layout today
+## Layout
 
 | Folder | What it is |
 |---|---|
-| `prototypes/magic-core-dotnet` | `MAO.Core`: the magic model in C# (.NET Standard 2.1, no Godot, no NuGet), with its checks |
-| `prototypes/magic-graph` | the spell-graph design, 20 executable scenarios; implemented inside `MAO.Core/Graph` |
-| `prototypes/terrain-core-dotnet` | `MAO.Terrain`: the Terrain port and our delta list, shared contract scenario, comparator |
-| `prototypes/terrain-voxeltools` | Voxel Tools GDExtension evaluation and backends (addon is git-ignored; `setup.sh` fetches it) |
-| `prototypes/world-lab` | the integrated Godot .NET lab (magic + terrain, one save); `build.py` assembles it |
-| `prototypes/parity` | cross-implementation parity: C# core vs the GDScript reference model |
-| `prototypes/magic-sandbox`, `terrain-sandbox` | the first GDScript spikes, kept as historical references |
+| [`core/`](core/MAO.Core/README.md) | `MAO.Core` (the magic model and Magic Graph) and `MAO.Terrain` (the Terrain port and our delta list), .NET Standard 2.1, no Godot, no NuGet, with their `*.Checks` ([terrain](core/MAO.Terrain/README.md)) |
+| [`contracts/`](contracts/README.md) | language-neutral data: spell-graph scenarios, terrain contract and goldens, parity scenarios; each folder states owner, version and consumers |
+| [`game/`](game/README.md) | the integrated Godot .NET lab (magic + terrain, one save) as a real Godot project; it references `core/` by `ProjectReference`; adapters in `game/adapters` |
+| [`tools/`](tools/parity/README.md) | the parity runner (C# core vs the GDScript reference model), the terrain contract comparator, `run_all` scripts |
+| [`labs/`](labs/terrain-voxeltools/README.md) | frozen spikes: `magic-sandbox` (GDScript reference model), `terrain-sandbox`, `terrain-voxeltools` (backends + evaluation; addon is git-ignored, `setup.sh` fetches it) |
+| [`docs/`](docs/ARCHITECTURE.md) | engineering docs: the architecture and its dependency rule, the [spell-graph design](docs/magic-graph/README.md) |
+| `scripts/checks/` | `architecture.py` (the dependency rule) and `links.py` (Markdown links), both run in CI |
 
-The target structure (`core/`, `contracts/`, `game/`, `labs/`) is described in
-[REPO-AND-ARCHITECTURE-PROPOSAL.md](https://github.com/MagicArtOnline/mao-plan/blob/main/plan/REPO-AND-ARCHITECTURE-PROPOSAL.md).
+The layout follows
+[REPO-AND-ARCHITECTURE-PROPOSAL.md](https://github.com/MagicArtOnline/mao-plan/blob/main/plan/REPO-AND-ARCHITECTURE-PROPOSAL.md)
+applied conservatively: files moved and rewired, no behaviour change. There is no `server/` yet.
+The dependency rule is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Run the checks
 
@@ -30,10 +32,12 @@ Toolchain: .NET SDK 10, Godot 4.8 (standard for GDScript, .NET build for the lab
 [CLAUDE.md](CLAUDE.md) for commands and the environment gotchas.
 
 ```sh
-dotnet run --project prototypes/magic-core-dotnet/MAO.Core.Checks -c Release   # 24 + graph + scenarios
-python3 prototypes/parity/run.py                                               # C# vs GDScript golden
-prototypes/terrain-core-dotnet/run_all.sh                                      # terrain port + contract
+dotnet run --project core/MAO.Core.Checks/MAO.Core.Checks.csproj -c Release   # 24 + graph + scenarios
+python3 tools/parity/run.py                                                   # C# vs GDScript golden
+tools/terrain/run_all.sh                                                      # terrain port + contract
+python3 scripts/checks/architecture.py && python3 scripts/checks/links.py     # layout rules, links
 ```
 
-CI (`.github/workflows/magic-core-checks.yml`) runs the dotnet and Python parts on Linux and Windows. It never
-downloads Godot or the Voxel Tools addon.
+`tools/run_all.sh` runs all of the above (`--godot` adds the Godot-dependent parts). CI
+(`.github/workflows/magic-core-checks.yml`) runs the dotnet and Python parts on Linux and Windows, plus the
+architecture check on Linux. It never downloads Godot or the Voxel Tools addon.

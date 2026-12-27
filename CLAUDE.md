@@ -18,21 +18,25 @@
 
 ```sh
 # C#: 24 original checks, legacy-Cast golden (4480 rows), validator, runtime, 20 graph scenarios
-dotnet run --project prototypes/magic-core-dotnet/MAO.Core.Checks/MAO.Core.Checks.csproj -c Release
+dotnet run --project core/MAO.Core.Checks/MAO.Core.Checks.csproj -c Release
 # parity (needs only dotnet + python); add --live / --bridge when Godot is available
-python3 prototypes/parity/run.py
-# world lab, .NET mode
-python3 prototypes/world-lab/build.py --mode dotnet
-(cd prototypes/world-lab/.build/dotnet && dotnet build -v q \
-  && XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path . --script res://tests/test_world.gd)
+python3 tools/parity/run.py
+# game (Godot .NET project at game/, references core/ directly)
+dotnet build game/MAO.WorldLab.csproj
+XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_world.gd
+XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_graph_bridge.gd
 # terrain: C# checks + contract against golden; with the addon, all three Godot backends live
-prototypes/terrain-core-dotnet/run_all.sh        # run prototypes/terrain-voxeltools/setup.sh once first
+tools/terrain/run_all.sh        # run labs/terrain-voxeltools/setup.sh once first
+# repo rules (also in CI)
+python3 scripts/checks/architecture.py && python3 scripts/checks/links.py
+tools/run_all.sh [--godot]      # everything above in one go
 ```
 
 Expected on 2026-12-27: core 24/24, graph scenarios 20/20, parity 0 unexpected (3 known divergences),
-world-lab 24/24 (+ bridge 8/8), terrain C# 21/21, contract 74 steps with 0 divergences on three backends.
+game 24/24 (+ bridge 8/8), terrain C# 21/21, contract 74 steps with 0 divergences on three backends.
 
 ## Where things are
 
-`prototypes/*/README.md` state what each experiment proves and does not. `prototypes/magic-graph/DESIGN.md`
-section 12 lists the OPEN design items (temporary choices, not decisions).
+`labs/*/README.md` and `game/README.md` state what each experiment proves and does not. `docs/magic-graph/DESIGN.md`
+section 12 lists the OPEN design items (temporary choices, not decisions). `docs/ARCHITECTURE.md` is the dependency
+rule; `contracts/README.md` lists the shared data.

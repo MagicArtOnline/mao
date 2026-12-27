@@ -5,10 +5,11 @@
 - **Do not record decisions here.** Engine, language, terrain representation and numbers are working
   assumptions of experiments. Never present Godot, C#, Voxel Tools or any prototype constant as approved
   without a D-record in `mao-plan`. Prototype costs, thermal capacities and similar are lab-only knobs.
-- Keep the **core engine-independent**: `MAO.Core` / `MAO.Terrain` target .NET Standard 2.1, no Godot, no I/O,
-  no clock, no NuGet. Adapters (Godot, Voxel Tools, storage) implement ports; they hold no rules.
+- Keep the **core engine-independent** (`core/`, enforced by `scripts/checks/architecture.py`): `MAO.Core` / `MAO.Terrain` target .NET Standard 2.1, no Godot, no I/O,
+  no clock, no NuGet. Adapters (Godot, Voxel Tools, storage) implement ports; they hold no rules. Nothing outside
+  `labs/` and `tools/` depends on `labs/`.
 - **Contracts as data.** A behaviour with two implementations has a language-neutral scenario file and a runner
-  per side, compared automatically (see `prototypes/parity`, `prototypes/terrain-core-dotnet`). A scenario
+  per side, compared automatically (see `contracts/`, `tools/parity`, `tools/terrain`). A scenario
   changes only together with the design text it comes from, and the commit says why.
 - Format versions are explicit (`mao.spellgraph/1`, snapshot versions, delta baselines); a format change is a new
   version plus a migration.
