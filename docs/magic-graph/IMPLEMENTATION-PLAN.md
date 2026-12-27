@@ -52,8 +52,9 @@ checks project for now.
    reactionValid)` and graph-JSON `Cast`. World Lab's composer still emits a recipe through the compat path; a graph editor is out of scope.
 8. **Document the result.** README of `core/MAO.Core`: new check count, what is still unverified (no SDK until CI says so),
    and the OPEN items still open. Add a `plan/CHANGELOG.md` note then, with real CI results only.
-9. **Later, separate work (not v1):** `remember` + the SA-T09/T10 scenarios, `wait` repetition (OPEN-5, unlocks Warmstone), typed
-   amount ports, multi-source queue `[D81]`, rate budget `[D82]`.
+9. **Repeat and memory (done 2026-12-27; temporary prototype choices, DESIGN 3.5):** `wait@2` repetition (OPEN-5) and `remember@2` / `recall@1` with
+   the SA-T09/T10 behaviour (OPEN-7), snapshot version 3, scenarios GS21-GS27, `GRAPH-REPEAT-MEMORY` checks. **Still later:** typed amount
+   ports, multi-source queue `[D81]`, rate budget `[D82]`.
 
 ## What can be done in parallel
 
@@ -96,6 +97,8 @@ Real results, .NET SDK 10.0.405 on Linux. Plan corrections found while building:
   runner was committed red (0/20) before any runtime existed.
 - Results: 24/24 original checks; legacy golden 4480/4480; validator 57/57; runtime 45/45; scenarios 20/20; parity 0 unexpected
   (3 known); World Lab `test_world.gd` 24/24 and `test_graph_bridge.gd` 8/8 on Godot 4.8 .NET headless.
-- Not done: step 9, CI confirmation, a restore check that skips unsupported nodes while still validating the rest of a saved graph
+- Step 9 (2026-12-27): 27/27 scenarios, 58/58 `GRAPH-REPEAT-MEMORY`, earlier sections unchanged, `test_graph_bridge.gd` 12/12, parity 0 unexpected (3 known).
+  The new scenarios were committed red first; GS25's restore expectation was wrong and fixed (no rows on a restore).
+- Not done: CI confirmation, a restore check that skips unsupported nodes while still validating the rest of a saved graph
   (a dormant-reason failure ends validation, so later structural damage in the same saved graph is not detected), persistence of graph
   instances through the World Lab bridge snapshot.
