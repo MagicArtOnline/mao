@@ -27,6 +27,7 @@ const RESET := "mao_reset"
 const RELEASE_CURSOR := "mao_release_cursor"
 const HELP := "mao_help"
 const DEBUG := "mao_debug"
+const TIME_OF_DAY := "mao_time_of_day"
 const WORKBENCH_OPEN := "mao_workbench_open"
 const WORKBENCH_CLOSE := "mao_workbench_close"
 const WORKBENCH_UNDO := "mao_workbench_undo"
@@ -54,6 +55,7 @@ const BINDINGS := {
 	RELEASE_CURSOR: {"scope": "lab", "what": "Release the mouse cursor", "keys": [{"key": KEY_ESCAPE}]},
 	HELP: {"scope": "lab", "what": "Show or hide the controls page", "keys": [{"key": KEY_F1}]},
 	DEBUG: {"scope": "lab", "what": "Show or hide the debug overlay", "keys": [{"key": KEY_F3}]},
+	TIME_OF_DAY: {"scope": "lab", "what": "Change the time of day (visual only)", "keys": [{"key": KEY_T}]},
 	WORKBENCH_OPEN: {"scope": "lab", "what": "Open the spell workbench", "keys": [{"key": KEY_TAB}]},
 	WORKBENCH_CLOSE: {"scope": "workbench", "what": "Close the workbench", "keys": [{"key": KEY_ESCAPE}]},
 	WORKBENCH_UNDO: {"scope": "workbench", "what": "Undo a structural edit", "keys": [{"key": KEY_Z, "ctrl": true}]},
