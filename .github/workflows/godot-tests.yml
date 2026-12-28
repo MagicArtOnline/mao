@@ -1,0 +1,96 @@
+name: Godot tests
+
+# Runs the headless Godot tests that the Godot-free magic-core-checks.yml cannot: the five game suites
+# (world, graph bridge, graph persist, spell workbench, terrain backends) and, in a separate job, the
+# Voxel Tools terrain backends. NEVER a required check: it downloads a pinned Godot (about 100 MB) and a
+# red run here must not block an unrelated merge. Nightly + manual + PRs that touch what it exercises.
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'game/**'
+      - 'core/**'
+      - 'contracts/**'
+      - 'labs/**'
+      - 'tools/ci/**'
+      - 'tools/terrain/**'
+      - 'tools/parity/**'
+      - 'scripts/godot-pin.sh'
+      - 'global.json'
+      - '.github/workflows/godot-tests.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: godot-tests-${{ github.ref }}
+  cancel-in-progress: ${{ startsWith(github.ref, 'refs/pull/') }}
+
+jobs:
+  game-tests:
+    name: game tests (no addon)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: '10.0.4xx'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/mao-build/dl
+          key: godot-4.8-stable-editor-${{ hashFiles('scripts/godot-pin.sh') }}
+      - name: Fetch Godot 4.8 .NET (pinned, SHA-512 verified before unzip)
+        run: tools/ci/fetch-godot.sh
+      # Godot loads the Debug assembly, so build Debug (not Release) before the tests.
+      - name: Build the game assembly
+        run: dotnet build game/MAO.WorldLab.csproj -v q
+      - name: Import the project (first run builds the script class cache)
+        run: XDG_DATA_HOME="$(mktemp -d)" timeout 300 "$GODOT_MONO" --headless --path game --import || true
+      - name: Five game suites (exact expected counts; the missing addon is reported as SKIPPED)
+        run: tools/ci/godot_tests.sh
+      - name: Parity, live and through the bridge
+        run: python tools/parity/run.py --live --bridge
+
+  voxel-tools:
+    name: voxel tools backends
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # Third-party addon: kept apart so an upstream problem stays visible here and never blocks the job above.
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: '10.0.4xx'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/mao-build/dl
+          key: godot-4.8-stable-editor-${{ hashFiles('scripts/godot-pin.sh') }}
+      - name: Fetch Godot 4.8 .NET (pinned, SHA-512 verified before unzip)
+        run: tools/ci/fetch-godot.sh
+      # https only; the SHA-256 pinned in setup.sh is checked BEFORE the archive is unzipped, and nothing
+      # from the archive is executed here (Godot loads it as a GDExtension only in the test steps below).
+      - name: Fetch Voxel Tools (pinned SHA-256) into labs and game
+        run: tools/ci/voxel-tools.sh install
+      - name: Build the game assembly
+        run: dotnet build game/MAO.WorldLab.csproj -v q
+      - name: Import the game project (registers the extension)
+        run: XDG_DATA_HOME="$(mktemp -d)" timeout 300 "$GODOT_MONO" --headless --path game --import || true
+      - name: Five game suites with the addon (146 terrain checks; fails if the addon is absent)
+        run: tools/ci/godot_tests.sh --require-addon
+      - name: Terrain contract, all backends live (C# vs hand-made, Voxel Tools, hybrid)
+        run: python tools/terrain/compare.py --live
+      - name: Voxel Tools lab suite
+        run: tools/ci/voxel-tools.sh lab-tests
