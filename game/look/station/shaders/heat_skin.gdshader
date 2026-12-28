@@ -81,7 +81,7 @@ void fragment() {
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	EMISSION = ember * q * 1.8;
 #else
-	EMISSION = ember * q * mix(1.6, 2.4, heat);
+	EMISSION = ember * q * (kind == 2 ? 0.8 : mix(1.6, 2.4, heat));
 #endif
 	ALBEDO = skin;
 	ROUGHNESS = rough;
