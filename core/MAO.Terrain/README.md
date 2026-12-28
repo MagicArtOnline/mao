@@ -11,7 +11,7 @@ Surface (`ITerrain`): `IsSolid`, `Edit` (one cell), `EditBox` (atomic bounded vo
 `invalid_volume`, `volume_too_large`); the bounds guard lives here because the plugin has none.
 Import validates everything into a scratch copy and replaces the model only on success (`version_mismatch`,
 `baseline_mismatch`, `malformed`, `too_many_edits`, `out_of_bounds`, `foundation_locked`, `redundant_edit`,
-`duplicate_edit`). Export is canonical (ascending x,y,z; fixed key order), so it is deterministic and independent
+`duplicate_edit`). A null text is `malformed`; a text longer than its edit cap allows (96 characters per possible edit plus a header) is `too_many_edits` before it is parsed; numbers follow the JSON grammar (no leading zeros, nothing that overflows). Export is canonical (ascending x,y,z; fixed key order), so it is deterministic and independent
 of edit order and of any mesher. Integral floats (`7.0`) count as integers, because GDScript's JSON cannot tell.
 
 ```

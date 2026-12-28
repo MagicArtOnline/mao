@@ -110,6 +110,45 @@ Cell C(int x, int y, int z) => new Cell(x, y, z);
     var diag = t.Raycast(new Vec3(-4, 2.5, 8.5), new Vec3(12, 2.5, 8.5));
     Check(diag.HasValue && Math.Abs(diag.Value.Position.X - 3.0) < 1e-9 && diag.Value.Cell.Equals(C(3, 2, 8)), "ray: entering the site from outside along x flies over the low ground and hits the ridge face at x=3");
 }
+// ---- Import hardening (issue 24) ----
+{
+    var t = new DeltaTerrain(baseline);
+    ImportResult? nullJson = null;
+    try { nullJson = t.ImportJson(null!); } catch (Exception) { }
+    Check(nullJson != null && nullJson.Status == ImportStatus.Malformed, "ImportJson(null) is Malformed, not an exception");
+    ImportResult? nullDelta = null;
+    try { nullDelta = t.Import(null!); } catch (Exception) { }
+    Check(nullDelta != null && nullDelta.Status == ImportStatus.Malformed, "Import(null) is Malformed, not an exception");
+    string Doc(string edits) => "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":" + edits + "}";
+    Check(t.ImportJson(Doc("[[7,2,8,false]]")).Accepted, "a plain valid document is accepted (control)");
+    Check(t.ImportJson(Doc("[[1e999,2,8,false]]")).Status == ImportStatus.Malformed, "1e999 is refused without an exception");
+    Check(t.ImportJson(Doc("[[07,2,8,false]]")).Status == ImportStatus.Malformed, "a leading zero (07) is refused: strict number grammar");
+    Check(t.ImportJson(Doc("[[-01,2,8,false]]")).Status == ImportStatus.Malformed, "-01 is refused");
+    Check(t.ImportJson(Doc("[[0,0,0,false]]")).Status == ImportStatus.FoundationLocked && t.ImportJson(Doc("[[7,2,8,false]]")).Accepted,
+        "a lone 0 is still a number");
+    Check(t.ImportJson(Doc("[[7.0,2,8,false]]")).Accepted, "7.0 (a reader that cannot tell 7 from 7.0) is still accepted");
+    Check(t.ImportJson("{\"version\":1e999,\"baseline\":\"field-lab-v1\",\"edits\":[]}").Status == ImportStatus.Malformed, "1e999 as the version is refused");
+    var huge = Doc("[" + string.Join(",", Enumerable.Repeat("[7,2,8,false]", 200_000)) + "]");
+    var before = t.ExportJson();
+    var hugeResult = t.ImportJson(huge);
+    Check(hugeResult.Status == ImportStatus.TooManyEdits && t.ExportJson() == before && hugeResult.Detail.Contains("text"),
+        "a text far longer than any valid delta is refused by length before it is parsed, live edits unchanged");
+    var spaced = Doc("[" + string.Join(", ", Enumerable.Repeat("[ 7, 2, 8, false ]", 1)) + "]");
+    Check(t.ImportJson(spaced).Accepted, "ordinary whitespace is accepted");
+    var odd = new SyntheticBaseline("site\n\"quoted\" back\\slash \u0001 tab\t end", 4, 4, 4, 1);
+    var oddTerrain = new DeltaTerrain(odd);
+    oddTerrain.Edit(C(1, 2, 1), true);
+    var oddJson = oddTerrain.ExportJson();
+    var oddBack = new DeltaTerrain(odd);
+    Check(!oddJson.Any(ch => ch < ' ') && oddBack.ImportJson(oddJson).Accepted && oddBack.ExportJson() == oddJson,
+        "a baseline id with newline, quote, backslash and control characters exports as valid JSON and round-trips");
+    // MaxEdits is a product of three ints: on a baseline of 65536 x 1 x 65536 cells it wrapped to 0 and refused every edit.
+    var wide = new DeltaTerrain(new SyntheticBaseline("wide", 65536, 1, 65536, 0));
+    var wideResult = wide.ImportJson("{\"version\":1,\"baseline\":\"wide\",\"edits\":[[5,0,5,true]]}");
+    Check(wideResult.Accepted && wide.EditCount == 1, "a site whose cell count passes int.MaxValue still has a positive edit cap (long arithmetic)");
+    var wide2 = new DeltaTerrain(new SyntheticBaseline("wide2", 70000, 40000, 3000, 0));
+    Check(wide2.ImportJson("{\"version\":1,\"baseline\":\"wide2\",\"edits\":[[5,0,5,true]]}").Accepted, "a site of 8.4e12 cells (beyond int and uint) accepts a valid edit");
+}
 // ---- Scenario file (language-neutral acceptance data) ----
 var trace = new List<string>();
 if (scenarioPath == null || !File.Exists(scenarioPath))
@@ -234,3 +273,13 @@ sealed class FakeRays : ITerrainRayProvider
     public RayHit? Raycast(Vec3 from, Vec3 to) { Calls++; return new RayHit(from, new Cell(9, 9, 9), new Cell(9, 9, 8)); }
 }
 
+sealed class SyntheticBaseline : ITerrainBaseline
+{
+    public string Id { get; }
+    public int SizeX { get; }
+    public int SizeY { get; }
+    public int SizeZ { get; }
+    public int LockedLayers { get; }
+    public SyntheticBaseline(string id, int x, int y, int z, int locked) { Id = id; SizeX = x; SizeY = y; SizeZ = z; LockedLayers = locked; }
+    public bool IsSolid(Cell cell) => false;
+}

@@ -27,6 +27,8 @@ namespace MAO.Terrain
                 return true;
             }
             catch (FormatException) { return false; }
+            catch (OverflowException) { return false; }
+            catch (ArgumentException) { return false; }
         }
 
         private sealed class Parser
@@ -135,8 +137,10 @@ namespace MAO.Terrain
                 var start = _i;
                 if (Peek() == '-') _i++;
                 var digits = 0;
+                var firstDigit = _i;
                 while (_i < _s.Length && (_s[_i] >= (char)48 && _s[_i] <= (char)57)) { _i++; digits++; }
                 if (digits == 0) throw new FormatException();
+                if (digits > 1 && _s[firstDigit] == '0') throw new FormatException(); // JSON: no leading zeros
                 var isInt = true;
                 if (_i < _s.Length && _s[_i] == '.')
                 {
@@ -155,7 +159,9 @@ namespace MAO.Terrain
                 }
                 var tok = _s.Substring(start, _i - start);
                 if (isInt && long.TryParse(tok, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var l)) return l;
-                return double.Parse(tok, NumberStyles.Float, CultureInfo.InvariantCulture);
+                var dbl = double.Parse(tok, NumberStyles.Float, CultureInfo.InvariantCulture);
+                if (double.IsInfinity(dbl) || double.IsNaN(dbl)) throw new FormatException(); // 1e999 is not a number this reader can hold
+                return dbl;
             }
         }
     }

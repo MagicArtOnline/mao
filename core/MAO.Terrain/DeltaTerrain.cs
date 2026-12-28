@@ -102,7 +102,9 @@ namespace MAO.Terrain
             var d = Export();
             var sb = new StringBuilder();
             sb.Append("{\"version\":").Append(d.Version.ToString(CultureInfo.InvariantCulture));
-            sb.Append(",\"baseline\":\"").Append(d.Baseline.Replace("\\", "\\\\").Replace("\"", "\\\"")).Append('"');
+            sb.Append(",\"baseline\":\"");
+            AppendEscaped(sb, d.Baseline);
+            sb.Append('"');
             sb.Append(",\"edits\":[");
             for (var i = 0; i < d.Edits.Count; i++)
             {
@@ -116,8 +118,21 @@ namespace MAO.Terrain
             return sb.Append("]}").ToString();
         }
 
+        /// <summary>JSON string escaping: quote, backslash and every control character (below U+0020) so the text always parses back.</summary>
+        private static void AppendEscaped(StringBuilder sb, string text)
+        {
+            foreach (var c in text)
+            {
+                if (c == '\\') sb.Append("\\\\");
+                else if (c == '"') sb.Append("\\\"");
+                else if (c < ' ') sb.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
+                else sb.Append(c);
+            }
+        }
+
         public ImportResult Import(TerrainDelta delta)
         {
+            if (delta == null || delta.Edits == null || delta.Baseline == null) return new ImportResult(ImportStatus.Malformed, "no delta");
             var raw = new List<RawEdit>(delta.Edits.Count);
             foreach (var e in delta.Edits) raw.Add(new RawEdit(true, e.Cell.X, e.Cell.Y, e.Cell.Z, e.Solid));
             return ImportCore(delta.Version, delta.Baseline, raw);
@@ -125,6 +140,9 @@ namespace MAO.Terrain
 
         public ImportResult ImportJson(string json)
         {
+            if (json == null) return new ImportResult(ImportStatus.Malformed, "no text");
+            // Length first: nothing valid is longer than its edit cap allows, so a larger text is never parsed.
+            if (json.Length > MaxTextLength()) return new ImportResult(ImportStatus.TooManyEdits, "text longer than any valid delta");
             if (!MiniJson.TryParse(json, out var root) || !(root is Dictionary<string, object?> obj))
                 return new ImportResult(ImportStatus.Malformed, "not a JSON object");
             obj.TryGetValue("version", out var version);
@@ -137,8 +155,8 @@ namespace MAO.Terrain
             var early = CheckHeader(v.Value, b);
             if (early != null) return early;
             if (!(edits is List<object?> list)) return new ImportResult(ImportStatus.Malformed, "edits is not an array");
-            var raw = new List<RawEdit>(Math.Min(list.Count, MaxEdits() + 1));
             if (list.Count > MaxEdits()) return new ImportResult(ImportStatus.TooManyEdits, "more edits than editable cells");
+            var raw = new List<RawEdit>(list.Count);
             foreach (var item in list)
             {
                 if (item is List<object?> t && t.Count == 4 && t[3] is bool solid &&
@@ -150,7 +168,15 @@ namespace MAO.Terrain
             return ImportCore(v.Value, b, raw);
         }
 
-        private int MaxEdits() => _baseline.SizeX * (_baseline.SizeY - _baseline.LockedLayers) * _baseline.SizeZ;
+        private long MaxEdits() => (long)_baseline.SizeX * Math.Max(0, _baseline.SizeY - _baseline.LockedLayers) * _baseline.SizeZ;
+
+        /// <summary>Generous bound on the text of a valid delta: 96 characters per possible edit (whitespace included) plus the header.</summary>
+        private long MaxTextLength()
+        {
+            var edits = MaxEdits();
+            var text = (_baseline.Id?.Length ?? 0) * 6L + 4096 + (edits > (long.MaxValue - 4096) / 96 ? long.MaxValue / 2 : edits * 96);
+            return Math.Min(text, int.MaxValue);
+        }
 
         private static long? AsInteger(object? o)
         {
