@@ -25,8 +25,13 @@ public sealed class EditorNode
     /// <summary>Insertion-ordered; values are string, long or bool.</summary>
     public IReadOnlyDictionary<string, object?> Params => _params;
     private readonly Dictionary<string, object?> _params;
-    internal EditorNode(string id, string kind, Dictionary<string, object?> ps) { Id = id; Kind = kind; _params = ps; }
-    internal EditorNode Copy() => new(Id, Kind, new Dictionary<string, object?>(_params, StringComparer.Ordinal));
+    /// <summary>
+    /// The stable id of a consumer (an action node: heat, push, remember), "c1", "c2"...; null for every other node.
+    /// Assigned once, saved, never reused and never changed by a layout or a sort (D148).
+    /// </summary>
+    public string? ConsumerId { get; internal set; }
+    internal EditorNode(string id, string kind, Dictionary<string, object?> ps, string? consumerId = null) { Id = id; Kind = kind; _params = ps; ConsumerId = consumerId; }
+    internal EditorNode Copy() => new(Id, Kind, new Dictionary<string, object?>(_params, StringComparer.Ordinal), ConsumerId);
     internal void Set(string key, object? v) { if (v is null) _params.Remove(key); else _params[key] = v; }
     public GraphNode ToCore() => new(Id, Kind, _params);
 }
@@ -43,16 +48,22 @@ public sealed class GraphEditor
     public const int MaxHistory = 200;
     public const int ColumnWidth = 220;
     public const int RowHeight = 120;
+    /// <summary>Version of the saved configuration order (a list of consumer id and node id, in the order served). A save without one is version 0 and is migrated by <see cref="Load"/>.</summary>
+    public const int OrderVersion = 1;
 
     private sealed class Snap
     {
         public readonly List<EditorNode> Nodes;
         public readonly List<(string From, string To)> Edges;
-        public Snap(List<EditorNode> n, List<(string, string)> e) { Nodes = n; Edges = e; }
+        public readonly List<string> Order;
+        public Snap(List<EditorNode> n, List<(string, string)> e, List<string> o) { Nodes = n; Edges = e; Order = o; }
     }
 
     private List<EditorNode> _nodes = new();
     private List<(string From, string To)> _edges = new();
+    /// <summary>Consumer ids in the order they are served: the explicit configuration order. Editing a layout never touches it.</summary>
+    private List<string> _order = new();
+    private int _lastConsumer;
     private readonly Dictionary<string, (int X, int Y)> _layout = new(StringComparer.Ordinal);
     private readonly List<Snap> _undo = new();
     private readonly List<Snap> _redo = new();
@@ -72,13 +83,41 @@ public sealed class GraphEditor
         return false;
     }
 
+    /// <summary>The configuration order the editor shows and an authorized edit may change: consumer id and node id, first served first.</summary>
+    public IReadOnlyList<(string ConsumerId, string NodeId)> ConfigOrder
+    {
+        get
+        {
+            var list = new List<(string, string)>();
+            foreach (var c in _order) foreach (var n in _nodes) if (n.ConsumerId == c) list.Add((c, n.Id));
+            return list;
+        }
+    }
+
+    /// <summary>An action node: it asks for a cost and competes for mana in the configuration order.</summary>
+    public static bool IsConsumer(string kind)
+    {
+        NodeRegistry.SplitKind(kind, out var name, out _);
+        return name == "heat" || name == "push" || name == "remember";
+    }
+
+    private string NewConsumerId()
+    {
+        string id;
+        do { id = "c" + (++_lastConsumer); } while (_order.Contains(id));
+        return id;
+    }
+
+    /// <summary>The semantic identity of the document as it stands (see <see cref="GraphIdentity"/>): geometry is not in it, the configuration order is.</summary>
+    public string SemanticFingerprint() => GraphIdentity.Fingerprint(ToSpellGraph());
+
     public (int X, int Y) PositionOf(string id) => _layout.TryGetValue(id, out var p) ? p : (0, 0);
 
     // ---------------------------------------------------------------- history
 
-    private Snap Take() => new(_nodes.ConvertAll(n => n.Copy()), new List<(string, string)>(_edges));
+    private Snap Take() => new(_nodes.ConvertAll(n => n.Copy()), new List<(string, string)>(_edges), new List<string>(_order));
 
-    private void Restore(Snap s) { _nodes = s.Nodes.ConvertAll(n => n.Copy()); _edges = new List<(string, string)>(s.Edges); }
+    private void Restore(Snap s) { _nodes = s.Nodes.ConvertAll(n => n.Copy()); _edges = new List<(string, string)>(s.Edges); _order = new List<string>(s.Order); }
 
     private void Push()
     {
@@ -110,6 +149,8 @@ public sealed class GraphEditor
     {
         _nodes = new List<EditorNode>();
         _edges = new List<(string, string)>();
+        _order = new List<string>();
+        _lastConsumer = 0;
         _layout.Clear();
         _undo.Clear();
         _redo.Clear();
@@ -143,7 +184,9 @@ public sealed class GraphEditor
         var ps = new Dictionary<string, object?>(StringComparer.Ordinal);
         foreach (var p in entry.Params) if (p.Default is not null) ps[p.Key] = p.Default;
         Push();
-        _nodes.Add(new EditorNode(id, kind, ps));
+        string? consumer = IsConsumer(kind) ? NewConsumerId() : null;
+        _nodes.Add(new EditorNode(id, kind, ps, consumer));
+        if (consumer != null) _order.Add(consumer);
         _layout[id] = (x, y);
         return new(GraphReason.None, null, id);
     }
@@ -153,6 +196,7 @@ public sealed class GraphEditor
         if (!TryNode(id, out var n)) return new(GraphReason.DanglingEdge, id);
         Push();
         _nodes.Remove(n);
+        if (n.ConsumerId != null) _order.Remove(n.ConsumerId);
         _edges.RemoveAll(e => Owner(e.From) == id || Owner(e.To) == id);
         return new(GraphReason.None);
     }
@@ -176,6 +220,21 @@ public sealed class GraphEditor
             return new(GraphReason.BadParam, id + "." + key);
         Push();
         n.Set(key, value);
+        return new(GraphReason.None);
+    }
+
+    /// <summary>
+    /// The one authorized way to change who is served first: puts a consumer at a place in the configuration order (0 = first).
+    /// A semantic edit (it changes behaviour under scarcity, GS12/GS13) and one undo step; a move to where it already is changes nothing.
+    /// </summary>
+    public GraphEditResult MoveConsumer(string consumerId, int toIndex)
+    {
+        var from = _order.IndexOf(consumerId);
+        if (from < 0 || toIndex < 0 || toIndex >= _order.Count) return new(GraphReason.BadOrder, consumerId);
+        if (from == toIndex) return new(GraphReason.None);
+        Push();
+        _order.RemoveAt(from);
+        _order.Insert(toIndex, consumerId);
         return new(GraphReason.None);
     }
 
@@ -266,8 +325,16 @@ public sealed class GraphEditor
 
     public SpellGraph ToSpellGraph()
     {
+        // The consumers fill the slots the action nodes occupy, in the configuration order: the runtime reads the array order.
+        var slots = new List<int>();
+        for (var i = 0; i < _nodes.Count; i++) if (_nodes[i].ConsumerId != null) slots.Add(i);
+        var arranged = new List<EditorNode>(_nodes);
+        var k = 0;
+        foreach (var c in _order)
+            foreach (var n in _nodes)
+                if (n.ConsumerId == c) { arranged[slots[k++]] = n; break; }
         var nodes = new List<GraphNode?>();
-        foreach (var n in _nodes) nodes.Add(n.ToCore());
+        foreach (var n in arranged) nodes.Add(n.ToCore());
         var edges = new List<GraphEdge?>();
         foreach (var e in _edges) edges.Add(new GraphEdge(e.From, e.To));
         return new SpellGraph(SpellGraph.CurrentSchema, nodes, edges);
@@ -282,8 +349,12 @@ public sealed class GraphEditor
     /// Replaces the document with a graph (atomic, undoable). Refuses, naming the reason, anything the editor cannot
     /// show: wrong schema, unknown or reserved kinds, parameter keys outside the palette, edges that break a local
     /// rule. A graph that merely fails a global rule (a draft) loads fine. Missing layout entries are laid out.
+    /// <paramref name="order"/> is the saved configuration order (<see cref="OrderVersion"/>): it must list every consumer of the
+    /// graph exactly once, with valid unique consumer ids, or the load is refused as BadOrder; when it is given it wins over the
+    /// array order. Without one (a save from before the order was saved) the array order becomes the explicit order, ids c1, c2... (migration).
     /// </summary>
-    public GraphEditResult Load(SpellGraph? graph, IReadOnlyDictionary<string, (int X, int Y)>? layout = null)
+    public GraphEditResult Load(SpellGraph? graph, IReadOnlyDictionary<string, (int X, int Y)>? layout = null,
+        IReadOnlyList<(string ConsumerId, string NodeId)>? order = null)
     {
         if (graph is null) return new(GraphReason.Malformed);
         if (graph.Schema != SpellGraph.CurrentSchema) return new(GraphReason.UnknownSchema);
@@ -319,9 +390,35 @@ public sealed class GraphEditor
             if (r != GraphReason.None) return new(r, WhereOf(r, e.From, e.To));
             candidate._edges.Add((e.From, e.To));
         }
+        var consumers = candidate._nodes.FindAll(n => IsConsumer(n.Kind));
+        var newOrder = new List<string>();
+        var last = 0;
+        if (order is null)
+        {
+            foreach (var n in consumers) { n.ConsumerId = "c" + (++last); newOrder.Add(n.ConsumerId); }
+        }
+        else
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var placed = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var (cid, nid) in order)
+            {
+                if (cid is null || nid is null || !GraphValidator.IsValidId(cid)) return new(GraphReason.BadOrder, cid);
+                if (!seen.Add(cid)) return new(GraphReason.BadOrder, cid);
+                if (!candidate.TryNode(nid, out var target) || !IsConsumer(target.Kind)) return new(GraphReason.BadOrder, nid);
+                if (!placed.Add(nid)) return new(GraphReason.BadOrder, nid);
+                target.ConsumerId = cid;
+                newOrder.Add(cid);
+                if (cid.Length > 1 && cid[0] == 'c' && int.TryParse(cid.Substring(1), System.Globalization.NumberStyles.None,
+                        System.Globalization.CultureInfo.InvariantCulture, out var num) && num > last) last = num;
+            }
+            if (newOrder.Count != consumers.Count) return new(GraphReason.BadOrder);
+        }
         Push();
         _nodes = candidate._nodes;
         _edges = candidate._edges;
+        _order = newOrder;
+        _lastConsumer = last;
         var missing = false;
         foreach (var n in _nodes)
         {

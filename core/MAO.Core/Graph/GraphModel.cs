@@ -108,7 +108,9 @@ public enum GraphReason
     TooManyCells,
     // Added with the content bounds (issue 21); existing values keep their numbers.
     TooManyParams,
-    TextTooLong
+    TextTooLong,
+    // Added with the editor's explicit configuration order (issue 50, D148); existing values keep their numbers.
+    BadOrder
 }
 
 public readonly struct GraphValidation
