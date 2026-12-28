@@ -37,7 +37,7 @@ internal static class SnapshotRestorer
         foreach (var pair in MagicModel.NewTargets())
         {
             if (!snapshot.Targets.TryGetValue(pair.Key, out var state) ||
-                state.Temperature < 20 || state.Temperature > MagicModel.MaxTemperature ||
+                state.Temperature < Tunables.InitialTemperature || state.Temperature > MagicModel.MaxTemperature ||
                 state.HeatCapacity != pair.Value.HeatCapacity || state.Movable != pair.Value.Movable)
                 return false;
             candidate[pair.Key] = state;

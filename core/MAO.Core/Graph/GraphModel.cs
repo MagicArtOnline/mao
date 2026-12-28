@@ -11,30 +11,30 @@ namespace MAO.Core;
 /// <summary>Port value types (DESIGN 4.1). No implicit conversion between them.</summary>
 public enum PortType { Flow, Target, ObsTemperature, Temperature, Duration, Condition, Anchor, Route }
 
-/// <summary>Lab-only bounds of DESIGN section 6 [PT-6]. Engineering limits, not balance.</summary>
+/// <summary>Lab-only bounds of DESIGN section 6 [PT-6]. Engineering limits, not balance. The values live in <see cref="Tunables"/>.</summary>
 public static class GraphLimits
 {
-    public const int MaxNodes = 24;
-    public const int MaxEdges = 48;
-    public const int MaxDepth = 12;
-    public const int MinWaitBeats = 1;
-    public const int MaxWaitBeats = 10;
-    public const int MaxActiveInstances = 4;
-    public const int MaxIdLength = 16;
+    public const int MaxNodes = Tunables.MaxNodes;
+    public const int MaxEdges = Tunables.MaxEdges;
+    public const int MaxDepth = Tunables.MaxDepth;
+    public const int MinWaitBeats = Tunables.MinWaitBeats;
+    public const int MaxWaitBeats = Tunables.MaxWaitBeats;
+    public const int MaxActiveInstances = Tunables.MaxActiveInstances;
+    public const int MaxIdLength = Tunables.MaxIdLength;
     /// <summary>Finished instances kept in memory for inspection only (never saved).</summary>
-    public const int MaxRetainedDone = 64;
+    public const int MaxRetainedDone = Tunables.MaxRetainedDone;
     /// <summary>OPEN-5, temporary: most times one wait@2 fires its out edge, and the largest product of repeats along any path.</summary>
-    public const int MaxRepeat = 16;
+    public const int MaxRepeat = Tunables.MaxRepeat;
     /// <summary>OPEN-7, temporary: distinct memory cells a graph may name (remember@2 and recall@1 together).</summary>
-    public const int MaxCells = 4;
+    public const int MaxCells = Tunables.MaxCells;
     /// <summary>Deliveries one instance may hold at once in a version 3 snapshot (a repeat product of 16 needs far fewer).</summary>
-    public const int MaxPendingPerInstance = 64;
+    public const int MaxPendingPerInstance = Tunables.MaxPendingPerInstance;
     /// <summary>Temporary prototype choices (DESIGN 6 table, bounds on content): so a validated graph is small enough to keep, save and load.</summary>
-    public const int MaxParamsPerNode = 8;
+    public const int MaxParamsPerNode = Tunables.MaxParamsPerNode;
     /// <summary>Longest schema, kind, param key, param string value or edge endpoint (UTF-16 units).</summary>
-    public const int MaxTextLength = 64;
+    public const int MaxTextLength = Tunables.MaxTextLength;
     /// <summary>Longest <see cref="GraphValidation.Where"/>; a longer attacker-supplied text is cut.</summary>
-    public const int MaxWhereLength = 80;
+    public const int MaxWhereLength = Tunables.MaxWhereLength;
 }
 
 public sealed class GraphNode

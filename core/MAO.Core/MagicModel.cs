@@ -21,19 +21,19 @@ public sealed class MagicModel : IGraphWorld
     /// keeps its meaning and is still read and still written for everything else (OPEN-5, OPEN-7).
     /// </summary>
     public const int SnapshotVersion3 = 3;
-    public const int MaxMana = 100;
-    public const int HeatCost = 2;
-    public const int PushCost = 1;
-    public const int HeatEnergy = 20;
-    public const int MaxTemperature = 200;
-    public const float PushImpulse = 3.0f;
-    public const int MaxCastCount = 1_000_000_000;
+    public const int MaxMana = Tunables.MaxMana;
+    public const int HeatCost = Tunables.HeatCost;
+    public const int PushCost = Tunables.PushCost;
+    public const int HeatEnergy = Tunables.HeatEnergy;
+    public const int MaxTemperature = Tunables.MaxTemperature;
+    public const float PushImpulse = Tunables.PushImpulse;
+    public const int MaxCastCount = Tunables.MaxCastCount;
 
     internal static Dictionary<string, TargetState> NewTargets() => new(StringComparer.Ordinal)
     {
-        ["amber"] = new(20, 2, true),
-        ["slate"] = new(20, 4, true),
-        ["bench"] = new(20, 10, false)
+        ["amber"] = new(Tunables.InitialTemperature, Tunables.AmberHeatCapacity, true),
+        ["slate"] = new(Tunables.InitialTemperature, Tunables.SlateHeatCapacity, true),
+        ["bench"] = new(Tunables.InitialTemperature, Tunables.BenchHeatCapacity, false)
     };
 
     private Dictionary<string, TargetState> _targets = NewTargets();
@@ -49,7 +49,7 @@ public sealed class MagicModel : IGraphWorld
     public bool TryGetTarget(string id, out TargetState state) => _targets.TryGetValue(id, out state);
 
     /// <summary>Largest beat the model accepts; keeps beat + wait inside int range.</summary>
-    public const int MaxBeat = 1_000_000_000;
+    public const int MaxBeat = Tunables.MaxBeat;
 
     private readonly List<GraphInstance> _instances = new();
     private int _beat;

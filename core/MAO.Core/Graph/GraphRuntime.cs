@@ -56,9 +56,9 @@ internal static class GraphRuntime
     /// <summary>OPEN-1: fixed three-band table [PT-3]. A band edge never moves without a version bump of read.</summary>
     private static Obs Band(int temperature, int at)
     {
-        if (temperature < 50) return new(false, "cold", 0, 49, at);
-        if (temperature < 100) return new(false, "warm", 50, 99, at);
-        return new(false, "hot", 100, 200, at);
+        if (temperature < Tunables.BandWarmFrom) return new(false, "cold", 0, Tunables.BandWarmFrom - 1, at);
+        if (temperature < Tunables.BandHotFrom) return new(false, "warm", Tunables.BandWarmFrom, Tunables.BandHotFrom - 1, at);
+        return new(false, "hot", Tunables.BandHotFrom, Tunables.MaxTemperature, at);
     }
 
     /// <summary>The band table is the only source of valid (band, lo, hi) triples; a snapshot cell must match one of them.</summary>
@@ -67,9 +67,9 @@ internal static class GraphRuntime
         if (c.Absent) return c.Band == "absent" && c.Lo == 0 && c.Hi == 0;
         return c.Band switch
         {
-            "cold" => c.Lo == 0 && c.Hi == 49,
-            "warm" => c.Lo == 50 && c.Hi == 99,
-            "hot" => c.Lo == 100 && c.Hi == 200,
+            "cold" => c.Lo == 0 && c.Hi == Tunables.BandWarmFrom - 1,
+            "warm" => c.Lo == Tunables.BandWarmFrom && c.Hi == Tunables.BandHotFrom - 1,
+            "hot" => c.Lo == Tunables.BandHotFrom && c.Hi == Tunables.MaxTemperature,
             _ => false
         };
     }

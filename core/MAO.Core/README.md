@@ -39,6 +39,7 @@ The same scenarios also run against the GDScript model; see
   physical effect parameters. Unknown and invalid actions cannot debit mana.
 - `MagicModel.Snapshot` / `TryRestore`: versioned immutable snapshot copy;
   validate named materials and all ranges before replacing state. No cast replay.
+- Structure (#35): `MagicModel` holds the world and the action rules; `SnapshotRestorer` validates a snapshot, `LegacyCast` is the recipe shim, `IManaSource` / `ManaPool` is the mana seam, `Tunables` holds every prototype number (listed by the `TUNABLES` check, table in DESIGN 14).
 - `TryGetTarget`: returns a value, not a mutable reference into the model.
 
 Preserves the starter slice's temporary integer costs, thermal capacity, and
