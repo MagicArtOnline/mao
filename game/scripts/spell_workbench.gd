@@ -486,6 +486,49 @@ func tick(delta: float) -> void:
 		_beat_clock -= BEAT_SECONDS
 		step_beat()
 
+# ------------------------------------------------------------------ the world save (F5 / F9) and the running spell
+
+## What the lab's save keeps of the workbench: only the facing the spell's push uses. The running spell itself is
+## in the magic model's snapshot (instances, pending ticks, cells); the trace log is not saved.
+func export_run() -> Dictionary:
+	return {"direction": run.direction}
+
+## Empty when the record is usable, else the reason (checked by the lab BEFORE it replaces anything).
+static func run_record_problem(record: Variant) -> String:
+	if not record is Dictionary: return Text.t("run_record_missing")
+	var direction: Variant = record.get("direction")
+	if not direction is Vector3 or not direction.is_finite() or direction.length_squared() > 1.5: return Text.t("run_record_bad")
+	return ""
+
+## The magic model was replaced (load or reset): follow it. A running instance becomes the run (the same
+## target, a fresh clock, no catch-up for time that passed while saved), the old trace is dropped because it belongs
+## to the old timeline, and with announce the overlay says in one place what the load did.
+func sync_to_model(direction: Vector3, announce: bool) -> void:
+	var active: Array = []
+	var dormant: Array = []
+	for item in host.model.instances():
+		if item.status == "active": active.append(item)
+		elif item.status == "dormant": dormant.append(item)
+	run = {"active": not active.is_empty(), "target": str(active[0].target) if not active.is_empty() else "", "direction": direction}
+	_beat_clock = 0.0
+	trace_lines = PackedStringArray()
+	if _trace != null: _trace.text = t("trace_empty")
+	_say("")
+	if not announce: return
+	var lines := PackedStringArray()
+	if not active.is_empty(): lines.append(t("restored_running", [active[0].id, run.target, host.model.beat()]))
+	if not dormant.is_empty():
+		var reasons := PackedStringArray()
+		for item in dormant: reasons.append(str(item.reason))
+		lines.append(t("restored_dormant", [dormant.size(), ", ".join(reasons)]))
+	if lines.is_empty(): lines.append(t("restored_idle"))
+	_log(lines)
+	_say(" ".join(lines))
+
+## A refused load: the state is as it was; say why, once, from the one text table.
+func note_load_refused(reason: String) -> void:
+	_say(t("state_refused", [reason]))
+
 # ------------------------------------------------------------------ save / load (its own file; the world save is untouched)
 
 func save_graph() -> bool:

@@ -1,6 +1,7 @@
 extends SceneTree
 ## Magic Graph v1 through the C# bridge (marshalling only; the logic is covered by MAO.Core.Checks).
 var checks := 0
+var finished := 0
 var failures := 0
 
 func check(ok: bool, description: String) -> void:
@@ -55,11 +56,14 @@ func _run() -> void:
 		fired += rep.advance(b, true).rows.size()
 	check(fired == 3 and rep.mana == 94 and rep.targets.slate.temperature == 35, "repeat 3 heats exactly three times, each debited")
 	var conflict: Dictionary = rep.cast_graph(JSON.parse_string(GRAPH_CONFLICT), "slate", true)
+	finished += 1
 	check(conflict.accepted and conflict.rows.size() == 2 and conflict.rows[0].status == "memory conflict"
 		and conflict.rows[1].status == "memory conflict" and conflict.rows[0].cost == 0 and rep.mana == 94,
 		"two writers to one cell: both refused with a readable status, nothing debited")
 	# ---- snapshot of a running spell (DESIGN 10; the lab save carries this dictionary) ----
 	_persistence()
+	# A script error ends a function early and the run would still print a passing count: count the end of each part.
+	check(finished == 2, "every part of this suite ran to its end")
 	print("RESULT %d/%d checks passed" % [checks - failures, checks])
 	quit(0 if failures == 0 else 1)
 
@@ -148,3 +152,4 @@ func _persistence() -> void:
 		check(not live.restore(variants[label]) and live.snapshot() == before and live.active_instances() == 1 and live.mana == 98,
 			"refused, live model unchanged: " + label)
 	check(live.restore(before), "the untouched snapshot is still accepted (the refusals above are the field's doing)")
+	finished += 1

@@ -33,6 +33,12 @@ const S := {
 	"load_refused": "Load refused: %s. The graph is unchanged.",
 	"example_loaded": "Loaded example %s.",
 	"param_refused": "Refused: %s",
+	"restored_running": "Loaded: spell instance %d on %s resumes at beat %d.",
+	"restored_idle": "Loaded: no spell was running.",
+	"restored_dormant": "Loaded: %d saved spell(s) cannot run in this build and stay dormant (%s).",
+	"state_refused": "Load refused: %s. The previous state, including a running spell, is unchanged.",
+	"run_record_missing": "run record missing",
+	"run_record_bad": "run record has a bad direction",
 }
 
 static func t(key: String, args: Array = []) -> String:

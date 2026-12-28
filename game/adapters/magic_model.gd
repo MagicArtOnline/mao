@@ -34,3 +34,6 @@ func beat() -> int:
 	return bridge.GetBeat()
 func active_instances() -> int:
 	return bridge.ActiveInstances()
+## Instances that are not done (active or dormant): [{id, status, target, reason, pending}], read-only.
+func instances() -> Array:
+	return bridge.Instances()

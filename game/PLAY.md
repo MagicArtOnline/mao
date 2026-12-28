@@ -70,6 +70,16 @@ Stones you can heat and shove, a ridge you can dig into, one shared mana bar, on
 slot (F5/F9) stored under `%APPDATA%\Godot\app_userdata\` in a folder named after the project ("MAO _ World Lab").
 Loading returns you to the safe platform.
 
+**What F5 / F9 keep.** Mana, the cast counter, stone temperatures and positions, the recipe, terrain edits and retained
+material, and now a **spell that is still running**: its pending ticks (for example the next beat of a repeating wait),
+what it remembered, and the beat counter. After F9 the workbench says in one line that the spell resumes at that beat and
+carries on from the next beat: nothing already cast is cast again, nothing is debited twice, and time that passed
+while saved is not played back. The workbench's trace text and your open graph are not part of the world save (the graph
+has its own Save / Load); the trace restarts. A save made by an older build still loads (no running spell). A save
+this build cannot fully read (corrupt, or made by a newer build) is refused whole: nothing changes, including a running
+spell and the terrain, and the overlay tells you why. If a saved spell uses a node version this build cannot run, the
+world loads and that spell stays asleep (dormant) and is kept, not erased, when you save again.
+
 ## Not verified
 
 **The workbench has never been looked at on a screen.** The box that built it has no display or GPU, so layout, text
@@ -86,7 +96,7 @@ mouse capture and performance are untested. Expect rough edges.
 
 ## Known limits
 
-The workbench is a lab tool: one running spell at a time, graphs in their own file, no sound. No production spell graph, no infinite terrain, no multiplayer, no sound. Terrain is the
+The workbench is a lab tool: one running spell at a time (a world save with several is loaded, and the first one drives the overlay), graphs in their own file, no sound. No production spell graph, no infinite terrain, no multiplayer, no sound. Terrain is the
 temporary Godot/GDScript layer. Unsigned exe; the zip is about 100 MB because it bundles
 the Godot engine and the .NET runtime.
 

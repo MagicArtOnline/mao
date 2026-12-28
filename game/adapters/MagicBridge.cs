@@ -316,6 +316,25 @@ public partial class MagicBridge : RefCounted
         return n;
     }
 
+    /// <summary>Saved-state view of every instance that is not done, for the workbench after a load: {id, status, target, reason, pending}. Read-only.</summary>
+    public GArray Instances()
+    {
+        var list = new GArray();
+        foreach (var i in _model.Instances())
+        {
+            if (i.Status == InstanceStatus.Done) continue;
+            list.Add(new GDictionary
+            {
+                ["id"] = i.Id,
+                ["status"] = i.Status.ToString().ToLowerInvariant(),
+                ["target"] = i.TargetId ?? "",
+                ["reason"] = i.Status == InstanceStatus.Dormant ? i.DormantReason.ToString() : "",
+                ["pending"] = i.Pending.Count
+            });
+        }
+        return list;
+    }
+
     /// <summary>Spawn a graph. Returns {accepted, reason, instance, rows, decisions, reads}.</summary>
     public GDictionary CastGraph(GDictionary graph, string target, bool contact, bool reactionValid)
     {

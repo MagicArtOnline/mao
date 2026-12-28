@@ -57,8 +57,8 @@ the core: the document model is `core/MAO.Core/Graph/GraphEditor.cs` (engine-fre
 `GRAPH-EDITOR`), `adapters/EditorBridge.cs` + `adapters/magic_editor_model.gd` only marshal it, and `scripts/spell_workbench.gd`
 is a thin Control view (all text in `scripts/workbench_text.gd`). The view reaches the world only through Cast, which
 calls the same `cast_graph` / `advance` as any other cast on the lab's beat clock (one beat per second while it runs,
-or the Step button); a refused cast never debits. The bridge's graph rows gained an `action` name and `ActiveInstances()`
-(both read-only). The graph is saved to its own file, so the world save format is unchanged (still version 2).
+or the Step button); a refused cast never debits. The bridge's graph rows gained an `action` name, `ActiveInstances()` and `Instances()`
+(read-only). The graph document is saved to its own file; a running spell is saved with the world (next section).
 `tests/test_spell_workbench.gd` builds the view and drives it by emitting the controls' signals: 60/60. **No screenshot was
 possible here**: nothing visual is claimed. Limits: one running workbench spell at a time, contact is a distance proxy, graph
 instances are still not in the bridge snapshot (a world save taken mid-spell does not keep the running spell).
