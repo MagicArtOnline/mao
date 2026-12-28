@@ -1,6 +1,6 @@
 name: Godot tests
 
-# Runs the headless Godot tests that the Godot-free magic-core-checks.yml cannot: the five game suites
+# Runs the headless Godot tests that the Godot-free magic-core-checks.yml cannot: the six game suites
 # (world, graph bridge, graph persist, spell workbench, terrain backends) and, in a separate job, the
 # Voxel Tools terrain backends. NEVER a required check: it downloads a pinned Godot (about 100 MB) and a
 # red run here must not block an unrelated merge. Nightly + manual + PRs that touch what it exercises.
@@ -54,7 +54,7 @@ jobs:
         run: dotnet build game/MAO.WorldLab.csproj -v q
       - name: Import the project (first run builds the script class cache)
         run: XDG_DATA_HOME="$(mktemp -d)" timeout 300 "$GODOT_MONO" --headless --path game --import || true
-      - name: Five game suites (exact expected counts; the missing addon is reported as SKIPPED)
+      - name: Six game suites (exact expected counts; the missing addon is reported as SKIPPED)
         run: tools/ci/godot_tests.sh
       - name: Parity, live and through the bridge
         run: python tools/parity/run.py --live --bridge
@@ -88,7 +88,7 @@ jobs:
         run: dotnet build game/MAO.WorldLab.csproj -v q
       - name: Import the game project (registers the extension)
         run: XDG_DATA_HOME="$(mktemp -d)" timeout 300 "$GODOT_MONO" --headless --path game --import || true
-      - name: Five game suites with the addon (146 terrain checks; fails if the addon is absent)
+      - name: Six game suites with the addon (146 terrain checks; fails if the addon is absent)
         run: tools/ci/godot_tests.sh --require-addon
       - name: Terrain contract, all backends live (C# vs hand-made, Voxel Tools, hybrid)
         run: python tools/terrain/compare.py --live

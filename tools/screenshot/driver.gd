@@ -6,15 +6,21 @@ extends SceneTree
 ## the workbench's own controls (their signals, exactly as test_spell_workbench.gd drives them) and the lab's methods.
 ## Nothing here writes model, terrain or body state directly.
 ##
-## Environment: SHOT_OUT (output directory, required), SHOT_ONLY (comma separated state names, default all).
+## Environment: SHOT_OUT (output directory, required), SHOT_ONLY (comma separated state names, default all),
+## SHOT_LOOKS (comma separated look names, default every registered look). Each look is rendered in a fresh world into
+## OUT/<look>/<state>.png and, when there are two or more, side by side into OUT/side_by_side/<state>.png.
 const World = preload("res://scenes/world.tscn")
 const Controls = preload("res://scripts/controls.gd")
+const LookRegistry = preload("res://look/look_registry.gd")
 const SIZE := Vector2i(1280, 720)
 const NAMES := ["lab_idle", "lab_aimed", "lab_heat", "lab_push", "lab_carve", "wb_empty", "wb_keepwarm", "wb_cast_trace", "wb_refused"]
 var lab: Node
 var out_dir := ""
 var only: PackedStringArray = []
 var made: Array = []
+var current_look := ""
+var images := {}
+var info := {}
 
 func _initialize() -> void:
 	out_dir = OS.get_environment("SHOT_OUT")
@@ -25,8 +31,6 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	var want := OS.get_environment("SHOT_ONLY")
 	if want != "": only = want.split(",")
-	lab = World.instantiate()
-	root.add_child(lab)
 	call_deferred("_run")
 
 func _frames(n: int) -> void:
@@ -43,10 +47,12 @@ func _snap(name: String) -> void:
 	await _frames(6)
 	if not _wanted(name): return
 	var image: Image = root.get_texture().get_image()
-	var path := out_dir.path_join(name + ".png")
+	DirAccess.make_dir_recursive_absolute(out_dir.path_join(current_look))
+	var path := out_dir.path_join(current_look).path_join(name + ".png")
 	if image.save_png(path) == OK:
 		made.append(name)
-		print("SHOT ", name, " ", image.get_width(), "x", image.get_height())
+		images[[current_look, name]] = image
+		print("SHOT ", current_look, " ", name, " ", image.get_width(), "x", image.get_height())
 	else:
 		push_error("could not write " + path)
 
@@ -95,6 +101,34 @@ func _pick_example(example_name: String) -> void:
 	await _press_button("example_load")
 
 func _run() -> void:
+	var looks: Array = LookRegistry.names()
+	if OS.get_environment("SHOT_LOOKS") != "": looks = Array(OS.get_environment("SHOT_LOOKS").split(","))
+	for look_name in looks:
+		current_look = look_name
+		LookRegistry.forced = look_name
+		lab = World.instantiate()
+		root.add_child(lab)
+		await _frames(2)
+		await _states()
+		# draw-call and triangle numbers of the last frame, for the report
+		info[look_name] = {"draw_calls": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), "primitives": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)}
+		print("RENDERINFO ", look_name, " ", info[look_name])
+		lab.queue_free()
+		await _frames(5)
+	if looks.size() >= 2:
+		DirAccess.make_dir_recursive_absolute(out_dir.path_join("side_by_side"))
+		for state in NAMES:
+			var parts: Array = []
+			for look_name in looks:
+				if images.has([look_name, state]): parts.append(images[[look_name, state]])
+			if parts.size() != looks.size(): continue
+			var both := Image.create(SIZE.x * parts.size(), SIZE.y, false, Image.FORMAT_RGBA8)
+			for i in parts.size(): both.blit_rect(parts[i], Rect2i(0, 0, SIZE.x, SIZE.y), Vector2i(i * SIZE.x, 0))
+			both.save_png(out_dir.path_join("side_by_side").path_join(state + ".png"))
+	print("DONE ", made.size(), " screenshots")
+	quit(0)
+
+func _states() -> void:
 	root.size = SIZE
 	await _frames(30)
 	# The lab asks for a captured mouse unless headless; under a virtual display this may or may not hold.
@@ -114,7 +148,7 @@ func _run() -> void:
 	await _press(Controls.RECIPE_PUSH)
 	await _look_at_point(lab.objects.slate.global_position)
 	await _click()
-	await _wait(0.25)
+	await _wait(0.12)
 	await _snap("lab_push")
 	await _wait(3.0)
 	# terrain: tool 4 against the first exposed terrain face in front of the player
@@ -122,7 +156,9 @@ func _run() -> void:
 	await _press(Controls.TOOL_CUT)
 	# walk forward off the lab floor (held action, as a key would) and dig the ground ahead
 	Input.action_press(Controls.MOVE_FORWARD)
-	await _wait(1.0)
+	for i in 400:
+		await process_frame
+		if lab.player.global_position.z <= -3.0: break
 	Input.action_release(Controls.MOVE_FORWARD)
 	await _wait(0.3)
 	var ahead: Vector3 = lab.player.global_position + Vector3(0, 0, -1.8)
@@ -150,5 +186,3 @@ func _run() -> void:
 	await _press_button("palette_heat_1")
 	await _press_button("cast")
 	await _snap("wb_refused")
-	print("DONE ", made.size(), " screenshots")
-	quit(0)

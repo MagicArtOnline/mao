@@ -12,6 +12,10 @@ SHOT_ONLY=lab_idle,wb_empty tools/screenshot/run.sh         # a subset
 Needs `xvfb-run` and Mesa software OpenGL (Ubuntu: `apt-get install xvfb libgl1-mesa-dri libglx-mesa0`) plus the .NET
 Godot build (`godot-mono` on `PATH`, or `GODOT_MONO`). It uses no network and downloads nothing. It takes about 20 s.
 
+Every registered look (see [docs/LOOKS.md](../../docs/LOOKS.md)) is rendered in turn into `OUT/<look>/<state>.png`, and
+`OUT/side_by_side/<state>.png` puts them next to each other. `SHOT_LOOKS=toon_soft` renders only one. The last frame of each
+look prints `RENDERINFO` with its draw calls and primitives (software renderer numbers, shadow passes included).
+
 ## States
 
 | File | What it shows |

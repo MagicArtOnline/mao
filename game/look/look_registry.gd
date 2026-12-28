@@ -6,7 +6,7 @@ const LOOKS := {
 	"toon_soft": "res://look/toon_soft.gd",
 }
 ## The look used when nothing asks for another one.
-const DEFAULT := "voxel_placeholder"
+const DEFAULT := "toon_soft"
 static var forced := ""
 
 static func names() -> Array:
