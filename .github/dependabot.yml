@@ -1,0 +1,15 @@
+# Weekly update PRs for the pinned GitHub Actions (every `uses:` is a full commit SHA with a version comment)
+# and for NuGet (game/ has no package references today; the entry costs nothing and starts working if one is added).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
+  - package-ecosystem: nuget
+    directory: /game
+    schedule:
+      interval: weekly

@@ -1,24 +1,20 @@
 name: Source ledger checks
 
+# No path filters: this workflow runs on every pull request, so it can be made a required check
+# (a path-filtered workflow never starts on unrelated PRs and a required check would wait forever).
+# Never rename the job or the matrix values without updating branch protection.
 on:
   push:
-    paths:
-      - 'core/MAO.SourceLedger/**'
-      - 'core/MAO.SourceLedger.Checks/**'
-      - 'contracts/source-queue/**'
-      - 'tools/source-queue/**'
-      - '.github/workflows/source-ledger-checks.yml'
+    branches: [main]
   pull_request:
-    paths:
-      - 'core/MAO.SourceLedger/**'
-      - 'core/MAO.SourceLedger.Checks/**'
-      - 'contracts/source-queue/**'
-      - 'tools/source-queue/**'
-      - '.github/workflows/source-ledger-checks.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: source-ledger-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   source-ledger:
@@ -28,13 +24,15 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          dotnet-version: '10.0.x'
-      - uses: actions/setup-python@v5
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
-          python-version: '3.x'
+          dotnet-version: '10.0.4xx'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
       - name: Verify scenario arithmetic
         run: python tools/source-queue/check_fixtures.py
       - name: Execute C# source ledger checks
