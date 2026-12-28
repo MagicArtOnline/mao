@@ -131,6 +131,8 @@ for (int t = 0; t < body.SkinTriangles.Length; t++)
 int open = edges.Count(e => e.Value == 1 && plan.Arm(body.Reference[e.Key.Item1]) > 0.2f && plan.Arm(body.Reference[e.Key.Item2]) > 0.2f);
 Check("arms and hands have no holes", open == 0, $"{open} open edges");
 
+Check("no hair field below the head", Enumerable.Range(0, body.SkinCount).All(i => body.Reference[i].Y > 0.55f || (FaceMap.Scalp(body.Reference[i]) < -0.05f && FaceMap.Beard(body.Reference[i]) <= 0)));
+
 // --- clothes ---------------------------------------------------------------------------------------------------------
 
 var outfits = new (string Name, string Changes)[]

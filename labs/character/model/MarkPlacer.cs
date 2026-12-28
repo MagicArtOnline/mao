@@ -28,10 +28,10 @@ public static class MarkPlacer
         // hands: from the middle outwards through the back of the hand
         if (mark.Place is 4 or 5) front = Vector3.Normalize(Vector3.Cross(J("index_01" + side) - from, J("pinky_01" + side) - from)) * (mark.Place == 4 ? 1 : -1);
         front = Vector3.Normalize(front - up * Vector3.Dot(front, up));
-        float around = (mark.Around / 255f - 0.5f) * MathF.Tau;
+        float around = (mark.Around / (float)Schema.SliderMax - 0.5f) * MathF.Tau;
         Vector3 out_ = Vector3.Transform(front, Quaternion.CreateFromAxisAngle(up, around)), right = Vector3.Cross(up, out_);
-        Vector3 origin = Vector3.Lerp(from, to, mark.Along / 255f);
-        float size = mark.Place is 6 ? 0.05f + 0.28f * mark.Size / 255f : 0.025f + 0.15f * mark.Size / 255f;
+        Vector3 origin = Vector3.Lerp(from, to, mark.Along / (float)Schema.SliderMax);
+        float size = mark.Place is 6 ? 0.05f + 0.28f * mark.Size / Schema.SliderMax : 0.025f + 0.15f * mark.Size / Schema.SliderMax;
         return new(right, up, out_, origin, radius, size, mark.Place <= 5);
     }
 }

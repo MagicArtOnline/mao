@@ -7,7 +7,7 @@ public static class Palette
 {
     private static Vector3 Hex(uint rgb) => new Vector3(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255) / 255f;
 
-    private static readonly Vector3[] SkinRamp = [Hex(0xEBCFC0), Hex(0xE0B9A4), Hex(0xCDA089), Hex(0xB1836A), Hex(0x906651), Hex(0x6E4C3C), Hex(0x513830), Hex(0x3A2A25)];
+    private static readonly Vector3[] SkinRamp = [Hex(0xE8C6B0), Hex(0xDDB49C), Hex(0xCDA089), Hex(0xB1836A), Hex(0x906651), Hex(0x6E4C3C), Hex(0x513830), Hex(0x3A2A25)];
 
     private static readonly Vector3[] Hair =
     [
@@ -18,7 +18,7 @@ public static class Palette
     private static readonly (Vector3 Outer, Vector3 Inner)[] Iris =
     [
         (Hex(0x3B2416), Hex(0x55351D)), (Hex(0x5E3B20), Hex(0x7F5226)), (Hex(0x8A5A24), Hex(0xA87430)), (Hex(0x6B6A3C), Hex(0x8F6328)),
-        (Hex(0x616B3A), Hex(0x83803F)), (Hex(0x6B7F70), Hex(0x8E8A62)), (Hex(0x5F7C8E), Hex(0x86968F)), (Hex(0x7FA3B8), Hex(0xA9BCC0)),
+        (Hex(0x616B3A), Hex(0x83803F)), (Hex(0x6B7F70), Hex(0x8E8A62)), (Hex(0x526B7A), Hex(0x74827C)), (Hex(0x6C8A9C), Hex(0x8E9FA3)),
         (Hex(0x55616B), Hex(0x737C80)), (Hex(0x20150F), Hex(0x332115)),
     ];
 

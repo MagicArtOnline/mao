@@ -114,6 +114,8 @@ public sealed class BodyData
     {
         var at = new Vector3[PointCount];
         _points.CopyTo(at, 0);
+        int skull = Joint("head");
+        Vector3 carried = default;
         foreach (Weight w in weights)
         {
             if (w.Torso == 0 && w.Arms == 0 && w.Legs == 0 && w.Head == 0) continue;
@@ -130,9 +132,12 @@ public sealed class BodyData
                     amount = w.Torso * Math.Max(0, 1 - arm - leg - head) + w.Arms * arm + w.Legs * leg + w.Head * head;
                 }
                 amount *= scale;
+                // a face may change the head but not where it sits on the neck
+                if (p == skull) carried += new Vector3(_shapeDelta[3 * row], _shapeDelta[3 * row + 1], _shapeDelta[3 * row + 2]) * ((w.Head - w.Torso) * scale);
                 at[p] += new Vector3(_shapeDelta[3 * row] * amount, _shapeDelta[3 * row + 1] * amount, _shapeDelta[3 * row + 2] * amount);
             }
         }
+        for (int p = 0; p < StoredCount; p++) at[p] -= carried * (Region[3 * p + 2] / 255f);
         for (int i = 0; i + 1 < _opStart.Length; i++)
         {
             Vector3 sum = default;

@@ -104,6 +104,8 @@ public static class Shaper
         float Weight(float v) => 0.12f + 0.84f * v;
         float[] muscle = [Muscle(torsoMuscle), Muscle(armMuscle), Muscle(legMuscle), 0.5f + 0.4f * (Muscle(torsoMuscle) - 0.5f)];
         float[] weight = [Weight(torsoWeight), Weight(armWeight), Weight(legWeight), 0.5f + 0.75f * (Weight(torsoWeight) - 0.5f)];
+        // the source keeps a full figure under low muscle, so added weight also softens; below, strong builds are pushed further
+        for (int i = 0; i < 4; i++) muscle[i] -= (i == 3 ? 0.12f : 0.42f) * Math.Max(0, 2 * weight[i] - 1) * Math.Min(muscle[i], 1 - 0.75f * muscle[i]);
         string[] steps = ["min", "average", "max"];
         static float Step(float v, int step) => Math.Max(0, 1 - Math.Abs(v * 2 - step));
         foreach ((string sex, float s) in new[] { ("female", 1 - male), ("male", male) })
@@ -111,16 +113,16 @@ public static class Shaper
                 for (int i = 0; i < 3; i++)
                     for (int j = 0; j < 3; j++)
                     {
-                        float Part(int region) => s * a * Step(muscle[region], i) * Step(weight[region], j);
+                        float Part(int region) => s * a * Step(muscle[region], i) * Step(weight[region], j) * (i == 2 && region < 3 ? 1.45f : 1);
                         all.Add(new($"build.{sex}.{age}.{steps[i]}.{steps[j]}", Part(0), Part(1), Part(2), Part(3)));
                     }
 
         // three source faces, freely mixed; the body below the neck keeps their even mix
-        float[] mix = [r.Unit("face_a"), r.Unit("face_b"), r.Unit("face_c")];
+        float[] mix = [.. new[] { "face_a", "face_b", "face_c" }.Select(k => MathF.Pow(r.Unit(k), 3))];
         float sum = mix.Sum();
         for (int i = 0; i < 3; i++)
         {
-            float share = sum < 0.05f ? 1 / 3f : mix[i] / sum;
+            float share = sum < 0.001f ? 1 / 3f : mix[i] / sum;
             foreach ((string sex, float s) in new[] { ("female", 1 - male), ("male", male) })
                 foreach ((string age, float a) in new[] { ("young", 1 - old), ("old", old) })
                     all.Add(new($"face.{sex}.{age}.{"abc"[i]}", s * a / 3, s * a / 3, s * a / 3, s * a * share));

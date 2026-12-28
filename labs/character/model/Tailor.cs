@@ -70,7 +70,36 @@ public sealed class Tailor : IGarmentFitter
         foreach (int t in _body.UnderwearTriangles) part.Triangles.Add(t - first);
         part.SetNormals();
         for (int i = 0; i < part.Points.Count; i++) part.Points[i] = part.Points[i] with { At = part.Points[i].At + part.Points[i].Normal * 0.0028f, Paint = SlotPaint(Slot.Underwear) };
+        TurnIn(part, 0.0085f, 0.010f);
         return new Garment(Slot.Underwear, part, _ => false, _ => false);
+    }
+
+    /// <summary>Continues every open edge a little way under the skin, so that no view goes between the hem and the body.</summary>
+    private static void TurnIn(MeshPart part, float depth, float along)
+    {
+        var once = new Dictionary<(int, int), int>();
+        for (int t = 0; t < part.Triangles.Count; t++)
+        {
+            int a = part.Triangles[t], b = part.Triangles[t % 3 == 2 ? t - 2 : t + 1], c = part.Triangles[t % 3 == 0 ? t + 2 : t - 1];
+            if (!once.Remove((b, a))) once[(a, b)] = c;
+        }
+        var away = new Dictionary<int, Vector3>();
+        foreach (((int a, int b), int c) in once)
+        {
+            Vector3 edge = Vector3.Normalize(part.Points[b].At - part.Points[a].At), side = part.Points[a].At - part.Points[c].At;
+            side -= edge * Vector3.Dot(side, edge);
+            if (!float.IsFinite(edge.X) || side.LengthSquared() < 1e-12f) continue;
+            foreach (int i in new[] { a, b }) away[i] = away.GetValueOrDefault(i) + Vector3.Normalize(side);
+        }
+        var inner = new Dictionary<int, int>();
+        foreach ((int i, Vector3 off) in away)
+        {
+            if (off.LengthSquared() < 1e-6f) continue;
+            inner[i] = part.Points.Count;
+            part.Add(part.Points[i] with { At = part.Points[i].At - part.Points[i].Normal * depth + Vector3.Normalize(off) * along });
+        }
+        foreach ((int a, int b) in once.Keys)
+            if (inner.TryGetValue(a, out int c) && inner.TryGetValue(b, out int d)) part.Triangles.AddRange([b, a, c, b, c, d]);
     }
 
     private Garment Trousers(ClothMesh whole, CharacterRecord r, float? bootTop)
@@ -121,10 +150,12 @@ public sealed class Tailor : IGarmentFitter
             float a = _plan.Arm(p);
             return p.Y < 0.56f && a < sleeve - (a > 0.1f ? 0.045f : 0.014f) && BodyPlan.Neck(p, neck) > 0.022f && Front(p) > 0.02f && (a > 0 || p.Y > (coat && p.Z > 0 && Math.Abs(p.X) < 0.16f ? Math.Max(hem + 0.05f, -0.05f) : p.Y > BodyPlan.TubeStart ? hem + 0.05f : hem + 0.13f));
         }
+        // from a corner one looks past the open front at the outer thigh, further round the wider it stands open
+        float seenThrough = 0.135f + 0.085f * r.Unit("coat_open");
         bool Covers(Vector3 p)
         {
             float a = _plan.Arm(p);
-            return p.Y < 0.56f && a < sleeve - 0.012f && BodyPlan.Neck(p, neck) > 0.016f && Front(p) > 0.012f && (a > 0 || p.Y > Math.Max(hem + 0.02f, Math.Min(BodyPlan.TubeStart, hem + 0.12f))) && (!coat || p.Y > BodyPlan.TubeStart || p.Z < 0 || Math.Abs(p.X) > 0.15f);
+            return p.Y < 0.56f && a < sleeve - 0.012f && BodyPlan.Neck(p, neck) > 0.016f && Front(p) > 0.012f && (a > 0 || p.Y > Math.Max(hem + 0.02f, Math.Min(BodyPlan.TubeStart, hem + 0.12f))) && (!coat || p.Y > BodyPlan.TubeStart || p.Z < 0 || Math.Abs(p.X) > seenThrough);
         }
         MeshPart surface = Finish(cut, slot, (collar, neck), coat ? 0.0055f : 0.003f);
         AddButtons(surface, cut, slot, coat ? gap * 0.8f + 0.012f : 0, collar);
