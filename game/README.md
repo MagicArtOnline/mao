@@ -63,6 +63,15 @@ or the Step button; it follows the approved boundary clock, so a reaction to a r
 `tests/test_spell_workbench.gd` builds the view and drives it by emitting the controls' signals (counts: [CLAUDE.md](../CLAUDE.md)). How it looks is
 checked by eye with `tools/screenshot`. The HUD and the workbench share one theme and one set of parts in `ui/` ([docs/LOOKS.md](../docs/LOOKS.md)). Limits: one running workbench spell at a time, contact is a distance proxy.
 
+## Spell effects: a one-way view of results
+
+After a cast or a beat is committed, `lab.gd` (`_show_results`) maps the result rows and readings to plain events with
+`scripts/spell_events.gd` and hands them to the shared effects in `look/fx/` ([docs/LOOKS.md](../docs/LOOKS.md)). Nothing comes back:
+effects cannot change the model, a save or a push. Two read-only bridge methods exist only for this: `Waits()` (pending deliveries of
+running spells: beats and repeats left) and `NodeTargets(instance)` (which body a step names, because a result row names only the
+step). `tests/test_fx.gd` covers the mapping, refusals, order against commits, load, caps, flashes and determinism. Limits: the hand is
+a fixed point low in the view, there is no body or hand model; a heated zone without a body in the lab shows nothing.
+
 ## Input actions, refusal codes, the local log
 
 - **Input**: every key is an Input Map action named in one table, `scripts/controls.gd` (the list with default keys is in
