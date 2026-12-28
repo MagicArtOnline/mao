@@ -40,3 +40,9 @@ func active_instances() -> int:
 ## Instances that are not done (active or dormant): [{id, status, target, reason, pending}], read-only.
 func instances() -> Array:
 	return bridge.Instances()
+## Display only: what running spells wait for, [{instance, target, beats_left, repeats_left}] (repeats_left -1: happens once).
+func waits() -> Array:
+	return bridge.Waits()
+## Display only: {node: target} for the reads and actions of a running or just finished instance.
+func node_targets(instance: int) -> Dictionary:
+	return bridge.NodeTargets(instance)
