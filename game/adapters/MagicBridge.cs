@@ -196,13 +196,23 @@ public partial class MagicBridge : RefCounted
             || !data.ContainsKey("instances") || data["instances"].VariantType != Variant.Type.Array)
             return false;
         var instances = new List<InstanceInfo>();
-        foreach (var item in data["instances"].AsGodotArray())
+        // Bound before converting anything: the core refuses more than this too, but only after the whole structure is built.
+        var saved = data["instances"].AsGodotArray();
+        if (saved.Count > GraphLimits.MaxActiveInstances + GraphLimits.MaxRetainedDone) return false;
+        foreach (var item in saved)
         {
             var inst = item.VariantType == Variant.Type.Dictionary ? InstanceFromData(item.AsGodotDictionary()) : null;
             if (inst is null) return false;
             instances.Add(inst);
         }
         return _model.TryRestore(new MagicSnapshot(version, mana, casts, targets, beat, next, instances));
+    }
+
+    /// <summary>A string no longer than the core's text bound (GraphLimits.MaxTextLength); longer text is refused before it is copied into a model.</summary>
+    private static bool ReadText(GDictionary dict, string key, out string value)
+    {
+        if (!ReadString(dict, key, out value)) return false;
+        return value.Length <= GraphLimits.MaxTextLength;
     }
 
     private static bool ReadString(GDictionary dict, string key, out string value)
@@ -232,8 +242,8 @@ public partial class MagicBridge : RefCounted
     /// <summary>Strict shape check of one saved instance. Null for anything that is not exactly what Snapshot writes; the core then judges the content.</summary>
     private static InstanceInfo? InstanceFromData(GDictionary d)
     {
-        if (!ReadInt(d, "id", out int id) || !ReadString(d, "status", out var statusText) || !ReadString(d, "reason", out var reasonText)
-            || !ReadDict(d, "context", out var context) || !ReadString(context, "target", out var target)
+        if (!ReadInt(d, "id", out int id) || !ReadText(d, "status", out var statusText) || !ReadText(d, "reason", out var reasonText)
+            || !ReadDict(d, "context", out var context) || !ReadText(context, "target", out var target)
             || !ReadDict(d, "graph", out var graphData) || !ReadArray(d, "pending", out var pendingData))
             return null;
         InstanceStatus status;
@@ -249,11 +259,12 @@ public partial class MagicBridge : RefCounted
         var graph = GraphFromDataStrict(graphData);
         if (graph is null) return null;
         var pending = new List<Delivery>();
+        if (pendingData.Count > GraphLimits.MaxPendingPerInstance) return null;
         foreach (var item in pendingData)
         {
             if (item.VariantType != Variant.Type.Dictionary) return null;
             var p = item.AsGodotDictionary();
-            if (!ReadString(p, "to", out var to) || !ReadInt(p, "due", out int due)) return null;
+            if (!ReadText(p, "to", out var to) || !ReadInt(p, "due", out int due)) return null;
             var left = -1;
             if (p.ContainsKey("left") && !ReadInt(p, "left", out left)) return null;
             pending.Add(new Delivery(to, due, left));
@@ -261,12 +272,12 @@ public partial class MagicBridge : RefCounted
         var cells = new List<KeyValuePair<string, CellValue>>();
         if (d.ContainsKey("cells"))
         {
-            if (!ReadDict(d, "cells", out var cellData)) return null;
+            if (!ReadDict(d, "cells", out var cellData) || cellData.Count > GraphLimits.MaxCells) return null;
             foreach (var key in cellData.Keys)
             {
-                if (key.VariantType != Variant.Type.String || cellData[key].VariantType != Variant.Type.Dictionary) return null;
+                if (key.VariantType != Variant.Type.String || key.AsString().Length > GraphLimits.MaxTextLength || cellData[key].VariantType != Variant.Type.Dictionary) return null;
                 var c = cellData[key].AsGodotDictionary();
-                if (!ReadString(c, "band", out var band) || !ReadInt(c, "lo", out int lo) || !ReadInt(c, "hi", out int hi) || !ReadInt(c, "beat", out int at))
+                if (!ReadText(c, "band", out var band) || !ReadInt(c, "lo", out int lo) || !ReadInt(c, "hi", out int hi) || !ReadInt(c, "beat", out int at))
                     return null;
                 cells.Add(new(key.AsString(), new CellValue(band == "absent", band, lo, hi, at)));
             }
@@ -277,18 +288,21 @@ public partial class MagicBridge : RefCounted
     /// <summary>Like ToGraph, but a graph that is not exactly the saved shape (a non-dictionary node, a non-scalar param) is refused instead of passed on.</summary>
     private static SpellGraph? GraphFromDataStrict(GDictionary d)
     {
-        if (!ReadString(d, "schema", out _) || !ReadArray(d, "nodes", out var nodes) || !ReadArray(d, "edges", out var edges)) return null;
+        if (!ReadText(d, "schema", out _) || !ReadArray(d, "nodes", out var nodes) || !ReadArray(d, "edges", out var edges)) return null;
+        // The core's size bounds, applied to the raw arrays first so a hostile document is never materialised as a graph.
+        if (nodes.Count > GraphLimits.MaxNodes || edges.Count > GraphLimits.MaxEdges) return null;
         foreach (var item in nodes)
         {
             if (item.VariantType != Variant.Type.Dictionary) return null;
             var n = item.AsGodotDictionary();
-            if (!ReadString(n, "id", out _) || !ReadString(n, "kind", out _)) return null;
+            if (!ReadText(n, "id", out _) || !ReadText(n, "kind", out _)) return null;
             if (n.ContainsKey("params"))
             {
-                if (!ReadDict(n, "params", out var ps)) return null;
+                if (!ReadDict(n, "params", out var ps) || ps.Count > GraphLimits.MaxParamsPerNode) return null;
                 foreach (var key in ps.Keys)
-                    if (key.VariantType != Variant.Type.String ||
-                        ps[key].VariantType is not (Variant.Type.String or Variant.Type.Bool or Variant.Type.Int or Variant.Type.Float))
+                    if (key.VariantType != Variant.Type.String || key.AsString().Length > GraphLimits.MaxTextLength ||
+                        ps[key].VariantType is not (Variant.Type.String or Variant.Type.Bool or Variant.Type.Int or Variant.Type.Float) ||
+                        (ps[key].VariantType == Variant.Type.String && ps[key].AsString().Length > GraphLimits.MaxTextLength))
                         return null;
             }
         }
@@ -296,7 +310,7 @@ public partial class MagicBridge : RefCounted
         {
             if (item.VariantType != Variant.Type.Dictionary) return null;
             var e = item.AsGodotDictionary();
-            if (!ReadString(e, "from", out _) || !ReadString(e, "to", out _)) return null;
+            if (!ReadText(e, "from", out _) || !ReadText(e, "to", out _)) return null;
         }
         return ToGraph(d);
     }

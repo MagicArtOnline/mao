@@ -157,6 +157,17 @@ func _refusal_section() -> void:
 	d = good.duplicate(true); d.lab.model.instances[0].graph.edges.append({"from": "start.out", "to": "start.out"}); broken["a graph with a bad edge"] = d
 	d = good.duplicate(true); d.lab.model.instances[0].cells = {"ghost": {"band": "cold", "lo": 0, "hi": 49, "beat": 0}}; broken["a cell the graph never names"] = d
 	d = good.duplicate(true); d.lab.model.instances = "none"; broken["an instance list that is not a list"] = d
+	# Dormant instances are bounded like live ones (issue 22): refused whole, live state unchanged, never materialised as a graph.
+	d = good.duplicate(true); d.lab.model.instances[0].status = "dormant"; d.lab.model.instances[0].reason = "UnknownNodeVersion"
+	var many_nodes := []
+	for i in 200000: many_nodes.append({"id": "n%d" % i, "kind": "heat@0"})
+	d.lab.model.instances[0].graph.nodes = many_nodes; broken["a dormant instance with 200000 nodes"] = d
+	d = good.duplicate(true); d.lab.model.instances[0].status = "dormant"; d.lab.model.instances[0].reason = "UnknownNodeVersion"
+	d.lab.model.instances[0].graph.nodes[0].kind = "k".repeat(2000000) + "@1"; broken["a dormant instance with a two-million-char kind"] = d
+	d = good.duplicate(true); d.lab.model.instances[0].status = "dormant"; d.lab.model.instances[0].reason = "Cycle"; broken["a dormant instance claiming a reason that is not a dormant cause"] = d
+	d = good.duplicate(true); var many_instances := []
+	for i in 5000: many_instances.append(good.lab.model.instances[0].duplicate(true))
+	d.lab.model.instances = many_instances; broken["5000 instances"] = d
 	d = good.duplicate(true); d.lab.model.version = 4; broken["a magic snapshot of a newer version"] = d
 	d = good.duplicate(true); d.lab.workbench = {"direction": "left"}; broken["a run record with a bad direction"] = d
 	d = good.duplicate(true); d.lab.workbench = {"direction": Vector3(INF, 0, 0)}; broken["a run record with a non-finite direction"] = d

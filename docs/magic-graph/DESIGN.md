@@ -481,7 +481,12 @@ pending deliveries in one instance; version >= 4. Dormant instances keep their c
    a due beat at or before the snapshot beat is allowed, because a dormant instance does not advance) so a build that can run the graph
    finds its work, it produces **no new effect and no guess** `[D76]` "an instance with invalid state or
    version does not produce new effects by guesswork", `[D77]` "no automatic upgrade without an explicit
-   mapping" (scenario GS19). Recommended temporary choice, **OPEN-6**.
+   mapping" (scenario GS19). Recommended temporary choice, **OPEN-6**. A dormant graph is bounded like a live one (the content
+   bounds of section 6, node and edge counts) and is judged again on restore: the build's own verdict must be one of these four reasons
+   and replaces the stored one, or the graph validates (a newer build can run what an older one could not; it still stays dormant, no
+   restore side effect makes it run). Any other verdict (a cycle, a bad id, an oversized graph) or a stored reason that is not one of the
+   four refuses the whole snapshot, live model unchanged. The lab bridge applies the same size bounds to the raw arrays before building
+   anything, and refuses more than 68 saved instances.
 6. **Structurally broken saved graph** (cycle, dangling edge, wrong type, bad pending reference) → the whole
    snapshot is refused. Rationale: a graph that validated when it was created cannot legitimately be invalid
    later; this means corruption `[code: TryRestore]`.

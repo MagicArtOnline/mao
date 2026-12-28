@@ -390,12 +390,20 @@ public sealed class MagicModel : IGraphWorld
                     cell.Value.Beat < 0 || cell.Value.Beat > snapshot.Beat || !inst.Cells.TryAdd(cell.Key, cell.Value))
                     return false;
             }
+            // Every retained graph, runnable or not, is bounded like a live one (a dormant graph is saved again and again).
+            if (s.Status != InstanceStatus.Dormant && s.Status != InstanceStatus.Active) return false; // done instances are never saved
+            if (GraphValidator.CheckContent(s.Graph).Reason != GraphReason.None) return false;
             if (s.Status == InstanceStatus.Dormant)
             {
                 if (!GraphRuntime.CausesDormant(s.DormantReason)) return false;
+                // The graph is judged again: it must still be unrunnable for a dormant cause (the build's own verdict replaces the
+                // stored reason), or valid, when a newer build can run what an older one could not; it stays dormant either way (OPEN-6).
+                // Any other failure means the save lies about its reason or is corrupt.
+                var verdict = GraphValidator.Validate(s.Graph);
+                if (!verdict.Ok && !GraphRuntime.CausesDormant(verdict.Reason)) return false;
                 if (!PendingShapeValid(s.Pending, snapshot.Version)) return false;
                 inst.Status = InstanceStatus.Dormant;
-                inst.Reason = s.DormantReason;
+                inst.Reason = verdict.Ok ? s.DormantReason : verdict.Reason;
                 inst.Pending.AddRange(s.Pending); // kept verbatim and inert: a build that can run the graph finds its work (OPEN-6, OPEN-8)
             }
             else if (s.Status == InstanceStatus.Active)

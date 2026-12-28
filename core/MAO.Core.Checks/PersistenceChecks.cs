@@ -219,6 +219,44 @@ static class PersistenceChecks
             h.Check(text != old && (parsed is null || !dm2.TryRestore(parsed)) && State(dm2) == dormantBefore,
                 "dormant instance with a bad pending list is refused, live model unchanged: " + label);
         }
+        // The graph of a dormant instance is bounded and judged like a live one (issue 22): it is retained and saved again, so a hostile
+        // size or a lying reason must not get in through the dormant door. The live model stays as it was on every refusal.
+        var dormantInfo = dm2.Instances()[0];
+        var dormantState = State(dm2);
+        bool DormantRefused(string label, SpellGraph g, GraphReason claimed)
+        {
+            var info = new InstanceInfo(1, InstanceStatus.Dormant, claimed, "amber", g, dormantInfo.Pending, dormantInfo.Cells);
+            var snapDormant = new MagicSnapshot(3, 100, 1, dm2.Snapshot().Targets, 5, 2, new[] { info });
+            var refused = !dm2.TryRestore(snapDormant) && State(dm2) == dormantState;
+            h.Check(refused, "dormant instance refused, live model unchanged: " + label);
+            return refused;
+        }
+        var baseNodes = dormantInfo.Graph.Nodes!.ToList();
+        var baseEdges = dormantInfo.Graph.Edges!.ToList();
+        SpellGraph With(IEnumerable<GraphNode?>? nodes = null, IEnumerable<GraphEdge?>? edges = null, string? schema = null) =>
+            new(schema ?? dormantInfo.Graph.Schema, nodes ?? baseNodes, edges ?? baseEdges);
+        var unknownVersion = GraphReason.UnknownNodeVersion;
+        DormantRefused("MaxNodes + 1 nodes", With(Enumerable.Range(0, GraphLimits.MaxNodes + 1).Select(i => (GraphNode?)new GraphNode("n" + i, "heat@0"))), unknownVersion);
+        DormantRefused("200000 nodes (audit probe)", With(Enumerable.Range(0, 200_000).Select(i => (GraphNode?)new GraphNode("n" + i, "heat@0"))), unknownVersion);
+        DormantRefused("MaxEdges + 1 edges", With(edges: Enumerable.Range(0, GraphLimits.MaxEdges + 1).Select(i => (GraphEdge?)new GraphEdge("start.out", "wt.in"))), unknownVersion);
+        DormantRefused("a node with 200000 params", With(baseNodes.Append(new GraphNode("big", "heat@0", Enumerable.Range(0, 200_000).ToDictionary(i => "k" + i, i => (object?)i)))), unknownVersion);
+        DormantRefused("a 10-million-char kind", With(baseNodes.Append(new GraphNode("big", new string('k', 10_000_000) + "@1"))), unknownVersion);
+        DormantRefused("a 10-million-char schema (UnknownSchema is a dormant reason, still bounded)", With(schema: new string('s', 10_000_000)), GraphReason.UnknownSchema);
+        DormantRefused("a non-scalar param", With(baseNodes.Append(new GraphNode("big", "heat@0", new Dictionary<string, object?> { ["x"] = new object() }))), unknownVersion);
+        DormantRefused("a bad node id", With(baseNodes.Append(new GraphNode("Bad Id", "heat@0"))), unknownVersion);
+        DormantRefused("lying reason: claims UnknownNodeVersion but the graph is a cycle",
+            With(new GraphNode?[] { new GraphNode("start", "start@1"), new GraphNode("a", "wait@1", new Dictionary<string, object?> { ["beats"] = 1 }),
+                                    new GraphNode("b", "wait@1", new Dictionary<string, object?> { ["beats"] = 1 }) },
+                 new GraphEdge?[] { new GraphEdge("a.out", "b.in"), new GraphEdge("b.out", "a.in") }), unknownVersion);
+        DormantRefused("claims a reason that is not a dormant cause (Cycle)", dormantInfo.Graph, GraphReason.Cycle);
+        DormantRefused("claims no reason at all", dormantInfo.Graph, GraphReason.None);
+        h.Check(State(dm2) == dormantState && dm2.TryRestore(dm2.Snapshot()) && State(dm2) == dormantState,
+            "a legitimate dormant instance (unknown node version) still restores unchanged after all those refusals");
+        var dormantAtLimit = With(baseNodes.Append(new GraphNode("pad", "heat@0")).Take(GraphLimits.MaxNodes));
+        h.Check(new MagicModel().TryRestore(new MagicSnapshot(3, 100, 1, dm2.Snapshot().Targets, 5, 2,
+                new[] { new InstanceInfo(1, InstanceStatus.Dormant, unknownVersion, "amber", dormantAtLimit, dormantInfo.Pending, dormantInfo.Cells) })),
+            "a dormant graph at the node limit restores");
+
         h.Check(dm2.Spawn(graph, "slate", On).InstanceId == 2 && dm2.Instances().Count == 2, "a new cast next to a dormant instance gets the next id");
 
         // Time that passed while saved is not completed: loading at beat 5 and advancing straight to beat 12 fires one tick, no burst.
