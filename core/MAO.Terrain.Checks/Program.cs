@@ -89,6 +89,27 @@ Cell C(int x, int y, int z) => new Cell(x, y, z);
     var eh = engine.Raycast(new Vec3(0, 0, 0), new Vec3(1, 1, 1));
     Check(fake.Calls == 1 && eh.HasValue && eh.Value.Cell.Equals(C(9, 9, 9)), "engine ray provider is used when supplied");
 }
+// ---- Ray hardening (issue 23): non-finite and huge input is a miss, a far start still finds the ground ----
+{
+    var t = new DeltaTerrain(baseline);
+    var nan = double.NaN; var inf = double.PositiveInfinity;
+    bool Misses(Vec3 a, Vec3 b) { try { return t.Raycast(a, b) == null; } catch (Exception) { return false; } }
+    Check(Misses(new Vec3(nan, 2.5, 12), new Vec3(7.5, 2.5, 2)), "ray: NaN in the start is a miss, no exception");
+    Check(Misses(new Vec3(7.5, 2.5, 12), new Vec3(7.5, nan, 2)), "ray: NaN in the end is a miss, no exception");
+    Check(Misses(new Vec3(7.5, 2.5, inf), new Vec3(7.5, 2.5, 2)), "ray: +Infinity is a miss");
+    Check(Misses(new Vec3(7.5, 2.5, 12), new Vec3(-inf, 2.5, 2)), "ray: -Infinity is a miss");
+    Check(Misses(new Vec3(7.5, 2.5, 1e300), new Vec3(7.5, 2.5, 2)), "ray: 1e300 is a miss");
+    Check(Misses(new Vec3(-1e300, 2.5, 5), new Vec3(1e300, 2.5, 5)), "ray: a segment spanning +/-1e300 is a miss (no overflow in the deltas)");
+    Check(GridRay.Cast(c => true, new Vec3(nan, 0, 0), new Vec3(1, 1, 1)) == null && GridRay.Cast(c => true, new Vec3(0, 0, 1e300), new Vec3(1, 1, 1)) == null,
+        "GridRay.Cast without a site box also refuses NaN and 1e300");
+    var far = t.Raycast(new Vec3(7.5, 2.5, 1_000_000), new Vec3(7.5, 2.5, 2));
+    Check(far.HasValue && Math.Abs(far.Value.Position.Z - 11.0) < 1e-6 && far.Value.Cell.Equals(C(7, 2, 10)) && far.Value.Previous.Equals(C(7, 2, 11)),
+        "ray: a segment starting a million cells outside the site still hits the ridge face (clipped to the site)");
+    Check(t.Raycast(new Vec3(7.5, 2.5, 1_000_000), new Vec3(7.5, 2.5, 500_000)) == null, "ray: a far segment that never reaches the site misses");
+    Check(t.Raycast(new Vec3(-50, 20, -50), new Vec3(-10, 30, -10)) == null, "ray: a segment beside the site misses");
+    var diag = t.Raycast(new Vec3(-4, 2.5, 8.5), new Vec3(12, 2.5, 8.5));
+    Check(diag.HasValue && Math.Abs(diag.Value.Position.X - 3.0) < 1e-9 && diag.Value.Cell.Equals(C(3, 2, 8)), "ray: entering the site from outside along x flies over the low ground and hits the ridge face at x=3");
+}
 // ---- Scenario file (language-neutral acceptance data) ----
 var trace = new List<string>();
 if (scenarioPath == null || !File.Exists(scenarioPath))
@@ -212,3 +233,4 @@ sealed class FakeRays : ITerrainRayProvider
     public int Calls;
     public RayHit? Raycast(Vec3 from, Vec3 to) { Calls++; return new RayHit(from, new Cell(9, 9, 9), new Cell(9, 9, 8)); }
 }
+

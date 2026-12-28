@@ -86,7 +86,7 @@ namespace MAO.Terrain
         }
 
         public RayHit? Raycast(Vec3 from, Vec3 to) =>
-            _engineRays != null ? _engineRays.Raycast(from, to) : GridRay.Cast(IsSolid, from, to);
+            _engineRays != null ? _engineRays.Raycast(from, to) : GridRay.Cast(IsSolid, from, to, _baseline.SizeX, _baseline.SizeY, _baseline.SizeZ);
 
         public TerrainDelta Export()
         {

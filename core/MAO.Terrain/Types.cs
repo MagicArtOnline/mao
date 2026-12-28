@@ -43,7 +43,11 @@ namespace MAO.Terrain
     /// <summary>Implemented by an engine adapter (physics ray against the engine's collision) or by the built-in grid walker.</summary>
     public interface ITerrainRayProvider
     {
-        /// <summary>Segment from..to; null when nothing solid is hit. A start point inside solid ground reports no hit from that solid (like a closed trimesh).</summary>
+        /// <summary>
+        /// Segment from..to; null when nothing solid is hit. A start point inside solid ground reports no hit from that solid (like a closed trimesh).
+        /// A coordinate that is NaN, infinite or larger than 1e12 in magnitude is a miss (null), never an exception; a start far outside the site
+        /// still finds the ground the segment reaches. Adapters implementing this port should answer the same way.
+        /// </summary>
         RayHit? Raycast(Vec3 from, Vec3 to);
     }
 
