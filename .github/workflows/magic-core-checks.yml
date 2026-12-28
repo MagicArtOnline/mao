@@ -68,3 +68,8 @@ jobs:
         run: dotnet run --project core/MAO.Terrain.Checks/MAO.Terrain.Checks.csproj --configuration Release
       - name: Terrain contract (C# vs golden Godot traces)
         run: python tools/terrain/compare.py
+
+      # The counts documented in CLAUDE.md are generated; this fails when a block drifts or a doc hand-writes a count.
+      - name: Documented counts match the results
+        if: matrix.os == 'ubuntu-latest'
+        run: python scripts/counts.py --check
