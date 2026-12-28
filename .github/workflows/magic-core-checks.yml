@@ -69,6 +69,11 @@ jobs:
       - name: Terrain contract (C# vs golden Godot traces)
         run: python tools/terrain/compare.py
 
+      # The world generator lab: its golden fingerprints must be the same on every system. On Ubuntu the counts step below runs it.
+      - name: World generator lab checks
+        if: matrix.os == 'windows-latest'
+        run: python tools/worldgen.py
+
       # The counts documented in CLAUDE.md are generated; this fails when a block drifts or a doc hand-writes a count.
       - name: Documented counts match the results
         if: matrix.os == 'ubuntu-latest'
