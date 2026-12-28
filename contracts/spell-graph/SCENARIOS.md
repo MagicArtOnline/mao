@@ -1,14 +1,14 @@
 # Magic Graph scenarios (paper, executable)
 
 Status: **PROPOSED acceptance data**, not approved decisions. [SCENARIOS.json](SCENARIOS.json) holds
-20 scenarios in a language-neutral format; this file explains the format and lists them. They are meant to
+27 scenarios (GS01-GS27) in a language-neutral format; this file explains the format and lists them. They are meant to
 become the shared acceptance data of the C# implementation ([IMPLEMENTATION-PLAN.md](../../docs/magic-graph/IMPLEMENTATION-PLAN.md) step 4).
 Rules come from [DESIGN.md](../../docs/magic-graph/DESIGN.md); numbers are the lab constants of the current `MagicModel`.
 
 Expected values were computed with a throwaway reference interpreter of DESIGN.md (not committed, because
 this task is documents only) and cross-checked by hand against `MagicModel.cs` and the 24 checks in
 `MAO.Core.Checks/Program.cs` (GS01 = mana 97 and amber 30; GS02 = mana 98 and bench 22; GS12 = the funded-push case).
-The C# runner (2026-12-27) is the first independent confirmation: 20/20 scenarios agree with the implementation, no expectation was edited; a mismatch means DESIGN.md or the file is wrong, and
+The C# runner (2026-12-27) is the first independent confirmation: 20/20 scenarios agreed with the implementation, no expectation was edited. GS21-GS27 (step 9) were written before the implementation from a separate hand model of the rules; 7/7 agreed, after one of them (GS25, the restore step must carry no rows) was corrected because the expectation, not the runtime, was wrong; a mismatch means DESIGN.md or the file is wrong, and
 it must be settled there, not by editing a number to pass.
 
 ## Format (`mao.graph-scenarios/1`)
@@ -21,9 +21,11 @@ it must be settled there, not by editing a number to pass.
   - `cast` (`graph`, `context.target`): `Spawn`. `expect.accepted`/`reason`/`instance` on the op.
   - `advance`: `Advance(step.beat, env)` (the world reaches that beat).
   - `snapshot` (`name`), `new_model`, `restore_named` (`name`), `restore` (`snapshot`): `expect.restored` on the op.
+  - `world` (`targets.<id>.temperature`, `mana`): the world outside the core changes (heat loss, a refill); the host rewrites the live
+    model through the public snapshot/restore path. Added with GS21; only those scenarios use it.
 - Step `expect` is compared **after** the whole step: `results` (action rows, in application order, plus graph
   rejection rows), `decisions` (`when` decisions), `mana`, `cast_count`, `beat`, `targets` (temperature of all three),
-  `instances` (`id`, `status`, `reason?`, `pending?`; `done` instances are listed, saved snapshots omit them).
+  `instances` (`id`, `status`, `reason?`, `pending?` with `to`, `due` and, for a repeat tick, `left`; `cells?` as `name -> {band, lo, hi, beat}`; `done` instances are listed, saved snapshots omit them).
 - Result row: `node`, `status` (a `CastStatus` name or `GraphInvalid`), `cost`, `heat_energy` or `impulse` when
   applied, `reason` for `GraphInvalid`. Floating `impulse` is exactly 3.0.
 - A runner must treat key order as irrelevant and array order as significant.
@@ -52,6 +54,13 @@ it must be settled there, not by editing a number to pass.
 | GS18 | Pending wait survives snapshot/restore and fires exactly once; no replay of the cast | D76, D82, D83, SA-T12, SA-T27 |
 | GS19 | Old node version in a restored instance: world state restores, the instance goes dormant and produces no effects | D16, D76, D77, G06 (OPEN) |
 | GS20 | Cast counter at its bound: refused, nothing debited | MagicModel CounterLimit |
+| GS21 | Keep-warm controller over 12 beats: `wait@2` repeat, read, compare, heat; a remembered latch gives hysteresis | D47, D49, D60, D67, D82, SA04-SA06, OPEN-5, OPEN-7 |
+| GS22 | Repetition bound: repeat 17 and a nested product 20 refused, 16 accepted; a jump in time fires one tick, no burst | D52, D76, SA06, OPEN-5 |
+| GS23 | A remembered reading is not a live sensor: the decision two beats later uses the old band | D50, D67, SA05, SA-T09, OPEN-7 |
+| GS24 | Commit boundary: same-beat recall sees nothing, missing cell is unknown, two writers to one cell are both refused | D49, D78, SA05, SA-T09, SA-T10, OPEN-7 |
+| GS25 | Snapshot mid-loop (version 3): the restored model repeats exactly what the original does | D76, D77, SA-T12, OPEN-5, OPEN-7 |
+| GS26 | Insufficient mana inside a loop: refused beats debit nothing, loop and cell survive, heating resumes on refill | D72, D73, D82, D83, OPEN-5 |
+| GS27 | Malformed repeat and memory nodes: eleven refusals, one named reason each, no debit | D47, D16, SA05, SA06, OPEN-5, OPEN-7 |
 
 ## Coverage against the request
 

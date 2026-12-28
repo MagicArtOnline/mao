@@ -30,7 +30,7 @@ static class SnapshotJson
                 t["movable"] is not JsonValue mv || mv.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False)) return null;
             targets[kv.Key] = new TargetState(temp, cap, mv.GetValue<bool>());
         }
-        if (version != 2) return new MagicSnapshot(version, mana, casts, targets);
+        if (version != 2 && version != 3) return new MagicSnapshot(version, mana, casts, targets);
         if (!TryInt(o["beat"], out var beat) || !TryInt(o["next_instance_id"], out var next)) return null;
         var instances = new List<InstanceInfo>();
         if (o["instances"] is JsonArray ia)
@@ -64,10 +64,21 @@ static class SnapshotJson
             foreach (var p in pa)
             {
                 if (p is not JsonObject po || Str(po["to"]) is not { } to || !TryInt(po["due"], out var due)) return null;
-                pending.Add(new Delivery(to, due));
+                var left = -1;
+                if (po["left"] is not null && !TryInt(po["left"], out left)) return null;
+                pending.Add(new Delivery(to, due, left));
             }
         else if (o["pending"] is not null) return null;
-        return new InstanceInfo(id, status, reason, Str(o["context"]?["target"]), graph, pending);
+        var cells = new List<KeyValuePair<string, CellValue>>();
+        if (o["cells"] is JsonObject co)
+            foreach (var kv in co)
+            {
+                if (kv.Value is not JsonObject c || Str(c["band"]) is not { } band || !TryInt(c["lo"], out var lo) ||
+                    !TryInt(c["hi"], out var hi) || !TryInt(c["beat"], out var at)) return null;
+                cells.Add(new(kv.Key, new CellValue(band == "absent", band, lo, hi, at)));
+            }
+        else if (o["cells"] is not null) return null;
+        return new InstanceInfo(id, status, reason, Str(o["context"]?["target"]), graph, pending, cells);
     }
 
     public static JsonObject ToJson(MagicSnapshot s)
@@ -79,13 +90,13 @@ static class SnapshotJson
                 ["temperature"] = kv.Value.Temperature, ["heat_capacity"] = kv.Value.HeatCapacity, ["movable"] = kv.Value.Movable
             };
         var o = new JsonObject { ["version"] = s.Version, ["mana"] = s.Mana, ["cast_count"] = s.CastCount };
-        if (s.Version == 2)
+        if (s.Version >= 2)
         {
             o["beat"] = s.Beat;
             o["next_instance_id"] = s.NextInstanceId;
         }
         o["targets"] = targets;
-        if (s.Version == 2)
+        if (s.Version >= 2)
         {
             var ia = new JsonArray();
             foreach (var i in s.Instances ?? Array.Empty<InstanceInfo>())
@@ -95,8 +106,20 @@ static class SnapshotJson
                 io["context"] = new JsonObject { ["target"] = i.TargetId };
                 io["graph"] = GraphJson.ToJson(i.Graph);
                 var pa = new JsonArray();
-                foreach (var d in i.Pending) pa.Add(new JsonObject { ["to"] = d.To, ["due"] = d.Due });
+                foreach (var d in i.Pending)
+                {
+                    var dj = new JsonObject { ["to"] = d.To, ["due"] = d.Due };
+                    if (d.Left >= 0) dj["left"] = d.Left;
+                    pa.Add(dj);
+                }
                 io["pending"] = pa;
+                if (i.Cells.Count > 0)
+                {
+                    var cj = new JsonObject();
+                    foreach (var c in i.Cells)
+                        cj[c.Key] = new JsonObject { ["band"] = c.Value.Band, ["lo"] = c.Value.Lo, ["hi"] = c.Value.Hi, ["beat"] = c.Value.Beat };
+                    io["cells"] = cj;
+                }
                 ia.Add(io);
             }
             o["instances"] = ia;

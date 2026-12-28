@@ -20,7 +20,9 @@ public sealed class NodeKindInfo
 {
     public string Name { get; }
     public IReadOnlyList<int> Versions { get; }
+    /// <summary>True when every version of the kind is reserved (not executable). See <see cref="IsReserved"/>.</summary>
     public bool Reserved { get; }
+    private readonly Func<int, bool>? _reservedVersion;
     /// <summary>True for start, when, wait, heat, push (they have flow ports); false for data nodes, which are pulled.</summary>
     public bool IsFlow { get; }
     private readonly PortInfo[] _ports;
@@ -28,12 +30,17 @@ public sealed class NodeKindInfo
     private readonly Func<GraphNode, bool> _paramsValid;
 
     internal NodeKindInfo(string name, int[] versions, bool isFlow, PortInfo[] ports,
-        Func<GraphNode, bool>? paramsValid = null, bool reserved = false, Func<GraphNode, PortInfo[]>? dynamicPorts = null)
+        Func<GraphNode, bool>? paramsValid = null, bool reserved = false, Func<GraphNode, PortInfo[]>? dynamicPorts = null,
+        Func<int, bool>? reservedVersion = null)
     {
         Name = name; Versions = versions; IsFlow = isFlow; _ports = ports; Reserved = reserved;
         _paramsValid = paramsValid ?? (_ => true);
         _dynamicPorts = dynamicPorts;
+        _reservedVersion = reservedVersion;
     }
+
+    /// <summary>A version that is known but not executable (DESIGN 3.4). remember@1 stays reserved after remember@2 exists.</summary>
+    public bool IsReserved(int version) => Reserved || (_reservedVersion?.Invoke(version) ?? false);
 
     public bool ParamsValid(GraphNode node) => _paramsValid(node);
     public IReadOnlyList<PortInfo> PortsOf(GraphNode node) => _dynamicPorts?.Invoke(node) ?? _ports;
@@ -41,9 +48,17 @@ public sealed class NodeKindInfo
 
 public static class NodeRegistry
 {
+    // Declared before Kinds: static initialisers run in textual order and Build() fills it.
+    private static readonly List<string> Order = new();
     private static readonly Dictionary<string, NodeKindInfo> Kinds = Build();
 
     public static bool TryGet(string name, out NodeKindInfo info) => Kinds.TryGetValue(name, out info!);
+
+    /// <summary>
+    /// Read-only query for tools (the spell editor's palette): every registered kind name in registration order.
+    /// Versions and the reserved flag come from <see cref="NodeKindInfo"/>.
+    /// </summary>
+    public static IReadOnlyList<string> KindNames() => Order;
 
     /// <summary>Splits "name@version". A missing or unparsable version gives version -1.</summary>
     public static void SplitKind(string kind, out string name, out int version)
@@ -65,6 +80,24 @@ public static class NodeRegistry
         }
     }
 
+    /// <summary>Version suffix of a node's kind; -1 when it has none.</summary>
+    internal static int VersionOf(GraphNode n)
+    {
+        SplitKind(n.Kind ?? "", out _, out var v);
+        return v;
+    }
+
+    /// <summary>
+    /// True for node versions whose live state needs snapshot version 3 (repeat ticks, memory cells): wait@2,
+    /// remember@2, recall@1. A graph without them keeps writing snapshot version 1 or 2 exactly as before.
+    /// </summary>
+    internal static bool NeedsSnapshot3(string name, int version) =>
+        (name == "wait" && version == 2) || (name == "remember" && version == 2) || name == "recall";
+
+    internal static bool CellNameValid(object? v) => v is string s && GraphValidator.IsValidId(s);
+
+    private static bool NodeCellOk(GraphNode n) => n.Params.TryGetValue("cell", out var v) && CellNameValid(v);
+
     private static string? Str(GraphNode n, string key) =>
         n.Params.TryGetValue(key, out var v) ? v as string : null;
 
@@ -74,7 +107,7 @@ public static class NodeRegistry
     private static Dictionary<string, NodeKindInfo> Build()
     {
         var d = new Dictionary<string, NodeKindInfo>(StringComparer.Ordinal);
-        void Add(NodeKindInfo k) => d[k.Name] = k;
+        void Add(NodeKindInfo k) { d[k.Name] = k; Order.Add(k.Name); }
         var v1 = new[] { 1 };
 
         Add(new("start", v1, true, new[] { Out("out", PortType.Flow) }));
@@ -91,9 +124,14 @@ public static class NodeRegistry
         Add(new("when", v1, true,
             new[] { In("in", PortType.Flow), In("cond", PortType.Condition),
                     Out("yes", PortType.Flow), Out("no", PortType.Flow), Out("unknown", PortType.Flow) }));
-        Add(new("wait", v1, true, new[] { In("in", PortType.Flow), Out("out", PortType.Flow) },
+        // wait@1 fires once. wait@2 (OPEN-5, temporary choice (a)) adds `repeat`: its out edge fires `repeat` times,
+        // every `beats` beats, from one activation. wait@1 refuses a stray `repeat` rather than ignore it silently.
+        Add(new("wait", new[] { 1, 2 }, true, new[] { In("in", PortType.Flow), Out("out", PortType.Flow) },
             n => n.Params.TryGetValue("beats", out var v) && TryInt(v, out var b) &&
-                 b >= GraphLimits.MinWaitBeats && b <= GraphLimits.MaxWaitBeats));
+                 b >= GraphLimits.MinWaitBeats && b <= GraphLimits.MaxWaitBeats &&
+                 (VersionOf(n) == 2
+                     ? n.Params.TryGetValue("repeat", out var r) && TryInt(r, out var rep) && rep >= 1
+                     : !n.Params.ContainsKey("repeat"))));
         Add(new("heat", v1, true,
             new[] { In("in", PortType.Flow), In("target", PortType.Target), In("route", PortType.Route, false), Out("done", PortType.Flow) }));
         Add(new("push", v1, true,
@@ -101,10 +139,17 @@ public static class NodeRegistry
                     In("route", PortType.Route, false), Out("done", PortType.Flow) }));
         Add(new("channel", v1, false, new[] { Out("route", PortType.Route) }, n => Str(n, "source") == "personal"));
         Add(new("anchor", v1, false, new[] { Out("anchor", PortType.Anchor) }));
-        // Reserved (DESIGN 3.4, OPEN-7): schema known, not executable in v1.
-        Add(new("remember", v1, true,
+        // remember@1 stays reserved (DESIGN 3.4). remember@2 is OPEN-7's temporary choice: it stores an observation
+        // (band, range, beat) in a named cell of the instance; the write commits at the end of the beat and `done`
+        // fires on the next one, like heat. recall@1 reads the committed cell; a cell never written is absent.
+        Add(new("remember", new[] { 1, 2 }, true,
             new[] { In("in", PortType.Flow), In("value", PortType.Temperature), Out("stored", PortType.Temperature) },
-            reserved: true));
+            n => VersionOf(n) == 1 || NodeCellOk(n),
+            dynamicPorts: n => VersionOf(n) == 2
+                ? new[] { In("in", PortType.Flow), In("value", PortType.ObsTemperature), Out("done", PortType.Flow) }
+                : new[] { In("in", PortType.Flow), In("value", PortType.Temperature), Out("stored", PortType.Temperature) },
+            reservedVersion: v => v == 1));
+        Add(new("recall", v1, false, new[] { Out("obs", PortType.ObsTemperature) }, NodeCellOk));
         return d;
     }
 }

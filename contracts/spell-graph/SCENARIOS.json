@@ -3412,6 +3412,3972 @@
     }
    ],
    "notes": null
+  },
+  {
+   "id": "GS21",
+   "title": "Keep-warm controller on the beat clock: read, compare, heat, wait, repeat; a remembered latch gives hysteresis (heat from cold up to hot, rest, relatch after cooling)",
+   "cites": [
+    "D47",
+    "D49",
+    "D60",
+    "D65",
+    "D67",
+    "D73",
+    "D82",
+    "SA03",
+    "SA04",
+    "SA05",
+    "SA06",
+    "OPEN-5",
+    "OPEN-7"
+   ],
+   "initial": {
+    "targets": {
+     "amber": {
+      "temperature": 60
+     }
+    }
+   },
+   "steps": [
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "wt",
+          "kind": "wait@2",
+          "params": {
+           "beats": 1,
+           "repeat": 12
+          }
+         },
+         {
+          "id": "f",
+          "kind": "find@1"
+         },
+         {
+          "id": "r",
+          "kind": "read@1",
+          "params": {
+           "property": "temperature"
+          }
+         },
+         {
+          "id": "k50",
+          "kind": "const@1",
+          "params": {
+           "type": "temperature",
+           "value": 50
+          }
+         },
+         {
+          "id": "k100",
+          "kind": "const@1",
+          "params": {
+           "type": "temperature",
+           "value": 100
+          }
+         },
+         {
+          "id": "c1",
+          "kind": "compare@1",
+          "params": {
+           "op": "lt"
+          }
+         },
+         {
+          "id": "c2",
+          "kind": "compare@1",
+          "params": {
+           "op": "lt"
+          }
+         },
+         {
+          "id": "rc",
+          "kind": "recall@1",
+          "params": {
+           "cell": "mode"
+          }
+         },
+         {
+          "id": "c3",
+          "kind": "compare@1",
+          "params": {
+           "op": "lt"
+          }
+         },
+         {
+          "id": "wlat",
+          "kind": "when@1"
+         },
+         {
+          "id": "whi",
+          "kind": "when@1"
+         },
+         {
+          "id": "wlo",
+          "kind": "when@1"
+         },
+         {
+          "id": "ha",
+          "kind": "heat@1"
+         },
+         {
+          "id": "hb",
+          "kind": "heat@1"
+         },
+         {
+          "id": "m0",
+          "kind": "remember@2",
+          "params": {
+           "cell": "mode"
+          }
+         },
+         {
+          "id": "ma",
+          "kind": "remember@2",
+          "params": {
+           "cell": "mode"
+          }
+         },
+         {
+          "id": "mb",
+          "kind": "remember@2",
+          "params": {
+           "cell": "mode"
+          }
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "wt.in"
+         },
+         {
+          "from": "start.out",
+          "to": "m0.in"
+         },
+         {
+          "from": "wt.out",
+          "to": "wlat.in"
+         },
+         {
+          "from": "wlat.yes",
+          "to": "whi.in"
+         },
+         {
+          "from": "wlat.no",
+          "to": "wlo.in"
+         },
+         {
+          "from": "whi.yes",
+          "to": "ha.in"
+         },
+         {
+          "from": "whi.no",
+          "to": "ma.in"
+         },
+         {
+          "from": "wlo.yes",
+          "to": "hb.in"
+         },
+         {
+          "from": "wlo.yes",
+          "to": "mb.in"
+         },
+         {
+          "from": "f.target",
+          "to": "r.target"
+         },
+         {
+          "from": "f.target",
+          "to": "ha.target"
+         },
+         {
+          "from": "f.target",
+          "to": "hb.target"
+         },
+         {
+          "from": "r.obs",
+          "to": "c1.lhs"
+         },
+         {
+          "from": "k50.value",
+          "to": "c1.rhs"
+         },
+         {
+          "from": "r.obs",
+          "to": "c2.lhs"
+         },
+         {
+          "from": "k100.value",
+          "to": "c2.rhs"
+         },
+         {
+          "from": "rc.obs",
+          "to": "c3.lhs"
+         },
+         {
+          "from": "k50.value",
+          "to": "c3.rhs"
+         },
+         {
+          "from": "c1.result",
+          "to": "wlo.cond"
+         },
+         {
+          "from": "c2.result",
+          "to": "whi.cond"
+         },
+         {
+          "from": "c3.result",
+          "to": "wlat.cond"
+         },
+         {
+          "from": "r.obs",
+          "to": "m0.value"
+         },
+         {
+          "from": "r.obs",
+          "to": "ma.value"
+         },
+         {
+          "from": "r.obs",
+          "to": "mb.value"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 1
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "m0",
+        "status": "Applied",
+        "cost": 0
+       }
+      ],
+      "mana": 100,
+      "cast_count": 1,
+      "beat": 0,
+      "targets": {
+       "amber": 60,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 1,
+          "left": 11
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "warm",
+          "lo": 50,
+          "hi": 99,
+          "beat": 0
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "beat": 1,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 100,
+      "cast_count": 1,
+      "beat": 1,
+      "targets": {
+       "amber": 60,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 2,
+          "left": 10
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "warm",
+          "lo": 50,
+          "hi": 99,
+          "beat": 0
+         }
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "no"
+       },
+       {
+        "node": "wlo",
+        "decision": "no"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 2,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "world",
+       "targets": {
+        "amber": {
+         "temperature": 45
+        }
+       }
+      },
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "hb",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       },
+       {
+        "node": "mb",
+        "status": "Applied",
+        "cost": 0
+       }
+      ],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 2,
+      "targets": {
+       "amber": 55,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 3,
+          "left": 9
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 2
+         }
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "no"
+       },
+       {
+        "node": "wlo",
+        "decision": "yes"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 3,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ha",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 96,
+      "cast_count": 1,
+      "beat": 3,
+      "targets": {
+       "amber": 65,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 4,
+          "left": 8
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 2
+         }
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "yes"
+       },
+       {
+        "node": "whi",
+        "decision": "yes"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 4,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ha",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 94,
+      "cast_count": 1,
+      "beat": 4,
+      "targets": {
+       "amber": 75,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 5,
+          "left": 7
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 2
+         }
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "yes"
+       },
+       {
+        "node": "whi",
+        "decision": "yes"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 5,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ha",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 92,
+      "cast_count": 1,
+      "beat": 5,
+      "targets": {
+       "amber": 85,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 6,
+          "left": 6
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 2
+         }
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "yes"
+       },
+       {
+        "node": "whi",
+        "decision": "yes"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 6,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ha",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 90,
+      "cast_count": 1,
+      "beat": 6,
+      "targets": {
+       "amber": 95,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 7,
+          "left": 5
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 2
+         }
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "yes"
+       },
+       {
+        "node": "whi",
+        "decision": "yes"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 7,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ha",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 88,
+      "cast_count": 1,
+      "beat": 7,
+      "targets": {
+       "amber": 105,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 8,
+          "left": 4
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 2
+         }
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "yes"
+       },
+       {
+        "node": "whi",
+        "decision": "yes"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 8,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ma",
+        "status": "Applied",
+        "cost": 0
+       }
+      ],
+      "mana": 88,
+      "cast_count": 1,
+      "beat": 8,
+      "targets": {
+       "amber": 105,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 9,
+          "left": 3
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "hot",
+          "lo": 100,
+          "hi": 200,
+          "beat": 8
+         }
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "yes"
+       },
+       {
+        "node": "whi",
+        "decision": "no"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 9,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 88,
+      "cast_count": 1,
+      "beat": 9,
+      "targets": {
+       "amber": 105,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 10,
+          "left": 2
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "hot",
+          "lo": 100,
+          "hi": 200,
+          "beat": 8
+         }
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "no"
+       },
+       {
+        "node": "wlo",
+        "decision": "no"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 10,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "world",
+       "targets": {
+        "amber": {
+         "temperature": 40
+        }
+       }
+      },
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "hb",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       },
+       {
+        "node": "mb",
+        "status": "Applied",
+        "cost": 0
+       }
+      ],
+      "mana": 86,
+      "cast_count": 1,
+      "beat": 10,
+      "targets": {
+       "amber": 50,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 11,
+          "left": 1
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 10
+         }
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "no"
+       },
+       {
+        "node": "wlo",
+        "decision": "yes"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 11,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ha",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 84,
+      "cast_count": 1,
+      "beat": 11,
+      "targets": {
+       "amber": 60,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 12,
+          "left": 0
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 10
+         }
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "yes"
+       },
+       {
+        "node": "whi",
+        "decision": "yes"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 12,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ha",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 82,
+      "cast_count": 1,
+      "beat": 12,
+      "targets": {
+       "amber": 70,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "yes"
+       },
+       {
+        "node": "whi",
+        "decision": "yes"
+       }
+      ]
+     }
+    }
+   ],
+   "notes": "The controller is data: wait@2 (beats 1, repeat 12) drives read -> compare -> when -> heat every beat; cell 'mode' holds the last remembered reading and decides whether the stone is in its heating phase. The world op stands in for heat loss (the core has none): amber is set to 45 before beat 2 and to 40 before beat 10. Expected values come from a separate hand model of DESIGN 7.3, 8.2 and SA05, not from the runtime."
+  },
+  {
+   "id": "GS22",
+   "title": "Repetition is bounded: repeat 17 and a nested product above 16 are refused whole; 16 is accepted; a jump in time fires once, never a catch-up burst",
+   "cites": [
+    "D47",
+    "D52",
+    "D76",
+    "SA06",
+    "PT-6",
+    "OPEN-5"
+   ],
+   "initial": {},
+   "steps": [
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "w0",
+          "kind": "wait@2",
+          "params": {
+           "beats": 1,
+           "repeat": 17
+          }
+         },
+         {
+          "id": "f",
+          "kind": "find@1"
+         },
+         {
+          "id": "ha",
+          "kind": "heat@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "w0.in"
+         },
+         {
+          "from": "w0.out",
+          "to": "ha.in"
+         },
+         {
+          "from": "f.target",
+          "to": "ha.target"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": false,
+        "reason": "TooManyRepeats"
+       }
+      },
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "w0",
+          "kind": "wait@2",
+          "params": {
+           "beats": 1,
+           "repeat": 5
+          }
+         },
+         {
+          "id": "w1",
+          "kind": "wait@2",
+          "params": {
+           "beats": 1,
+           "repeat": 4
+          }
+         },
+         {
+          "id": "f",
+          "kind": "find@1"
+         },
+         {
+          "id": "ha",
+          "kind": "heat@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "w0.in"
+         },
+         {
+          "from": "w0.out",
+          "to": "w1.in"
+         },
+         {
+          "from": "w1.out",
+          "to": "ha.in"
+         },
+         {
+          "from": "f.target",
+          "to": "ha.target"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": false,
+        "reason": "TooManyRepeats"
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": null,
+        "status": "GraphInvalid",
+        "reason": "TooManyRepeats"
+       },
+       {
+        "node": null,
+        "status": "GraphInvalid",
+        "reason": "TooManyRepeats"
+       }
+      ],
+      "mana": 100,
+      "cast_count": 0,
+      "beat": 0,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": []
+     }
+    },
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "w0",
+          "kind": "wait@2",
+          "params": {
+           "beats": 1,
+           "repeat": 16
+          }
+         },
+         {
+          "id": "f",
+          "kind": "find@1"
+         },
+         {
+          "id": "ha",
+          "kind": "heat@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "w0.in"
+         },
+         {
+          "from": "w0.out",
+          "to": "ha.in"
+         },
+         {
+          "from": "f.target",
+          "to": "ha.target"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 1
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 100,
+      "cast_count": 1,
+      "beat": 0,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "w0.in",
+          "due": 1,
+          "left": 15
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "beat": 100,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ha",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 100,
+      "targets": {
+       "amber": 30,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "w0.in",
+          "due": 101,
+          "left": 14
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "notes": "Time that passed while nobody advanced the clock is not replayed: one tick fires at beat 100 (one heat, one debit) and the next is due at 101. Rejected casts count nothing and debit nothing."
+  },
+  {
+   "id": "GS23",
+   "title": "Remember keeps a bounded value across beats: a stored reading is not a live sensor, so a decision two beats later uses the old reading",
+   "cites": [
+    "D50",
+    "D67",
+    "D76",
+    "SA05",
+    "SA06",
+    "SA-T09",
+    "OPEN-7"
+   ],
+   "initial": {},
+   "steps": [
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "f",
+          "kind": "find@1"
+         },
+         {
+          "id": "r",
+          "kind": "read@1",
+          "params": {
+           "property": "temperature"
+          }
+         },
+         {
+          "id": "m",
+          "kind": "remember@2",
+          "params": {
+           "cell": "seen"
+          }
+         },
+         {
+          "id": "wt",
+          "kind": "wait@2",
+          "params": {
+           "beats": 2,
+           "repeat": 1
+          }
+         },
+         {
+          "id": "rc",
+          "kind": "recall@1",
+          "params": {
+           "cell": "seen"
+          }
+         },
+         {
+          "id": "k50",
+          "kind": "const@1",
+          "params": {
+           "type": "temperature",
+           "value": 50
+          }
+         },
+         {
+          "id": "c",
+          "kind": "compare@1",
+          "params": {
+           "op": "lt"
+          }
+         },
+         {
+          "id": "g",
+          "kind": "when@1"
+         },
+         {
+          "id": "ha",
+          "kind": "heat@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "m.in"
+         },
+         {
+          "from": "start.out",
+          "to": "wt.in"
+         },
+         {
+          "from": "wt.out",
+          "to": "g.in"
+         },
+         {
+          "from": "g.yes",
+          "to": "ha.in"
+         },
+         {
+          "from": "f.target",
+          "to": "r.target"
+         },
+         {
+          "from": "f.target",
+          "to": "ha.target"
+         },
+         {
+          "from": "r.obs",
+          "to": "m.value"
+         },
+         {
+          "from": "rc.obs",
+          "to": "c.lhs"
+         },
+         {
+          "from": "k50.value",
+          "to": "c.rhs"
+         },
+         {
+          "from": "c.result",
+          "to": "g.cond"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 1
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "m",
+        "status": "Applied",
+        "cost": 0
+       }
+      ],
+      "mana": 100,
+      "cast_count": 1,
+      "beat": 0,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 2,
+          "left": 0
+         }
+        ],
+        "cells": {
+         "seen": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "beat": 1,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "world",
+       "targets": {
+        "amber": {
+         "temperature": 80
+        }
+       }
+      },
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 100,
+      "cast_count": 1,
+      "beat": 1,
+      "targets": {
+       "amber": 80,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 2,
+          "left": 0
+         }
+        ],
+        "cells": {
+         "seen": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "beat": 2,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ha",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "decisions": [
+       {
+        "node": "g",
+        "decision": "yes"
+       }
+      ],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 2,
+      "targets": {
+       "amber": 90,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       }
+      ]
+     }
+    }
+   ],
+   "notes": "The stone is warm (80) at beat 2, so a live reading would take the no-branch; the remembered reading is the cold one from beat 0, so the yes-branch heats. Memory is an old observation with its time, not a sensor (SA05)."
+  },
+  {
+   "id": "GS24",
+   "title": "Memory at the commit boundary: a write is not visible to a read in the same beat, a missing cell is unknown (never 0), and two writers to one cell in one beat are both refused (no last-wins) without blocking independent work",
+   "cites": [
+    "D49",
+    "D78",
+    "SA03",
+    "SA05",
+    "SA-T09",
+    "SA-T10",
+    "OPEN-7"
+   ],
+   "initial": {},
+   "steps": [
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "f",
+          "kind": "find@1"
+         },
+         {
+          "id": "r",
+          "kind": "read@1",
+          "params": {
+           "property": "temperature"
+          }
+         },
+         {
+          "id": "m",
+          "kind": "remember@2",
+          "params": {
+           "cell": "c"
+          }
+         },
+         {
+          "id": "rc",
+          "kind": "recall@1",
+          "params": {
+           "cell": "c"
+          }
+         },
+         {
+          "id": "k50",
+          "kind": "const@1",
+          "params": {
+           "type": "temperature",
+           "value": 50
+          }
+         },
+         {
+          "id": "cmp",
+          "kind": "compare@1",
+          "params": {
+           "op": "lt"
+          }
+         },
+         {
+          "id": "g",
+          "kind": "when@1"
+         },
+         {
+          "id": "ha",
+          "kind": "heat@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "m.in"
+         },
+         {
+          "from": "start.out",
+          "to": "g.in"
+         },
+         {
+          "from": "g.yes",
+          "to": "ha.in"
+         },
+         {
+          "from": "f.target",
+          "to": "r.target"
+         },
+         {
+          "from": "f.target",
+          "to": "ha.target"
+         },
+         {
+          "from": "r.obs",
+          "to": "m.value"
+         },
+         {
+          "from": "rc.obs",
+          "to": "cmp.lhs"
+         },
+         {
+          "from": "k50.value",
+          "to": "cmp.rhs"
+         },
+         {
+          "from": "cmp.result",
+          "to": "g.cond"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 1
+       }
+      },
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "f",
+          "kind": "find@1"
+         },
+         {
+          "id": "r",
+          "kind": "read@1",
+          "params": {
+           "property": "temperature"
+          }
+         },
+         {
+          "id": "m1",
+          "kind": "remember@2",
+          "params": {
+           "cell": "c"
+          }
+         },
+         {
+          "id": "m2",
+          "kind": "remember@2",
+          "params": {
+           "cell": "c"
+          }
+         },
+         {
+          "id": "wt",
+          "kind": "wait@2",
+          "params": {
+           "beats": 1,
+           "repeat": 1
+          }
+         },
+         {
+          "id": "ha",
+          "kind": "heat@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "m1.in"
+         },
+         {
+          "from": "start.out",
+          "to": "m2.in"
+         },
+         {
+          "from": "start.out",
+          "to": "wt.in"
+         },
+         {
+          "from": "wt.out",
+          "to": "ha.in"
+         },
+         {
+          "from": "f.target",
+          "to": "r.target"
+         },
+         {
+          "from": "f.target",
+          "to": "ha.target"
+         },
+         {
+          "from": "r.obs",
+          "to": "m1.value"
+         },
+         {
+          "from": "r.obs",
+          "to": "m2.value"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 2
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "m",
+        "status": "Applied",
+        "cost": 0
+       },
+       {
+        "node": "m1",
+        "status": "MemoryConflict",
+        "cost": 0
+       },
+       {
+        "node": "m2",
+        "status": "MemoryConflict",
+        "cost": 0
+       }
+      ],
+      "decisions": [
+       {
+        "node": "g",
+        "decision": "unknown"
+       }
+      ],
+      "mana": 100,
+      "cast_count": 2,
+      "beat": 0,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       },
+       {
+        "id": 2,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 1,
+          "left": 0
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "beat": 1,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ha",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 98,
+      "cast_count": 2,
+      "beat": 1,
+      "targets": {
+       "amber": 30,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       },
+       {
+        "id": 2,
+        "status": "done"
+       }
+      ]
+     }
+    }
+   ],
+   "notes": "Instance 1: the write to cell c and the recall happen in the same beat; the recall sees the committed state before the write, which is empty, so compare is unknown and neither branch runs. Instance 2: two remember nodes name the same cell in the same beat; neither is committed (cell stays unwritten), the independent heat after the wait still works."
+  },
+  {
+   "id": "GS25",
+   "title": "Snapshot in the middle of a repeating loop: after restore into a fresh model the loop continues with the same rows, cells and pending ticks, and the finished state is the same",
+   "cites": [
+    "D76",
+    "D77",
+    "SA-T12",
+    "SA-T27",
+    "OPEN-5",
+    "OPEN-7"
+   ],
+   "initial": {},
+   "steps": [
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "wt",
+          "kind": "wait@2",
+          "params": {
+           "beats": 1,
+           "repeat": 8
+          }
+         },
+         {
+          "id": "f",
+          "kind": "find@1"
+         },
+         {
+          "id": "r",
+          "kind": "read@1",
+          "params": {
+           "property": "temperature"
+          }
+         },
+         {
+          "id": "k50",
+          "kind": "const@1",
+          "params": {
+           "type": "temperature",
+           "value": 50
+          }
+         },
+         {
+          "id": "k100",
+          "kind": "const@1",
+          "params": {
+           "type": "temperature",
+           "value": 100
+          }
+         },
+         {
+          "id": "c1",
+          "kind": "compare@1",
+          "params": {
+           "op": "lt"
+          }
+         },
+         {
+          "id": "c2",
+          "kind": "compare@1",
+          "params": {
+           "op": "lt"
+          }
+         },
+         {
+          "id": "rc",
+          "kind": "recall@1",
+          "params": {
+           "cell": "mode"
+          }
+         },
+         {
+          "id": "c3",
+          "kind": "compare@1",
+          "params": {
+           "op": "lt"
+          }
+         },
+         {
+          "id": "wlat",
+          "kind": "when@1"
+         },
+         {
+          "id": "whi",
+          "kind": "when@1"
+         },
+         {
+          "id": "wlo",
+          "kind": "when@1"
+         },
+         {
+          "id": "ha",
+          "kind": "heat@1"
+         },
+         {
+          "id": "hb",
+          "kind": "heat@1"
+         },
+         {
+          "id": "m0",
+          "kind": "remember@2",
+          "params": {
+           "cell": "mode"
+          }
+         },
+         {
+          "id": "ma",
+          "kind": "remember@2",
+          "params": {
+           "cell": "mode"
+          }
+         },
+         {
+          "id": "mb",
+          "kind": "remember@2",
+          "params": {
+           "cell": "mode"
+          }
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "wt.in"
+         },
+         {
+          "from": "start.out",
+          "to": "m0.in"
+         },
+         {
+          "from": "wt.out",
+          "to": "wlat.in"
+         },
+         {
+          "from": "wlat.yes",
+          "to": "whi.in"
+         },
+         {
+          "from": "wlat.no",
+          "to": "wlo.in"
+         },
+         {
+          "from": "whi.yes",
+          "to": "ha.in"
+         },
+         {
+          "from": "whi.no",
+          "to": "ma.in"
+         },
+         {
+          "from": "wlo.yes",
+          "to": "hb.in"
+         },
+         {
+          "from": "wlo.yes",
+          "to": "mb.in"
+         },
+         {
+          "from": "f.target",
+          "to": "r.target"
+         },
+         {
+          "from": "f.target",
+          "to": "ha.target"
+         },
+         {
+          "from": "f.target",
+          "to": "hb.target"
+         },
+         {
+          "from": "r.obs",
+          "to": "c1.lhs"
+         },
+         {
+          "from": "k50.value",
+          "to": "c1.rhs"
+         },
+         {
+          "from": "r.obs",
+          "to": "c2.lhs"
+         },
+         {
+          "from": "k100.value",
+          "to": "c2.rhs"
+         },
+         {
+          "from": "rc.obs",
+          "to": "c3.lhs"
+         },
+         {
+          "from": "k50.value",
+          "to": "c3.rhs"
+         },
+         {
+          "from": "c1.result",
+          "to": "wlo.cond"
+         },
+         {
+          "from": "c2.result",
+          "to": "whi.cond"
+         },
+         {
+          "from": "c3.result",
+          "to": "wlat.cond"
+         },
+         {
+          "from": "r.obs",
+          "to": "m0.value"
+         },
+         {
+          "from": "r.obs",
+          "to": "ma.value"
+         },
+         {
+          "from": "r.obs",
+          "to": "mb.value"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 1
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "m0",
+        "status": "Applied",
+        "cost": 0
+       }
+      ],
+      "mana": 100,
+      "cast_count": 1,
+      "beat": 0,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 1,
+          "left": 7
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "beat": 1,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ha",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 1,
+      "targets": {
+       "amber": 30,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 2,
+          "left": 6
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0
+         }
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "yes"
+       },
+       {
+        "node": "whi",
+        "decision": "yes"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 2,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ha",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 96,
+      "cast_count": 1,
+      "beat": 2,
+      "targets": {
+       "amber": 40,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 3,
+          "left": 5
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0
+         }
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "yes"
+       },
+       {
+        "node": "whi",
+        "decision": "yes"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 3,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      },
+      {
+       "op": "snapshot",
+       "name": "mid"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ha",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 94,
+      "cast_count": 1,
+      "beat": 3,
+      "targets": {
+       "amber": 50,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 4,
+          "left": 4
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0
+         }
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "yes"
+       },
+       {
+        "node": "whi",
+        "decision": "yes"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 4,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ha",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 92,
+      "cast_count": 1,
+      "beat": 4,
+      "targets": {
+       "amber": 60,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 5,
+          "left": 3
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0
+         }
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "yes"
+       },
+       {
+        "node": "whi",
+        "decision": "yes"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 3,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "new_model"
+      },
+      {
+       "op": "restore_named",
+       "name": "mid",
+       "expect": {
+        "restored": true
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 94,
+      "cast_count": 1,
+      "beat": 3,
+      "targets": {
+       "amber": 50,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 4,
+          "left": 4
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "beat": 4,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ha",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 92,
+      "cast_count": 1,
+      "beat": 4,
+      "targets": {
+       "amber": 60,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 5,
+          "left": 3
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0
+         }
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "yes"
+       },
+       {
+        "node": "whi",
+        "decision": "yes"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 5,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ha",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 90,
+      "cast_count": 1,
+      "beat": 5,
+      "targets": {
+       "amber": 70,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 6,
+          "left": 2
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0
+         }
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "yes"
+       },
+       {
+        "node": "whi",
+        "decision": "yes"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 6,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ha",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 88,
+      "cast_count": 1,
+      "beat": 6,
+      "targets": {
+       "amber": 80,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 7,
+          "left": 1
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0
+         }
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "yes"
+       },
+       {
+        "node": "whi",
+        "decision": "yes"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 7,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ha",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 86,
+      "cast_count": 1,
+      "beat": 7,
+      "targets": {
+       "amber": 90,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 8,
+          "left": 0
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0
+         }
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "yes"
+       },
+       {
+        "node": "whi",
+        "decision": "yes"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 8,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ha",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 84,
+      "cast_count": 1,
+      "beat": 8,
+      "targets": {
+       "amber": 100,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "yes"
+       },
+       {
+        "node": "whi",
+        "decision": "yes"
+       }
+      ]
+     }
+    }
+   ],
+   "notes": "The restored model resumes at beat 4 exactly as the original did: same row, same debit, same remaining repeat count. No cast is replayed and the remembered cell is part of the snapshot. After the restore the loop runs to its end; the last steps repeat what the original run would have done."
+  },
+  {
+   "id": "GS26",
+   "title": "Insufficient mana inside a loop: the refused heat debits nothing, the loop keeps its pending tick and its remembered cell, and heating resumes when mana is back",
+   "cites": [
+    "D72",
+    "D73",
+    "D82",
+    "D83",
+    "SA06",
+    "OPEN-5"
+   ],
+   "initial": {
+    "mana": 5
+   },
+   "steps": [
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "wt",
+          "kind": "wait@2",
+          "params": {
+           "beats": 1,
+           "repeat": 6
+          }
+         },
+         {
+          "id": "f",
+          "kind": "find@1"
+         },
+         {
+          "id": "r",
+          "kind": "read@1",
+          "params": {
+           "property": "temperature"
+          }
+         },
+         {
+          "id": "k50",
+          "kind": "const@1",
+          "params": {
+           "type": "temperature",
+           "value": 50
+          }
+         },
+         {
+          "id": "k100",
+          "kind": "const@1",
+          "params": {
+           "type": "temperature",
+           "value": 100
+          }
+         },
+         {
+          "id": "c1",
+          "kind": "compare@1",
+          "params": {
+           "op": "lt"
+          }
+         },
+         {
+          "id": "c2",
+          "kind": "compare@1",
+          "params": {
+           "op": "lt"
+          }
+         },
+         {
+          "id": "rc",
+          "kind": "recall@1",
+          "params": {
+           "cell": "mode"
+          }
+         },
+         {
+          "id": "c3",
+          "kind": "compare@1",
+          "params": {
+           "op": "lt"
+          }
+         },
+         {
+          "id": "wlat",
+          "kind": "when@1"
+         },
+         {
+          "id": "whi",
+          "kind": "when@1"
+         },
+         {
+          "id": "wlo",
+          "kind": "when@1"
+         },
+         {
+          "id": "ha",
+          "kind": "heat@1"
+         },
+         {
+          "id": "hb",
+          "kind": "heat@1"
+         },
+         {
+          "id": "m0",
+          "kind": "remember@2",
+          "params": {
+           "cell": "mode"
+          }
+         },
+         {
+          "id": "ma",
+          "kind": "remember@2",
+          "params": {
+           "cell": "mode"
+          }
+         },
+         {
+          "id": "mb",
+          "kind": "remember@2",
+          "params": {
+           "cell": "mode"
+          }
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "wt.in"
+         },
+         {
+          "from": "start.out",
+          "to": "m0.in"
+         },
+         {
+          "from": "wt.out",
+          "to": "wlat.in"
+         },
+         {
+          "from": "wlat.yes",
+          "to": "whi.in"
+         },
+         {
+          "from": "wlat.no",
+          "to": "wlo.in"
+         },
+         {
+          "from": "whi.yes",
+          "to": "ha.in"
+         },
+         {
+          "from": "whi.no",
+          "to": "ma.in"
+         },
+         {
+          "from": "wlo.yes",
+          "to": "hb.in"
+         },
+         {
+          "from": "wlo.yes",
+          "to": "mb.in"
+         },
+         {
+          "from": "f.target",
+          "to": "r.target"
+         },
+         {
+          "from": "f.target",
+          "to": "ha.target"
+         },
+         {
+          "from": "f.target",
+          "to": "hb.target"
+         },
+         {
+          "from": "r.obs",
+          "to": "c1.lhs"
+         },
+         {
+          "from": "k50.value",
+          "to": "c1.rhs"
+         },
+         {
+          "from": "r.obs",
+          "to": "c2.lhs"
+         },
+         {
+          "from": "k100.value",
+          "to": "c2.rhs"
+         },
+         {
+          "from": "rc.obs",
+          "to": "c3.lhs"
+         },
+         {
+          "from": "k50.value",
+          "to": "c3.rhs"
+         },
+         {
+          "from": "c1.result",
+          "to": "wlo.cond"
+         },
+         {
+          "from": "c2.result",
+          "to": "whi.cond"
+         },
+         {
+          "from": "c3.result",
+          "to": "wlat.cond"
+         },
+         {
+          "from": "r.obs",
+          "to": "m0.value"
+         },
+         {
+          "from": "r.obs",
+          "to": "ma.value"
+         },
+         {
+          "from": "r.obs",
+          "to": "mb.value"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 1
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "m0",
+        "status": "Applied",
+        "cost": 0
+       }
+      ],
+      "mana": 5,
+      "cast_count": 1,
+      "beat": 0,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 1,
+          "left": 5
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "beat": 1,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ha",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 3,
+      "cast_count": 1,
+      "beat": 1,
+      "targets": {
+       "amber": 30,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 2,
+          "left": 4
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0
+         }
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "yes"
+       },
+       {
+        "node": "whi",
+        "decision": "yes"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 2,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ha",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 1,
+      "cast_count": 1,
+      "beat": 2,
+      "targets": {
+       "amber": 40,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 3,
+          "left": 3
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0
+         }
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "yes"
+       },
+       {
+        "node": "whi",
+        "decision": "yes"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 3,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ha",
+        "status": "InsufficientMana",
+        "cost": 0
+       }
+      ],
+      "mana": 1,
+      "cast_count": 1,
+      "beat": 3,
+      "targets": {
+       "amber": 40,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 4,
+          "left": 2
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0
+         }
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "yes"
+       },
+       {
+        "node": "whi",
+        "decision": "yes"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 4,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ha",
+        "status": "InsufficientMana",
+        "cost": 0
+       }
+      ],
+      "mana": 1,
+      "cast_count": 1,
+      "beat": 4,
+      "targets": {
+       "amber": 40,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 5,
+          "left": 1
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0
+         }
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "yes"
+       },
+       {
+        "node": "whi",
+        "decision": "yes"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 5,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "world",
+       "mana": 10
+      },
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ha",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 8,
+      "cast_count": 1,
+      "beat": 5,
+      "targets": {
+       "amber": 50,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "wt.in",
+          "due": 6,
+          "left": 0
+         }
+        ],
+        "cells": {
+         "mode": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0
+         }
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "yes"
+       },
+       {
+        "node": "whi",
+        "decision": "yes"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 6,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ha",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 6,
+      "cast_count": 1,
+      "beat": 6,
+      "targets": {
+       "amber": 60,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       }
+      ],
+      "decisions": [
+       {
+        "node": "wlat",
+        "decision": "yes"
+       },
+       {
+        "node": "whi",
+        "decision": "yes"
+       }
+      ]
+     }
+    }
+   ],
+   "notes": "Mana 5 pays for two heats; beats 3 and 4 are refused (InsufficientMana, cost 0, no partial heat) and the loop is NOT cancelled (a pending request holds no mana, D83). The world op refills the pool to 10 before beat 5 and the loop heats again. The repeat count stays bounded, so a starved loop ends by itself."
+  },
+  {
+   "id": "GS27",
+   "title": "Malformed repeat and memory nodes are refused whole with one named reason each; nothing is counted or debited",
+   "cites": [
+    "D47",
+    "D16",
+    "SA05",
+    "SA06",
+    "PT-6",
+    "OPEN-5",
+    "OPEN-7"
+   ],
+   "initial": {},
+   "steps": [
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "wt",
+          "kind": "wait@2",
+          "params": {
+           "beats": 1,
+           "repeat": 0
+          }
+         },
+         {
+          "id": "f",
+          "kind": "find@1"
+         },
+         {
+          "id": "ha",
+          "kind": "heat@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "wt.in"
+         },
+         {
+          "from": "wt.out",
+          "to": "ha.in"
+         },
+         {
+          "from": "f.target",
+          "to": "ha.target"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": false,
+        "reason": "BadParam"
+       }
+      },
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "wt",
+          "kind": "wait@2",
+          "params": {
+           "beats": 1,
+           "repeat": "3"
+          }
+         },
+         {
+          "id": "f",
+          "kind": "find@1"
+         },
+         {
+          "id": "ha",
+          "kind": "heat@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "wt.in"
+         },
+         {
+          "from": "wt.out",
+          "to": "ha.in"
+         },
+         {
+          "from": "f.target",
+          "to": "ha.target"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": false,
+        "reason": "BadParam"
+       }
+      },
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "wt",
+          "kind": "wait@2",
+          "params": {
+           "beats": 1
+          }
+         },
+         {
+          "id": "f",
+          "kind": "find@1"
+         },
+         {
+          "id": "ha",
+          "kind": "heat@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "wt.in"
+         },
+         {
+          "from": "wt.out",
+          "to": "ha.in"
+         },
+         {
+          "from": "f.target",
+          "to": "ha.target"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": false,
+        "reason": "BadParam"
+       }
+      },
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "wt",
+          "kind": "wait@1",
+          "params": {
+           "beats": 1,
+           "repeat": 2
+          }
+         },
+         {
+          "id": "f",
+          "kind": "find@1"
+         },
+         {
+          "id": "ha",
+          "kind": "heat@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "wt.in"
+         },
+         {
+          "from": "wt.out",
+          "to": "ha.in"
+         },
+         {
+          "from": "f.target",
+          "to": "ha.target"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": false,
+        "reason": "BadParam"
+       }
+      },
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "wt",
+          "kind": "wait@2",
+          "params": {
+           "beats": 1,
+           "repeat": 17
+          }
+         },
+         {
+          "id": "f",
+          "kind": "find@1"
+         },
+         {
+          "id": "ha",
+          "kind": "heat@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "wt.in"
+         },
+         {
+          "from": "wt.out",
+          "to": "ha.in"
+         },
+         {
+          "from": "f.target",
+          "to": "ha.target"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": false,
+        "reason": "TooManyRepeats"
+       }
+      },
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "m",
+          "kind": "remember@2",
+          "params": {
+           "cell": "Bad-Cell"
+          }
+         },
+         {
+          "id": "k",
+          "kind": "const@1",
+          "params": {
+           "type": "temperature",
+           "value": 1
+          }
+         }
+        ],
+        "edges": []
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": false,
+        "reason": "BadParam"
+       }
+      },
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "c0",
+          "kind": "recall@1",
+          "params": {
+           "cell": "c0"
+          }
+         },
+         {
+          "id": "c1",
+          "kind": "recall@1",
+          "params": {
+           "cell": "c1"
+          }
+         },
+         {
+          "id": "c2",
+          "kind": "recall@1",
+          "params": {
+           "cell": "c2"
+          }
+         },
+         {
+          "id": "c3",
+          "kind": "recall@1",
+          "params": {
+           "cell": "c3"
+          }
+         },
+         {
+          "id": "c4",
+          "kind": "recall@1",
+          "params": {
+           "cell": "c4"
+          }
+         }
+        ],
+        "edges": []
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": false,
+        "reason": "TooManyCells"
+       }
+      },
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "m",
+          "kind": "remember@1",
+          "params": {
+           "cell": "c"
+          }
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "m.in"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": false,
+        "reason": "ReservedNodeKind"
+       }
+      },
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "m",
+          "kind": "remember@2",
+          "params": {
+           "cell": "c"
+          }
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "m.in"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": false,
+        "reason": "MissingInput"
+       }
+      },
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "m",
+          "kind": "remember@2",
+          "params": {
+           "cell": "c"
+          }
+         },
+         {
+          "id": "k",
+          "kind": "const@1",
+          "params": {
+           "type": "temperature",
+           "value": 1
+          }
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "m.in"
+         },
+         {
+          "from": "k.value",
+          "to": "m.value"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": false,
+        "reason": "TypeMismatch"
+       }
+      },
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "rc",
+          "kind": "recall@1"
+         }
+        ],
+        "edges": []
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": false,
+        "reason": "BadParam"
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": null,
+        "status": "GraphInvalid",
+        "reason": "BadParam"
+       },
+       {
+        "node": null,
+        "status": "GraphInvalid",
+        "reason": "BadParam"
+       },
+       {
+        "node": null,
+        "status": "GraphInvalid",
+        "reason": "BadParam"
+       },
+       {
+        "node": null,
+        "status": "GraphInvalid",
+        "reason": "BadParam"
+       },
+       {
+        "node": null,
+        "status": "GraphInvalid",
+        "reason": "TooManyRepeats"
+       },
+       {
+        "node": null,
+        "status": "GraphInvalid",
+        "reason": "BadParam"
+       },
+       {
+        "node": null,
+        "status": "GraphInvalid",
+        "reason": "TooManyCells"
+       },
+       {
+        "node": null,
+        "status": "GraphInvalid",
+        "reason": "ReservedNodeKind"
+       },
+       {
+        "node": null,
+        "status": "GraphInvalid",
+        "reason": "MissingInput"
+       },
+       {
+        "node": null,
+        "status": "GraphInvalid",
+        "reason": "TypeMismatch"
+       },
+       {
+        "node": null,
+        "status": "GraphInvalid",
+        "reason": "BadParam"
+       }
+      ],
+      "mana": 100,
+      "cast_count": 0,
+      "beat": 0,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": []
+     }
+    }
+   ],
+   "notes": "Cases in order: repeat 0, repeat as a string, wait@2 without repeat, wait@1 with a repeat param, repeat 17, bad cell name, five distinct cells, remember@1 (still reserved), remember@2 with no value wired, remember@2 fed a temperature constant, recall without a cell."
   }
  ]
 }

@@ -112,6 +112,8 @@ namespace MAO.Terrain
     public interface ITerrain : ITerrainRayProvider
     {
         bool IsSolid(Cell cell);
+        /// <summary>What <see cref="Edit"/> would answer for this cell, without changing anything (lets a caller check a precondition of its own after the terrain rules and before it commits).</summary>
+        EditStatus Validate(Cell cell, bool solid);
         EditResult Edit(Cell cell, bool solid);
         EditResult EditBox(Cell min, Cell maxInclusive, bool solid);
         TerrainDelta Export();

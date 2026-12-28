@@ -17,17 +17,22 @@ dotnet run --project core/MAO.Core.Checks/MAO.Core.Checks.csproj --configuration
 The executable prints each check and returns exit code 1 on failure.
 [GitHub Actions](../../.github/workflows/magic-core-checks.yml) is configured
 to run the suite (and the parity check) on Windows and Linux. **Executed
-locally on 2026-12-27 with .NET SDK 10.0.405 on Linux: the 24 original checks, 4480/4480 legacy `Cast` rows, 57/57 graph validator checks, 45/45 runtime and snapshot checks and 20/20 [Magic Graph](../../docs/magic-graph/README.md) scenarios all pass.** The run prints one result line per section and exits non-zero if any section fails.
+locally on 2026-12-27 with .NET SDK 10.0.405 on Linux: the 24 original checks, 4480/4480 legacy `Cast` rows, 57/57 graph validator checks, 45/45 runtime and snapshot checks, 58/58 repeat and memory checks, 52/52 spell editor model checks and 27/27 [Magic Graph](../../docs/magic-graph/README.md) scenarios all pass.** The run prints one result line per section and exits non-zero if any section fails.
 The same scenarios also run against the GDScript model; see
 [tools/parity](../../tools/parity/README.md).
 
 ## Interface
 
 - **Magic Graph v1** (`MAO.Core/Graph/`, [design](../../docs/magic-graph/DESIGN.md), still a proposal): `SpellGraph` data model,
-  `GraphValidator` (first failing check of 19 reasons), `MagicModel.Spawn` / `Advance(beat, Env)` on a logical beat clock,
+  `GraphValidator` (first failing check of 21 reasons), `MagicModel.Spawn` / `Advance(beat, Env)` on a logical beat clock,
   per-action atomic apply in node declaration order, `read`/`when` trace, snapshot version 2 (beat, pending deliveries,
   dormant instances for node versions this build cannot run). No JSON or NuGet in the core: graph and snapshot JSON live in the
-  checks project. `remember`, repetition and multi-source scheduling are not implemented.
+  checks project. Repeating `wait@2` (OPEN-5), `remember@2` / `recall@1` (OPEN-7) and snapshot version 3 are temporary prototype choices; multi-source scheduling is not implemented.
+- **Spell editor model** (`MAO.Core/Graph/GraphEditor.cs`, `EditorCatalog.cs`, `EditorExamples.cs`; added 2026-12-27, a lab tool, not a design): the
+  workbench document as a plain C# object: add, remove and move nodes, set parameters, connect and disconnect ports with the local rules
+  (known port, matching type, one source per input), bounded undo and redo, load and serialise to `SpellGraph`, and the core validator's
+  reason and place shown verbatim. It holds no engine type and does no I/O; the Godot view lives in `game/scripts/spell_workbench.gd`. The one new
+  registry query is `NodeRegistry.KindNames()`. Checks: `GRAPH-EDITOR` in `MAO.Core.Checks`.
 - `MagicModel.Cast` (compatibility path, now evaluated as a graph; same signature and results, proven by a 4480-row golden table
   captured from the old implementation): 1–2 typed independent actions, supplied target and contact/
   reaction validity, returns per-branch applied/rejected results, debit and

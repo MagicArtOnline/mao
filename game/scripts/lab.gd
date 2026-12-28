@@ -1,10 +1,12 @@
 extends Node3D
 ## Experimental Godot adapter. The model owns mana and temperature.
 const Model = preload("res://adapters/magic_model.gd")
+const Workbench = preload("res://scripts/spell_workbench.gd")
 const SAVE_FILE := "user://magic-sandbox-v1.save"
 const MOVE_SPEED := 4.0
 const BODY_MASS := 70.0
 var model: RefCounted
+var workbench: Control
 var player: CharacterBody3D
 var camera: Camera3D
 var objects: Dictionary = {}
@@ -29,6 +31,7 @@ func _ready() -> void:
 	_build_room()
 	_build_player()
 	_build_hud()
+	_build_workbench()
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_report("Choose an action, approach a stone, and cast.")
@@ -163,7 +166,7 @@ func _build_hud() -> void:
 	hud.add_theme_color_override("font_color", Color("#d9f5ea"))
 	top.add_child(hud)
 	var guidance := Label.new()
-	guidance.text = "WASD  move     Mouse  look     1 / 2 / 3  select recipe\nLMB  cast     RMB  read     F5  save     F9  load     R  reset     Esc  cursor"
+	guidance.text = "WASD  move     Mouse  look     1 / 2 / 3  select recipe\nLMB  cast     RMB  read     F5  save     F9  load     R  reset     Esc  cursor     Tab  spell workbench"
 	guidance.add_theme_font_size_override("font_size", 16)
 	top.add_child(guidance)
 	var crosshair := Label.new()
@@ -196,7 +199,39 @@ func _build_hud() -> void:
 		label.add_theme_constant_override("outline_size", 6)
 	_update_hud()
 
+func _build_workbench() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	add_child(layer)
+	workbench = Workbench.new()
+	layer.add_child(workbench)
+	workbench.setup(self)
+
+## Tab opens the spell workbench. While it is open the lab ignores every key and mouse event (the workbench's own
+## controls handle them), so typing in a field cannot cast, save or reset. Returns true when the lab must stop.
+func _workbench_swallows(event: InputEvent) -> bool:
+	if workbench == null: return false
+	if workbench.is_open: return true
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_TAB:
+		workbench.open()
+		get_viewport().set_input_as_handled()
+		return true
+	return false
+
+## Workbench host API: contact is a lab proxy (the camera is within reach of the target's centre).
+func workbench_env(id: String) -> Dictionary:
+	var direction: Vector3 = -camera.global_basis.z
+	var contact: bool = objects.has(id) and camera.global_position.distance_to(objects[id].global_position) <= Model.TOUCH_RANGE + 0.5
+	return {"contact": contact, "reaction_valid": direction.length_squared() > 0.01, "direction": direction}
+
+func workbench_apply_row(row: Dictionary, id: String, direction: Vector3) -> void:
+	if row.get("action", "") == "push" and objects.has(id) and objects[id] is RigidBody3D and direction.length_squared() > 0.01:
+		objects[id].apply_central_impulse(direction.normalized() * row.impulse)
+		recoil -= direction.normalized() * row.impulse / BODY_MASS
+	_update_hud()
+
 func _input(event: InputEvent) -> void:
+	if _workbench_swallows(event): return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		player.rotate_y(-event.relative.x * 0.0025)
 		camera.rotation.x = clampf(camera.rotation.x - event.relative.y * 0.0025, -1.45, 1.45)
@@ -219,6 +254,7 @@ func _input(event: InputEvent) -> void:
 		_update_hud()
 
 func _physics_process(delta: float) -> void:
+	if workbench != null: workbench.tick(delta)
 	var move := Vector3.ZERO
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		if Input.is_physical_key_pressed(KEY_W): move.z -= 1

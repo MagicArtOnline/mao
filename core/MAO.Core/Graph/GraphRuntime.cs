@@ -20,6 +20,8 @@ internal sealed class GraphInstance
     public InstanceStatus Status;
     public GraphReason Reason = GraphReason.None;
     public List<Delivery> Pending = new();
+    /// <summary>OPEN-7: committed memory cells of this instance. Never shared between instances [SA05].</summary>
+    public Dictionary<string, CellValue> Cells = new(StringComparer.Ordinal);
 
     public GraphInstance(int id, SpellGraph graph, string? targetId)
     {
@@ -31,7 +33,9 @@ internal readonly struct Request
 {
     public readonly GraphInstance Instance;
     public readonly int Node;
-    public Request(GraphInstance instance, int node) { Instance = instance; Node = node; }
+    /// <summary>Remember only: the observation read in the plan phase, written in the apply phase.</summary>
+    public readonly CellValue? Value;
+    public Request(GraphInstance instance, int node, CellValue? value = null) { Instance = instance; Node = node; Value = value; }
 }
 
 /// <summary>
@@ -44,15 +48,30 @@ internal static class GraphRuntime
         public readonly bool Absent;
         public readonly string Band;
         public readonly int Lo, Hi;
-        public Obs(bool absent, string band, int lo, int hi) { Absent = absent; Band = band; Lo = lo; Hi = hi; }
+        /// <summary>Beat the observation was taken (a recalled value keeps its original time).</summary>
+        public readonly int At;
+        public Obs(bool absent, string band, int lo, int hi, int at = 0) { Absent = absent; Band = band; Lo = lo; Hi = hi; At = at; }
     }
 
     /// <summary>OPEN-1: fixed three-band table [PT-3]. A band edge never moves without a version bump of read.</summary>
-    private static Obs Band(int temperature)
+    private static Obs Band(int temperature, int at)
     {
-        if (temperature < 50) return new(false, "cold", 0, 49);
-        if (temperature < 100) return new(false, "warm", 50, 99);
-        return new(false, "hot", 100, 200);
+        if (temperature < 50) return new(false, "cold", 0, 49, at);
+        if (temperature < 100) return new(false, "warm", 50, 99, at);
+        return new(false, "hot", 100, 200, at);
+    }
+
+    /// <summary>The band table is the only source of valid (band, lo, hi) triples; a snapshot cell must match one of them.</summary>
+    internal static bool CellShapeValid(CellValue c)
+    {
+        if (c.Absent) return c.Band == "absent" && c.Lo == 0 && c.Hi == 0;
+        return c.Band switch
+        {
+            "cold" => c.Lo == 0 && c.Hi == 49,
+            "warm" => c.Lo == 50 && c.Hi == 99,
+            "hot" => c.Lo == 100 && c.Hi == 200,
+            _ => false
+        };
     }
 
     /// <summary>
@@ -82,12 +101,16 @@ internal static class GraphRuntime
     {
         var c = inst.Compiled!;
         var active = new bool[c.Nodes.Length];
+        // Repeat ticks due now, per wait@2 node (OPEN-5). Several chains can tick the same node in one beat.
+        var ticks = new List<int>[c.Nodes.Length];
         if (fireStart) active[c.Start] = true;
         for (var i = inst.Pending.Count - 1; i >= 0; i--)
         {
             var d = inst.Pending[i];
             if (d.Due > beat) continue;
-            active[c.Index[CompiledGraph.Split(d.To).Node]] = true;
+            var node = c.Index[CompiledGraph.Split(d.To).Node];
+            if (d.Left >= 0) (ticks[node] ??= new List<int>()).Add(d.Left);
+            else active[node] = true;
             inst.Pending.RemoveAt(i);
         }
         var obsCache = new Dictionary<int, Obs>();
@@ -103,7 +126,7 @@ internal static class GraphRuntime
 
         foreach (var i in c.Topo)
         {
-            if (!active[i]) continue;
+            if (!active[i] && ticks[i] is null) continue;
             switch (c.Names[i])
             {
                 case "start":
@@ -111,7 +134,7 @@ internal static class GraphRuntime
                     break;
                 case "when":
                 {
-                    var cond = PullCondition(inst, c, i, "cond", env, world, trace, obsCache);
+                    var cond = PullCondition(inst, c, i, "cond", env, world, trace, obsCache, beat);
                     trace.Add(new GraphDecision(c.Nodes[i].Id!, cond));
                     Fire(i, cond == GraphCondition.Yes ? "yes" : cond == GraphCondition.No ? "no" : "unknown", beat);
                     break;
@@ -119,13 +142,32 @@ internal static class GraphRuntime
                 case "wait":
                 {
                     NodeRegistry.TryInt(c.Nodes[i].Params["beats"], out var beats);
-                    Fire(i, "out", beat + (int)beats);
+                    if (c.Versions[i] == 1) { Fire(i, "out", beat + (int)beats); break; }
+                    // wait@2: a fresh activation starts a chain whose first tick is `beats` away; each due tick
+                    // fires `out` in this beat and, while repeats remain, schedules the next one. Never the same beat.
+                    NodeRegistry.TryInt(c.Nodes[i].Params["repeat"], out var repeat);
+                    var self = c.Nodes[i].Id + ".in";
+                    if (active[i]) inst.Pending.Add(new Delivery(self, beat + (int)beats, (int)repeat - 1));
+                    if (ticks[i] != null)
+                    {
+                        ticks[i]!.Sort();
+                        Fire(i, "out", beat);
+                        foreach (var left in ticks[i]!)
+                            if (left > 0) inst.Pending.Add(new Delivery(self, beat + (int)beats, left - 1));
+                    }
                     break;
                 }
                 case "heat":
                 case "push":
                     requests.Add(new Request(inst, i));
                     break;
+                case "remember":
+                {
+                    // Read phase: the value is measured against the committed state S_n; the write lands in Apply.
+                    var obs = PullObsAny(inst, c, c.Source[(i, "value")].Node, env, world, trace, obsCache, beat);
+                    requests.Add(new Request(inst, i, new CellValue(obs.Absent, obs.Band, obs.Lo, obs.Hi, obs.At)));
+                    break;
+                }
             }
         }
     }
@@ -134,9 +176,32 @@ internal static class GraphRuntime
     public static void Apply(IGraphWorld world, List<Request> requests, int beat, Env env, GraphTrace trace)
     {
         OrderRequests(requests);
+        // OPEN-7 / SA-T10: two writers to one cell of one instance in one beat are both refused; no "last one wins".
+        var writers = new Dictionary<(int, string), int>();
+        foreach (var r in requests)
+            if (r.Value != null)
+            {
+                var key = (r.Instance.Id, CellOf(r.Instance.Compiled!, r.Node));
+                writers[key] = writers.TryGetValue(key, out var n) ? n + 1 : 1;
+            }
         foreach (var r in requests)
         {
             var c = r.Instance.Compiled!;
+            if (r.Value != null)
+            {
+                var cell = CellOf(c, r.Node);
+                if (writers[(r.Instance.Id, cell)] > 1)
+                {
+                    trace.Add(new GraphRow(c.Nodes[r.Node].Id, SpellAction.Remember, CastStatus.MemoryConflict));
+                    continue;
+                }
+                // Commit: visible to reads from the next plan phase on, never to this beat's reads (SA-T09).
+                r.Instance.Cells[cell] = r.Value;
+                trace.Add(new GraphRow(c.Nodes[r.Node].Id, SpellAction.Remember, CastStatus.Applied));
+                foreach (var (_, to) in c.Targets(r.Node, "done"))
+                    r.Instance.Pending.Add(new Delivery(to, beat + 1));
+                continue;
+            }
             var action = c.Names[r.Node] == "heat" ? SpellAction.Heat : SpellAction.Push;
             var target = PullTarget(r.Instance, c, r.Node, "target");
             // anchor and route are optional; a wired anchor is valid iff the adapter says so, same as the default [PT-5].
@@ -149,6 +214,8 @@ internal static class GraphRuntime
         }
     }
 
+    private static string CellOf(CompiledGraph c, int node) => (string)c.Nodes[node].Params["cell"]!;
+
     private static string? PullTarget(GraphInstance inst, CompiledGraph c, int node, string port)
     {
         if (!c.Source.TryGetValue((node, port), out var src)) return null;
@@ -157,11 +224,11 @@ internal static class GraphRuntime
     }
 
     private static GraphCondition PullCondition(GraphInstance inst, CompiledGraph c, int when, string port, Env env,
-        IGraphWorld world, GraphTrace trace, Dictionary<int, Obs> cache)
+        IGraphWorld world, GraphTrace trace, Dictionary<int, Obs> cache, int beat)
     {
         var cmp = c.Source[(when, port)].Node;
         var op = (string)c.Nodes[cmp].Params["op"]!;
-        var lhs = PullObs(inst, c, c.Source[(cmp, "lhs")].Node, env, world, trace, cache);
+        var lhs = PullObsAny(inst, c, c.Source[(cmp, "lhs")].Node, env, world, trace, cache, beat);
         var constNode = c.Source[(cmp, "rhs")].Node;
         NodeRegistry.TryInt(c.Nodes[constNode].Params["value"], out var rhs);
         return Compare(op, lhs, rhs);
@@ -182,17 +249,32 @@ internal static class GraphRuntime
         return all ? GraphCondition.Yes : none ? GraphCondition.No : GraphCondition.Unknown;
     }
 
+    /// <summary>An observation source is a read (measure now) or a recall (the committed cell: an old observation, or absent).</summary>
+    private static Obs PullObsAny(GraphInstance inst, CompiledGraph c, int node, Env env, IGraphWorld world,
+        GraphTrace trace, Dictionary<int, Obs> cache, int beat)
+    {
+        if (c.Names[node] == "read") return PullObs(inst, c, node, env, world, trace, cache, beat);
+        if (cache.TryGetValue(node, out var cached)) return cached;
+        // recall: a cell never written is absent, never 0 [SA05][SA03]. It reads no world fact, so no contact is needed.
+        var obs = inst.Cells.TryGetValue(CellOf(c, node), out var v)
+            ? new Obs(v.Absent, v.Band, v.Lo, v.Hi, v.Beat)
+            : new Obs(true, "absent", 0, 0, 0);
+        cache[node] = obs;
+        trace.Add(new GraphRead(c.Nodes[node].Id!, null, obs.Absent, obs.Band, obs.Lo, obs.Hi));
+        return obs;
+    }
+
     private static Obs PullObs(GraphInstance inst, CompiledGraph c, int read, Env env, IGraphWorld world,
-        GraphTrace trace, Dictionary<int, Obs> cache)
+        GraphTrace trace, Dictionary<int, Obs> cache, int beat)
     {
         if (cache.TryGetValue(read, out var cached)) return cached;
         var target = PullTarget(inst, c, read, "target");
         Obs obs;
         // Touch sensing: no contact, or no such body, means no observation [D67][SA02].
         if (target is null || !env.Contact || !world.TryGetTarget(target, out var state))
-            obs = new Obs(true, "absent", 0, 0);
+            obs = new Obs(true, "absent", 0, 0, beat);
         else
-            obs = Band(state.Temperature);
+            obs = Band(state.Temperature, beat);
         cache[read] = obs;
         trace.Add(new GraphRead(c.Nodes[read].Id!, target, obs.Absent, obs.Band, obs.Lo, obs.Hi));
         return obs;

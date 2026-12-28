@@ -4,7 +4,7 @@ using System.Collections.ObjectModel;
 
 namespace MAO.Core;
 
-public enum SpellAction { Unknown, Heat, Push }
+public enum SpellAction { Unknown, Heat, Push, Remember }
 
 public enum CastStatus
 {
@@ -19,7 +19,9 @@ public enum CastStatus
     CounterLimit,
     // Added with the graph runtime; existing values keep their numbers.
     GraphInvalid,
-    TooManyInstances
+    TooManyInstances,
+    /// <summary>Two writers to one memory cell in one beat: neither is committed (OPEN-7, SA-T10).</summary>
+    MemoryConflict
 }
 
 /// <summary>Pure logical result. The adapter must apply the accepted physical intent exactly once.</summary>
@@ -100,6 +102,12 @@ public sealed class MagicModel : IGraphWorld
     public const int Version = 1;
     /// <summary>Snapshot with beat and pending instances. Written only when there is something to save.</summary>
     public const int SnapshotVersion = 2;
+    /// <summary>
+    /// Version 3 adds what version 2 cannot hold: repeat ticks (`left` on a pending delivery), memory cells, and more
+    /// than one delivery to the same input. Written only when an instance uses wait@2, remember@2 or recall@1; version 2
+    /// keeps its meaning and is still read and still written for everything else (OPEN-5, OPEN-7).
+    /// </summary>
+    public const int SnapshotVersion3 = 3;
     public const int MaxMana = 100;
     public const int HeatCost = 2;
     public const int PushCost = 1;
@@ -139,7 +147,7 @@ public sealed class MagicModel : IGraphWorld
         return list.AsReadOnly();
     }
 
-    private static InstanceInfo Info(GraphInstance i) => new(i.Id, i.Status, i.Reason, i.TargetId, i.Graph, i.Pending);
+    private static InstanceInfo Info(GraphInstance i) => new(i.Id, i.Status, i.Reason, i.TargetId, i.Graph, i.Pending, i.Cells);
 
     /// <summary>
     /// Compatibility path: the legacy recipe API, now evaluated as a graph (DESIGN 11). Same signature and
@@ -301,13 +309,26 @@ public sealed class MagicModel : IGraphWorld
         var saved = new List<InstanceInfo>();
         foreach (var i in _instances) if (i.Status != InstanceStatus.Done) saved.Add(Info(i));
         if (_beat == 0 && saved.Count == 0) return new MagicSnapshot(Version, Mana, CastCount, _targets);
-        return new MagicSnapshot(SnapshotVersion, Mana, CastCount, _targets, _beat, _nextInstanceId, saved);
+        var v3 = false;
+        foreach (var i in saved) if (UsesSnapshot3(i.Graph)) v3 = true;
+        return new MagicSnapshot(v3 ? SnapshotVersion3 : SnapshotVersion, Mana, CastCount, _targets, _beat, _nextInstanceId, saved);
+    }
+
+    private static bool UsesSnapshot3(SpellGraph graph)
+    {
+        foreach (var n in graph.Nodes ?? (IReadOnlyList<GraphNode?>)Array.Empty<GraphNode?>())
+        {
+            if (n?.Kind is null) continue;
+            NodeRegistry.SplitKind(n.Kind, out var name, out var version);
+            if (NodeRegistry.NeedsSnapshot3(name, version)) return true;
+        }
+        return false;
     }
 
     /// <summary>Validate all fields before replacing any live state. No replay.</summary>
     public bool TryRestore(MagicSnapshot? snapshot)
     {
-        if (snapshot is null || (snapshot.Version != Version && snapshot.Version != SnapshotVersion) ||
+        if (snapshot is null || (snapshot.Version != Version && snapshot.Version != SnapshotVersion && snapshot.Version != SnapshotVersion3) ||
             snapshot.Mana < 0 || snapshot.Mana > MaxMana || snapshot.CastCount < 0 || snapshot.CastCount > MaxCastCount)
             return false;
         var candidate = NewTargets();
@@ -323,7 +344,7 @@ public sealed class MagicModel : IGraphWorld
         var beat = 0;
         var nextId = 1;
         var instances = new List<GraphInstance>();
-        if (snapshot.Version == SnapshotVersion)
+        if (snapshot.Version == SnapshotVersion || snapshot.Version == SnapshotVersion3)
         {
             if (!TryRestoreInstances(snapshot, out instances)) return false;
             beat = snapshot.Beat;
@@ -360,6 +381,15 @@ public sealed class MagicModel : IGraphWorld
         {
             if (s is null || s.Id < 1 || s.Id >= snapshot.NextInstanceId || !ids.Add(s.Id) || s.Graph is null) return false;
             var inst = new GraphInstance(s.Id, s.Graph, s.TargetId);
+            // Cells exist only from version 3 on; every cell must be a well-formed observation taken no later than the snapshot.
+            if (s.Cells.Count > 0 && snapshot.Version < SnapshotVersion3) return false;
+            if (s.Cells.Count > GraphLimits.MaxCells) return false;
+            foreach (var cell in s.Cells)
+            {
+                if (cell.Value is null || !GraphValidator.IsValidId(cell.Key) || !GraphRuntime.CellShapeValid(cell.Value) ||
+                    cell.Value.Beat < 0 || cell.Value.Beat > snapshot.Beat || !inst.Cells.TryAdd(cell.Key, cell.Value))
+                    return false;
+            }
             if (s.Status == InstanceStatus.Dormant)
             {
                 if (!GraphRuntime.CausesDormant(s.DormantReason)) return false;
@@ -379,7 +409,8 @@ public sealed class MagicModel : IGraphWorld
                 else
                 {
                     inst.Compiled = CompiledGraph.Build(s.Graph);
-                    if (s.Pending.Count == 0 || !PendingValid(inst.Compiled, s.Pending, snapshot.Beat)) return false;
+                    if (s.Pending.Count == 0 || !PendingValid(inst.Compiled, s.Pending, snapshot.Beat, snapshot.Version)) return false;
+                    foreach (var cell in inst.Cells) if (!GraphUsesCell(inst.Compiled, cell.Key)) return false;
                     inst.Pending.AddRange(s.Pending);
                     inst.Status = InstanceStatus.Active;
                     if (++active > GraphLimits.MaxActiveInstances) return false;
@@ -393,18 +424,39 @@ public sealed class MagicModel : IGraphWorld
     }
 
     /// <summary>Every pending delivery must name a flow input of the graph and lie in the future of the snapshot beat.</summary>
-    private static bool PendingValid(CompiledGraph c, IReadOnlyList<Delivery> pending, int beat)
+    private static bool GraphUsesCell(CompiledGraph c, string cell)
+    {
+        for (var i = 0; i < c.Nodes.Length; i++)
+            if ((c.Names[i] == "recall" || (c.Names[i] == "remember" && c.Versions[i] == 2)) &&
+                (string?)c.Nodes[i].Params["cell"] == cell) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// Version 2 keeps its original rule (one delivery per input, no ticks). Version 3 allows several deliveries to one
+    /// input at different times and repeat ticks, which must sit on a wait@2 "in" with a count that wait can still have.
+    /// </summary>
+    private static bool PendingValid(CompiledGraph c, IReadOnlyList<Delivery> pending, int beat, int version)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
+        if (version >= SnapshotVersion3 && pending.Count > GraphLimits.MaxPendingPerInstance) return false;
         foreach (var d in pending)
         {
-            if (d is null || d.To is null || d.Due <= beat || d.Due > MaxBeat + GraphLimits.MaxWaitBeats || !seen.Add(d.To))
+            if (d is null || d.To is null || d.Due <= beat || d.Due > MaxBeat + GraphLimits.MaxWaitBeats ||
+                d.Left < -1 || !seen.Add(version >= SnapshotVersion3 ? d.To + "|" + d.Due + "|" + d.Left : d.To))
                 return false;
+            if (d.Left >= 0 && version < SnapshotVersion3) return false;
             var dot = d.To.IndexOf('.');
             if (dot <= 0 || dot == d.To.Length - 1 || !c.Index.TryGetValue(d.To.Substring(0, dot), out var node)) return false;
             NodeRegistry.TryGet(c.Names[node], out var info);
             var port = GraphValidator.FindPort(info.PortsOf(c.Nodes[node]), d.To.Substring(dot + 1));
             if (port is null || !port.IsInput || port.Type != PortType.Flow) return false;
+            if (d.Left >= 0)
+            {
+                if (c.Names[node] != "wait" || c.Versions[node] != 2 || port.Name != "in") return false;
+                NodeRegistry.TryInt(c.Nodes[node].Params["repeat"], out var repeat);
+                if (d.Left > repeat - 1) return false;
+            }
         }
         return true;
     }

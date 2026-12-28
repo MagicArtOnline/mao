@@ -20,6 +20,8 @@ func ray(scene: Node3D, from: Vector3, to: Vector3) -> Dictionary:
 
 func _run() -> void:
 	var scene = World.instantiate()
+	# This suite checks the hand-made view's meshes and colliders; the other backends have their own suite.
+	scene.requested_backend = "handmade"
 	root.add_child(scene)
 	await physics_frame
 	await physics_frame

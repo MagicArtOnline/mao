@@ -48,7 +48,7 @@ whether an adapter holds rules. `scripts/checks/links.py` is the companion check
 ## Checks at a glance
 
 ```sh
-dotnet run --project core/MAO.Core.Checks -c Release       # 24 + golden 4480 + validator 57 + runtime 45 + scenarios 20
+dotnet run --project core/MAO.Core.Checks -c Release       # 24 + golden 4480 + validator 57 + runtime 45 + repeat/memory 58 + editor 52 + scenarios 27
 dotnet run --project core/MAO.Terrain.Checks -c Release    # 21
 python3 tools/parity/run.py                                # 0 unexpected, 3 known
 python3 tools/terrain/compare.py                           # contract OK

@@ -82,6 +82,7 @@ public partial class MagicBridge : RefCounted
         CastStatus.CounterLimit => "cast counter limit",
         CastStatus.GraphInvalid => "graph invalid",
         CastStatus.TooManyInstances => "too many instances",
+        CastStatus.MemoryConflict => "memory conflict",
         _ => "unknown result"
     };
 
@@ -131,6 +132,14 @@ public partial class MagicBridge : RefCounted
 
     public int GetBeat() => _model.Beat;
 
+    /// <summary>Instances that are still running (for the workbench: when to stop the beat clock). Read-only query of MagicModel.Instances.</summary>
+    public int ActiveInstances()
+    {
+        var n = 0;
+        foreach (var i in _model.Instances()) if (i.Status == InstanceStatus.Active) n++;
+        return n;
+    }
+
     /// <summary>Spawn a graph. Returns {accepted, reason, instance, rows, decisions, reads}.</summary>
     public GDictionary CastGraph(GDictionary graph, string target, bool contact, bool reactionValid)
     {
@@ -154,6 +163,7 @@ public partial class MagicBridge : RefCounted
             var row = new GDictionary
             {
                 ["node"] = r.Node ?? "",
+                ["action"] = r.Action switch { SpellAction.Heat => "heat", SpellAction.Push => "push", SpellAction.Remember => "remember", _ => "" },
                 ["status"] = StatusText(r.Status),
                 ["cost"] = r.ManaCost,
                 ["reason"] = r.Reason == GraphReason.None ? "" : r.Reason.ToString()
@@ -173,7 +183,7 @@ public partial class MagicBridge : RefCounted
 
     private static string? AsString(Variant v) => v.VariantType == Variant.Type.String ? v.AsString() : null;
 
-    private static SpellGraph ToGraph(GDictionary d)
+    internal static SpellGraph ToGraph(GDictionary d)
     {
         List<CoreGraphNode?>? nodes = null;
         if (d.ContainsKey("nodes") && d["nodes"].VariantType == Variant.Type.Array)

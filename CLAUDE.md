@@ -17,7 +17,7 @@
 ## Commands
 
 ```sh
-# C#: 24 original checks, legacy-Cast golden (4480 rows), validator, runtime, 20 graph scenarios
+# C#: 24 original checks, legacy-Cast golden (4480 rows), validator, runtime, repeat/memory, spell editor model, 27 graph scenarios
 dotnet run --project core/MAO.Core.Checks/MAO.Core.Checks.csproj -c Release
 # parity (needs only dotnet + python); add --live / --bridge when Godot is available
 python3 tools/parity/run.py
@@ -25,6 +25,11 @@ python3 tools/parity/run.py
 dotnet build game/MAO.WorldLab.csproj
 XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_world.gd
 XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_graph_bridge.gd
+# the spell workbench (Tab in the lab): editor model via its bridge, the view tree driven by signals, lab wiring
+XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_spell_workbench.gd
+# the lab on the Terrain port: backend choice, fallback, rules, saves; each Voxel Tools backend runs only if the addon is installed
+labs/terrain-voxeltools/setup.sh --game     # once; git-ignored addon, SHA-256 verified; the game works without it
+XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_terrain_backends.gd
 # terrain: C# checks + contract against golden; with the addon, all three Godot backends live
 tools/terrain/run_all.sh        # run labs/terrain-voxeltools/setup.sh once first
 # repo rules (also in CI)
@@ -32,8 +37,8 @@ python3 scripts/checks/architecture.py && python3 scripts/checks/links.py
 tools/run_all.sh [--godot]      # everything above in one go
 ```
 
-Expected on 2026-12-27: core 24/24, graph scenarios 20/20, parity 0 unexpected (3 known divergences),
-game 24/24 (+ bridge 8/8), terrain C# 21/21, contract 74 steps with 0 divergences on three backends.
+Expected on 2026-12-27: core 24/24, graph scenarios 27/27 (GRAPH-REPEAT-MEMORY 58/58, GRAPH-EDITOR 52/52), parity 0 unexpected (3 known divergences),
+game 24/24 (+ bridge 12/12, spell workbench 60/60, terrain seam 146/146 with the addon, 81/81 without), terrain C# 22/22, contract 74 steps with 0 divergences on three backends.
 
 ## Where things are
 

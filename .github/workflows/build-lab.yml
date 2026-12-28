@@ -1,0 +1,48 @@
+name: Build lab
+
+# Windows x64 export of game/ as a downloadable artifact (see game/PLAY.md).
+# Does not touch magic-core-checks.yml; that workflow keeps compiling the game without Godot.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'game/**'
+      - 'core/**'
+      - 'scripts/build-windows.sh'
+      - '.github/workflows/build-lab.yml'
+    tags: ['lab-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write   # only used to attach the zip to a release on lab-* tags
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/mao-build/dl
+          key: godot-4.8-stable-${{ hashFiles('scripts/build-windows.sh') }}
+      - name: Export (Godot 4.8 .NET, pinned and SHA-512 verified)
+        run: scripts/build-windows.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MAO-Lab-windows-x64
+          path: |
+            dist/*.zip
+            dist/*.sha256
+          if-no-files-found: error
+          retention-days: 14
+      - name: Attach to the release (lab-* tags)
+        if: startsWith(github.ref, 'refs/tags/lab-')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.zip dist/*.sha256 --title "MAO Lab $GITHUB_REF_NAME" --notes "Windows x64 build of the lab. Unsigned, not run on Windows by the build agent; see game/PLAY.md." --verify-tag

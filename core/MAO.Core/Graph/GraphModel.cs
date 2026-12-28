@@ -23,6 +23,12 @@ public static class GraphLimits
     public const int MaxIdLength = 16;
     /// <summary>Finished instances kept in memory for inspection only (never saved).</summary>
     public const int MaxRetainedDone = 64;
+    /// <summary>OPEN-5, temporary: most times one wait@2 fires its out edge, and the largest product of repeats along any path.</summary>
+    public const int MaxRepeat = 16;
+    /// <summary>OPEN-7, temporary: distinct memory cells a graph may name (remember@2 and recall@1 together).</summary>
+    public const int MaxCells = 4;
+    /// <summary>Deliveries one instance may hold at once in a version 3 snapshot (a repeat product of 16 needs far fewer).</summary>
+    public const int MaxPendingPerInstance = 64;
 }
 
 public sealed class GraphNode
@@ -90,7 +96,10 @@ public enum GraphReason
     TypeMismatch,
     MissingInput,
     Cycle,
-    TooDeep
+    TooDeep,
+    // Added with repeat and memory (OPEN-5, OPEN-7); existing values keep their numbers.
+    TooManyRepeats,
+    TooManyCells
 }
 
 public readonly struct GraphValidation

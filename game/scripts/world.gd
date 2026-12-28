@@ -1,16 +1,27 @@
 extends "res://scripts/lab.gd"
 
-const Terrain = preload("res://scripts/terrain_model.gd")
-const ChunkView = preload("res://scripts/chunk_view.gd")
+const TerrainPort = preload("res://adapters/terrain_port.gd")
 const SiteWork = preload("res://scripts/site_work.gd")
 const WORLD_SAVE := "user://world-lab-v1.save"
+## Save versions. 1: the lab's private GDScript terrain snapshot (Vector3i-keyed dictionary). 2: our delta list as text.
+## 1 is read and migrated; anything newer than 2 is refused by name. Saves are always written as 2.
+const SAVE_VERSION := 2
 const TERRAIN_ORIGIN := Vector3(-8, -2, -18)
-var terrain = Terrain.new()
+## Set before the node enters the tree to force a backend ("handmade", "voxeltools", "hybrid", "auto"); else
+## env MAO_TERRAIN_BACKEND, else project setting mao/terrain/backend, else "auto" (Voxel Tools if the addon loads).
+var requested_backend := ""
+var terrain
+var last_load_error := ""
 var site_work = SiteWork.new()
 var terrain_view: Node3D
 var terrain_hit: Dictionary = {}
 var tool := "spell"
 var target_marker: MeshInstance3D
+
+func _ready() -> void:
+	terrain = TerrainPort.create(requested_backend)
+	if terrain.fallback_reason != "": push_warning("Terrain backend: " + terrain.fallback_reason)
+	super._ready()
 
 func _new_model() -> RefCounted:
 	return Model.new()
@@ -32,11 +43,10 @@ func _build_room() -> void:
 	add_child(sun)
 	_box(Vector3(16, 0.4, 8), Vector3(0, -0.2, 2), Color("#40515d"))
 	# The terrain site's original flat surface (y=2) meets the lab floor (y=0).
-	terrain_view = ChunkView.new()
+	terrain_view = terrain.make_view()
 	add_child(terrain_view)
 	terrain_view.position = TERRAIN_ORIGIN
-	for chunk in terrain.all_chunks():
-		terrain_view.rebuild(terrain, chunk)
+	terrain_view.rebuild_all()
 	spawn_positions = {"amber": Vector3(-0.8, 0.45, -0.5), "slate": Vector3(0.8, 0.45, -0.5), "bench": Vector3(2.8, 0.5, 2)}
 	_make_target("amber", Vector3(0.7, 0.7, 0.7), Color("#b4906a"), 2.0)
 	_make_target("slate", Vector3(0.7, 0.7, 0.7), Color("#7297b3"), 4.0)
@@ -57,11 +67,12 @@ func _build_hud() -> void:
 	super._build_hud()
 	# Replace inherited guidance without duplicating the HUD implementation.
 	var help: Label = hud.get_parent().get_child(1)
-	help.text = "WASD / mouse  move & look     1  heat     2  push     3  heat+push     Q/E  toggle heat/push\n4  excavate*     5  fill*     LMB  execute     RMB  read     F5/F9  save/load     R  reset     Esc"
+	help.text = "WASD / mouse  move & look     1  heat     2  push     3  heat+push     Q/E  toggle heat/push\n4  excavate*     5  fill*     LMB  execute     RMB  read     F5/F9  save/load     R  reset     Esc     Tab  workbench"
 	_report("* Terrain tools are experiment-only, not unlocked starter spells.")
 	_update_hud()
 
 func _input(event: InputEvent) -> void:
+	if _workbench_swallows(event): return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_1, KEY_2, KEY_3: tool = "spell"
@@ -92,7 +103,7 @@ func _aim() -> void:
 	var query := PhysicsRayQueryParameters3D.create(origin, origin - camera.global_basis.z * Model.TOUCH_RANGE)
 	query.exclude = [player.get_rid()]
 	var found := get_world_3d().direct_space_state.intersect_ray(query)
-	if not found.is_empty() and found.collider.has_meta("terrain"):
+	if not found.is_empty() and terrain.is_terrain_hit(found):
 		terrain_hit = found
 		var cell := _surface_cell(found.position, found.normal, tool == "fill")
 		target_marker.global_position = TERRAIN_ORIGIN + Vector3(cell) + Vector3.ONE * 0.5
@@ -119,10 +130,8 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 func _work(cell: Vector3i, fill: bool, contact: bool) -> Dictionary:
 	var player_box := AABB(player.position - Vector3(0.31, 0.91, 0.31), Vector3(0.62, 1.82, 0.62))
 	var cell_box := AABB(TERRAIN_ORIGIN + Vector3(cell), Vector3.ONE)
-	var result: Dictionary = site_work.apply(model, terrain, cell, fill, contact, player_box.intersects(cell_box))
-	for chunk in result.chunks:
-		terrain_view.rebuild(terrain, chunk)
-	return result
+	# The port keeps the view in step with whatever the terrain rules changed.
+	return site_work.apply(model, terrain, cell, fill, contact, player_box.intersects(cell_box))
 
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
@@ -135,23 +144,56 @@ func _update_hud() -> void:
 	if hud == null: return
 	var selected := " + ".join(PackedStringArray(recipe)).to_upper() if tool == "spell" else tool.to_upper() + "*"
 	if selected.is_empty(): selected = "EMPTY RECIPE"
-	hud.text = "MAO / WORLD LAB [%s]   •   Mana %d/%d   •   Material %d   •   [%s]" % [model.backend_name(), model.mana, Model.MAX_MANA, site_work.material, selected]
+	hud.text = "MAO / WORLD LAB [%s / terrain: %s]   •   Mana %d/%d   •   Material %d   •   [%s]" % [model.backend_name(), terrain.backend_name(), model.mana, Model.MAX_MANA, site_work.material, selected]
 
 func _capture_world() -> Dictionary:
-	return {"version": 1, "lab": super._capture_state(), "terrain": terrain.snapshot(), "material": site_work.material}
+	# Terrain is our delta list as canonical text, whatever backend shows it. The view is never saved.
+	return {"version": SAVE_VERSION, "lab": super._capture_state(), "terrain": terrain.export_json(), "material": site_work.material}
 
+## Version 1 stored {"version","site","edits": {Vector3i: bool}}; the same edits as a delta list.
+func _delta_from_v1(snapshot: Dictionary) -> String:
+	var edits := []
+	var stored: Variant = snapshot.get("edits")
+	if not stored is Dictionary: return ""
+	for cell in stored:
+		if not cell is Vector3i or not stored[cell] is bool: return ""
+		edits.append([cell.x, cell.y, cell.z, stored[cell]])
+	return JSON.stringify({"version": snapshot.get("version"), "baseline": snapshot.get("site"), "edits": edits})
+
+## Reads a world save of version 1 or 2; sets last_load_error to a reason when it refuses. All or nothing:
+## the live terrain, mana and material are left exactly as they were on any refusal.
 func _restore_world(data: Dictionary) -> bool:
-	if data.get("version") != 1 or not data.get("lab") is Dictionary or not data.get("terrain") is Dictionary or not data.get("material") is int:
+	last_load_error = ""
+	var version: Variant = data.get("version")
+	if not version is int or version < 1 or version > SAVE_VERSION:
+		last_load_error = "save version %s is not supported (this build reads 1 and %d)" % [version, SAVE_VERSION]
 		return false
-	var candidate = Terrain.new()
-	if not candidate.restore(data.terrain): return false
-	if data.material < 0 or data.material != site_work.expected_material(candidate.snapshot()): return false
+	if not data.get("lab") is Dictionary or not data.get("material") is int:
+		last_load_error = "malformed save"; return false
+	var text: String = ""
+	if version == 1:
+		if not data.get("terrain") is Dictionary:
+			last_load_error = "malformed save"; return false
+		text = _delta_from_v1(data.terrain)
+	else:
+		if not data.get("terrain") is String:
+			last_load_error = "malformed save"; return false
+		text = data.terrain
+	var previous: String = terrain.export_json()
+	var imported: Dictionary = terrain.import_json(text)
+	if not imported.accepted:
+		last_load_error = "terrain refused: " + str(imported.reason)
+		return false
+	if data.material < 0 or data.material != terrain.material_balance():
+		last_load_error = "material does not match the terrain edits"
+		terrain.import_json(previous)
+		return false
 	# Parent restore validates the entire lab snapshot before mutation, via _new_model().
-	if not super._restore_state(data.lab): return false
-	terrain = candidate
+	if not super._restore_state(data.lab):
+		last_load_error = "lab state refused"
+		terrain.import_json(previous)
+		return false
 	site_work.material = data.material
-	for chunk in terrain.all_chunks():
-		terrain_view.rebuild(terrain, chunk)
 	# A saved player could be inside restored terrain after a corrupt physics pose;
 	# take the safe deterministic approach for this lab.
 	player.transform = Transform3D(Basis.IDENTITY, Vector3(0, 0.95, 1))
@@ -182,12 +224,10 @@ func _load() -> void:
 	if data is Dictionary and _restore_world(data):
 		_report("World loaded. Player returned to the lab.")
 	else:
-		_report("Invalid world save; live state unchanged.")
+		_report("Invalid world save (%s); live state unchanged." % (last_load_error if last_load_error != "" else "not a world save"))
 
 func _reset() -> void:
-	terrain = Terrain.new()
+	terrain.reset()
 	site_work = SiteWork.new()
-	for chunk in terrain.all_chunks():
-		terrain_view.rebuild(terrain, chunk)
 	tool = "spell"
 	super._reset()

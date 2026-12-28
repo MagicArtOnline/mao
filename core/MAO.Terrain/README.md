@@ -7,7 +7,7 @@ saved edits, so any plugin cache (e.g. Voxel Tools' SQLite stream) is disposable
 
 Surface (`ITerrain`): `IsSolid`, `Edit` (one cell), `EditBox` (atomic bounded volume), `Raycast`
 (via `ITerrainRayProvider`, implemented by the engine adapter; a grid walker is built in), `Export`/`ExportJson`,
-`Import`/`ImportJson`. Edits return explicit statuses (`ok`, `no_change`, `outside_site`, `foundation_locked`,
+`Import`/`ImportJson`, and `Validate` (the status `Edit` would give, nothing changed, so a caller can check its own preconditions in the terrain's order). The game lab reaches this through `game/adapters/TerrainBridge.cs`. Edits return explicit statuses (`ok`, `no_change`, `outside_site`, `foundation_locked`,
 `invalid_volume`, `volume_too_large`); the bounds guard lives here because the plugin has none.
 Import validates everything into a scratch copy and replaces the model only on success (`version_mismatch`,
 `baseline_mismatch`, `malformed`, `too_many_edits`, `out_of_bounds`, `foundation_locked`, `redundant_edit`,
@@ -21,7 +21,7 @@ of edit order and of any mesher. Integral floats (`7.0`) count as integers, beca
 ## Run
 
 ```sh
-dotnet run --project core/MAO.Terrain.Checks -c Release # 21 checks incl. the 74-step scenario
+dotnet run --project core/MAO.Terrain.Checks -c Release # 22 checks incl. the 74-step scenario
 python3 tools/terrain/compare.py                          # C# vs committed golden traces (what CI runs)
 tools/terrain/run_all.sh                                # also runs every Godot backend if Godot + addon exist
 ```
