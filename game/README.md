@@ -87,13 +87,23 @@ number. `tests/test_inspect.gd` covers what it says, what it calls unknown and e
 - **Log**: `scripts/event_log.gd`, off unless `MAO_LAB_LOG=1` or `-- --mao-log`; JSON lines in `user://mao-lab-events.jsonl`,
   256 KiB cap, one rotated file; codes and beats only, no paths or free text; no network. What it records is in PLAY.md.
 
+## The things a spell can act on
+
+Two tables name the same bodies, and `tests/test_lab_objects.gd` holds them together. The rules' side is the core's catalogue
+(`LabBodies.cs`, [DESIGN 3.7](../docs/magic-graph/DESIGN.md)): heat capacity, and whether a push may move it. The scene's side is
+`scripts/lab_objects.gd`: name, material, mass, collision shapes, starting place, and what hangs from what. `lab.gd` builds, names, saves,
+restores and resets bodies from that table and names no body itself. Each body carries the metas `target_id` and `material` (stone, wood, metal, clay or cloth).
+At the first physics step a ray finds the ground under each place, so the table holds heights over the ground. A body that falls out of the world
+returns to its place. The pot over the fire is the one thermal zone with a body here (`potside`, its outside). Every mass, capacity and place is a temporary lab value.
+
 ## Saving a running spell (F5 / F9)
 
 MAO.Core already wrote snapshot versions 2 and 3 (instances, pending deliveries with repeat counts, memory cells, beat; DESIGN 10) and
 restored them under the no-replay rules; what was missing was the bridge and the lab. `MagicBridge.Snapshot()` now returns that snapshot as plain
 data (version 1 exactly as before while nothing runs, version 2 or 3 with an `instances` list otherwise) and `Restore()` parses it strictly and
 hands it to `MagicModel.TryRestore`, which keeps its all-or-nothing rules. The lab save has its **own version** (`LAB_SAVE_VERSION`): version 1
-(the previous format) is read and migrated as "no running spell", version 2 adds the workbench run record (the facing used for push), anything
+(the previous format) is read and migrated as "no running spell", version 2 adds the workbench run record (the facing used for push), version 3 holds a
+place for every movable body (versions 1 and 2 only the two test stones; the others then start at their places), anything
 newer is refused by name, and a version 1 lab save that carries instances is refused (that shape never existed). The world save stays version 2
 and wraps the lab save, so terrain and material keep their own checks; the load is one transaction: terrain is imported first and put back when the
 lab part is refused (now including the magic instances), and nothing else is touched until every part passed. After a load,
@@ -153,7 +163,7 @@ XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://te
 XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_spell_workbench.gd
 # Magic Graph bridge (marshalling only; repeat, memory and snapshot of running instances): 41/41
 XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_graph_bridge.gd
-# F5/F9 with a running spell: lab save version 2, resume in the workbench, refusals change nothing: 44/44
+# F5/F9 with a running spell: the lab save, resume in the workbench, refusals change nothing: 44/44
 XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_graph_persist.gd
 # the terrain seam: backend choice, no-addon fallback, bounds guard, atomic refusals, saves (v1 migration), each backend
 XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_terrain_backends.gd

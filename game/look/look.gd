@@ -33,8 +33,9 @@ func build_ground(_host: Node3D) -> Dictionary: return {}
 ## before anybody edited the site, so a look can tell a fresh cut or loose fill from old ground.
 func site_chunk(_solid: Callable, _x0: int, _x1: int, _z0: int, _z1: int, _size_y: int, _original: Callable = Callable()) -> Dictionary: return {"mesh": null, "faces": 0}
 
-## Builds a prop ("amber", "slate", "bench") under body (a physics body whose shape is the lab's own). Returns a handle that
-## apply_heat receives. size is the collision box.
+## Builds a prop under body: a physics body that already has the lab's own shapes and the meta "material" (stone, wood, metal, clay
+## or cloth). The ids are those of scripts/lab_objects.gd; for one it does not know a look can fall back on plain_props.gd. Returns a
+## handle that apply_heat receives. size is the box around the body.
 func build_prop(_body: Node3D, _id: String, _size: Vector3) -> Object: return null
 
 ## Shows a stone's heat. temperature is the model's, band the coarse category "cool" | "warm" | "hot" (the lab's own, the same

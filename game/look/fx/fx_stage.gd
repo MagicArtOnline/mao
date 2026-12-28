@@ -134,7 +134,7 @@ func new_light() -> OmniLight3D:
 	var light := OmniLight3D.new()
 	light.shadow_enabled = false
 	light.light_specular = 0.35
-	light.omni_attenuation = 1.3
+	light.omni_attenuation = 1.8
 	light.visible = false
 	add_child(light)
 	return light

@@ -57,12 +57,13 @@ What CI runs (no Godot):
 | architecture | `python3 scripts/checks/architecture.py` | architecture: 0 violation(s) |
 | architecture-selftest | `python3 scripts/checks/architecture.py --selftest` | architecture selftest: 22/22 planted violations caught |
 | links | `python3 scripts/checks/links.py` | 0 broken |
-| core-checks | `dotnet run --project core/MAO.Core.Checks/MAO.Core.Checks.csproj -c Release` | RESULT 24/24 checks passed<br>LEGACY-GOLDEN 4480/4480 rows equal<br>GRAPH-VALIDATOR 75/75 checks passed<br>GRAPH-RUNTIME 48/48 checks passed<br>GRAPH-REPEAT-MEMORY 58/58 checks passed<br>GRAPH-EDITOR 103/103 checks passed<br>GRAPH-PERSIST 74/74 checks passed<br>SCENARIOS 68/68 passed |
+| core-checks | `dotnet run --project core/MAO.Core.Checks/MAO.Core.Checks.csproj -c Release` | RESULT 24/24 checks passed<br>LEGACY-GOLDEN 4480/4480 rows equal<br>GRAPH-VALIDATOR 75/75 checks passed<br>GRAPH-RUNTIME 48/48 checks passed<br>GRAPH-REPEAT-MEMORY 58/58 checks passed<br>GRAPH-EDITOR 103/103 checks passed<br>GRAPH-PERSIST 74/74 checks passed<br>GRAPH-BODIES 42/42 checks passed<br>SCENARIOS 68/68 passed |
 | terrain-checks | `dotnet run --project core/MAO.Terrain.Checks/MAO.Terrain.Checks.csproj -c Release` | RESULT 115/115 checks passed |
 | source-ledger-checks | `dotnet run --project core/MAO.SourceLedger.Checks/MAO.SourceLedger.Checks.csproj -c Release -- contracts/source-queue/source-queue.json` | PASS 9 scenarios, 15 windows, 26 rejection checks |
 | source-queue-fixtures | `python3 tools/source-queue/check_fixtures.py` | PASS 9 scenarios, 15 windows; 6 invalid fixture mutations rejected (Python oracle only) |
 | parity | `python3 tools/parity/run.py` | PARITY OK: 0 unexpected difference(s), 3 known divergence(s) |
 | terrain-contract | `python3 tools/terrain/compare.py` | CONTRACT OK |
+| creature-lab | `dotnet run --project labs/creatures/MAO.Creatures.Checks/MAO.Creatures.Checks.csproj -c Release` | CREATURES 74/74 checks passed |
 <!-- counts:ci:end -->
 
 With Godot 4.8 (the .NET build), without the Voxel Tools addon (with the addon `test_terrain_backends` runs more checks):
@@ -72,12 +73,14 @@ With Godot 4.8 (the .NET build), without the Voxel Tools addon (with the addon `
 |---|---|---|
 | parity-live | `python3 tools/parity/run.py --live --bridge` | PARITY OK: 0 unexpected difference(s), 3 known divergence(s) |
 | test_world | `godot-mono --headless --path game --script res://tests/test_world.gd` | RESULT 24/24 checks passed |
+| test_movement | `godot-mono --headless --path game --script res://tests/test_movement.gd` | RESULT 16/16 checks passed |
 | test_graph_bridge | `godot-mono --headless --path game --script res://tests/test_graph_bridge.gd` | RESULT 61/61 checks passed |
-| test_graph_persist | `godot-mono --headless --path game --script res://tests/test_graph_persist.gd` | RESULT 48/48 checks passed |
+| test_graph_persist | `godot-mono --headless --path game --script res://tests/test_graph_persist.gd` | RESULT 49/49 checks passed |
 | test_spell_workbench | `godot-mono --headless --path game --script res://tests/test_spell_workbench.gd` | RESULT 115/115 checks passed |
 | test_looks | `godot-mono --headless --path game --script res://tests/test_looks.gd` | RESULT 68/68 checks passed |
 | test_hud | `godot-mono --headless --path game --script res://tests/test_hud.gd` | RESULT 27/27 checks passed |
 | test_fx | `godot-mono --headless --path game --script res://tests/test_fx.gd` | RESULT 62/62 checks passed |
+| test_lab_objects | `godot-mono --headless --path game --script res://tests/test_lab_objects.gd` | RESULT 80/80 checks passed |
 | test_terrain_backends | `godot-mono --headless --path game --script res://tests/test_terrain_backends.gd` | RESULT 84/84 checks passed |
 <!-- counts:godot:end -->
 

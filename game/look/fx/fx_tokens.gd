@@ -21,8 +21,8 @@ var vapour := Color("#d5dbe2")
 ## Thickness of the travelling body of mana in metres.
 var stream_width := 0.17
 ## Peak energy and reach of a magic light.
-var light_energy := 1.6
-var light_range := 4.2
+var light_energy := 1.8
+var light_range := 3.0
 ## Extra brightness of light cores where the renderer keeps values above 1 (Forward+). Compatibility always uses 1.
 var hdr_gain := 2.2
 ## How much light hides what is behind it, 0 to 1. A pale, bright look needs more, or its fire washes out.

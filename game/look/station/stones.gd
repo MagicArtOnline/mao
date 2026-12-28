@@ -1,5 +1,5 @@
 extends RefCounted
-## The things on the yard the player works with: the amber stone, the slate stone and the work bench, and how they show heat.
+## The things on the yard the player works with: the amber stone, the slate stone and the work bench, and how the stones show heat (the bench: objects.gd).
 const Kit = preload("res://look/station/mesh_kit.gd")
 const Daylight = preload("res://look/station/daylight.gd")
 const Paint = preload("res://look/station/paint.gd")
@@ -14,7 +14,6 @@ const HOT_LIGHT_COMPAT := 0.45
 ## One object's heat as it is drawn: material, light, steam and sparks, moving towards the current band.
 class Heat extends RefCounted:
 	var material: ShaderMaterial
-	var uniform_name := "heat"
 	var light: OmniLight3D
 	var steam: GPUParticles3D
 	var sparks: GPUParticles3D
@@ -31,7 +30,7 @@ class Heat extends RefCounted:
 			sparks.emitting = band == "hot"
 		if level == target: return
 		level = move_toward(level, target, body.get_physics_process_delta_time() / FADE)
-		material.set_shader_parameter(uniform_name, level)
+		material.set_shader_parameter("heat", level)
 		light.light_energy = (HOT_LIGHT if Daylight.full_quality() else HOT_LIGHT_COMPAT) * smoothstep(0.5, 1.0, level)
 		light.visible = light.light_energy > 0.0
 
@@ -50,15 +49,17 @@ static func build(paint: Paint, body: Node3D, id: String, size: Vector3) -> Heat
 	var heat := Heat.new()
 	match id:
 		"amber": heat.material = _amber(paint, body, size)
-		"slate": heat.material = _slate(paint, body, size)
-		_:
-			heat.material = _bench(paint, body, size)
-			heat.uniform_name = "ember"
+		_: heat.material = _slate(paint, body, size)
+	add_sources(heat, paint, body, size)
+	return heat
+
+## The light, steam and sparks a warm thing gives off, dark and still until it is.
+static func add_sources(heat: Heat, paint: Paint, body: Node3D, size: Vector3) -> void:
 	var light := OmniLight3D.new()
 	light.name = "heat_light"
 	light.light_color = Color(1.0, 0.42, 0.16)
-	light.omni_range = 2.6
-	light.omni_attenuation = 1.3
+	light.omni_range = clampf(size.length() * 1.3, 0.9, 1.6)
+	light.omni_attenuation = 1.9
 	light.position = Vector3(0, size.y * 0.3, size.z * 0.75)
 	light.visible = false
 	body.add_child(light)
@@ -71,7 +72,6 @@ static func build(paint: Paint, body: Node3D, id: String, size: Vector3) -> Heat
 		source.emitting = false
 		source.position.y = size.y * 0.25
 		body.add_child(source)
-	return heat
 
 ## Cut planes of a block that fills the collision box, with corners knocked off.
 static func _block(half: Vector3, knocks: Array) -> Array:
@@ -106,7 +106,7 @@ static func _slate(paint: Paint, body: Node3D, size: Vector3) -> ShaderMaterial:
 	return material
 
 ## A thick-topped work bench on trestles with what is used on it: a balance, a clay cup of chalk, a slate, rolled notes.
-static func _bench(paint: Paint, body: Node3D, size: Vector3) -> ShaderMaterial:
+static func bench(paint: Paint, body: Node3D, size: Vector3) -> MeshInstance3D:
 	var wood := Kit.new(303)
 	var top := size.y * 0.5
 	var timber := Color("8a6a4e")
@@ -121,8 +121,8 @@ static func _bench(paint: Paint, body: Node3D, size: Vector3) -> ShaderMaterial:
 	for i in 3: wood.rod(Vector3(-0.62, top + 0.035 + (0.05 if i == 2 else 0.0), -0.16 + i * 0.075 - (0.112 if i == 2 else 0.0)), Vector3(-0.28, top + 0.035 + (0.05 if i == 2 else 0.0), -0.20 + i * 0.075 - (0.112 if i == 2 else 0.0)), 0.034, Color("b8a98a"), 9)
 	wood.lathe(Transform3D(Basis.IDENTITY, Vector3(0.20, top, -0.22)), PackedVector2Array([Vector2(0, 0), Vector2(0.055, 0), Vector2(0.07, 0.11), Vector2(0.058, 0.11), Vector2(0.048, 0.03), Vector2(0, 0.03)]), 14, Color("8c6552"))
 	for k in 3: wood.rod(Vector3(0.20 + 0.02 * (k - 1), top + 0.03, -0.22), Vector3(0.20 + 0.055 * (k - 1), top + 0.17, -0.22 + 0.02 * k), 0.010, Color("c4bba8"), 6)
-	var material := paint.mat("wood")
-	Paint.add(body, wood.mesh(), material).name = "bench"
+	var boards := Paint.add(body, wood.mesh(), paint.mat("wood"))
+	boards.name = "bench"
 	# a two-pan balance: the station measures things
 	var brass := Kit.new(304)
 	var tint := Color("9c7a48")
@@ -135,4 +135,4 @@ static func _bench(paint: Paint, body: Node3D, size: Vector3) -> ShaderMaterial:
 		for k in 3: brass.rod(hook, pan + Vector3(cos(k * TAU / 3) * 0.075, 0.015, sin(k * TAU / 3) * 0.075), 0.0025, tint, 4)
 		brass.lathe(Transform3D(Basis.IDENTITY, pan), PackedVector2Array([Vector2(0, 0), Vector2(0.05, 0.003), Vector2(0.085, 0.018), Vector2(0.08, 0.018), Vector2(0, 0.006)]), 16, tint)
 	Paint.add(body, brass.mesh(), paint.mat("wood", {"grain": 0.0, "rough": 0.38, "metal": 0.8})).name = "balance"
-	return material
+	return boards

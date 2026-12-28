@@ -150,6 +150,22 @@ func _story() -> void:
 	await _click()
 	check(not inspect.active() and lab.hud.toasts.last_kind == "refused", "RMB on nothing opens nothing and says why")
 
+	# every body of the table, by its own name and material
+	var wrong := []
+	for id in lab.objects:
+		inspect.start(id, "warm")
+		_run_for(0.3)
+		words = _words()
+		var body: Node3D = lab.objects[id]
+		if not (lab._object_name(id) in words and Text.t("material_" + body.get_meta("material")) in words and Text.t("band_warm") in words): wrong.append(id)
+		inspect.drop()
+	check(lab.objects.size() > 3 and wrong.is_empty(), "all %d bodies are named with what they are made of %s" % [lab.objects.size(), str(wrong)])
+	var kinds := {}
+	for id in lab.objects:
+		var handle = lab.materials[id]
+		if handle.get("skins") != null: kinds[lab.objects[id].get_meta("material")] = handle.material.get_shader_parameter("kind")
+	check(kinds == {"stone": 0, "wood": 1, "metal": 2, "clay": 3, "cloth": 4}, "the hot surface follows the material: %s" % str(kinds))
+
 	# calm
 	lab.fx.limiter.reduce = true
 	await _look_at("amber", 1.7)

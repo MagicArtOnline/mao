@@ -4,6 +4,8 @@ const Model = preload("res://adapters/magic_model.gd")
 const Workbench = preload("res://scripts/spell_workbench.gd")
 const Controls = preload("res://scripts/controls.gd")
 const Text = preload("res://scripts/workbench_text.gd")
+const Mover = preload("res://scripts/mover.gd")
+const LabObjects = preload("res://scripts/lab_objects.gd")
 const EventLog = preload("res://scripts/event_log.gd")
 const SpellEvents = preload("res://scripts/spell_events.gd")
 const FxSettings = preload("res://look/fx/fx_settings.gd")
@@ -14,10 +16,14 @@ const Reticle = preload("res://ui/reticle.gd")
 const SAVE_FILE := "user://magic-sandbox-v1.save"
 ## Lab save versions. 1: model (magic snapshot version 1), bodies, player, pitch, recoil, recipe. 2: adds "workbench"
 ## (the run record) and lets "model" be a magic snapshot with running graph instances (version 2 or 3). Version 1 is
-## read and migrated (no running spell); anything newer is refused by name. Saves are always written as 2.
-const LAB_SAVE_VERSION := 2
+## read and migrated (no running spell). 3: "bodies" may hold every movable body of scripts/lab_objects.gd (1 and 2 hold exactly
+## OLD_BODIES) and "model" a magic snapshot of version 5. A body a save does not name is at its starting place. Anything newer is
+## refused by name. Saves are always written as 3.
+const LAB_SAVE_VERSION := 3
+const OLD_BODIES := ["amber", "slate"]
 const MAX_SAVE_BYTES := 200000
-const MOVE_SPEED := 4.0
+## A saved place further out than this is damage, not travel.
+const MAX_DISTANCE := 4096.0
 const BODY_MASS := 70.0
 ## An object in plain view this close shows its name even when it is not aimed at.
 const NAME_RANGE := 3.6
@@ -31,6 +37,7 @@ var last_load_error := ""
 var last_load_detail := ""
 var player: CharacterBody3D
 var camera: Camera3D
+var mover := Mover.new()
 var objects: Dictionary = {}
 var materials: Dictionary = {}
 var recipe: Array = ["heat"]
@@ -47,7 +54,10 @@ var cast_requested := false
 var read_requested := false
 var last_target: String = ""
 var last_contact := false
-var spawn_positions := {"amber": Vector3(-0.8, 0.45, -3), "slate": Vector3(0.8, 0.45, -3), "bench": Vector3(0, 0.5, -5.5)}
+## Where every body starts, by id: found once, when the first physics frame can tell where the ground is (_place_bodies).
+var spawns: Dictionary = {}
+## Below this a body has left the world and goes back to where it started.
+const LOST_BELOW := -8.0
 
 func _new_model() -> RefCounted:
 	return Model.new()
@@ -97,9 +107,7 @@ func _build_room() -> void:
 	_decor_box(Vector3(5.4, 1.45, 0.05), Vector3(0, 2.2, -9.81), Color("#1a333e"))
 	_label3d(self, "M A O  /  FIELD LAB", Vector3(0, 2.5, -9.77), 0.012)
 	_label3d(self, "EXPERIMENT 01  •  HEAT / IMPULSE", Vector3(0, 1.98, -9.77), 0.008)
-	_make_target("amber", Vector3(0.7, 0.7, 0.7), Color("#b4906a"), 2.0)
-	_make_target("slate", Vector3(0.7, 0.7, 0.7), Color("#7297b3"), 4.0)
-	_make_target("bench", Vector3(2.0, 1.0, 0.9), Color("#576e63"), 0.0)
+	_build_targets()
 
 func _box(size: Vector3, at: Vector3, tint: Color) -> StaticBody3D:
 	var body := StaticBody3D.new()
@@ -145,22 +153,45 @@ func _label3d(parent: Node3D, string: String, at: Vector3, pixel_size: float) ->
 	parent.add_child(label)
 	return label
 
-func _make_target(id: String, size: Vector3, tint: Color, mass: float) -> void:
-	var body: PhysicsBody3D
-	if mass > 0:
-		var rigid := RigidBody3D.new()
-		rigid.mass = mass
-		rigid.linear_damp = 0.6
-		rigid.angular_damp = 1.5
-		body = rigid
-	else:
-		body = StaticBody3D.new()
-	add_child(body)
-	body.position = spawn_positions[id]
-	body.set_meta("target_id", id)
-	_add_shape(body, size)
-	materials[id] = look.build_prop(body, id, size)
-	objects[id] = body
+## Every body of the table (scripts/lab_objects.gd), at its place over flat ground until _place_bodies finds the real one.
+func _build_targets() -> void:
+	var flat := {}
+	for id in LabObjects.ids():
+		var body: PhysicsBody3D = LabObjects.body(id)
+		flat[id] = LabObjects.spawn(id, func(_at: Vector3) -> float: return 0.0, flat)
+		body.transform = flat[id]
+		add_child(body)
+		materials[id] = look.build_prop(body, id, LabObjects.TABLE[id].size)
+		objects[id] = body
+
+## Sets every body on whatever ground is under its place and ties up the hanging ones. Once, before the first physics step.
+func _place_bodies() -> void:
+	if not spawns.is_empty(): return
+	var bodies: Array[RID] = [player.get_rid()]
+	for id in objects: bodies.append(objects[id].get_rid())
+	var ground := func(at: Vector3) -> float: return _ground_height(at + Vector3.UP * 6.0, bodies, 0.0)
+	for id in objects:
+		spawns[id] = LabObjects.spawn(id, ground, spawns)
+		objects[id].transform = spawns[id]
+		var hang: Dictionary = LabObjects.TABLE[id].get("hang", {})
+		if hang.is_empty(): continue
+		var joint := PinJoint3D.new()
+		joint.position = spawns[hang.from] * hang.hook
+		add_child(joint)
+		joint.node_a = joint.get_path_to(objects[hang.from])
+		joint.node_b = joint.get_path_to(objects[id])
+
+## The height of the ground under a point, or otherwise when there is none within reach.
+func _ground_height(from: Vector3, exclude: Array[RID], otherwise: float) -> float:
+	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 12.0, 0xFFFFFFFF, exclude)
+	return get_world_3d().direct_space_state.intersect_ray(query).get("position", Vector3(0, otherwise, 0)).y
+
+func _put(id: String, at: Transform3D, linear := Vector3.ZERO, angular := Vector3.ZERO) -> void:
+	var body: RigidBody3D = objects[id]
+	body.transform = at
+	body.linear_velocity = linear
+	body.angular_velocity = angular
+	body.sleeping = false
 
 func _build_player() -> void:
 	player = CharacterBody3D.new()
@@ -215,10 +246,11 @@ func _page_swallows(event: InputEvent) -> bool:
 		return true
 	return help_open
 
-## Workbench host API: contact is a lab proxy (the camera is within reach of the target's centre).
+## Workbench host API: contact is a lab proxy (the camera is within reach of the target's centre or of its near side).
 func workbench_env(id: String) -> Dictionary:
 	var direction: Vector3 = -camera.global_basis.z
-	var contact: bool = objects.has(id) and camera.global_position.distance_to(objects[id].global_position) <= Model.TOUCH_RANGE + 0.5
+	var contact: bool = objects.has(id) and (camera.global_position.distance_to(objects[id].global_position) <= Model.TOUCH_RANGE + 0.5
+		or camera.global_position.distance_to(_contact_place(id).target) <= Model.TOUCH_RANGE)
 	return {"contact": contact, "reaction_valid": direction.length_squared() > 0.01, "direction": direction}
 
 func workbench_apply_row(row: Dictionary, id: String, direction: Vector3) -> void:
@@ -259,9 +291,8 @@ func _contact_place(id: String) -> Dictionary:
 	if not objects.has(id): return {}
 	var center: Vector3 = objects[id].global_position
 	var eye := camera.global_position
-	var below := _ray(center, center - Vector3(0, 3, 0), [player.get_rid(), objects[id].get_rid()])
-	var place := {"target": center, "normal": (eye - center).normalized(), "base": below.get("position", center - Vector3(0, 0.35, 0)),
-		"band": _heat_category(model.targets[id].temperature) if model.targets.has(id) else "", "material": str(objects[id].get_meta("material", "stone"))}
+	var place := {"target": center, "normal": (eye - center).normalized(), "base": Vector3(center.x, _ground_height(center, [player.get_rid(), objects[id].get_rid()], center.y - 0.35), center.z),
+		"band": _heat_category(model.target(id).temperature), "material": str(objects[id].get_meta("material", "stone"))}
 	# the aimed point first, else the side of the object that faces the caster
 	for toward in [eye - camera.global_basis.z * 12.0, center]:
 		var hit := _ray(eye, toward, [player.get_rid()])
@@ -304,11 +335,16 @@ func _on_action(event: InputEvent) -> void:
 	elif Controls.pressed(event, Controls.SAVE): _save()
 	elif Controls.pressed(event, Controls.LOAD): _load()
 	elif Controls.pressed(event, Controls.RESET): _reset()
+	elif Controls.pressed(event, Controls.TOGGLE_FLY): _toggle_fly()
 	elif Controls.pressed(event, Controls.DEBUG): hud.toggle_debug()
 	elif Controls.pressed(event, Controls.TIME_OF_DAY): _report(Text.t("time_of_day_" + look.next_time_of_day()))
 	elif Controls.pressed(event, Controls.REDUCE_FLASHES): _toggle_reduce_flashes()
 	elif Controls.pressed(event, Controls.RELEASE_CURSOR) and not inspect.stop(): Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_update_hud()
+
+func _toggle_fly() -> void:
+	mover.set_flying(player, not mover.flying)
+	_report(Text.t("fly_on" if mover.flying else "fly_off"))
 
 ## Calmer spell effects, kept for the next start (look/fx/fx_settings.gd).
 func _toggle_reduce_flashes() -> void:
@@ -316,23 +352,18 @@ func _toggle_reduce_flashes() -> void:
 	FxSettings.set_reduce_flashes(fx.limiter.reduce)
 	_report(Text.t("reduce_flashes_on" if fx.limiter.reduce else "reduce_flashes_off"))
 
+## Where the held keys want to go: x right, y up, z back.
+func _wish() -> Vector3:
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or hud.help.visible: return Vector3.ZERO
+	return Vector3(
+		float(Controls.held(Controls.MOVE_RIGHT)) - float(Controls.held(Controls.MOVE_LEFT)),
+		float(Controls.held(Controls.JUMP)) - float(Controls.held(Controls.FLY_DOWN)),
+		float(Controls.held(Controls.MOVE_BACK)) - float(Controls.held(Controls.MOVE_FORWARD)))
+
 func _physics_process(delta: float) -> void:
+	_place_bodies()
 	if workbench != null: workbench.tick(delta)
-	var move := Vector3.ZERO
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not hud.help.visible:
-		if Controls.held(Controls.MOVE_FORWARD): move.z -= 1
-		if Controls.held(Controls.MOVE_BACK): move.z += 1
-		if Controls.held(Controls.MOVE_LEFT): move.x -= 1
-		if Controls.held(Controls.MOVE_RIGHT): move.x += 1
-	move = player.transform.basis * move.normalized() * MOVE_SPEED
-	player.velocity.x = move.x + recoil.x
-	player.velocity.z = move.z + recoil.z
-	if not player.is_on_floor():
-		player.velocity.y -= 9.8 * delta
-	else:
-		player.velocity.y = 0
-	player.velocity.y += recoil.y * delta
-	player.move_and_slide()
+	mover.step(player, camera.global_basis, _wish(), Controls.held(Controls.RUN), recoil, delta)
 	recoil = recoil.move_toward(Vector3.ZERO, 8.0 * delta)
 	_aim()
 	hud.set_aim(_reticle(), _prompts())
@@ -347,12 +378,13 @@ func _physics_process(delta: float) -> void:
 		if not inspect.stop(): _look_closely()
 	for id in objects:
 		# Coarse category only; the exact internal temperature is not exposed to the player.
-		_look_thermal(id, fx.shown_temperature(id, model.targets[id].temperature))
+		_look_thermal(id, fx.shown_temperature(id, model.target(id).temperature))
+		if objects[id].position.y < LOST_BELOW: _put(id, spawns[id])
 
 ## RMB: feel the thing aimed at. A thing in sight but out of reach is looked at too, and its warmth is said to be unknown.
 func _look_closely() -> void:
 	_show_results({"reads": [{"node": "", "target": last_target, "absent": not last_contact}]}, last_target, -camera.global_basis.z)
-	if last_contact: inspect.start(last_target, _heat_category(model.targets[last_target].temperature))
+	if last_contact: inspect.start(last_target, _heat_category(model.target(last_target).temperature))
 	elif last_target != "": inspect.start(last_target, "", "OutOfContact")
 	else: _report(Text.t("read_out_of_reach", [Text.reason("OutOfContact")]), "refused")
 
@@ -375,7 +407,7 @@ func _aim() -> void:
 		last_contact = origin.distance_to(hit.position) <= Model.TOUCH_RANGE
 
 func _object_name(id: String) -> String:
-	return Text.t("object_" + id)
+	return LabObjects.title(id)
 
 ## How the crosshair answers to what is aimed at.
 func _reticle() -> int:
@@ -397,7 +429,7 @@ func _recipe_name() -> String:
 func _name_tags() -> Dictionary:
 	var out := {}
 	for id in objects:
-		var top: Vector3 = objects[id].global_position + Vector3(0, 0.5, 0)
+		var top: Vector3 = objects[id].global_position + (Vector3(0, 0.5, 0) if objects[id] is RigidBody3D else objects[id].global_basis * LabObjects.tag(id))
 		var aimed: bool = id == last_target
 		if camera.is_position_behind(top) or not (aimed or _in_plain_view(id)): continue
 		out[id] = {"title": _object_name(id), "note": Text.t("in_reach" if last_contact else "out_of_reach") if aimed else "", "at": camera.unproject_position(top)}
@@ -507,25 +539,25 @@ func _restore_state(data: Dictionary) -> bool:
 	var selected: Variant = data.get("recipe")
 	if not selected in [[], ["heat"], ["push"], ["heat", "push"], ["push", "heat"]]:
 		return _refuse("lab_state_invalid", "recipe")
-	if data.bodies.size() != 2: return _refuse("lab_state_invalid", "bodies")
-	for id in ["amber", "slate"]:
-		var row: Variant = data.bodies.get(id)
+	_place_bodies()
+	if not data.bodies.has_all(OLD_BODIES) or (version < 3 and data.bodies.size() != OLD_BODIES.size()): return _refuse("lab_state_invalid", "bodies")
+	for id in data.bodies:
+		if not id in LabObjects.movable(): return _refuse("lab_state_invalid", "bodies")
+		var row: Variant = data.bodies[id]
 		if not row is Dictionary or not _valid_transform(row.get("transform")): return _refuse("lab_state_invalid", id)
 		for key in ["linear", "angular"]:
 			if not row.get(key) is Vector3 or not row[key].is_finite() or row[key].length() > 100: return _refuse("lab_state_invalid", id)
+		if not LabObjects.within_reach(id, row.transform.origin, spawns): return _refuse("lab_state_invalid", id)
 	model = candidate
 	recipe = selected.duplicate()
 	player.transform = data.player
+	mover.set_flying(player, false)
 	player.velocity = Vector3.ZERO
 	camera.rotation.x = pitch
 	recoil = data.recoil
-	for id in ["amber", "slate"]:
-		var body: RigidBody3D = objects[id]
-		var row: Dictionary = data.bodies[id]
-		body.transform = row.transform
-		body.linear_velocity = row.linear
-		body.angular_velocity = row.angular
-		body.sleeping = false
+	for id in LabObjects.movable():
+		if data.bodies.has(id): _put(id, data.bodies[id].transform, data.bodies[id].linear, data.bodies[id].angular)
+		else: _put(id, spawns[id])
 	if workbench != null: workbench.sync_to_model(run_direction, true)
 	_restart_fx()
 	_update_hud()
@@ -536,7 +568,7 @@ func _note_refused() -> void:
 	if workbench != null: workbench.note_load_refused(last_load_error if last_load_error != "" else "not_a_save", last_load_detail)
 
 func _valid_transform(value: Variant) -> bool:
-	return value is Transform3D and value.is_finite() and value.origin.length() < 50 and absf(value.basis.determinant() - 1.0) < 0.05
+	return value is Transform3D and value.is_finite() and value.origin.length() < MAX_DISTANCE and absf(value.basis.determinant() - 1.0) < 0.05
 
 func _save() -> void:
 	var file := FileAccess.open(SAVE_FILE + ".tmp", FileAccess.WRITE)
@@ -571,13 +603,10 @@ func _log_io(kind: String, code: String) -> void:
 
 func _reset() -> void:
 	model = _new_model()
-	for id in ["amber", "slate"]:
-		var body: RigidBody3D = objects[id]
-		body.transform = Transform3D(Basis.IDENTITY, spawn_positions[id])
-		body.linear_velocity = Vector3.ZERO
-		body.angular_velocity = Vector3.ZERO
-		body.sleeping = false
+	_place_bodies()
+	for id in LabObjects.movable(): _put(id, spawns[id])
 	player.transform = Transform3D(Basis.IDENTITY, Vector3(0, 0.95, 1))
+	mover.set_flying(player, false)
 	player.velocity = Vector3.ZERO
 	camera.rotation = Vector3.ZERO
 	recoil = Vector3.ZERO

@@ -22,6 +22,10 @@ class Slot:
 	var haze: MeshInstance3D
 	var light: OmniLight3D
 	var feet: Array = []
+	var spot := Vector3.ZERO    # where it burns and which way that faces, in the object
+	var facing := Vector3.UP
+	var local := false
+	var size := 1.0             # of the fire: a small thing carries a small one
 	var owed := 0.0
 	var rng := RandomNumberGenerator.new()
 
@@ -29,6 +33,7 @@ var stage: Stage
 var slots: Array = []
 var _bands := {}
 var _touched := {}
+var _facing := {}
 
 func _init(fx_stage: Stage) -> void:
 	stage = fx_stage
@@ -59,13 +64,15 @@ func _init(fx_stage: Stage) -> void:
 func show(id: String, band: String) -> void:
 	_bands[id] = band
 
-## Where heat last went into an object, in the object's own space.
-func touched(id: String, local: Vector3) -> void:
+## Where heat last went into an object and which way that side faces, in the object's own space.
+func touched(id: String, local: Vector3, facing: Vector3) -> void:
 	_touched[id] = local
+	_facing[id] = facing
 
 func clear() -> void:
 	_bands.clear()
 	_touched.clear()
+	_facing.clear()
 	for slot in slots: _hide(slot)
 
 func lit() -> int:
@@ -108,19 +115,42 @@ func _light_up(slot: Slot, body: Node3D) -> void:
 	var box := stage.box_of(body)
 	var half := box.size * 0.5
 	var middle := box.get_center()
-	var local: bool = maxf(box.size.x, box.size.z) > LOCAL
-	if local:
-		var touch: Vector3 = _touched.get(slot.id, middle)
-		middle = Vector3(clampf(touch.x, middle.x - half.x + 0.3, middle.x + half.x - 0.3) if half.x > 0.3 else middle.x, middle.y, clampf(touch.z, middle.z - half.z + 0.3, middle.z + half.z - 0.3) if half.z > 0.3 else middle.z)
-		half = Vector3(minf(half.x, 0.4), half.y, minf(half.z, 0.4))
+	slot.size = clampf(box.size.length() / 1.2, 0.35, 1.0)
+	slot.local = maxf(box.size.x, box.size.z) > LOCAL
+	slot.spot = _touched.get(slot.id, middle)
+	slot.facing = _facing.get(slot.id, Vector3.UP)
+	if slot.local:
+		_burn_locally(slot, body, box)
+		return
 	for i in TONGUES:
 		var crown := i < 6
 		var a := (i + slot.rng.randf() * 0.6) * TAU / (6.0 if crown else TONGUES - 6.0)
 		var ring := slot.rng.randf_range(0.15, 0.55) if crown else slot.rng.randf_range(1.02, 1.12)
 		var high := slot.rng.randf_range(0.72, 0.95) if crown else slot.rng.randf_range(0.08, 0.62)
 		slot.feet.append({"at": middle + Vector3(cos(a) * half.x * ring, 0.0, sin(a) * half.z * ring), "high": high, "wide": slot.rng.randf_range(0.17, 0.25) * (1.0 if crown else 0.7), "tall": slot.rng.randf_range(0.65, 1.0) if crown else slot.rng.randf_range(0.42, 0.68), "seed": slot.rng.randf()})
-	Stage.tune(slot.glow, {"body_color": stage.tokens.heat, "edge_color": stage.tokens.heat_edge, "seed": slot.rng.randf(), "sweep": -1.0, "touch": _touched.get(slot.id, middle), "radius": 0.55})
-	Stage.tune(slot.haze, {"seed": slot.rng.randf(), "size": Vector2(0.42, 1.25)})
+	_dress(slot)
+
+## A long or fixed thing burns on the side that was touched: tongues that stand a little off that face, rising from the place.
+func _burn_locally(slot: Slot, body: Node3D, box: AABB) -> void:
+	if not _touched.has(slot.id) and is_instance_valid(stage.feel.camera):
+		# after a load nobody remembers the touch: the side towards the eye
+		var eye := body.to_local(stage.feel.camera.global_position)
+		slot.spot = eye.clamp(box.position, box.end)
+		slot.facing = (eye - slot.spot).normalized() if eye.distance_to(slot.spot) > 0.01 else Vector3.UP
+	var up := (body.global_basis.inverse() * Vector3.UP).normalized()
+	var side := slot.facing.cross(up)
+	side = side.normalized() if side.length() > 0.2 else Vector3.RIGHT
+	for i in TONGUES:
+		var across := (i / (TONGUES - 1.0) - 0.5) * 0.62 + slot.rng.randf_range(-0.03, 0.03)
+		var middle := 1.0 - absf(across) / 0.40
+		var lift := slot.rng.randf_range(-0.16, 0.16) * middle
+		slot.feet.append({"at": slot.spot + side * across + up * lift + slot.facing * slot.rng.randf_range(0.03, 0.09), "high": 0.0,
+			"wide": slot.rng.randf_range(0.10, 0.17), "tall": slot.rng.randf_range(0.28, 0.42) + 0.38 * middle * slot.rng.randf(), "seed": slot.rng.randf()})
+	_dress(slot)
+
+func _dress(slot: Slot) -> void:
+	Stage.tune(slot.glow, {"body_color": stage.tokens.heat, "edge_color": stage.tokens.heat_edge, "seed": slot.rng.randf(), "sweep": -1.0, "touch": slot.spot, "radius": 0.55 * slot.size})
+	Stage.tune(slot.haze, {"seed": slot.rng.randf(), "size": Vector2(0.42, 1.25) * slot.size})
 
 func _draw(slot: Slot, body: Node3D, delta: float) -> void:
 	var answer := Materials.of(Materials.name_of(body))
@@ -132,38 +162,40 @@ func _draw(slot: Slot, body: Node3D, delta: float) -> void:
 		for i in slot.feet.size():
 			var foot: Dictionary = slot.feet[i]
 			var at: Vector3 = body.global_transform * (foot.at as Vector3)
-			at.y = world.position.y + world.size.y * foot.high
+			if not slot.local: at.y = world.position.y + world.size.y * foot.high
 			# each tongue swells and sinks on its own time
 			var breath := 0.62 + 0.38 * sin(now * (2.1 + foot.seed * 1.9) + foot.seed * 50.0)
-			many.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(foot.wide, foot.tall, 1.0) * sqrt(answer.flame)), at))
+			many.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(foot.wide, foot.tall, 1.0) * slot.size * sqrt(answer.flame)), at))
 			many.set_instance_custom_data(i, Color(foot.seed, breath, 0.0, 0.0))
 		var speed: Vector3 = body.linear_velocity if body is RigidBody3D else Vector3.ZERO
 		Stage.tune(slot.flames, {"now": now, "strength": smoothstep(0.0, 1.0, slot.level) * minf(answer.flame + 0.25, 1.0), "lean": (Vector3(0.10, 0.0, 0.04) - speed * 0.10).limit_length(0.35)})
-	slot.glow.visible = true
+	slot.glow.visible = answer.lasting > 0.0 or answer.char > 0.0
 	stage.enclose(slot.glow, body)
 	var pulse := 1.0 if stage.limiter.reduce else 1.0 + 0.05 * sin(now * 7.3) + 0.04 * sin(now * 12.7 + 1.0)
-	Stage.tune(slot.glow, {"strength": 0.62 * answer.glow * slot.level * pulse, "cracks": answer.cracks, "char_amount": answer.char * slot.level * 0.9})
+	Stage.tune(slot.glow, {"strength": 0.62 * answer.lasting * slot.level * pulse, "cracks": answer.cracks, "char_amount": answer.char * slot.level * 0.9})
 	slot.haze.visible = stage.bends
-	Stage.tune(slot.haze, {"center": Vector3(world.get_center().x, world.end.y - 0.15, world.get_center().z), "flow": now, "strength": 0.8 * slot.level})
-	if slot.light != null: _shine(slot, world, pulse)
-	_shed(slot, world, answer, delta)
+	Stage.tune(slot.haze, {"center": body.global_transform * (slot.spot + slot.facing * 0.1) + Vector3.UP * 0.5 if slot.local else Vector3(world.get_center().x, world.end.y - 0.15 * slot.size, world.get_center().z), "flow": now, "strength": 0.8 * slot.level})
+	if slot.light != null: _shine(slot, body, world, pulse)
+	_shed(slot, body, world, answer, delta)
 
-func _shine(slot: Slot, world: AABB, pulse: float) -> void:
+func _shine(slot: Slot, body: Node3D, world: AABB, pulse: float) -> void:
 	var eye := stage.feel.camera
 	var toward := (eye.global_position - world.get_center()).normalized() if is_instance_valid(eye) else Vector3.BACK
 	slot.light.visible = true
-	slot.light.position = world.get_center() + toward * world.size.length() * 0.45 + Vector3.UP * world.size.y * 0.45
+	if slot.local: slot.light.position = body.global_transform * (slot.spot + slot.facing * 0.35) + Vector3.UP * 0.2
+	else: slot.light.position = world.get_center() + toward * world.size.length() * 0.45 + Vector3.UP * world.size.y * 0.45
 	slot.light.light_color = stage.tokens.heat.lerp(stage.tokens.core, 0.15)
-	slot.light.omni_range = stage.tokens.light_range * 1.1
+	slot.light.omni_range = stage.tokens.light_range * 0.8 * slot.size
 	slot.light.light_energy = stage.tokens.light_energy * 0.55 * slot.level * pulse
 
 ## Embers and smoke at a steady rate, whatever the frame rate. They stop when the thing is no longer hot.
-func _shed(slot: Slot, world: AABB, answer: Dictionary, delta: float) -> void:
+func _shed(slot: Slot, body: Node3D, world: AABB, answer: Dictionary, delta: float) -> void:
 	slot.owed += delta * 9.0 * slot.level
 	while slot.owed >= 1.0:
 		slot.owed -= 1.0
 		var rng := slot.rng
 		var top := world.get_center() + Vector3(rng.randf_range(-0.4, 0.4) * minf(world.size.x, 1.0), world.size.y * 0.45, rng.randf_range(-0.4, 0.4) * minf(world.size.z, 1.0))
+		if slot.local: top = body.global_transform * (slot.spot + slot.facing * 0.1) + Vector3(rng.randf_range(-0.25, 0.25), rng.randf_range(0.0, 0.35), rng.randf_range(-0.1, 0.1))
 		if rng.randf() < 0.62 * answer.sparks:
 			stage.sparks.emit(stage.clock, stage.clock, top, Vector3(rng.randfn() * 0.25 + 0.12, rng.randf_range(0.5, 1.5), rng.randfn() * 0.25), rng.randf_range(0.7, 1.6), rng.randf_range(0.004, 0.007), Color.WHITE, 0.3, 1.1, rng.randf(), Color(Motes.NO_GROUND, 0.85, 0.0, 0.05))
 		if rng.randf() < 0.55 * answer.smoke:

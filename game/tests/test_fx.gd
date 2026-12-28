@@ -264,6 +264,28 @@ func _blaze_section(fx: SpellFx) -> void:
 			fx.bodies[id].free()
 			fx.bodies.erase(id)
 	fx.clear()
+	_where_section(fx)
+
+## A fire stays in proportion: a small thing carries a small one, a long or fixed thing burns where it was touched and on that side.
+func _where_section(fx: SpellFx) -> void:
+	var small := _body(fx, "small", "stone")
+	(small.get_child(0).shape as BoxShape3D).size = Vector3.ONE * 0.2
+	var wall := _body(fx, "wall", "wood", STONE + Vector3(4, 0, 0))
+	(wall.get_child(0).shape as BoxShape3D).size = Vector3(4, 2.4, 0.3)
+	var touch := Vector3(1.2, 0.3, 0.15)
+	fx.blaze.touched("wall", touch, Vector3.BACK)
+	fx.show_band("small", "hot")
+	fx.show_band("wall", "hot")
+	_run_for(fx, 0.8)
+	var by := {}
+	for slot in fx.blaze.slots: by[slot.id] = slot
+	check(by.small.size < 0.5 and by.wall.size == 1.0, "a small thing carries a small fire")
+	check(by.wall.feet.all(func(f: Dictionary) -> bool: return f.at.distance_to(touch) < 0.5 and f.at.z > touch.z), "a wall burns at the place that was touched, outside its face")
+	check(by.wall.light == null or (wall.to_local(by.wall.light.global_position) as Vector3).distance_to(touch) < 0.6, "and its light is there too")
+	for id in ["small", "wall"]:
+		fx.bodies[id].free()
+		fx.bodies.erase(id)
+	fx.clear()
 
 func _push_section(fx: SpellFx) -> void:
 	fx.clear()

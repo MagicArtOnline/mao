@@ -6,6 +6,7 @@ extends "res://look/look.gd"
 ## It is NOT finished art: real painted textures, authored characters and animation are beyond what code can make.
 const Mesher = preload("res://look/voxel/voxel_mesher.gd")
 const Scenery = preload("res://look/voxel/scenery.gd")
+const PlainProps = preload("res://look/plain_props.gd")
 const Rig = preload("res://look/toon/toon_rig.gd")
 const TOON_SHADER = preload("res://look/toon/toon.gdshader")
 const OUTLINE_SHADER = preload("res://look/toon/outline.gdshader")
@@ -525,6 +526,11 @@ func build_prop(body: Node3D, prop_id: String, size: Vector3) -> Object:
 		_part(body, _painted(_sphere(0.17, 12, 7), Color("#8fd08a"), Color("#b7e8a0")), _toon(Color.WHITE, true, 0.015), Vector3(0.45, size.y / 2.0 + 0.46, -0.1), "plant")
 		return wood
 	var material := _toon(Color.WHITE, true, 0.025)
+	if not prop_id in ["amber", "slate"]:
+		for part in PlainProps.meshes(body, size): _part(body, part[0], material, part[1])
+		body.add_child(_motes("ember"))
+		body.add_child(_motes("steam"))
+		return material
 	var instance := MeshInstance3D.new()
 	instance.name = "voxels"
 	instance.mesh = _stone_mesh(prop_id, size)
@@ -583,6 +589,7 @@ func apply_heat(handle: Object, body: Node3D, temperature: int, band: String) ->
 func fx_tokens() -> FxTokens:
 	var fx := FxTokens.new()
 	fx.cover = 0.8
+	fx.vapour = Color("#a9b4d6") # pale vapour would be lost on this ground
 	fx.dust = PLAZA_DUST
 	return fx
 

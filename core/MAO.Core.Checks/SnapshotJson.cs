@@ -43,16 +43,8 @@ static class SnapshotJson
                 t["movable"] is not JsonValue mv || mv.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False)) return null;
             targets[kv.Key] = new TargetState(temp, cap, mv.GetValue<bool>());
         }
-        var zones = new Dictionary<string, TargetState>(StringComparer.Ordinal);
-        if (o["zones"] is JsonObject zo)
-            foreach (var kv in zo)
-            {
-                if (kv.Value is not JsonObject t || !TryInt(t["temperature"], out var temp) || !TryInt(t["heat_capacity"], out var cap) ||
-                    t["movable"] is not JsonValue mv || mv.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False)) return null;
-                zones[kv.Key] = new TargetState(temp, cap, mv.GetValue<bool>());
-            }
-        else if (o["zones"] is not null) return null;
-        if (version != 2 && version != 3 && version != 4) return new MagicSnapshot(version, mana, casts, targets, 0, 1, null, zones);
+        if (!TryStates(o["zones"], out var zones) || !TryStates(o["bodies"], out var bodies)) return null;
+        if (version is < 2 or > 5) return new MagicSnapshot(version, mana, casts, targets, 0, 1, null, zones, null, bodies);
         if (!TryInt(o["beat"], out var beat) || !TryInt(o["next_instance_id"], out var next)) return null;
         var instances = new List<InstanceInfo>();
         if (o["instances"] is JsonArray ia)
@@ -69,7 +61,31 @@ static class SnapshotJson
             source = ParseSource(o["source"]);
             if (source is null) return null;
         }
-        return new MagicSnapshot(version, mana, casts, targets, beat, next, instances, zones, source);
+        return new MagicSnapshot(version, mana, casts, targets, beat, next, instances, zones, source, bodies);
+    }
+
+    /// <summary>An optional section of changed states (zones, bodies); a missing one is empty, a malformed one is no snapshot.</summary>
+    static bool TryStates(JsonNode? section, out Dictionary<string, TargetState> states)
+    {
+        states = new Dictionary<string, TargetState>(StringComparer.Ordinal);
+        if (section is null) return true;
+        if (section is not JsonObject rows) return false;
+        foreach (var kv in rows)
+        {
+            if (kv.Value is not JsonObject t || !TryInt(t["temperature"], out var temp) || !TryInt(t["heat_capacity"], out var cap) ||
+                t["movable"] is not JsonValue mv || mv.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False)) return false;
+            states[kv.Key] = new TargetState(temp, cap, mv.GetValue<bool>());
+        }
+        return true;
+    }
+
+    static void PutStates(JsonObject into, string section, IReadOnlyDictionary<string, TargetState> states)
+    {
+        if (states.Count == 0) return;
+        var rows = new JsonObject();
+        foreach (var kv in states)
+            rows[kv.Key] = new JsonObject { ["temperature"] = kv.Value.Temperature, ["heat_capacity"] = kv.Value.HeatCapacity, ["movable"] = kv.Value.Movable };
+        into[section] = rows;
     }
 
     static SourceSnapshot? ParseSource(JsonNode? n)
@@ -157,13 +173,8 @@ static class SnapshotJson
             o["next_instance_id"] = s.NextInstanceId;
         }
         o["targets"] = targets;
-        if (s.Zones.Count > 0)
-        {
-            var zj = new JsonObject();
-            foreach (var kv in s.Zones)
-                zj[kv.Key] = new JsonObject { ["temperature"] = kv.Value.Temperature, ["heat_capacity"] = kv.Value.HeatCapacity, ["movable"] = kv.Value.Movable };
-            o["zones"] = zj;
-        }
+        PutStates(o, "zones", s.Zones);
+        PutStates(o, "bodies", s.Bodies);
         if (s.Version >= 2)
         {
             var ia = new JsonArray();

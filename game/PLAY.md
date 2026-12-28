@@ -26,7 +26,9 @@ instead of falling back.
 
 | Key | Action |
 |---|---|
-| WASD / mouse | Move, look (click the window first to capture the mouse) |
+| WASD / mouse | Walk, look (click the window first to capture the mouse); looking up or down does not change where W walks |
+| Space / Shift | Jump / run |
+| F | Lab flight on or off: W goes where you look, Space rises, Ctrl sinks (a lab tool, not a spell) |
 | 1 / 2 / 3 | Heat / push / heat then push |
 | Q / E | Toggle heat / push in the recipe; insertion order is execution order |
 | 4 / 5 | Experimental excavate / fill tools |
@@ -55,7 +57,9 @@ reach is "unknown", with the reason. It ends on RMB, a cast, Esc, walking or tur
 
 The keys are actions defined in one table, `scripts/controls.gd` (see **Input actions** below).
 
-Walk toward the stones on the platform and aim within reach. Behind them is the editable
+Walk toward the stones on the platform and aim within reach. Heat, push and read also work on the crate, cask, sack and log to the left, on
+the loose stones, the jar and the hanging lantern to the right, and on the bench, the lantern post, the hut's walls, the split rock and the pot over the fire, which
+take heat but do not move. Light things fly further than heavy ones. Behind the stones is the editable
 ridge: approach its exposed side, press 4 and click to carve a block, press 5 to put
 retained material back into an empty cell. Heat, push, excavate and fill all draw from
 one mana pool. Costs and tools are temporary engineering placeholders.
@@ -73,6 +77,10 @@ wins. There is no rebinding screen. Mouse buttons are not actions.
 | `mao_move_back` | S | lab | Move back |
 | `mao_move_left` | A | lab | Move left |
 | `mao_move_right` | D | lab | Move right |
+| `mao_run` | Shift | lab | Run (hold); faster flight |
+| `mao_jump` | Space | lab | Jump; rise while flying |
+| `mao_fly_down` | Ctrl | lab | Sink while flying |
+| `mao_toggle_fly` | F | lab | Lab flight on or off (a lab tool, not a spell) |
 | `mao_recipe_heat` | 1 | lab | Select heat |
 | `mao_recipe_push` | 2 | lab | Select push |
 | `mao_recipe_both` | 3 | lab | Select heat then push |

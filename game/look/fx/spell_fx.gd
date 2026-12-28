@@ -47,7 +47,7 @@ func play(events: Array) -> void:
 			match event.kind:
 				"heat":
 					_held[event.target_id] = {"from": float(_shown.get(event.target_id, 20)), "lands": clock + HeatFx.LANDS}
-					if is_instance_valid(bodies.get(event.target_id)): blaze.touched(event.target_id, bodies[event.target_id].to_local(event.target))
+					if is_instance_valid(bodies.get(event.target_id)): blaze.touched(event.target_id, bodies[event.target_id].to_local(event.target), bodies[event.target_id].global_basis.inverse() * (event.normal as Vector3))
 					heat.play(event, rng)
 				"push": push.play(event, rng)
 				"read": _sense(event, rng)
