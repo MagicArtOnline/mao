@@ -47,7 +47,7 @@ func build(sun_light: DirectionalLight3D, camera_node: Node3D) -> void:
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	m.uv1_scale = Vector3(rect.size.x, rect.size.y, 1)
 	m.uv1_offset = Vector3(rect.position.x, rect.position.y, 0)
-	m.fog_enabled = false
+	m.disable_fog = true
 	sun_quad.material_override = m
 	sun_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sun_quad)
@@ -84,7 +84,7 @@ func _build_clouds() -> void:
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	material.vertex_color_use_as_albedo = true
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.fog_enabled = false
+	material.disable_fog = true
 	surface.commit_into(mesh, material)
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh

@@ -49,9 +49,10 @@ jobs:
       - name: Render the states
         run: tools/screenshot/run.sh "$RUNNER_TEMP/shots"
       - name: Fail if a state is missing
-        run: test "$(ls "$RUNNER_TEMP"/shots/*.png | wc -l)" -ge 9
+        run: |
+          test "$(find "$RUNNER_TEMP/shots" -name '*.png' -not -path '*/side_by_side/*' | wc -l)" -eq 18  # 9 states x 2 looks
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lab-screenshots
-          path: ${{ runner.temp }}/shots/*.png
+          path: ${{ runner.temp }}/shots/**/*.png
           retention-days: 14
