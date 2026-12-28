@@ -42,8 +42,8 @@ python3 scripts/checks/architecture.py && python3 scripts/checks/links.py
 tools/run_all.sh [--godot]      # everything above in one go
 ```
 
-Expected on 2026-12-28: core 24/24, graph scenarios 30/30 (GRAPH-REPEAT-MEMORY 58/58, GRAPH-EDITOR 52/52, GRAPH-PERSIST 51/51), parity 0 unexpected (3 known divergences),
-game 24/24 (+ bridge 41/41, running-spell saves 44/44, spell workbench 60/60, terrain seam 146/146 with the addon, 81/81 without), terrain C# 22/22, contract 74 steps with 0 divergences on three backends.
+Expected on 2026-12-28: core 24/24, graph scenarios 30/30 (GRAPH-REPEAT-MEMORY 58/58, GRAPH-EDITOR 52/52, GRAPH-PERSIST 74/74, GRAPH-VALIDATOR 75/75, GRAPH-RUNTIME 47/47), parity 0 unexpected (3 known divergences), source ledger 9 scenarios / 26 rejection checks,
+game 24/24 (+ bridge 41/41, running-spell saves 48/48, spell workbench 60/60, terrain seam 146/146 with the addon, 81/81 without), terrain C# 47/47, contract 74 steps with 0 divergences on three backends.
 
 ## Where things are
 

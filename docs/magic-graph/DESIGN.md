@@ -645,6 +645,14 @@ clock, never catching up for time that was off (rule 2); the workbench trace is 
 accepted (its `find` then reports no target) as the core already did. Unverified: how the overlay line looks, Windows, several simultaneous
 workbench spells.
 
+Hardening pass (2026-12-28, issues 20-22 and 25). Real results: `GRAPH-VALIDATOR` 75/75 (was 57), `GRAPH-RUNTIME` 47/47 (was 45), `GRAPH-PERSIST`
+74/74 (was 51), `test_graph_persist.gd` 48/48 (was 44); scenarios 30/30, legacy golden 4480/4480 and parity (0 unexpected, 3 known) unchanged, no
+scenario expectation changed (one scenario note, GS30's, was corrected: a dormant instance now keeps its pending tick). Behaviour changes, all
+temporary prototype choices and none a product decision: a dormant instance keeps its pending deliveries (shape-checked) instead of dropping them
+(rule 5 of 10.2); every retained graph, dormant ones included, passes the content bounds of section 6 (check 4a, two new reasons at the end of
+`GraphReason`), and a dormant graph is judged again on restore (it must still fail for a dormant cause, or validate); `KindNames` returns a copy and
+beat ordering is stable for equal keys. Unverified: Windows, performance, and whether the bounds 8 params / 64 characters suit the real node set.
+
 The design is accepted for implementation when (a) every scenario in `SCENARIOS.json` is reproduced by a C#
 runner (IMPLEMENTATION-PLAN step 4) and (b) the 24 existing checks still pass on the compatibility path. Neither
 is a gameplay claim: they are determinism checks of a prototype `[AGENTS.md: no invented performance results]`.
