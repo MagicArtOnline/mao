@@ -13,14 +13,10 @@ using Cell = MAO.WorldGen.Cell;
 //   dotnet run --project labs/worldgen/MAO.WorldGen.Checks -c Release -- --walk N   what can be reached on foot, over N seeds
 //   dotnet run --project labs/worldgen/MAO.WorldGen.Checks -c Release -- --cost     processor time per chunk on this machine
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-var checks = 0;
-var failures = 0;
-void Check(bool ok, string label)
-{
-    checks++;
-    Console.WriteLine($"{(ok ? "PASS" : "FAIL")} {label}");
-    if (!ok) failures++;
-}
+// Each group of checks runs on a thread of its own and writes here; the groups are printed in their written order.
+var output = new ThreadLocal<List<string>>(() => []);
+void Say(string line) => output.Value!.Add(line);
+void Check(bool ok, string label) => Say($"{(ok ? "PASS" : "FAIL")} {label}");
 
 const double far = WorldSpec.EarthHalfSize - 5000; // 5 km inside the edge of an Earth-sized world
 (double X, double Z)[] centres = [(0, 0), (1_000_000, -1_000_000), (far, far), (-far, 12_345_678)];
@@ -56,15 +52,46 @@ if (args is ["--cost"])
     return 0;
 }
 
-SameEverywhere();
-Surface();
-Changes();
-Water();
-Places();
-OnFoot();
-Limits();
-Console.WriteLine($"RESULT {checks - failures}/{checks} checks passed");
-return failures == 0 ? 0 : 1;
+// Equal on Linux and Windows CI and on any machine. A different value means the land changed: raise GeneratorVersion.
+(ulong Seed, string Hash)[] golden = [(1, "5505E93895034D0D"), (2, "24BE66FA44532096"), (20261228, "2C29FC600D3D7103")];
+List<Action> groups =
+[
+    .. golden.Select<(ulong Seed, string Hash), Action>(g => () => Golden(g.Seed, g.Hash)), AnyOrder,
+    .. centres.Select<(double X, double Z), Action>(c => () => Surface(c.X, c.Z)), Layout,
+    Changes, Water, () => Places(centres[0].X, centres[0].Z), () => Places(centres[2].X, centres[2].Z), HandMade,
+    .. Enumerable.Range(1, 4).Select<int, Action>(seed => () => OnFoot((ulong)seed)), Limits,
+];
+var lines = RunAll(groups);
+lines.ForEach(Console.WriteLine);
+int passed = lines.Count(l => l.StartsWith("PASS")), failed = lines.Count(l => l.StartsWith("FAIL"));
+Console.WriteLine($"RESULT {passed}/{passed + failed} checks passed");
+return failed == 0 ? 0 : 1;
+
+// As many groups at a time as there are processors. A group that throws counts as one failed check.
+List<string> RunAll(List<Action> all)
+{
+    var said = new List<string>[all.Count];
+    var next = -1;
+    var threads = Enumerable.Range(0, Math.Min(Environment.ProcessorCount, all.Count)).Select(_ => new Thread(() =>
+    {
+        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        for (int i; (i = Interlocked.Increment(ref next)) < all.Count;)
+        {
+            output.Value = said[i] = [];
+            try
+            {
+                all[i]();
+            }
+            catch (Exception e)
+            {
+                Check(false, $"group {i} threw {e}");
+            }
+        }
+    })).ToList();
+    threads.ForEach(t => t.Start());
+    threads.ForEach(t => t.Join());
+    return said.SelectMany(s => s).ToList();
+}
 
 static World Make(ulong seed) => new(new WorldSpec(seed, WorldSpec.EarthHalfSize, Station.Site));
 
@@ -109,16 +136,14 @@ string Fingerprint(World world)
     void Text<T>(T value) => hash.AppendData(System.Text.Encoding.UTF8.GetBytes($"{value}"));
 }
 
-void SameEverywhere()
+void Golden(ulong seed, string expected)
 {
-    // Equal on Linux and Windows CI and on any machine. A different value means the land changed: raise GeneratorVersion.
-    (ulong Seed, string Hash)[] golden = [(1, "5505E93895034D0D"), (2, "24BE66FA44532096"), (20261228, "2C29FC600D3D7103")];
-    foreach (var (seed, expected) in golden)
-    {
-        var actual = Fingerprint(Make(seed));
-        Check(actual == expected, $"golden fingerprint of seed {seed} ({actual})");
-    }
+    var actual = Fingerprint(Make(seed));
+    Check(actual == expected, $"golden fingerprint of seed {seed} ({actual})");
+}
 
+void AnyOrder()
+{
     ChunkRequest[] requests = [.. ChunkLayout.Around(400, 60, -300, 500).Where((_, i) => i % 5 == 0)];
     var forward = Make(7);
     var hashes = requests.Select(r => Bytes(forward.Mesh(r, Edits.None, default))).ToArray();
@@ -132,18 +157,18 @@ void SameEverywhere()
     Check(Make(8).Height(500, 500) != forward.Height(500, 500), "another seed gives other land");
 }
 
-void Surface()
+void Surface(double x, double z)
 {
-    foreach (var (x, z) in centres)
-    {
-        var world = Make(3);
-        // The viewer stands near a chunk corner, so detail levels meet at faces, edges and corners.
-        var (open, triangles) = Seams.OpenEdges(world, x + 517, world.Height(x + 517, z + 260) + 2, z + 260, 100, Edits.None);
-        Check(open == 0 && triangles > 50_000, $"no crack in {triangles} triangles of all six detail levels around {x:0},{z:0} ({open} open edges)");
-        Check(Enumerable.Range(0, 4).Sum(level => Seams.UnequalBorders(world, ChunkAt(world, x + 900, z - 500, level))) == 0,
-            $"neighbours share position, normal and materials on their border around {x:0},{z:0}");
-    }
+    var world = Make(3);
+    // The viewer stands near a chunk corner, so detail levels meet at faces, edges and corners.
+    var (open, triangles) = Seams.OpenEdges(world, x + 517, world.Height(x + 517, z + 260) + 2, z + 260, 100, Edits.None);
+    Check(open == 0 && triangles > 50_000, $"no crack in {triangles} triangles of all six detail levels around {x:0},{z:0} ({open} open edges)");
+    Check(Enumerable.Range(0, 4).Sum(level => Seams.UnequalBorders(world, ChunkAt(world, x + 900, z - 500, level))) == 0,
+        $"neighbours share position, normal and materials on their border around {x:0},{z:0}");
+}
 
+void Layout()
+{
     var requests = ChunkLayout.Around(-77, 30, 1234, 1500);
     double volume = requests.Sum(r => Math.Pow(r.Id.Size, 3));
     var size = Math.Pow(ChunkId.Cells << ChunkId.MaxLevel, 3);
@@ -215,10 +240,10 @@ void Changes()
 void Water()
 {
     var total = new RiverSurvey();
-    for (ulong seed = 1; seed <= 6; seed++)
-        foreach (var (x, z) in seed <= 2 ? centres : centres[..1]) total.Add(RiverSurvey.Of(Make(seed), x, z, 9));
-    Console.WriteLine($"     {total}");
-    foreach (var fault in total.Faults.Take(10)) Console.WriteLine($"     {fault}");
+    var places = Enumerable.Range(1, 6).SelectMany(seed => (seed <= 2 ? centres : centres[..1]).Select(c => ((ulong)seed, c.X, c.Z)));
+    foreach (var one in places.AsParallel().AsOrdered().Select(p => RiverSurvey.Of(Make(p.Item1), p.X, p.Z, 9)).ToList()) total.Add(one);
+    Say($"     {total}");
+    foreach (var fault in total.Faults.Take(10)) Say($"     {fault}");
     Check(total.Pieces > 1000 && total.Uphill == 0, "no piece of a river flows uphill");
     Check(total.SuddenEnds == 0, "every river runs on into another river or standing water");
     Check(total.BorderDifferences == 0, "neighbouring tiles know exactly the same water");
@@ -227,33 +252,33 @@ void Water()
     Check(total.Rises * 1000 <= total.Samples, $"the finished water surface rises downstream in at most 1 of 1000 places ({total.Rises} of {total.Samples})");
 }
 
-void Places()
+void Places(double cx, double cz)
 {
-    foreach (var (cx, cz) in new[] { centres[0], centres[2] })
+    var world = Make(6);
+    var first = ChunkAt(world, cx + 320, cz - 640, 0);
+    var things = new List<(ThingKind Kind, double X, double Y, double Z)>();
+    for (var n = 0; n < 144; n++)
+        foreach (var t in world.Scatter(first.X + n % 12, first.Z + n / 12))
+            things.Add((t.Kind, (first.X + n % 12) * 32.0 + t.X, t.Y, (first.Z + n / 12) * 32.0 + t.Z));
+    var close = things.GroupBy(t => t.Kind).Sum(kind =>
     {
-        var world = Make(6);
-        var first = ChunkAt(world, cx + 320, cz - 640, 0);
-        var things = new List<(ThingKind Kind, double X, double Y, double Z)>();
-        for (var n = 0; n < 144; n++)
-            foreach (var t in world.Scatter(first.X + n % 12, first.Z + n / 12))
-                things.Add((t.Kind, (first.X + n % 12) * 32.0 + t.X, t.Y, (first.Z + n / 12) * 32.0 + t.Z));
-        var close = things.GroupBy(t => t.Kind).Sum(kind =>
-        {
-            var list = kind.OrderBy(t => t.X).ToList();
-            var bad = 0;
-            for (var i = 0; i < list.Count; i++)
-                for (var j = i + 1; j < list.Count && list[j].X - list[i].X < World.Spacing(kind.Key); j++)
-                    if (Noise.Length(list[i].X - list[j].X, list[i].Z - list[j].Z) < World.Spacing(kind.Key) - 0.001) bad++;
-            return bad;
-        });
-        Check(things.Count > 500 && close == 0, $"{things.Count} things keep their distance across tiles around {cx:0},{cz:0}");
-        Check(things.All(t => Math.Abs(world.Ground(t.X, t.Z) - t.Y) < 0.05), "everything stands on the ground");
-        var marks = world.Landmarks(cx - 5000, cz - 5000, cx + 5000, cz + 5000);
-        var parts = Enumerable.Range(0, 16).SelectMany(n => world.Landmarks(cx - 5000 + n % 4 * 2500, cz - 5000 + n / 4 * 2500, cx - 2500 + n % 4 * 2500, cz - 2500 + n / 4 * 2500));
-        Check(marks.Count > 200 && marks.All(a => marks.All(b => a == b || Noise.Length(a.X - b.X, a.Z - b.Z) >= World.LandmarkSpacing))
-            && parts.ToHashSet().SetEquals(marks), $"{marks.Count} landmarks keep their distance and do not depend on the box asked for");
-    }
+        var list = kind.OrderBy(t => t.X).ToList();
+        var bad = 0;
+        for (var i = 0; i < list.Count; i++)
+            for (var j = i + 1; j < list.Count && list[j].X - list[i].X < World.Spacing(kind.Key); j++)
+                if (Noise.Length(list[i].X - list[j].X, list[i].Z - list[j].Z) < World.Spacing(kind.Key) - 0.001) bad++;
+        return bad;
+    });
+    Check(things.Count > 500 && close == 0, $"{things.Count} things keep their distance across tiles around {cx:0},{cz:0}");
+    Check(things.All(t => Math.Abs(world.Ground(t.X, t.Z) - t.Y) < 0.05), "everything stands on the ground");
+    var marks = world.Landmarks(cx - 5000, cz - 5000, cx + 5000, cz + 5000);
+    var parts = Enumerable.Range(0, 16).SelectMany(n => world.Landmarks(cx - 5000 + n % 4 * 2500, cz - 5000 + n / 4 * 2500, cx - 2500 + n % 4 * 2500, cz - 2500 + n / 4 * 2500));
+    Check(marks.Count > 200 && marks.All(a => marks.All(b => a == b || Noise.Length(a.X - b.X, a.Z - b.Z) >= World.LandmarkSpacing))
+        && parts.ToHashSet().SetEquals(marks), $"{marks.Count} landmarks keep their distance and do not depend on the box asked for");
+}
 
+void HandMade()
+{
     // The reserved place: exactly its own relief, dry, empty, no cave under it, and a rim that blends.
     var good = true;
     for (ulong seed = 1; seed <= 12; seed++)
@@ -283,16 +308,13 @@ static (int Reached, int Stops, double Land) Reach(World world)
     return (reached, stops.Count, land);
 }
 
-void OnFoot()
+void OnFoot(ulong seed)
 {
-    for (ulong seed = 1; seed <= 4; seed++)
-    {
-        var world = Make(seed);
-        var lands = world.OpeningLands();
-        var (reached, stops, land) = Reach(world);
-        Check(reached == stops && stops > 10, $"seed {seed}: all {stops} trail stops near the start and in the opening lands are reached on foot ({land:P0} of the land is)");
-        Check(lands.All(l => world.At(l.X, l.Z).Regions.Strongest == l.Region), $"seed {seed}: the opening lands are where they should be");
-    }
+    var world = Make(seed);
+    var lands = world.OpeningLands();
+    var (reached, stops, land) = Reach(world);
+    Check(reached == stops && stops > 10, $"seed {seed}: all {stops} trail stops near the start and in the opening lands are reached on foot ({land:P0} of the land is)");
+    Check(lands.All(l => world.At(l.X, l.Z).Regions.Strongest == l.Region), $"seed {seed}: the opening lands are where they should be");
 }
 
 void Limits()
