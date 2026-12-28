@@ -218,17 +218,18 @@ its mass, shape, material and place belong to the scene (`game/scripts/lab_objec
 | Bodies | Movable | Why they exist |
 |---|---|---|
 | `amber`, `slate`, `bench` | yes, yes, no | the original three; ids and numbers unchanged, in every snapshot version |
-| `crate`, `barrel`, `log`, `sack`, `jar`, `lantern` | yes | things a player aims at first, of different material and mass |
+| `crate` (5), `barrel` (2), `log` (3), `bucket` (2), `sack`, `jar`, `lantern` | yes | things a player aims at first, of different material and mass |
 | `pebble`, `cobble`, `boulder` | yes | one material in three sizes |
-| `wall`, `rock`, `post` | no | fixed things: a heat works, a push is `InvalidMovementOrReaction` without debit |
+| `wall` (the whole hut), `rock`, `post`, `hearth`, `mast`, `bridge`, `woodpile`, `shelter`, `gauge`, `rail` (2), `pole` (3), `outcrop` (10) | no | fixed things: a heat works, a push is `InvalidMovementOrReaction` without debit |
 
+- **Things of a kind** share one row with a count. The first has the plain id, the others `crate_2`, `crate_3` and so on; each is a body of its own.
 - **One lump.** A body has one temperature. That is honest for an empty, closed or solid thing; a vessel whose side, base and content must
   differ is a set of zones (3.6), so the lab's `jar` and `barrel` are empty and stoppered and are **not** the pot of 3.6.
 - **Numbers.** Every capacity is a temporary lab value in `Tunables.cs`, chosen only so that small things warm faster than big ones and one
   heat changes every body by at least one degree. None is balance, and none is approved.
 - **Impulse.** A push hands every body the same impulse; that a light one flies further is ordinary physics in the scene, not a rule here.
 - **Snapshot.** `targets` stays exactly the first three. A changed newer body is saved in `bodies`, which exists in **version 5 only** (10.1).
-  To add a body: a row in the table, its capacity, a row in the scene table. No new snapshot version, because an absent body is an untouched one.
+  To add a body: a row in the table (or a higher count), its capacity, a row in the scene table. No new snapshot version, because an absent body is an untouched one.
 
 ---
 
@@ -783,6 +784,16 @@ temporary lab values, none a balance or product decision. The table below is gen
 | `WallHeatCapacity` | `10` | 3.7 |
 | `RockHeatCapacity` | `10` | 3.7 |
 | `PostHeatCapacity` | `5` | 3.7 |
+| `BucketHeatCapacity` | `2` | 3.7 |
+| `HearthHeatCapacity` | `10` | 3.7 |
+| `MastHeatCapacity` | `10` | 3.7 |
+| `BridgeHeatCapacity` | `10` | 3.7 |
+| `WoodpileHeatCapacity` | `10` | 3.7 |
+| `ShelterHeatCapacity` | `6` | 3.7 |
+| `GaugeHeatCapacity` | `4` | 3.7 |
+| `RailHeatCapacity` | `6` | 3.7 |
+| `PoleHeatCapacity` | `3` | 3.7 |
+| `OutcropHeatCapacity` | `10` | 3.7 |
 | `PotSideHeatCapacity` | `3` | 3.6 |
 | `PotBaseHeatCapacity` | `6` | 3.6 |
 | `WaterHeatCapacity` | `12` | 3.6 |

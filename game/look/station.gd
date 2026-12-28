@@ -24,7 +24,7 @@ var land := Land.new()
 var earth := Earth.new(paint, land)
 var daylight: Daylight
 var _solid := Callable()
-## Scenery that is also a target, by id: the mesh its heat shows on.
+## Scenery that is also a target, by id: the meshes its heat shows on.
 var drawn := {}
 
 func id() -> String: return "station"
@@ -48,7 +48,7 @@ func build_ground(host: Node3D) -> Dictionary:
 	buildings.mast()
 	var camp := Camp.new(scenery, paint, land)
 	camp.build()
-	drawn = {"wall": buildings.timber_work, "rock": camp.split_rock, "potside": camp.pot}
+	drawn = {"wall": buildings.hut_work, "mast": buildings.mast_work, "rock": [camp.split_rock], "hearth": camp.hearth, "potside": [camp.pot]}
 	var plants := Plants.new(scenery, paint, land)
 	plants.trees()
 	var grass := plants.grass(GRASS_FULL if Daylight.full_quality() else GRASS_LIGHT)
@@ -73,7 +73,7 @@ func cell_material() -> Material: return paint.shared("cells")
 
 func build_prop(body: Node3D, prop_id: String, size: Vector3) -> Object:
 	if prop_id in ["amber", "slate", "bench"]: return Stones.build(paint, body, prop_id, size)
-	return Objects.build(paint, body, prop_id, size, drawn.get(prop_id))
+	return Objects.build(paint, body, prop_id, size, drawn.get(prop_id, []))
 
 func site_margin() -> int: return Earth.MARGIN
 func has_own_ground() -> bool: return true

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace MAO.Core;
 
@@ -26,29 +27,46 @@ public sealed class LabBody
 
 /// <summary>
 /// The catalogue of lab bodies (DESIGN 3.7): the one table of what a spell can act on besides the thermal zones. A body is one lump with one
-/// temperature; a thing whose parts must differ is a set of zones instead (<see cref="ThermalZones"/>). To add a body, add a row here, its
-/// capacity to <see cref="Tunables"/> and its place in the scene's own table; a new row needs no new snapshot version. Lab numbers, not balance.
+/// temperature; a thing whose parts must differ is a set of zones instead (<see cref="ThermalZones"/>). To add a body, add a row here (or
+/// one more to the count of its kind), its capacity to <see cref="Tunables"/> and its place in the scene's own table; a new row needs no new snapshot version. Lab numbers, not balance.
 /// </summary>
 public static class LabBodies
 {
     public static IReadOnlyList<LabBody> All { get; } = Array.AsReadOnly(new[]
     {
-        new LabBody("amber", Tunables.AmberHeatCapacity, true, inEverySnapshot: true),
-        new LabBody("slate", Tunables.SlateHeatCapacity, true, inEverySnapshot: true),
-        new LabBody("bench", Tunables.BenchHeatCapacity, false, inEverySnapshot: true),
-        new LabBody("crate", Tunables.CrateHeatCapacity, true),
-        new LabBody("barrel", Tunables.BarrelHeatCapacity, true),
-        new LabBody("log", Tunables.LogHeatCapacity, true),
-        new LabBody("sack", Tunables.SackHeatCapacity, true),
-        new LabBody("jar", Tunables.JarHeatCapacity, true),
-        new LabBody("pebble", Tunables.PebbleHeatCapacity, true),
-        new LabBody("cobble", Tunables.CobbleHeatCapacity, true),
-        new LabBody("boulder", Tunables.BoulderHeatCapacity, true),
-        new LabBody("lantern", Tunables.LanternHeatCapacity, true),
-        new LabBody("wall", Tunables.WallHeatCapacity, false),
-        new LabBody("rock", Tunables.RockHeatCapacity, false),
-        new LabBody("post", Tunables.PostHeatCapacity, false)
-    });
+        new[]
+        {
+            new LabBody("amber", Tunables.AmberHeatCapacity, true, inEverySnapshot: true),
+            new LabBody("slate", Tunables.SlateHeatCapacity, true, inEverySnapshot: true),
+            new LabBody("bench", Tunables.BenchHeatCapacity, false, inEverySnapshot: true)
+        },
+        Alike(5, "crate", Tunables.CrateHeatCapacity, true),
+        Alike(2, "barrel", Tunables.BarrelHeatCapacity, true),
+        Alike(3, "log", Tunables.LogHeatCapacity, true),
+        Alike(1, "sack", Tunables.SackHeatCapacity, true),
+        Alike(1, "jar", Tunables.JarHeatCapacity, true),
+        Alike(2, "bucket", Tunables.BucketHeatCapacity, true),
+        Alike(1, "pebble", Tunables.PebbleHeatCapacity, true),
+        Alike(1, "cobble", Tunables.CobbleHeatCapacity, true),
+        Alike(1, "boulder", Tunables.BoulderHeatCapacity, true),
+        Alike(1, "lantern", Tunables.LanternHeatCapacity, true),
+        Alike(1, "wall", Tunables.WallHeatCapacity, false),
+        Alike(1, "rock", Tunables.RockHeatCapacity, false),
+        Alike(1, "post", Tunables.PostHeatCapacity, false),
+        Alike(1, "hearth", Tunables.HearthHeatCapacity, false),
+        Alike(1, "mast", Tunables.MastHeatCapacity, false),
+        Alike(1, "bridge", Tunables.BridgeHeatCapacity, false),
+        Alike(1, "woodpile", Tunables.WoodpileHeatCapacity, false),
+        Alike(1, "shelter", Tunables.ShelterHeatCapacity, false),
+        Alike(1, "gauge", Tunables.GaugeHeatCapacity, false),
+        Alike(2, "rail", Tunables.RailHeatCapacity, false),
+        Alike(3, "pole", Tunables.PoleHeatCapacity, false),
+        Alike(10, "outcrop", Tunables.OutcropHeatCapacity, false)
+    }.SelectMany(row => row).ToArray());
+
+    /// <summary>One row for things of a kind: "crate", then "crate_2", "crate_3" and so on. Each is a body of its own with its own temperature.</summary>
+    private static LabBody[] Alike(int count, string id, int heatCapacity, bool movable) =>
+        Enumerable.Range(1, count).Select(n => new LabBody(n == 1 ? id : $"{id}_{n}", heatCapacity, movable)).ToArray();
 
     private static readonly Dictionary<string, LabBody> ById = Index();
 

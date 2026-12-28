@@ -55,10 +55,10 @@ use `MultiMesh` for repeated scenery, never one node per block or blade.
 | File | What it is |
 |---|---|
 | `land.gd` | heights, ground cover, stream and ridge, in square patches. The lab floor stays exactly flat |
-| `buildings.gd`, `camp.gd`, `plants.gd` | hut and mast; fire, rocks and five clusters of props; trees and grass. `piece.gd` is what they share |
+| `buildings.gd`, `camp.gd`, `plants.gd` | hut and mast; fire, split rock and gravel; trees and grass. `piece.gd` is what they share |
 | `earth.gd`, `SmoothEarth.cs` | the editable site: one smooth surface over the solid cells, and the grass, clods, stones and roots on it |
 | `stones.gd` | the amber and slate stones, the bench, and heat |
-| `objects.gd` | the other things a spell can act on: crate, cask, log, sack, jar, loose stones, lantern and its post. The hut's timber, the split rock and the pot stay where `buildings.gd` and `camp.gd` draw them; only their heat is added here |
+| `objects.gd` | the other things a spell can act on: crates, casks, logs, buckets, sack, jar, loose stones, lantern and its post, bridge, fences, firewood, instruments, half-buried rocks. Things of a kind share one mesh. The hut, the mast, the fire place, the split rock and the pot stay where `buildings.gd` and `camp.gd` draw them; only their heat is added here |
 | `daylight.gd` | sky, sun, air and the times of day, for both renderers |
 | `sky_light.gd`, `SkyCells.cs` | how much sky reaches dug and closed places, see below |
 | `paint.gd`, `mesh_kit.gd`, `shaders/` | materials, noise and particles; procedural geometry |
@@ -87,7 +87,8 @@ throw no shadow; timber and iron of the camp are one mesh each. `tests/test_look
 
 **Heat.** Only the band (`cool`, `warm`, `hot`) reaches the picture, never the number: warm shows dull cracks and a little steam,
 hot shows bright cracks, a patch on the side the heat came from, sparks and light on the ground. On the bodies of `objects.gd` it is a second skin over the same mesh (`heat_skin.gdshader`), present only while
-the thing is warm, so all of them can share a few materials. Look-alikes further off (the crates by the hut, the firewood) are scenery and take no spell.
+the thing is warm, so all of them can share a few materials. Nothing solid that stands or lies in
+the clearing is mere scenery: it is a body in `lab_objects.gd` or part of one. Trees, bushes, grass and the stream's gravel take no spell yet.
 
 **Renderers.** The look asks which renderer is really running (`daylight.gd`, `full_quality()`), because Godot can fall back without
 failing. Forward+ gets volumetric fog, mist over the stream, ambient occlusion, contact shadows, reflections,

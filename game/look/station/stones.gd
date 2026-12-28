@@ -97,22 +97,47 @@ static func _amber(paint: Paint, body: Node3D, size: Vector3) -> ShaderMaterial:
 	Paint.add(body, kit.mesh(), material).name = "stone"
 	return material
 
-## Four split plates of blue-grey slate, each turned a little on the one below.
+## One leaning block of blue-grey slate: its beds rise steeply to one side, all cut by the same worn faces, and on the high side
+## two of them have broken away in steps.
 static func _slate(paint: Paint, body: Node3D, size: Vector3) -> ShaderMaterial:
 	var kit := Kit.new(302)
-	var y := -size.y * 0.5
-	for plate in [[0.21, 1.0, 0.0, Vector2.ZERO], [0.15, 0.93, 0.10, Vector2(0.015, -0.01)], [0.19, 0.95, -0.07, Vector2(-0.015, 0.01)], [0.15, 0.80, 0.16, Vector2(0.03, -0.03)]]:
-		var half := Vector3(size.x * 0.5 * plate[1], size.y * plate[0] / 0.7 * 0.5, size.z * 0.5 * plate[1])
-		var reach := half.x
-		# built round, then pressed flat, so the plate keeps even detail around its rim
-		var flat: float = half.y / reach
-		var planes := _block(Vector3(reach, reach, reach), [[Vector3(1, 0, 0.9), reach * 1.04], [Vector3(-1, 0, 0.8), reach * 1.09], [Vector3(-0.9, 0, -1), reach * 1.02], [Vector3(1, 0, -1), reach * 1.10]])
-		var turn := Basis(Vector3.UP, plate[2])
-		kit.rock(Transform3D(turn * Basis.from_scale(Vector3(1, flat, 1)), Vector3(plate[3].x, y + half.y, plate[3].y)), planes, 3, 34.0, 0.035)
-		y += half.y * 2.0
-	var material := paint.mat("stone", {"base": Color(0.285, 0.31, 0.35), "vein": Color(0.375, 0.40, 0.44), "layered": 1.0})
+	var half := size * 0.5
+	var bed := Vector3(-0.42, 0.88, 0.22).normalized()
+	var along := bed.cross(Vector3.BACK).normalized()
+	var frame := Basis(along, bed, along.cross(bed))
+	var outline := [[Vector3.DOWN, half.y], [Vector3(0.10, 1, 0.05), half.y * 0.97], [Vector3(1, 0.22, 0.12), half.x * 0.99], [Vector3(-1, -0.12, 0.20), half.x * 0.99], [Vector3(0.14, 0.24, 1), half.z * 0.99], [Vector3(-0.10, -0.08, -1), half.z * 0.99],
+		[Vector3(1, 0.1, 1), half.x * 1.22], [Vector3(-1, 0.2, 0.9), half.x * 1.26], [Vector3(-0.8, 0, -1), half.x * 1.20], [Vector3(1, 0.5, -0.9), half.x * 1.16], [Vector3(0.9, 1, 0.2), half.x * 1.05]]
+	# [thickness, how far its rim stands back, where it has broken off along the bed (or none)], as shares of the box
+	var beds := [[0.36, 0.0, INF], [0.07, 0.045, INF], [0.27, 0.0, INF], [0.06, 0.04, INF], [0.17, 0.012, 0.13], [0.30, 0.03, -0.12]]
+	var low := -0.62 * size.y
+	for layer in beds:
+		var high: float = low + layer[0] * size.y
+		var planes := [[bed, high + 0.012], [-bed, 0.022 - low]]
+		for face in outline: planes.append([(face[0] as Vector3).normalized(), face[1] - (layer[1] * size.x if face[0] != Vector3.DOWN else 0.0)])
+		if layer[2] != INF: planes.append([(along + Vector3(0, 0, 0.25)).normalized(), layer[2] * size.x])
+		_slab(kit, frame, planes, half)
+		low = high
+	var material := paint.mat("stone", {"base": Color(0.285, 0.31, 0.35), "vein": Color(0.375, 0.40, 0.44), "layered": 1.0, "bed": bed})
 	Paint.add(body, kit.mesh(), material).name = "stone"
 	return material
+
+## The thin piece those planes leave inside the box, if any. It is cut round and pressed flat, so its rim keeps even detail.
+static func _slab(kit: Kit, frame: Basis, planes: Array, half: Vector3) -> void:
+	var inside := []
+	for x in 29: for y in 29: for z in 15:
+		var p := Vector3(x / 14.0 - 1.0, y / 14.0 - 1.0, z / 7.0 - 1.0) * half
+		if planes.all(func(plane: Array) -> bool: return p.dot(plane[0]) <= plane[1]): inside.append(p)
+	if inside.size() < 12: return
+	var middle := Vector3.ZERO
+	for p in inside: middle += p / inside.size()
+	var reach := Vector3.ONE * 0.02
+	for p in inside: reach = reach.max((frame.transposed() * (p - middle)).abs())
+	var press := frame * Basis.from_scale(reach)
+	var local := []
+	for plane in planes:
+		var normal: Vector3 = press.transposed() * (plane[0] as Vector3)
+		local.append([normal.normalized(), maxf(plane[1] - middle.dot(plane[0]), 0.004) / normal.length()])
+	kit.rock(Transform3D(press, middle), local, 4, 60.0, 0.03)
 
 ## A thick-topped work bench on trestles with what is used on it: a balance, a clay cup of chalk, a slate, rolled notes.
 static func _bench(paint: Paint, body: Node3D, size: Vector3) -> ShaderMaterial:

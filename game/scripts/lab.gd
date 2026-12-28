@@ -157,7 +157,7 @@ func _build_targets() -> void:
 		flat[id] = LabObjects.spawn(id, func(_at: Vector3) -> float: return 0.0, flat)
 		body.transform = flat[id]
 		add_child(body)
-		materials[id] = look.build_prop(body, id, LabObjects.TABLE[id].size)
+		materials[id] = look.build_prop(body, id, LabObjects.of(id).size)
 		objects[id] = body
 
 ## Sets every body on whatever ground is under its place and ties up the hanging ones. Once, before the first physics step.
@@ -169,7 +169,7 @@ func _place_bodies() -> void:
 	for id in objects:
 		spawns[id] = LabObjects.spawn(id, ground, spawns)
 		objects[id].transform = spawns[id]
-		var hang: Dictionary = LabObjects.TABLE[id].get("hang", {})
+		var hang: Dictionary = LabObjects.of(id).get("hang", {})
 		if hang.is_empty(): continue
 		var joint := PinJoint3D.new()
 		joint.position = spawns[hang.from] * hang.hook

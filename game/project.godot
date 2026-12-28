@@ -12,6 +12,11 @@ renderer/rendering_method.mobile="gl_compatibility"
 rendering_device/driver.windows="vulkan"
 rendering_device/fallback_to_opengl3=true
 
+[physics]
+
+; A light body on the ground's triangles rocks by a hair from step to step; at the default (0.14 rad/s) it never sleeps and creeps.
+3d/sleep_threshold_angular=0.35
+
 [mao]
 backend/name="CSharp"
 

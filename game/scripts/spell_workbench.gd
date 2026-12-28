@@ -416,7 +416,7 @@ func _fill_targets() -> void:
 	var ids: Array = LabObjects.ids()
 	ids.sort()
 	for id in ids:
-		_target.add_item(LabObjects.title(id))
+		_target.add_item(LabObjects.title_in_list(id))
 		_target.set_item_metadata(_target.item_count - 1, id)
 	if _target.item_count > 0: _target.select(maxi(ids.find(keep), 0))
 
