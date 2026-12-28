@@ -21,7 +21,14 @@ public enum CastStatus
     GraphInvalid,
     TooManyInstances,
     /// <summary>Two writers to one memory cell in one beat: neither is committed (OPEN-7, SA-T10).</summary>
-    MemoryConflict
+    MemoryConflict,
+    // Added with the opt-in ledger-backed source (SOURCE-SEAM); the pool never produces them.
+    /// <summary>The source's rate for this boundary does not allow the request (D143): skipped with a reason, no debit, not retried in the window.</summary>
+    SourceRateLimited,
+    /// <summary>The source no longer exists, or was lost before this boundary applied (D143, D78): no debit.</summary>
+    SourceLost,
+    /// <summary>An engineering bound of the ledger-backed source (connections or windows in one beat) is reached; refused whole, nothing changes.</summary>
+    SourceLimit
 }
 
 /// <summary>Pure logical result. The adapter must apply the accepted physical intent exactly once.</summary>
@@ -69,6 +76,8 @@ public sealed class MagicSnapshot
     public int NextInstanceId { get; }
     /// <summary>Version 2 only: saved (active or dormant) instances; null for version 1. Done instances are never saved.</summary>
     public IReadOnlyList<InstanceInfo>? Instances { get; }
+    /// <summary>Version 4 only: the committed state of the ledger-backed source (SOURCE-SEAM). Null for every other version.</summary>
+    public SourceSnapshot? Source { get; }
 
     public MagicSnapshot(int version, int mana, int castCount, IReadOnlyDictionary<string, TargetState> targets)
         : this(version, mana, castCount, targets, 0, 1, null)
@@ -77,7 +86,14 @@ public sealed class MagicSnapshot
 
     public MagicSnapshot(int version, int mana, int castCount, IReadOnlyDictionary<string, TargetState> targets,
         int beat, int nextInstanceId, IEnumerable<InstanceInfo>? instances)
+        : this(version, mana, castCount, targets, beat, nextInstanceId, instances, null)
     {
+    }
+
+    public MagicSnapshot(int version, int mana, int castCount, IReadOnlyDictionary<string, TargetState> targets,
+        int beat, int nextInstanceId, IEnumerable<InstanceInfo>? instances, SourceSnapshot? source)
+    {
+        Source = source;
         if (targets is null) throw new ArgumentNullException(nameof(targets));
         Version = version;
         Mana = mana;

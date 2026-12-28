@@ -12,6 +12,8 @@ internal sealed class RestoredState
     public List<GraphInstance> Instances = new();
     public int Beat;
     public int NextInstanceId = 1;
+    /// <summary>The ledger-backed source a version 4 snapshot (or a mapped older one) describes; null for a pool model.</summary>
+    public LedgerManaSource? Ledger;
 }
 
 /// <summary>
@@ -24,12 +26,17 @@ internal static class SnapshotRestorer
     private const int Version = MagicModel.Version;
     private const int SnapshotVersion = MagicModel.SnapshotVersion;
     private const int SnapshotVersion3 = MagicModel.SnapshotVersion3;
+    private const int SnapshotVersion4 = MagicModel.SnapshotVersion4;
     private const int MaxBeat = MagicModel.MaxBeat;
 
-    internal static bool TryBuild(MagicSnapshot? snapshot, out RestoredState restored)
+    /// <param name="ledgerRate">The lab rate of a ledger-backed model, null for the pool. Version 4 is read only by a ledger model, and a
+    /// ledger model reads versions 1 to 3 by mapping them onto a fresh ledger.</param>
+    internal static bool TryBuild(MagicSnapshot? snapshot, int? ledgerRate, out RestoredState restored)
     {
         restored = new RestoredState();
-        if (snapshot is null || (snapshot.Version != Version && snapshot.Version != SnapshotVersion && snapshot.Version != SnapshotVersion3) ||
+        if (snapshot is not null && (snapshot.Version == SnapshotVersion4) != (snapshot.Source is not null)) return false; // the source block is exactly version 4
+        if (snapshot is null || (snapshot.Version != Version && snapshot.Version != SnapshotVersion && snapshot.Version != SnapshotVersion3 &&
+                (snapshot.Version != SnapshotVersion4 || ledgerRate is null)) ||
             snapshot.Mana < 0 || snapshot.Mana > MagicModel.MaxMana || snapshot.CastCount < 0 || snapshot.CastCount > MagicModel.MaxCastCount)
             return false;
         var candidate = MagicModel.NewTargets();
@@ -45,7 +52,7 @@ internal static class SnapshotRestorer
         var beat = 0;
         var nextId = 1;
         var instances = new List<GraphInstance>();
-        if (snapshot.Version == SnapshotVersion || snapshot.Version == SnapshotVersion3)
+        if (snapshot.Version >= SnapshotVersion)
         {
             if (!TryRestoreInstances(snapshot, out instances)) return false;
             beat = snapshot.Beat;
@@ -54,6 +61,12 @@ internal static class SnapshotRestorer
         else if (snapshot.Beat != 0 || (snapshot.Instances != null && snapshot.Instances.Count > 0))
             return false; // a version 1 snapshot carries no runtime state [PT-8]
 
+        LedgerManaSource? ledger = null;
+        if (ledgerRate is { } rate)
+        {
+            ledger = LedgerManaSource.TryRestore(rate, snapshot.Mana, snapshot.Source, instances, beat, nextId);
+            if (ledger is null) return false;
+        }
         restored = new RestoredState
         {
             Targets = candidate,
@@ -61,7 +74,8 @@ internal static class SnapshotRestorer
             CastCount = snapshot.CastCount,
             Instances = instances,
             Beat = beat,
-            NextInstanceId = nextId
+            NextInstanceId = nextId,
+            Ledger = ledger
         };
         return true;
     }

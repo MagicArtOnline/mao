@@ -7,7 +7,9 @@ public readonly struct Env
 {
     public bool Contact { get; }
     public bool ReactionValid { get; }
-    public Env(bool contact, bool reactionValid = true) { Contact = contact; ReactionValid = reactionValid; }
+    /// <summary>What happened to the source at this application (D143, D78). Only a ledger-backed model reads it.</summary>
+    public SourceLoss Loss { get; }
+    public Env(bool contact, bool reactionValid = true, SourceLoss loss = SourceLoss.None) { Contact = contact; ReactionValid = reactionValid; Loss = loss; }
 }
 
 public enum InstanceStatus { Active, Done, Dormant }

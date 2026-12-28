@@ -10,4 +10,8 @@
     <!-- The checks reach the beat order (GraphRuntime.OrderRequests) directly; nothing else sees internals. -->
     <InternalsVisibleTo Include="MAO.Core.Checks" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The opt-in ledger-backed source (docs/magic-graph/SOURCE-SEAM.md). The ledger itself depends on nothing. -->
+    <ProjectReference Include="../MAO.SourceLedger/MAO.SourceLedger.csproj" />
+  </ItemGroup>
 </Project>

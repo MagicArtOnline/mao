@@ -11,6 +11,22 @@ internal interface IGraphWorld
     SchedulerProfile Profile { get; }
     /// <summary>DESIGN 8.2: checks in fixed order, then commit. The only writer of mana and target state.</summary>
     BranchResult ApplyAction(SpellAction action, string? targetId, bool contact, bool reactionValid);
+    /// <summary>True when a ledger-backed source stands behind the mana: the actions of one application are then reserved together (D143).</summary>
+    bool BatchedSource { get; }
+    /// <summary>
+    /// One application against a batched source. Returns one entry per action, in application order; entry k belongs to the k-th action slot
+    /// and names the action that took it (the source's allocation order decides who sits where; the others keep their slot).
+    /// </summary>
+    IReadOnlyList<(int Index, BranchResult Result)> ApplyBatch(int beat, IReadOnlyList<BatchAction> actions, Env env);
+}
+
+/// <summary>One heat or push request of an application: what it does, to what, and the consumer id the source knows it by.</summary>
+internal readonly struct BatchAction
+{
+    public readonly SpellAction Action;
+    public readonly string? TargetId;
+    public readonly string Consumer;
+    public BatchAction(SpellAction action, string? targetId, string consumer) { Action = action; TargetId = targetId; Consumer = consumer; }
 }
 
 internal sealed class GraphInstance
@@ -196,8 +212,27 @@ internal static class GraphRuntime
                 var key = (r.Instance.Id, CellOf(r.Instance.Compiled!, r.Node));
                 writers[key] = writers.TryGetValue(key, out var n) ? n + 1 : 1;
             }
-        foreach (var r in requests)
+        // A batched source reserves all actions of this application together; the results are then handed out slot by slot below.
+        var batchedActions = new List<PlannedRequest>();
+        IReadOnlyList<(int Index, BranchResult Result)>? batched = null;
+        if (world.BatchedSource)
         {
+            var actions = new List<BatchAction>();
+            foreach (var r in requests)
+            {
+                if (r.Value != null) continue;
+                var c = r.Instance.Compiled!;
+                batchedActions.Add(r);
+                actions.Add(new BatchAction(c.Names[r.Node] == "heat" ? SpellAction.Heat : SpellAction.Push,
+                    PullTarget(r.Instance, c, r.Node, "target"), LedgerManaSource.ConsumerId(r.Instance.Id, c.Nodes[r.Node].Id!)));
+            }
+            batched = world.ApplyBatch(beat, actions, env);
+        }
+        var slot = 0;
+        foreach (var slotted in requests)
+        {
+            var r = slotted;
+            if (batched != null && r.Value == null) r = batchedActions[batched[slot].Index];
             var c = r.Instance.Compiled!;
             if (r.Value != null)
             {
@@ -217,7 +252,7 @@ internal static class GraphRuntime
             var action = c.Names[r.Node] == "heat" ? SpellAction.Heat : SpellAction.Push;
             var target = PullTarget(r.Instance, c, r.Node, "target");
             // anchor and route are optional; a wired anchor is valid iff the adapter says so, same as the default [PT-5].
-            var result = world.ApplyAction(action, target, env.Contact, env.ReactionValid);
+            var result = batched != null ? batched[slot++].Result : world.ApplyAction(action, target, env.Contact, env.ReactionValid);
             trace.Add(new GraphRow(c.Nodes[r.Node].Id, action, result.Status, GraphReason.None,
                 result.ManaCost, result.HeatEnergy, result.Impulse));
             if (result.Status != CastStatus.Applied) continue;

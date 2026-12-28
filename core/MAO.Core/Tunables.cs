@@ -52,6 +52,19 @@ public static class Tunables
     /// <summary>Largest beat the model accepts; keeps beat plus a wait inside int range (DESIGN 7.4, 10.2).</summary>
     [Tunable("7.4")] public const int MaxBeat = 1_000_000_000;
 
+    // ---- Source ledger lab profiles (opt-in, docs/magic-graph/SOURCE-SEAM.md; D143) ----
+
+    /// <summary>Lab rate per boundary of the "unbound" ledger profile: as large as the pool, so it never limits (SOURCE-SEAM).</summary>
+    [Tunable("8.7")] public const int LedgerRateUnbound = MaxMana;
+    /// <summary>Lab rate per boundary of the "paced" ledger profile: room for one heat and one push, not two heats (SOURCE-SEAM).</summary>
+    [Tunable("8.7")] public const int LedgerRatePaced = 3;
+    /// <summary>Lab rate per boundary of the "narrow" ledger profile: smaller than one heat, so a heat can never be served (SOURCE-SEAM).</summary>
+    [Tunable("8.7")] public const int LedgerRateNarrow = 1;
+    /// <summary>Applications (a boundary, then each cast in it) the ledger can number inside one beat: window = beat times this plus a sequence (SOURCE-SEAM).</summary>
+    [Tunable("8.7")] public const int SourceWindowsPerBeat = 1 << 20;
+    /// <summary>Connections one ledger-backed model may register over its lifetime, the world connection included; the ledger has no disconnection (SOURCE-SEAM).</summary>
+    [Tunable("8.7")] public const int MaxSourceConnections = 1024;
+
     // ---- Observation bands (DESIGN 4.3, OPEN-1) ----
 
     /// <summary>First temperature of the "warm" band; "cold" is 0 up to one below this (DESIGN 4.3, OPEN-1).</summary>
