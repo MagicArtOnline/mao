@@ -46,9 +46,9 @@ public sealed class MagicModel : IGraphWorld
     /// <summary>Thermal zones a heat has changed (DESIGN 3.6). Empty for every model that never heated a zone; an untouched zone is its default.</summary>
     private Dictionary<string, TargetState> _zones = new(StringComparer.Ordinal);
 
-    public MagicModel() : this(new ManaPool(MaxMana), SchedulerProfile.LegacySameBoundary) { }
+    public MagicModel() : this(new ManaPool(MaxMana), SchedulerProfile.Boundary1) { }
 
-    /// <summary>A model following the given scheduler profile (D141, D144, D147). The default constructor keeps the legacy profile.</summary>
+    /// <summary>A model following the given scheduler profile (D141, D144, D147). The default constructor follows the approved boundary profile; the legacy profile is only ever asked for explicitly.</summary>
     public MagicModel(SchedulerProfile profile) : this(new ManaPool(MaxMana), profile) { }
 
     /// <summary>
@@ -75,7 +75,7 @@ public sealed class MagicModel : IGraphWorld
     };
 
     /// <summary>The seam for a different mana source (the ledger, #36). The lab pool is the default.</summary>
-    internal MagicModel(IManaSource mana, SchedulerProfile profile = SchedulerProfile.LegacySameBoundary)
+    internal MagicModel(IManaSource mana, SchedulerProfile profile = SchedulerProfile.Boundary1)
     {
         _mana = mana ?? throw new ArgumentNullException(nameof(mana));
         Scheduler = profile;

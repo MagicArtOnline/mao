@@ -115,7 +115,9 @@ static (JsonObject parent, string key) Walk(JsonObject root, string path, bool c
 
 static JsonArray Run(JsonNode sc)
 {
-    var m = new MagicModel();
+    // The frozen GDScript reference model has same-boundary (legacy) semantics, so this side is pinned to the legacy profile
+    // explicitly; the model's default is the approved boundary profile (tools/parity/README.md).
+    var m = new MagicModel(SchedulerProfile.LegacySameBoundary);
     var log = new JsonArray();
     var slots = new Dictionary<string, JsonNode>();
     var idx = 0;

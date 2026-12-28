@@ -3,16 +3,30 @@ using System.Text.Json.Nodes;
 using MAO.Core;
 
 /// <summary>
-/// Runs contracts/spell-graph/SCENARIOS.json (format mao.graph-scenarios/2) against the core through
+/// Runs contracts/spell-graph/SCENARIOS.json (format mao.graph-scenarios/4) against the core through
 /// <see cref="ScenarioHost"/>. Comparison is deep equality, key order irrelevant, array order significant.
 /// The host builds the "actual" JSON in the same shape as the file's expectations; a key that the file
 /// leaves out must be absent (or empty) in the actual value too.
 /// </summary>
 static class ScenarioRunner
 {
-    public static (int Passed, int Total) Run(string path, TextWriter log, string? sourceOverride = null, Func<string, bool>? only = null)
+    /// <summary>
+    /// What a scenario without a <c>scheduler</c> field means: the compatibility profile in files of format 3 and older (they were
+    /// written before the approved clock), the model's default (boundary/1) from format 4 on. Every scenario of the repository
+    /// names its scheduler, so this only matters for files written by hand.
+    /// </summary>
+    internal static string DefaultSchedulerOf(JsonNode doc)
+    {
+        var format = doc["format"]?.GetValue<string>() ?? "";
+        var slash = format.LastIndexOf('/');
+        return slash >= 0 && int.TryParse(format.Substring(slash + 1), out var v) && v >= 4 ? "boundary/1" : "legacy/0";
+    }
+
+    /// <param name="schedulerOverride">Runs every scenario on this profile instead of its own (used to show which legacy scenarios the approved clock contradicts).</param>
+    public static (int Passed, int Total) Run(string path, TextWriter log, string? sourceOverride = null, Func<string, bool>? only = null, string? schedulerOverride = null)
     {
         var doc = JsonNode.Parse(File.ReadAllText(path))!;
+        var defaultScheduler = DefaultSchedulerOf(doc);
         var scenarios = doc["scenarios"]!.AsArray();
         var passed = 0;
         var counted = 0;
@@ -22,7 +36,7 @@ static class ScenarioRunner
             if (only is not null && !only(id)) continue;
             counted++;
             var errors = new List<string>();
-            try { RunOne(sc, errors, sourceOverride); }
+            try { RunOne(sc, errors, sourceOverride, schedulerOverride ?? defaultScheduler, schedulerOverride is not null); }
             catch (NotImplementedException e) { errors.Add("not implemented: " + e.Message); }
             catch (Exception e) { errors.Add($"exception {e.GetType().Name}: {e.Message}"); }
             if (errors.Count == 0) passed++;
@@ -36,10 +50,10 @@ static class ScenarioRunner
     /// <paramref name="sourceOverride"/> runs a scenario on another source than its own and leaves the source block out of the comparison:
     /// used to show that a ledger that never limits gives the results of the pool (docs/magic-graph/SOURCE-SEAM.md).
     /// </summary>
-    internal static void RunOne(JsonNode sc, List<string> errors, string? sourceOverride = null)
+    internal static void RunOne(JsonNode sc, List<string> errors, string? sourceOverride = null, string defaultScheduler = "boundary/1", bool forceScheduler = false)
     {
         var host = new ScenarioHost();
-        host.Reset(sc["initial"], sc["scheduler"]?.GetValue<string>(), sourceOverride ?? sc["source"]?.GetValue<string>(), sourceOverride is not null);
+        host.Reset(sc["initial"], forceScheduler ? defaultScheduler : sc["scheduler"]?.GetValue<string>() ?? defaultScheduler, sourceOverride ?? sc["source"]?.GetValue<string>(), sourceOverride is not null);
         var env = (contact: true, reaction: true);
         var stepNo = 0;
         foreach (var step in sc["steps"]!.AsArray())

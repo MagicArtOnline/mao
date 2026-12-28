@@ -35,6 +35,15 @@ dictionaries, strings) is covered, not just the library.
 
 Exit code 1 on any unexpected difference.
 
+## Which scheduler profile each side runs
+
+The frozen GDScript reference model has the old same-boundary behaviour, so the C# side of this parity check
+(`tools/parity/Parity.CSharp`) is **pinned to `SchedulerProfile.LegacySameBoundary` explicitly**: it no longer follows the model's
+default, which since 2026-12-28 is the approved boundary profile (D141, D144, D147). The scenarios here only cast recipes directly
+(no sensing, no waiting), where both profiles give the same rows (the legacy golden holds under both), so the pin is about what is
+being compared rather than about a visible difference. The `--bridge` side runs the game's bridge as it ships, with its default
+profile, and must still equal the GDScript output. Do not change the GDScript model or its golden to follow the new default.
+
 ## What the scenarios cover
 
 `contracts/parity/scenarios.json`: 33 scenarios, 295 steps, each from a fresh model. Heat and push

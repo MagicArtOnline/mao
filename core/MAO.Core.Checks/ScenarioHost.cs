@@ -6,7 +6,7 @@ sealed class ScenarioHost
 {
     static readonly string[] Bodies = { "amber", "slate", "bench" };
     MagicModel _model = new();
-    SchedulerProfile _profile = SchedulerProfile.LegacySameBoundary;
+    SchedulerProfile _profile = SchedulerProfile.Boundary1;
     SourceProfile _source = SourceProfile.Pool;
     bool _hideSource;
     readonly Dictionary<string, MagicSnapshot> _named = new();
@@ -27,8 +27,8 @@ sealed class ScenarioHost
         _hideSource = hideSource;
         _profile = scheduler switch
         {
-            null or "legacy/0" => SchedulerProfile.LegacySameBoundary,
-            "boundary/1" => SchedulerProfile.Boundary1,
+            "legacy/0" => SchedulerProfile.LegacySameBoundary,
+            null or "boundary/1" => SchedulerProfile.Boundary1,
             _ => throw new InvalidOperationException("unknown scheduler profile " + scheduler)
         };
         _model = new MagicModel(_profile, _source);

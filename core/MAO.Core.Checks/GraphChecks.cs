@@ -51,16 +51,20 @@ static class GraphChecks
                 m.Instances().Count == 4, "fifth active instance refused, nothing counted or created");
         var legacy = m.Cast(new[] { SpellAction.Heat }, "amber", true);
         h.Check(legacy[0].Status == CastStatus.Applied && m.CastCount == 5, "legacy Cast still works while four instances are active");
-        m.Advance(3, On);
-        h.Check(m.Instances().All(i => i.Status == InstanceStatus.Done) && m.Mana == 100 - 2 - 4 * 2, "four waits all fire at their due beat, in order, each debited");
+        // D147: boundaries are passed one by one, so the four waits (due at beat 3) fire at the third consecutive Advance.
+        var stepsFired = new List<int>();
+        for (var b = 1; b <= 3; b++) stepsFired.Add(m.Advance(b, On).Rows.Count);
+        h.Check(m.Instances().All(i => i.Status == InstanceStatus.Done) && m.Mana == 100 - 2 - 4 * 2 && stepsFired.SequenceEqual(new[] { 0, 0, 4 }),
+            "four waits all fire at their due beat, in order, each debited");
 
         // Advance never moves backwards and is idempotent for the same beat.
         m = new MagicModel();
         m.Spawn(Graph(WaitHeat), "amber", On);
-        var t1 = m.Advance(2, On);
-        var again = m.Advance(2, On);
-        var back = m.Advance(1, On);
-        h.Check(t1.Rows.Count == 0 && again.Rows.Count == 0 && back.Rows.Count == 0 && m.Beat == 2, "same or earlier beat changes nothing");
+        var t1 = m.Advance(1, On);
+        var again = m.Advance(1, On);
+        var back = m.Advance(0, On);
+        h.Check(t1.Rows.Count == 0 && again.Rows.Count == 0 && back.Rows.Count == 0 && again.Status == AdvanceStatus.NotForward && m.Beat == 1,
+            "same or earlier beat changes nothing");
 
         // Read trace: band and range, never the exact value [D50][D67].
         var readGraph = Graph("""
@@ -94,6 +98,9 @@ static class GraphChecks
         h.Check(copy.TryRestore(saved) && State(copy) == State(m) && copy.TryRestore(saved) && State(copy) == State(m),
             "restore twice gives the same state");
         h.Check(State(copy) == json, "snapshot text round trip is byte equal");
+        var skipped = State(copy);
+        h.Check(copy.Advance(3, On).Status == AdvanceStatus.NotConsecutive && State(copy) == skipped, "a restored wait is not reached by a jump: refused, state unchanged (D147)");
+        copy.Advance(2, On);
         copy.Advance(3, On);
         h.Check(copy.Mana == 98 && copy.CastCount == 1 && copy.Instances()[0].Status == InstanceStatus.Done &&
                 copy.TryGetTarget("slate", out var slate) && slate.Temperature == 25, "restored wait fires exactly once, no replay of the cast");

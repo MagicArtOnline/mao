@@ -33,6 +33,9 @@ static class LedgerChecks
     static string MetaText(ObservationMeta m) => $"{m.Region}|{m.Method}|{m.ValidFor}|{m.Reason}";
     static string Rows(GraphTrace t) => string.Join(";", t.Rows.Select(r => $"{r.Node}:{r.Status}:{r.ManaCost}:{r.HeatEnergy}:{r.Impulse}"));
 
+    /// <summary>The number of a scenario id: "GS03R" is 3, a successor of GS03.</summary>
+    static int ScenarioNumber(string id) => int.Parse(id.Substring(2).TrimEnd('R'));
+
     public static bool Run(string scenarioPath)
     {
         var h = new Harness("LEDGER");
@@ -49,14 +52,14 @@ static class LedgerChecks
         h.Check(!pool.TryRestore(s0) && pool.Snapshot().Version == MagicModel.Version, "LG-03 a pool model refuses a version 4 snapshot and stays as it was");
 
         // ---- an unbound ledger gives the results of the pool wherever no request fails after it has reserved energy ----
-        var (passed, total) = ScenarioRunner.Run(scenarioPath, TextWriter.Null, "ledger/unbound", id => int.Parse(id.Substring(2)) <= 39);
+        var (passed, total) = ScenarioRunner.Run(scenarioPath, TextWriter.Null, "ledger/unbound", id => ScenarioNumber(id) <= 39);
         var all = new List<string>();
         var sw = new StringWriter();
-        ScenarioRunner.Run(scenarioPath, sw, "ledger/unbound", id => int.Parse(id.Substring(2)) <= 39);
+        ScenarioRunner.Run(scenarioPath, sw, "ledger/unbound", id => ScenarioNumber(id) <= 39);
         foreach (var line in sw.ToString().Split('\n'))
             if (line.StartsWith("FAIL ")) all.Add(line.Split(' ')[1]);
-        Console.WriteLine($"  GS01-GS39 on an unbound ledger: {passed}/{total} equal to the pool expectations; different: {string.Join(",", all)}");
-        h.Check(total == 39 && passed == 39 && all.Count == 0, "LG-04 GS01-GS39 run on an unbound ledger meet the pool expectations (results, mana, temperatures, instances): " + passed + "/" + total);
+        Console.WriteLine($"  GS01-GS39 and their R successors on an unbound ledger: {passed}/{total} equal to the pool expectations; different: {string.Join(",", all)}");
+        h.Check(total == 47 && passed == 47 && all.Count == 0, "LG-04 GS01-GS39 and the eight R successors run on an unbound ledger meet the pool expectations (results, mana, temperatures, instances): " + passed + "/" + total);
 
         // ---- the degenerate pool through Reserve/Commit equals the stand-alone debit when every claim is valid ----
         var rng = new Lcg(7);

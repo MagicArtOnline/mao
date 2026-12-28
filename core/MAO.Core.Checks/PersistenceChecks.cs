@@ -99,9 +99,11 @@ static class PersistenceChecks
         var ci = into.Instances()[0];
         var co = at.Instances()[0];
         h.Check(ci.Cells.Count == 1 && ci.Cells[0].Key == "mode" && ci.Cells[0].Value.Band == co.Cells[0].Value.Band &&
-                ci.Cells[0].Value.Beat == co.Cells[0].Value.Beat && ci.Pending.Count == 1 && ci.Pending[0].Due == co.Pending[0].Due &&
-                ci.Pending[0].Left == co.Pending[0].Left && ci.Pending[0].Left >= 0,
-            "the remembered cell and the pending repeat tick come back exactly");
+                ci.Cells[0].Value.Beat == co.Cells[0].Value.Beat && ci.Pending.Count == co.Pending.Count &&
+                ci.Pending.Zip(co.Pending).All(p => p.First.To == p.Second.To && p.First.Due == p.Second.Due && p.First.Left == p.Second.Left) &&
+                ci.Pending.Count(p => p.To == "wt.in" && p.Left >= 0) == 1,
+            // D141: a reaction decided at this boundary is itself a pending delivery for the next one, so a save carries it beside the tick.
+            "the remembered cell, the pending repeat tick and the deferred reactions come back exactly");
         var again = new MagicModel();
         h.Check(again.TryRestore(snap) && State(again) == State(at), "snapshot -> restore -> snapshot is byte equal (object round trip)");
 

@@ -128,6 +128,7 @@ static class RepeatMemoryChecks
         second.Spawn(Mem(), "amber", On);
         second.Spawn(Mem(), "slate", On);
         h.Check(second.Instances().All(i => i.Cells.Single().Value.Band == "cold") && second.Instances().Count == 2, "each instance has its own cell");
+        m.Advance(1, On); // D147: the boundaries are passed one by one
         var tr = m.Advance(2, On);
         h.Check(tr.Decisions.Count == 1 && tr.Decisions[0].Decision == GraphCondition.Unknown && tr.Rows.Count == 0 && m.Mana == 100,
             "recalling an absent value is unknown: no branch, no debit");
