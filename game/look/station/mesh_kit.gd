@@ -78,6 +78,22 @@ func box(t: Transform3D, size: Vector3, bevel := 0.02, col := Color.WHITE, jitte
 		tri(ids[i][0], ids[i][1], ids[i][2])
 
 
+## A thin plate seen from above and from its rim, for shingles by the hundred: the top is a little smaller than the foot.
+func plate(t: Transform3D, size: Vector3, bevel: float, col: Color) -> void:
+	var off := Vector2(rng.randf() * 7.0, rng.randf() * 7.0)
+	var tint := col * rng.randf_range(0.86, 1.12)
+	tint.a = 1.0
+	var corners := [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(1, 0, 1), Vector3(-1, 0, 1)]
+	var rows := [[], []]
+	for i in 4:
+		var s: Vector3 = corners[i]
+		for k in 2:
+			var p := Vector3(s.x * (size.x * 0.5 - bevel * (1 - k)), size.y * (0.5 - k), s.z * (size.z * 0.5 - bevel * (1 - k)))
+			rows[k].append(vert(t * p, (t.basis * (Vector3.UP + s * (0.12 + 0.9 * k))).normalized(), Vector2(p.x, p.z) + off, tint))
+	quad(rows[0][0], rows[0][1], rows[0][2], rows[0][3])
+	for i in 4: quad(rows[0][i], rows[0][(i + 1) % 4], rows[1][(i + 1) % 4], rows[1][i])
+
+
 ## A timber between two points.
 func beam(a: Vector3, b: Vector3, w: float, d: float, col: Color, bevel := 0.025, jitter := 0.008) -> void:
 	var dir := (b - a).normalized()

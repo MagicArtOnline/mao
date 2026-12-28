@@ -14,6 +14,8 @@ const SIZE := Vector3i(16, 8, 16)
 const GROUND := 2
 ## An edit can move the surface this many cells away (SmoothEarth.Margin), so chunks that near are built again.
 const MARGIN := 2
+## Columns around a chunk that its untouched ground depends on (SmoothEarth.Around).
+const AROUND := 6
 ## Points per cell edge of the surface's lattice (SmoothEarth.Cuts).
 const CUTS := 4
 
@@ -55,11 +57,24 @@ func build(solid: Callable, original: Callable, x0: int, x1: int, z0: int, z1: i
 				before.append(1 if (original.call(cell) if known else here) else 0)
 				any = any or (here and x >= x0 and x < x1 and z >= z0 and z < z1)
 	if not any: return {"mesh": null, "faces": 0}
-	var built: Dictionary = _smooth.Build(now, before, x0, x1, z0, z1, size_y)
+	var columns := PackedFloat32Array() if _smooth.Knows(before, x0, z0) else _columns(original if known else solid, x0, x1, z0, z1, size_y)
+	var built: Dictionary = _smooth.Build(now, before, columns, x0, x1, z0, z1, size_y)
 	if built.indices.is_empty(): return {"mesh": null, "faces": 0}
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(built.soup)
 	return {"mesh": _mesh(built), "shape": shape, "faces": built.indices.size() / 3, "dressing": _dressing(built)}
+
+## The top of every column before any edit, with the margin the untouched ground needs (SmoothEarth.Around).
+static func _columns(original: Callable, x0: int, x1: int, z0: int, z1: int, size_y: int) -> PackedFloat32Array:
+	var tops := PackedFloat32Array()
+	for x in range(x0 - AROUND, x1 + AROUND):
+		for z in range(z0 - AROUND, z1 + AROUND):
+			var top := GROUND
+			if x >= 0 and z >= 0 and x < SIZE.x and z < SIZE.z:
+				top = size_y
+				while top > 0 and not original.call(Vector3i(x, top - 1, z)): top -= 1
+			tops.append(top)
+	return tops
 
 func _mesh(built: Dictionary) -> ArrayMesh:
 	var arrays := []

@@ -40,7 +40,7 @@ func _fire() -> void:
 	for i in 10:
 		var a := TAU * i / 10 + ring.rng.randf_range(-0.12, 0.12)
 		var s := ring.rng.randf_range(0.17, 0.25)
-		ring.rock(Transform3D(Basis(Vector3.UP, a * 3.0).scaled(Vector3(s * 1.1, s * 0.85, s)), c + Vector3(cos(a) * 0.82, 0.05, sin(a) * 0.82)), ring.stone_planes(4), 3, 14.0)
+		ring.rock(Transform3D(Basis(Vector3.UP, a * 3.0).scaled(Vector3(s * 1.1, s * 0.85, s)), c + Vector3(cos(a) * 0.82, 0.05, sin(a) * 0.82)), ring.stone_planes(4), 2, 14.0)
 	add(ring.mesh(), paint.mat("rock", {"moss": 0.0, "soot": 0.35}))
 	# fresh wood outside, burning in the middle, charred where they meet
 	var logs := Kit.new(32)
@@ -169,11 +169,16 @@ func _rocks() -> void:
 		[Vector2(-9.9, 4.6), 0.5], [Vector2(-10.6, 5.4), 0.32], [Vector2(-17.5, -4.0), 1.0], [Vector2(-18.8, -5.2), 0.7], [Vector2(17.0, -2.5), 0.9],
 		[Vector2(-3.0, -21.5), 0.9], [Vector2(-4.4, -22.3), 0.55], [Vector2(12.4, 1.2), 0.6], [Vector2(13.1, 0.4), 0.35], [Vector2(-19.0, -20.0), 1.7],
 	]
+	# one mesh for each quarter of the land
+	var quarters := {}
 	for i in spots.size():
-		var kit := Kit.new(40 + i)
 		var s: float = spots[i][1]
-		kit.rock(Transform3D(Basis(Vector3.UP, i * 1.9).scaled(Vector3(s * 1.15, s * 0.9, s)), Vector3.ZERO), kit.stone_planes(5), 4 if s > 0.4 else 3, 30.0)
-		add(kit.mesh(), rock, Transform3D(Basis.IDENTITY, ground(spots[i][0], s * 0.22)))
+		var quarter := Vector2i(signi(int(spots[i][0].x)), signi(int(spots[i][0].y + 8.0)))
+		if not quarters.has(quarter): quarters[quarter] = Kit.new(40)
+		var kit: Kit = quarters[quarter]
+		kit.rng.seed = 40 + i
+		kit.rock(Transform3D(Basis(Vector3.UP, i * 1.9).scaled(Vector3(s * 1.15, s * 0.9, s)), ground(spots[i][0], s * 0.22)), kit.stone_planes(5), 4 if s > 0.95 else 3, 30.0)
+	for quarter in quarters: add(quarters[quarter].mesh(), rock)
 	_pebbles(rock)
 
 ## Stream pebbles and the flat stones trodden into the yard, sharing three shapes.
@@ -183,14 +188,14 @@ func _pebbles(rock: ShaderMaterial) -> void:
 	var shapes := []
 	for i in 3:
 		var kit := Kit.new(90 + i)
-		kit.rock(Transform3D(Basis.from_scale(Vector3(1.0, 0.55, 0.8)), Vector3.ZERO), kit.stone_planes(5), 2, 12.0)
+		kit.rock(Transform3D(Basis.from_scale(Vector3(1.0, 0.55, 0.8)), Vector3.ZERO), kit.stone_planes(5), 2 if i == 0 else 1, 12.0)
 		shapes.append([kit.mesh(), []])
 	# the yard's flagstones: level tops, ragged outlines
 	for i in 3:
 		var kit := Kit.new(95 + i)
 		var planes := [[Vector3.UP, 1.0], [Vector3.DOWN, 1.0]]
 		for k in 7: planes.append([Vector3.RIGHT.rotated(Vector3.UP, (k + kit.rng.randf_range(-0.3, 0.3)) * TAU / 7), kit.rng.randf_range(0.72, 1.0)])
-		kit.rock(Transform3D.IDENTITY, planes, 4, 40.0, 0.03)
+		kit.rock(Transform3D.IDENTITY, planes, 3, 40.0, 0.03)
 		shapes.append([kit.mesh(), []])
 	for i in 420:
 		var z := rng.randf_range(-34.0, 20.0)
@@ -199,7 +204,7 @@ func _pebbles(rock: ShaderMaterial) -> void:
 		var x := Land.stream_x(z) + side * absf(rng.randfn(1.35, 0.42))
 		if Land.away(x, z) < 0.4: continue
 		var s := 0.05 + 0.20 * pow(rng.randf(), 3.0)
-		shapes[i % 3][1].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), ground(Vector2(x, z), s * 0.15)))
+		shapes[0 if s > 0.13 else 1 + i % 2][1].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), ground(Vector2(x, z), s * 0.15)))
 	# flat stones: their tops stand a finger's breadth over the floor, so nothing in play sinks or floats
 	for i in 34:
 		var p := Vector2(rng.randf_range(-7.2, 7.2), rng.randf_range(-1.6, 5.4))
@@ -207,4 +212,4 @@ func _pebbles(rock: ShaderMaterial) -> void:
 		var s := rng.randf_range(0.14, 0.32)
 		shapes[3 + i % 3][1].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(s, 0.05, s * 0.85)), Vector3(p.x, 0.014 - 0.05, p.y)))
 	var flag := paint.mat("rock", {"moss": 0.25, "base": Color(0.375, 0.355, 0.325)})
-	for i in shapes.size(): Paint.add_many(root, shapes[i][0], rock if i < 3 else flag, shapes[i][1])
+	for i in shapes.size(): Paint.add_many(root, shapes[i][0], rock if i < 3 else flag, shapes[i][1], i == 0)

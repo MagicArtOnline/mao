@@ -110,7 +110,7 @@ func hut() -> void:
 				if up.y < 0.0:
 					up = -up
 				var bas := Basis(dir, up, dir.cross(up)) * Basis(Vector3.BACK, -0.10) * Basis(Vector3.UP, r.rng.randf_range(-0.05, 0.05))
-				r.box(Transform3D(bas, (p0 + p1) * 0.5 + up * r.rng.randf_range(0.03, 0.055)), Vector3(0.36 + r.rng.randf_range(-0.03, 0.06), 0.045, sw - 0.012), 0.012, slate[r.rng.randi() % 4], 0.006)
+				r.plate(Transform3D(bas, (p0 + p1) * 0.5 + up * r.rng.randf_range(0.03, 0.055)), Vector3(0.36 + r.rng.randf_range(-0.03, 0.06), 0.045, sw - 0.012), 0.008, slate[r.rng.randi() % 4])
 				z += sw
 	var prev := Vector3.ZERO
 	for k in 9:

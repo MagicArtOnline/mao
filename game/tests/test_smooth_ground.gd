@@ -149,7 +149,7 @@ func _run() -> void:
 	# walk the tunnel with the player's own body
 	var player: CharacterBody3D = lab.player
 	player.set_physics_process(false)
-	player.global_position = origin + Vector3(7.5, 2.35, 12.5)
+	player.global_position = origin + Vector3(7.5, 3.1, 12.5)
 	var under := true
 	for i in 260:
 		player.velocity = Vector3(0, -3.0, -4.0)

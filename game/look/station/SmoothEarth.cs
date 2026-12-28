@@ -23,11 +23,15 @@ public partial class SmoothEarth : RefCounted
     public const int Margin = 2;
     private const float Step = 1f / Cuts;
     /// <summary>Half the width of the two boxes the earth is averaged over: the near one keeps the shape, the wide one rounds it.</summary>
-    private const float Near = 0.49f, Wide = 1.2f;
+    private const float Near = 0.49f, Wide = 1.2f, Touched = 0.8f;
     /// <summary>How strongly the wide average wears outer edges and fills inner corners; corners fill little, so a passage stays passable.</summary>
     private const float Wear = 0.30f, Fillet = 0.05f;
     /// <summary>A step in untouched ground becomes a bank this many metres deep to each side: the two add up.</summary>
-    private const float Bank = 0.55f, Shoulder = 0.42f;
+    private const float Bank = 0.55f, Shoulder = 0.30f;
+    /// <summary>How far the untouched ground may lie from the top of a column at its middle, and how wide a correction spreads.</summary>
+    private const float Slack = 0.36f, Reach = 1.9f;
+    /// <summary>Columns around the chunk that its untouched ground depends on; more than an edit's Margin, as this never changes.</summary>
+    public const int Around = 6;
     /// <summary>The surface runs this many lattice steps past the site's border, where a cutting or a heap bulges over it.</summary>
     private const int Beyond = 3;
     /// <summary>Lattice nodes read around a chunk: one for the surface, one for its slope, one for the slope of the noise.</summary>
@@ -43,8 +47,15 @@ public partial class SmoothEarth : RefCounted
     // the chunk being built
     private int _x0, _y0, _z0, _sx, _sy, _sz;
     private float[] _field = [], _old = [], _wide = [];
-    // the field before any edit, for each chunk seen so far, with the cells and the height it was made for
-    private readonly Dictionary<Vector2I, (byte[] Cells, int Height, float[] Field)> _befores = [];
+    /// <summary>The ground of a chunk before any edit: its cells, its height map, and the field with the height it was made for.</summary>
+    private sealed class Land(byte[] cells, float[] banks)
+    {
+        public readonly byte[] Cells = cells;
+        public readonly float[] Banks = banks;
+        public float[]? Field;
+        public int Height;
+    }
+    private readonly Dictionary<Vector2I, Land> _befores = [];
 
     public SmoothEarth() : this(new Vector3I(16, 8, 16), 2) { }
 
@@ -174,7 +185,7 @@ public partial class SmoothEarth : RefCounted
 
     /// <summary>
     /// The field: the eased height map of the ground before any edit, giving way to the averages of the cells themselves where the
-    /// wide box holds edited cells (edited; null: none do).
+    /// box around them holds edited cells (edited; null: none do).
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private float[] Field(float[] cells, Vector3I low, Vector3I span, float[] heights, float[] near, float[] wide, float[]? edited)
@@ -185,7 +196,7 @@ public partial class SmoothEarth : RefCounted
             for (int y = 0; y < _sy; y++)
                 for (int z = 0; z < _sz; z++, at++)
                 {
-                    float s = near[at], w = wide[at], dug = edited == null ? 0f : Smooth(0.004f, 0.05f, edited[at]);
+                    float s = near[at], w = wide[at], dug = edited == null ? 0f : Smooth(0.005f, 0.10f, edited[at]);
                     float pull = w < 0.5f ? Wear : Fillet;
                     // a thin wall or block is worn less, so that it stays as thick as it is wide
                     if (w < 0.5f) pull *= Smooth(0.10f, 0.42f, w);
@@ -194,7 +205,7 @@ public partial class SmoothEarth : RefCounted
                     f = Mathf.Lerp(bank, f, dug);
                     if (Math.Abs(f) < 0.42f && x > 0 && y > 0 && z > 0 && x < _sx - 1 && y < _sy - 1 && z < _sz - 1)
                         f += Rough(x, y, z, wide[at + dx] - wide[at - dx], wide[at + dy] - wide[at - dy], wide[at + 1] - wide[at - 1], w, dug);
-                    field[at] = Keep(f, x + _x0, y + _y0, z + _z0, cells, low, span);
+                    field[at] = Keep(f, dug, x + _x0, y + _y0, z + _z0, cells, low, span);
                 }
         return field;
     }
@@ -210,18 +221,18 @@ public partial class SmoothEarth : RefCounted
         float level = Mathf.Lerp(0.035f, 0.075f, Smooth(_ground + 0.3f, _ground + 1.2f, py)) * Smooth(0f, 1.2f, inside);
         // narrow places keep their width: there the wide average is far from one half although the near one is not
         float narrow = 1f - Math.Clamp((Math.Abs(wide - 0.5f) - 0.12f) * 3.2f, 0f, 0.8f);
-        float wild = (Mathf.Lerp(0.30f, 0.20f, dug) * _broad[n] + 0.075f * _rough[n]) * narrow - 0.03f * dug;
+        float wild = (Mathf.Lerp(0f, 0.20f, dug) * _broad[n] + 0.075f * _rough[n]) * narrow - 0.03f * dug;
         // earth beyond the border counts as solid, and the cut stands a little inside it, so no straight edge of the land shows
         float lip = 0.20f * Smooth(0.9f, 0f, inside) * Smooth(_ground + 0.2f, _ground - 0.1f, py);
-        return _broad[n] * level * (1f - steep) + (wild + lip) * steep;
+        return _broad[n] * level * (1f - steep) * dug + (wild + lip) * steep;
     }
 
     /// <summary>The first promise: a lump in the middle of every solid cell and a gap in the middle of every empty one.</summary>
-    private static float Keep(float f, int nx, int ny, int nz, float[] cells, Vector3I low, Vector3I span)
+    private static float Keep(float f, float dug, int nx, int ny, int nz, float[] cells, Vector3I low, Vector3I span)
     {
         int x = nx >> 2, y = ny >> 2, z = nz >> 2;
         float cx = (nx & 3) - 2, cy = (ny & 3) - 2, cz = (nz & 3) - 2;
-        float room = 0.30f * (1f - MathF.Sqrt(cx * cx + cy * cy + cz * cz) * Step / 0.44f);
+        float room = Mathf.Lerp(0.10f, 0.30f, dug) * (1f - MathF.Sqrt(cx * cx + cy * cy + cz * cz) * Step / Mathf.Lerp(0.30f, 0.42f, dug)); // never the far corners of a cell, or cells would show
         if (room <= 0f) return f;
         bool solid = cells[(Math.Clamp(x - low.X, 0, span.X - 1) * span.Y + Math.Clamp(y - low.Y, 0, span.Y - 1)) * span.Z + Math.Clamp(z - low.Z, 0, span.Z - 1)] > 0f;
         return solid ? Math.Max(f, room) : Math.Min(f, -room);
@@ -231,9 +242,10 @@ public partial class SmoothEarth : RefCounted
 
     /// <summary>
     /// Builds the chunk [x0, x1) x [z0, z1). now and before are the cells with a margin of <see cref="Margin"/> on all six
-    /// sides (x, then y, then z; bit 0 = earth). Returns null arrays when there is no surface. See earth.gd for what the colours mean.
+    /// sides (x, then y, then z; bit 0 = earth). columns are the tops of the
+    /// columns before any edit with a margin of <see cref="Around"/>; they may be empty when <see cref="Knows"/> says so. See earth.gd for what the colours mean.
     /// </summary>
-    public GDictionary Build(byte[] now, byte[] before, int x0, int x1, int z0, int z1, int sizeY)
+    public GDictionary Build(byte[] now, byte[] before, float[] columns, int x0, int x1, int z0, int z1, int sizeY)
     {
         var low = new Vector3I(x0 - Margin, -Margin, z0 - Margin);
         var span = new Vector3I(x1 - x0 + 2 * Margin, sizeY + 2 * Margin, z1 - z0 + 2 * Margin);
@@ -255,11 +267,17 @@ public partial class SmoothEarth : RefCounted
         }
         _wide = Average(cells, low, span, Wide);
         var heights = Heights(was, low, span);
-        var banks = Eased(heights, low, span);
-        _field = Field(cells, low, span, banks, Average(cells, low, span, Near), _wide, edits ? Average(changed, low, span, Wide) : null);
+        float[] banks;
+        if (Knows(before, x0, z0)) banks = _befores[new Vector2I(x0, z0)].Banks;
+        else
+        {
+            banks = Banks(columns, new Vector3I(x0 - Around, 0, z0 - Around), new Vector3I(x1 - x0 + 2 * Around, 0, z1 - z0 + 2 * Around));
+            _befores[new Vector2I(x0, z0)] = new Land(before, banks);
+        }
+        _field = Field(cells, low, span, banks, Average(cells, low, span, Near), _wide, edits ? Average(changed, low, span, Touched) : null);
         if (edits)
         {
-            _old = Before(before, was, low, span, banks);
+            _old = Before(new Vector2I(x0, z0), was, low, span, banks);
         }
         else { _old = _field; }
         var tops = Tops(heights, low, span);
@@ -281,13 +299,19 @@ public partial class SmoothEarth : RefCounted
         return result;
     }
 
-    private float[] Before(byte[] before, float[] was, Vector3I low, Vector3I span, float[] banks)
+    /// <summary>True when the untouched ground of this chunk is already worked out for these cells.</summary>
+    public bool Knows(byte[] before, int x0, int z0) =>
+        _befores.TryGetValue(new Vector2I(x0, z0), out var kept) && kept.Cells.AsSpan().SequenceEqual(before);
+
+    private float[] Before(Vector2I key, float[] was, Vector3I low, Vector3I span, float[] banks)
     {
-        var key = new Vector2I(low.X, low.Z);
-        if (_befores.TryGetValue(key, out var kept) && kept.Height == _sy && kept.Cells.AsSpan().SequenceEqual(before)) return kept.Field;
-        var field = Field(was, low, span, banks, Average(was, low, span, Near), Average(was, low, span, Wide), null);
-        _befores[key] = (before, _sy, field);
-        return field;
+        var kept = _befores[key];
+        if (kept.Field == null || kept.Height != _sy)
+        {
+            kept.Field = Field(was, low, span, banks, Average(was, low, span, Near), Average(was, low, span, Wide), null);
+            kept.Height = _sy;
+        }
+        return kept.Field;
     }
 
     /// <summary>How many of the chunk's layers, margin included, hold any earth now or held some before; above them there is only air.</summary>
@@ -310,24 +334,74 @@ public partial class SmoothEarth : RefCounted
         return heights;
     }
 
-    /// <summary>Those heights averaged with soft shoulders at every lattice column, so a step becomes a bank.</summary>
-    private float[] Eased(float[] heights, Vector3I low, Vector3I span)
+    /// <summary>
+    /// The untouched ground as a height map over the chunk's lattice columns: steps eased into banks, uneven tops, and wide soft
+    /// corrections where that would leave the middle of a column's top cell bare or bury the one above it. So corners of the
+    /// cells become noses of a bank. columns covers a margin of Around, so chunks agree on every number at a seam.
+    /// </summary>
+    private float[] Banks(float[] columns, Vector3I low, Vector3I span)
     {
-        var across = new float[_sx * span.Z];
-        var eased = new float[_sx * _sz];
+        // a lattice wide enough to see every column whose correction reaches the chunk
+        const int more = (int)(Reach * Cuts) + 2;
+        int fx = _x0 - more, fz = _z0 - more, nx = _sx + 2 * more, nz = _sz + 2 * more;
+        var eased = Eased(columns, low, span, fx, fz, nx, nz);
+        var land = new float[nx * nz];
+        for (int x = 1; x < nx - 1; x++)
+            for (int z = 1; z < nz - 1; z++)
+            {
+                int at = x * nz + z;
+                float px = (x + fx) * Step, pz = (z + fz) * Step, e = eased[at];
+                float slope = new Vector2(eased[at + nz] - eased[at - nz], eased[at + 1] - eased[at - 1]).Length() / (2f * Step);
+                float inside = Math.Min(Math.Min(px, _size.X - px), Math.Min(pz, _size.Z - pz));
+                float swell = Noise(new Vector3(px * 0.42f, 3.5f, pz * 0.42f), 51) * 0.62f + Noise(new Vector3(px * 1.05f, 7.5f, pz * 1.05f), 52) * 0.38f;
+                float much = Mathf.Lerp(0.04f, 0.27f, Smooth(_ground + 0.1f, _ground + 1.1f, e)) + 0.10f * Smooth(0.3f, 1.6f, slope);
+                land[at] = e + swell * much * Smooth(0f, 1.4f, inside);
+            }
+        var banks = new float[_sx * _sz];
+        var up = new float[_sx * _sz];
+        var down = new float[_sx * _sz];
+        for (int cx = low.X; cx < low.X + span.X; cx++)
+            for (int cz = low.Z; cz < low.Z + span.Z; cz++)
+            {
+                int ix = cx * Cuts + 2 - fx, iz = cz * Cuts + 2 - fz;
+                if (ix < 1 || iz < 1 || ix >= nx - 1 || iz >= nz - 1) continue;
+                float off = columns[(cx - low.X) * span.Z + cz - low.Z] - land[ix * nz + iz];
+                if (Math.Abs(off) <= Slack) continue;
+                off -= Math.Sign(off) * Slack;
+                for (int x = Math.Max(0, ix - more); x < Math.Min(_sx, ix - more + 2 * more); x++)
+                    for (int z = Math.Max(0, iz - more); z < Math.Min(_sz, iz - more + 2 * more); z++)
+                    {
+                        float ex = x + _x0 - cx * Cuts - 2, ez = z + _z0 - cz * Cuts - 2;
+                        float push = off * Smooth(Reach, 0f, MathF.Sqrt(ex * ex + ez * ez) * Step);
+                        int at = x * _sz + z;
+                        up[at] = Math.Max(up[at], push);
+                        down[at] = Math.Min(down[at], push);
+                    }
+            }
+        for (int x = 0; x < _sx; x++)
+            for (int z = 0; z < _sz; z++)
+                banks[x * _sz + z] = land[(x + more) * nz + z + more] + up[x * _sz + z] + down[x * _sz + z];
+        return banks;
+    }
+
+    /// <summary>The columns' tops averaged with soft shoulders, so a step becomes a bank.</summary>
+    private static float[] Eased(float[] columns, Vector3I low, Vector3I span, int fx, int fz, int nx, int nz)
+    {
+        var across = new float[nx * span.Z];
+        var eased = new float[nx * nz];
         for (int part = -2; part <= 2; part++)
         {
-            var (xs, xw, xn) = Weights(_x0, _sx, Bank, part * Shoulder * 0.5f);
-            for (int x = 0; x < _sx; x++)
+            var (xs, xw, xn) = Weights(fx, nx, Bank, part * Shoulder * 0.5f);
+            for (int x = 0; x < nx; x++)
                 for (int k = 0; k < xn; k++)
-                    for (int c = 0; c < span.Z; c++) across[x * span.Z + c] += 0.2f * xw[x * xn + k] * heights[Math.Clamp(xs[x] + k - low.X, 0, span.X - 1) * span.Z + c];
+                    for (int c = 0; c < span.Z; c++) across[x * span.Z + c] += 0.2f * xw[x * xn + k] * columns[Math.Clamp(xs[x] + k - low.X, 0, span.X - 1) * span.Z + c];
         }
         for (int part = -2; part <= 2; part++)
         {
-            var (zs, zw, zn) = Weights(_z0, _sz, Bank, part * Shoulder * 0.5f);
-            for (int x = 0; x < _sx; x++)
-                for (int z = 0; z < _sz; z++)
-                    for (int k = 0; k < zn; k++) eased[x * _sz + z] += 0.2f * zw[z * zn + k] * across[x * span.Z + Math.Clamp(zs[z] + k - low.Z, 0, span.Z - 1)];
+            var (zs, zw, zn) = Weights(fz, nz, Bank, part * Shoulder * 0.5f);
+            for (int x = 0; x < nx; x++)
+                for (int z = 0; z < nz; z++)
+                    for (int k = 0; k < zn; k++) eased[x * nz + z] += 0.2f * zw[z * zn + k] * across[x * span.Z + Math.Clamp(zs[z] + k - low.Z, 0, span.Z - 1)];
         }
         return eased;
     }

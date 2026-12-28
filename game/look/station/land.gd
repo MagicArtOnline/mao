@@ -1,6 +1,8 @@
 extends RefCounted
 ## The land around the lab: its height, what covers it (wet bank, ash, bare earth), the meshes and the stream. Decorative
 ## and never saved. The play space (PLAY) stays exactly flat at y = 0; the site inside it is drawn by earth.gd.
+## height, far_height, cover and patch depend on nothing but the place asked for, so any patch of land can be built by itself, in
+## any order and on any thread.
 const Kit = preload("res://look/station/mesh_kit.gd")
 const Paint = preload("res://look/station/paint.gd")
 ## The lab floor and the editable site, as the world places them: x -8..8, z -18..6, and the site alone.
@@ -10,7 +12,7 @@ const SITE := Rect2(-8, -18, 16, 16)
 const CENTER := Vector2(0, -6)
 const SIZE := 64.0
 const STEP := 0.5
-const CHUNK := 8.0
+const CHUNK := 16.0
 const WATER_Y := -0.50
 ## How far the walkable land reaches from the centre (as far as the earlier looks).
 const REACH := 64.0
@@ -112,7 +114,7 @@ func worn(p: Vector2) -> float:
 	return most * 0.95
 
 ## What covers the ground: r wet, g ash, a bare earth.
-func _cover(x: float, z: float) -> Color:
+func cover(x: float, z: float) -> Color:
 	var p := Vector2(x, z)
 	var s := absf(x - stream_x(z))
 	var rough := noise(x * 9.0, z * 9.0) * 0.7
@@ -128,11 +130,11 @@ func _cover(x: float, z: float) -> Color:
 	bare = maxf(bare, worn(p))
 	return Color(wet, ash, 0.0, bare)
 
-## Bare earth until the land has been built.
+## The same, quickly where the mask has already been painted.
 func cover_at(x: float, z: float) -> Color:
-	if _mask == null: return Color(0, 0, 0, 1)
-	var n := _mask.get_width()
-	return _mask.get_pixel(clampi(int((x - CENTER.x + SIZE * 0.5) / SIZE * n), 0, n - 1), clampi(int((z - CENTER.y + SIZE * 0.5) / SIZE * n), 0, n - 1))
+	var at := (Vector2(x, z) - CENTER) / SIZE + Vector2.ONE * 0.5
+	if _mask == null or at.x < 0.0 or at.y < 0.0 or at.x >= 1.0 or at.y >= 1.0: return cover(x, z)
+	return _mask.get_pixel(int(at.x * _mask.get_width()), int(at.y * _mask.get_height()))
 
 func _paint_mask() -> void:
 	var n := 256
@@ -141,7 +143,7 @@ func _paint_mask() -> void:
 	var i := 0
 	for row in n:
 		for column in n:
-			var c := _cover(((column + 0.5) / n - 0.5) * SIZE + CENTER.x, ((row + 0.5) / n - 0.5) * SIZE + CENTER.y)
+			var c := cover(((column + 0.5) / n - 0.5) * SIZE + CENTER.x, ((row + 0.5) / n - 0.5) * SIZE + CENTER.y)
 			data[i] = int(c.r * 255.0)
 			data[i + 1] = int(c.g * 255.0)
 			data[i + 3] = int(c.a * 255.0)
@@ -155,22 +157,16 @@ func build(host: Node3D, paint: Paint) -> Dictionary:
 	var triangles := 0
 	var corner := CENTER - Vector2.ONE * SIZE * 0.5
 	var ground := paint.mat("ground", {"mask": ImageTexture.create_from_image(_mask), "mask_rect": Vector4(corner.x, corner.y, SIZE, SIZE)})
-	var cells := int(SIZE / STEP)
-	# heights with one row of margin on every side, so normals meet across chunks
-	var row := cells + 3
-	var heights := PackedFloat32Array()
-	heights.resize(row * row)
-	for j in row:
-		for i in row: heights[j * row + i] = height(corner.x + (i - 1) * STEP, corner.y + (j - 1) * STEP)
-	var per := int(CHUNK / STEP)
-	for cj in range(0, cells, per):
-		for ci in range(0, cells, per):
-			var mesh := _chunk(heights, row, corner, ci, cj, per, SITE)
-			if mesh == null: continue
-			nodes.append(Paint.add(host, mesh, ground))
-			triangles += mesh.surface_get_array_index_len(0) / 3
-			# the world owns the lab floor's collision, so the walkable land leaves the whole play space out
-			_collide(host, mesh if away(corner.x + ci * STEP + CHUNK * 0.5, corner.y + cj * STEP + CHUNK * 0.5) > CHUNK else _chunk(heights, row, corner, ci, cj, per, PLAY))
+	var across := int(SIZE / CHUNK)
+	for i in across * across:
+		var square := Rect2(corner + Vector2(i % across, i / across) * CHUNK, Vector2.ONE * CHUNK)
+		var grid := heights(square)
+		var mesh := patch(square, grid, SITE)
+		if mesh == null: continue
+		nodes.append(Paint.add(host, mesh, ground))
+		triangles += mesh.surface_get_array_index_len(0) / 3
+		# the world owns the lab floor's collision, so the walkable land leaves the whole play space out
+		_collide(host, patch(square, grid, PLAY) if square.intersects(PLAY) else mesh)
 	_outer_collision(host)
 	nodes.append(Paint.add(host, _far_mesh(), paint.mat("far"), Transform3D.IDENTITY, false))
 	nodes.append(Paint.add(host, _water_mesh(), paint.mat("water"), Transform3D.IDENTITY, false))
@@ -194,19 +190,30 @@ static func _commit(verts: PackedVector3Array, normals: PackedVector3Array, indi
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
 
-## One square of land, leaving out the cells inside hole.
-static func _chunk(heights: PackedFloat32Array, row: int, corner: Vector2, ci: int, cj: int, per: int, hole: Rect2) -> ArrayMesh:
+## Heights every STEP over a square, with one row of margin on every side so that normals meet across squares.
+func heights(square: Rect2) -> PackedFloat32Array:
+	var row := int(square.size.x / STEP) + 3
+	var grid := PackedFloat32Array()
+	grid.resize(row * row)
+	for j in row:
+		for i in row: grid[j * row + i] = height(square.position.x + (i - 1) * STEP, square.position.y + (j - 1) * STEP)
+	return grid
+
+## One square of land from its heights, leaving out the cells inside hole.
+static func patch(square: Rect2, grid: PackedFloat32Array, hole: Rect2) -> ArrayMesh:
+	var per := int(square.size.x / STEP)
+	var row := per + 3
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var indices := PackedInt32Array()
-	for j in range(cj, cj + per + 1):
-		for i in range(ci, ci + per + 1):
+	for j in per + 1:
+		for i in per + 1:
 			var k := (j + 1) * row + i + 1
-			verts.append(Vector3(corner.x + i * STEP, heights[k], corner.y + j * STEP))
-			normals.append(Vector3(heights[k - 1] - heights[k + 1], 2.0 * STEP, heights[k - row] - heights[k + row]).normalized())
+			verts.append(Vector3(square.position.x + i * STEP, grid[k], square.position.y + j * STEP))
+			normals.append(Vector3(grid[k - 1] - grid[k + 1], 2.0 * STEP, grid[k - row] - grid[k + row]).normalized())
 	for j in per:
 		for i in per:
-			if hole.has_point(corner + Vector2(ci + i + 0.5, cj + j + 0.5) * STEP): continue
+			if hole.has_point(square.position + Vector2(i + 0.5, j + 0.5) * STEP): continue
 			var a := j * (per + 1) + i
 			indices.append_array([a, a + 1, a + per + 1, a + 1, a + per + 2, a + per + 1])
 	return null if indices.is_empty() else _commit(verts, normals, indices)

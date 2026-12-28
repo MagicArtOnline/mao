@@ -54,7 +54,7 @@ void fragment() {
 	col = mix(col, rock, stone);
 
 	// loose fill: crumbly, even, a little paler than the cut it came from
-	vec3 loose = mix(lin(vec3(0.425, 0.35, 0.29)), lin(vec3(0.565, 0.475, 0.39)), smoothstep(0.38, 0.62, fine));
+	vec3 loose = mix(lin(vec3(0.40, 0.335, 0.27)), lin(vec3(0.50, 0.425, 0.34)), smoothstep(0.38, 0.62, fine));
 	col = mix(col, loose, fill);
 	// a fresh cut is darker and damper; an old face has dried
 	col *= mix(1.06, 0.78, fresh * (1.0 - 0.5 * fill));

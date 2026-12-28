@@ -11,9 +11,9 @@ const Plants = preload("res://look/station/plants.gd")
 const Earth = preload("res://look/station/earth.gd")
 const Stones = preload("res://look/station/stones.gd")
 const Daylight = preload("res://look/station/daylight.gd")
-## Grass clumps tried over the 64 m square: the full picture, and the lighter Compatibility one.
-const GRASS_FULL := 120000
-const GRASS_LIGHT := 75000
+## How much of the meadow is planted: the full picture, and the lighter Compatibility one.
+const GRASS_FULL := 1.0
+const GRASS_LIGHT := 0.65
 
 var paint := Paint.new()
 var land := Land.new()

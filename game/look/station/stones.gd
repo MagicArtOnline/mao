@@ -83,7 +83,7 @@ static func _block(half: Vector3, knocks: Array) -> Array:
 static func _amber(paint: Paint, body: Node3D, size: Vector3) -> ShaderMaterial:
 	var kit := Kit.new(301)
 	var half := size * 0.5
-	kit.rock(Transform3D.IDENTITY, _block(half, [[Vector3(1, 1.1, 0.35), 0.40], [Vector3(-0.8, 1.2, 0.7), 0.42], [Vector3(-0.4, 0.9, -1), 0.41], [Vector3(1, -0.1, 1), 0.41], [Vector3(-1, 0.1, 0.9), 0.43], [Vector3(-1, 0, -0.9), 0.42], [Vector3(0.9, 0.1, -1), 0.43]]), 5, 30.0, 0.03)
+	kit.rock(Transform3D.IDENTITY, _block(half, [[Vector3(1, 1.1, 0.35), 0.40], [Vector3(-0.8, 1.2, 0.7), 0.42], [Vector3(-0.4, 0.9, -1), 0.41], [Vector3(1, -0.1, 1), 0.41], [Vector3(-1, 0.1, 0.9), 0.43], [Vector3(-1, 0, -0.9), 0.42], [Vector3(0.9, 0.1, -1), 0.43]]), 4, 30.0, 0.03)
 	var material := paint.mat("stone", {"base": Color(0.455, 0.35, 0.245), "vein": Color(0.585, 0.47, 0.335)})
 	Paint.add(body, kit.mesh(), material).name = "stone"
 	return material
@@ -99,7 +99,7 @@ static func _slate(paint: Paint, body: Node3D, size: Vector3) -> ShaderMaterial:
 		var flat: float = half.y / reach
 		var planes := _block(Vector3(reach, reach, reach), [[Vector3(1, 0, 0.9), reach * 1.16], [Vector3(-1, 0, 0.8), reach * 1.20], [Vector3(-0.9, 0, -1), reach * 1.14], [Vector3(1, 0, -1), reach * 1.22]])
 		var turn := Basis(Vector3.UP, plate[2])
-		kit.rock(Transform3D(turn * Basis.from_scale(Vector3(1, flat, 1)), Vector3(plate[3].x, y + half.y, plate[3].y)), planes, 4, 34.0, 0.035)
+		kit.rock(Transform3D(turn * Basis.from_scale(Vector3(1, flat, 1)), Vector3(plate[3].x, y + half.y, plate[3].y)), planes, 3, 34.0, 0.035)
 		y += half.y * 2.0
 	var material := paint.mat("stone", {"base": Color(0.285, 0.31, 0.35), "vein": Color(0.375, 0.40, 0.44), "layered": 1.0})
 	Paint.add(body, kit.mesh(), material).name = "stone"
