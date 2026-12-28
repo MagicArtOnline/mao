@@ -83,4 +83,5 @@ kept, and creatures leave pits, ring walls, dead ends and filled ground. Counts 
 - A region starts full, about 15 % above where births and deaths settle later.
 - Remembered regions are never forgotten, so state and save size grow with explored land.
 - Open: what players may cause for good (can a species be driven out?), whether a creature a player knows may die of
-  old age unseen, how far things are visible, and what happens to world time when nobody is online.
+  old age unseen, and how far things are visible.
+- Settled elsewhere (D33): world time runs only while the world itself is running, so a closed world does not age.
