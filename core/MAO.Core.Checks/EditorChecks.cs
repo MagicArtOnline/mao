@@ -195,6 +195,7 @@ static class EditorChecks
         var refused = m2.Spawn(bad.ToSpellGraph(), "amber", new Env(true));
         h.Check(!refused.Accepted && refused.Status == CastStatus.GraphInvalid && refused.Reason == GraphReason.MissingInput && m2.Mana == 100 && m2.CastCount == 0,
             "an invalid editor graph is refused by the core: reason MissingInput, mana and cast count untouched");
+        EditorOrderChecks.Run(h);
         return h.Report();
     }
 }

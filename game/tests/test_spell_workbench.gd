@@ -73,6 +73,7 @@ func _run() -> void:
 	_controls_section()
 	_codes_section()
 	_log_section()
+	_order_section()
 	print("RESULT %d/%d checks passed" % [checks - failures, checks])
 	quit(0 if failures == 0 else 1)
 
@@ -441,3 +442,102 @@ func _log_section() -> void:
 	view.queue_free()
 	for p in [path, path + ".1"]:
 		if FileAccess.file_exists(p): DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+
+# ------------------------------------------------------------------ configuration order, semantic identity, safe trace (issue 50)
+
+func _two_actions(m) -> void:
+	m.add_node("find@1"); m.add_node("heat@1"); m.add_node("push@1")
+	m.connect_ports("find.target", "heat.target"); m.connect_ports("find.target", "push.target")
+	m.connect_ports("start.out", "heat.in"); m.connect_ports("start.out", "push.in")
+
+func _node_ids(graph: Dictionary) -> Array:
+	var ids: Array = []
+	for n in graph.nodes: ids.append(n.id)
+	return ids
+
+func _order_section() -> void:
+	# the model: stable consumer ids, an explicit order, geometry outside identity
+	var m = EditorModel.new()
+	_two_actions(m)
+	var st: Dictionary = m.state()
+	check(st.order.size() == 2 and st.order[0].consumer == "c1" and st.order[0].node == "heat" and st.order[1].node == "push", "the editor state lists the configuration order with consumer ids")
+	var fp: String = st.fingerprint
+	m.move_node("heat", 700, 300)
+	check(m.state().fingerprint == fp and _node_ids(m.to_graph()) == ["start", "find", "heat", "push"], "dragging a card changes neither the fingerprint nor the graph")
+	var moved: Dictionary = m.move_consumer("c2", 0)
+	check(moved.ok and m.state().fingerprint != fp and _node_ids(m.to_graph()) == ["start", "find", "push", "heat"], "an authorized order edit changes the fingerprint and the graph the runtime reads")
+	check(m.state().nodes[2].id == "heat", "the cards keep their own order; only the served order moved")
+	var bad: Dictionary = m.move_consumer("c9", 0)
+	check(not bad.ok and bad.reason == "BadOrder" and bad.where == "c9", "an unknown consumer is refused with its code and place: " + bad.text)
+	check(m.undo() and m.state().fingerprint == fp and m.redo() and m.state().order[0].consumer == "c2", "undo and redo cover the order edit")
+
+	# the view: the same signals the buttons emit
+	var made := make_view("order")
+	var host = made[0]
+	var view = made[1]
+	for kind in ["find_1", "heat_1", "push_1"]: press(view, "palette_" + kind)
+	view.editor.connect_ports("find.target", "heat.target"); view.editor.connect_ports("find.target", "push.target")
+	view.editor.connect_ports("start.out", "heat.in"); view.editor.connect_ports("start.out", "push.in")
+	view.refresh()
+	check("served 1 of 2" in find(view, "order_heat").text and "served 2 of 2" in find(view, "order_push").text, "each consumer card shows its place: " + find(view, "order_heat").text)
+	check(find(view, "order_up_heat").disabled and find(view, "order_down_push").disabled, "the first cannot move earlier, the last cannot move later")
+	check(find(view, "order_start") == null and find(view, "order_find") == null, "only action nodes carry an order control")
+	var before_fp: String = view.editor.state().fingerprint
+	press(view, "order_up_push")
+	check(view.editor.state().order[0].node == "push" and "served 1 of 2" in find(view, "order_push").text and view.editor.state().fingerprint != before_fp,
+		"pressing Earlier on push serves it first and is a semantic edit")
+	check(view.message_text == Text.t("order_moved", ["c2", 1]), "the change is announced: " + view.message_text)
+	press(view, "undo")
+	check(view.editor.state().order[0].node == "heat" and view.editor.state().fingerprint == before_fp, "undo restores the order")
+	view.editor.move_node("push", 5, 5)
+	view.refresh()
+	check(view.editor.state().fingerprint == before_fp and view.editor.state().order[0].node == "heat", "moving a card on the canvas is not a semantic edit")
+
+	# persistence: version 2 keeps the order, version 1 migrates, a bad order is refused
+	press(view, "order_up_push")
+	check(view.save_graph(), "save with an edited order")
+	var raw := FileAccess.get_file_as_string(view.save_path)
+	var saved: Variant = JSON.parse_string(raw)
+	check(saved is Dictionary and saved.format == "mao.workbench/2" and saved.order_version == 1 and saved.order[0].node == "push", "the file is version 2 and carries the order")
+	press(view, "new")
+	press(view, "load")
+	check(view.editor.state().order[0].node == "push" and view.editor.state().order[0].consumer == "c2", "load restores the edited order and the consumer ids")
+	var v1 := {"format": "mao.workbench/1", "graph": view.editor.to_graph(), "layout": view.editor.layout()}
+	var f := FileAccess.open(view.save_path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(v1)); f.close()
+	press(view, "new")
+	press(view, "load")
+	check(view.message_text == "Loaded the saved graph." and view.editor.state().order[0].node == "push" and view.editor.state().order[0].consumer == "c1",
+		"a version 1 file loads, its array order becomes the explicit order")
+	for junk in [{"order": []}, {"order": [{"consumer": "c1", "node": "heat"}]}, {"order": "x"}, {"order": [{"consumer": "c1", "node": "heat"}, {"consumer": "c1", "node": "push"}]}]:
+		var d: Dictionary = {"format": "mao.workbench/2", "graph": view.editor.to_graph(), "layout": {}, "order_version": 1}
+		d.merge(junk)
+		var g := FileAccess.open(view.save_path, FileAccess.WRITE)
+		g.store_string(JSON.stringify(d)); g.close()
+		var keep := JSON.stringify(view.editor.to_graph())
+		check(not view.load_graph_file() and "order of the spell" in view.message_text and JSON.stringify(view.editor.to_graph()) == keep, "a hostile order is refused and the document is unchanged: " + JSON.stringify(junk))
+	var future: Dictionary = {"format": "mao.workbench/2", "graph": view.editor.to_graph(), "layout": {}, "order_version": 2, "order": []}
+	var h := FileAccess.open(view.save_path, FileAccess.WRITE)
+	h.store_string(JSON.stringify(future)); h.close()
+	check(not view.load_graph_file(), "an order version this build does not know is refused")
+
+	# the safe trace beside the existing trace
+	view.editor.new_document()
+	view.refresh()
+	view.editor.example("heat-after-wait")
+	view.refresh()
+	var cast: Dictionary = view.cast()
+	check(cast.accepted and cast.entries is Array, "a cast result carries the safe projection")
+	view.step_beat(); view.step_beat()
+	var kinds: Array = []
+	for line in view.safe_lines: kinds.append(line)
+	var joined := "\n".join(view.safe_lines)
+	check("h request requested" in joined and "h result committed" in joined and "committed.cost=2" in joined, "the safe trace shows the request and its result apart: " + joined.replace("\n", " | "))
+	check(find(view, "safe_trace").text == joined and not ("ThermalLimit" in joined), "the safe trace is shown in the view, with no engine status name")
+	view.host.contact = false
+	view.editor.new_document(); view.refresh(); view.editor.example("heat-after-wait"); view.refresh()
+	view.safe_lines = PackedStringArray()
+	view.sync_to_model(Vector3.FORWARD, false)
+	check(view.safe_lines.is_empty() and find(view, "safe_trace").text == Text.t("trace_empty"), "a model replaced by load drops the safe trace with the other trace")
+	var entry := {"beat": 3, "instance": 2, "sequence": 5, "node": "h", "kind": "result", "state": "rejected", "fields": {"knownReason": "condition not verified"}}
+	check(view.format_entries([entry])[0] == "beat 3  instance 2  #5  h result rejected  knownReason=condition not verified", "an entry formats with its instance and sequence: " + view.format_entries([entry])[0])

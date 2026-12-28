@@ -403,7 +403,7 @@ Requests within an instance are processed in the **order of the `nodes` array** 
 edge order, hash order, or load order. This is the "saved configuration order" of `[D81]` and reproduces the
 current "execution order = recipe order" (`[game README]` "insertion order determines execution").
 Consequence under scarcity: with 2 mana, `[heat, push]` applies heat and refuses push; `[push, heat]` applies
-push and refuses heat (heat needs 2, 1 left) — scenarios GS12/GS13. This is the same skip-and-continue
+push and refuses heat (heat needs 2, 1 left) — scenarios GS12/GS13. The editor shows and edits this order explicitly (12.1). This is the same skip-and-continue
 behaviour as the existing check "funded independent push succeeds despite heat failure".
 
 ### 8.4 Mana across beats `[D72][D83]`
@@ -567,6 +567,25 @@ Prototype-temporary choices `[PT-n]` referenced above: PT-1 declaration order is
 implicit defaults; PT-6 size bounds; PT-7 id syntax; PT-8 version-1 snapshots load as empty runtime; PT-9 repeat bounds (16 and path product 16); PT-10 cell bounds (4 cells, observation-valued, commit after reads, both conflicting writers refused); PT-11 snapshot version 3 for repeat ticks and cells; PT-12 a refused action does not cancel the remaining ticks.
 
 ---
+
+### 12.1 Editor: configuration order, semantic identity and trace projection (issue 50, `[D148]`; temporary prototype choices)
+
+- **Not semantic**: layout, zoom, node position, how a node was drawn, and the order of the edge array. `GraphIdentity.Fingerprint` leaves them out
+  (edges are sorted; the node array order stays in, because it is the configuration order of 8.3). A fingerprint identifies one document; two
+  different graphs that behave alike are not claimed equal.
+- **Consumers and order**: each action node (heat, push, remember) gets a stable consumer id `c1`, `c2`... , saved and never reused. The editor
+  keeps an explicit order of them and shows it; `GraphEditor.MoveConsumer` is the one authorized way to change it (a semantic edit, one undo step).
+  `ToSpellGraph` writes the consumers into the action nodes' slots in that order, so the wire stays `mao.spellgraph/1` and the runtime still reads the
+  array order. A new consumer joins the end; automatic layout and sorting never touch the order.
+- **Persistence**: the workbench file is `mao.workbench/2` with `order_version` 1 and `order` (`[{consumer, node}]`); `/1` files load and take their
+  array order as the explicit order (the migration `[D148]` allows). A saved order that omits, repeats or invents a consumer is refused (`BadOrder`).
+  When a file's order and its array order differ, the saved order wins. Prototype choice, not a wire format.
+- **Trace projection** (`TraceProjection`): reads, decisions, then each action row as a request and a separate result, with instance, recipe version,
+  beat and a stable sequence; hidden fields are absent, not blanked; a failure only the engine knew (thermal limit, anchor validity) is shown as
+  "condition not verified". Gaps: the runtime does not yet stamp rows with their instance (the adapter attributes a trace to the one running
+  instance, else to none), and it reports no "did not fire", wait or cancel states. The older trace panel still names the engine status; the safe
+  view sits beside it.
+- Not decided here (left open by `[D148]`): persisted trace history and size, how late detail is summarised, and any screen design.
 
 ## 13. Open issues: contradictions and gaps found while reviewing the plan
 

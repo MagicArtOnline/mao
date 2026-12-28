@@ -357,6 +357,8 @@ public partial class MagicBridge : RefCounted
     {
         var result = _model.Spawn(ToGraph(graph), target, new Env(contact, reactionValid));
         var d = TraceToDictionary(result.Trace);
+        var graphInfo = result.Accepted ? ProjectionContext(result.InstanceId) : null;
+        d["entries"] = Entries(result.Trace, result.InstanceId, graphInfo, _model.Beat);
         d["accepted"] = result.Accepted;
         d["instance"] = result.InstanceId;
         d["reason"] = result.Status == CastStatus.GraphInvalid ? result.Reason.ToString() : result.Accepted ? "" : result.Status.ToString();
@@ -364,8 +366,42 @@ public partial class MagicBridge : RefCounted
     }
 
     /// <summary>The world reaches this beat; the adapter supplies contact and anchor validity for it.</summary>
-    public GDictionary Advance(int beat, bool contact, bool reactionValid) =>
-        TraceToDictionary(_model.Advance(beat, new Env(contact, reactionValid)));
+    public GDictionary Advance(int beat, bool contact, bool reactionValid)
+    {
+        // Rows carry no instance yet, so the safe projection is attributed to the one running instance, or to none when
+        // several run (an unattributed entry says so with instance 0 rather than guessing).
+        var only = 0;
+        foreach (var i in _model.Instances())
+            if (i.Status == InstanceStatus.Active) { only = only == 0 ? i.Id : -1; }
+        var recipe = only > 0 ? ProjectionContext(only) : null;
+        var trace = _model.Advance(beat, new Env(contact, reactionValid));
+        var d = TraceToDictionary(trace);
+        d["entries"] = Entries(trace, only > 0 ? only : 0, recipe, beat);
+        return d;
+    }
+
+    private string? ProjectionContext(int instance)
+    {
+        foreach (var i in _model.Instances()) if (i.Id == instance) return GraphIdentity.Fingerprint(i.Graph);
+        return null;
+    }
+
+    /// <summary>The safe trace projection (core TraceProjection): per entry instance, recipe version, beat, sequence, node, kind, state and only the fields the viewer may see.</summary>
+    private static GArray Entries(GraphTrace trace, int instance, string? recipe, int beat)
+    {
+        var list = new GArray();
+        foreach (var e in TraceProjection.Project(trace, new TraceContext(instance, recipe ?? "", beat, TraceDisclosure.Full)))
+        {
+            var fields = new GDictionary();
+            foreach (var kv in e.Fields) fields[kv.Key] = kv.Value;
+            list.Add(new GDictionary
+            {
+                ["instance"] = e.Instance, ["recipe"] = e.RecipeVersion, ["beat"] = e.Boundary, ["sequence"] = e.Sequence,
+                ["node"] = e.Node, ["kind"] = e.Kind.ToString().ToLowerInvariant(), ["state"] = e.State, ["fields"] = fields
+            });
+        }
+        return list;
+    }
 
     private static GDictionary TraceToDictionary(GraphTrace trace)
     {

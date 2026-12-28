@@ -54,6 +54,8 @@ public sealed class GraphRow
     public int ManaCost { get; }
     public int HeatEnergy { get; }
     public float Impulse { get; }
+    /// <summary>The instance this entry belongs to; 0 when the runtime did not say (the trace projection then uses its context).</summary>
+    public int Instance { get; internal set; }
 
     internal GraphRow(string? node, SpellAction action, CastStatus status, GraphReason reason = GraphReason.None,
         int cost = 0, int heatEnergy = 0, float impulse = 0)
@@ -68,6 +70,8 @@ public sealed class GraphDecision
 {
     public string Node { get; }
     public GraphCondition Decision { get; }
+    /// <summary>The instance this entry belongs to; 0 when the runtime did not say (the trace projection then uses its context).</summary>
+    public int Instance { get; internal set; }
     internal GraphDecision(string node, GraphCondition decision) { Node = node; Decision = decision; }
 }
 
@@ -80,6 +84,8 @@ public sealed class GraphRead
     public string Band { get; }
     public int Lo { get; }
     public int Hi { get; }
+    /// <summary>The instance this entry belongs to; 0 when the runtime did not say (the trace projection then uses its context).</summary>
+    public int Instance { get; internal set; }
     internal GraphRead(string node, string? target, bool absent, string band, int lo, int hi)
     {
         Node = node; Target = target; Absent = absent; Band = band; Lo = lo; Hi = hi;
