@@ -393,8 +393,10 @@ public sealed class MagicModel : IGraphWorld
             if (s.Status == InstanceStatus.Dormant)
             {
                 if (!GraphRuntime.CausesDormant(s.DormantReason)) return false;
+                if (!PendingShapeValid(s.Pending, snapshot.Version)) return false;
                 inst.Status = InstanceStatus.Dormant;
                 inst.Reason = s.DormantReason;
+                inst.Pending.AddRange(s.Pending); // kept verbatim and inert: a build that can run the graph finds its work (OPEN-6, OPEN-8)
             }
             else if (s.Status == InstanceStatus.Active)
             {
@@ -403,8 +405,10 @@ public sealed class MagicModel : IGraphWorld
                 {
                     // Not a corrupt save but a build that cannot run it: keep it, produce nothing, guess nothing.
                     if (!GraphRuntime.CausesDormant(check.Reason)) return false;
+                    if (!PendingShapeValid(s.Pending, snapshot.Version)) return false;
                     inst.Status = InstanceStatus.Dormant;
                     inst.Reason = check.Reason;
+                    inst.Pending.AddRange(s.Pending);
                 }
                 else
                 {
@@ -420,6 +424,24 @@ public sealed class MagicModel : IGraphWorld
             result.Add(inst);
         }
         result.Sort((a, b) => a.Id.CompareTo(b.Id));
+        return true;
+    }
+
+    /// <summary>
+    /// Shape-only check of the deliveries a dormant instance keeps (the graph cannot be compiled, so ports cannot be
+    /// checked): bounded count, well-formed "node.port", due within the beat bound, left at least -1 and only from version 3.
+    /// Due may be at or before the snapshot beat: a dormant instance does not advance, so the beat moves on without it.
+    /// </summary>
+    private static bool PendingShapeValid(IReadOnlyList<Delivery> pending, int version)
+    {
+        if (pending.Count > GraphLimits.MaxPendingPerInstance) return false;
+        foreach (var d in pending)
+        {
+            if (d is null || d.To is null || d.Due < 0 || d.Due > MaxBeat + GraphLimits.MaxWaitBeats || d.Left < -1) return false;
+            if (d.Left >= 0 && version < SnapshotVersion3) return false;
+            var dot = d.To.IndexOf('.');
+            if (dot <= 0 || dot == d.To.Length - 1 || dot > GraphLimits.MaxIdLength || d.To.Length - dot - 1 > GraphLimits.MaxIdLength) return false;
+        }
         return true;
     }
 

@@ -9591,7 +9591,7 @@
      }
     }
    ],
-   "notes": "The dormant instance keeps its graph, its remembered cell and its reason through the second save (the core checks assert the bytes); its pending tick is dropped and it never debits. A mid-loop snapshot of a graph this build cannot run is therefore kept, not erased (OPEN-8), and not guessed at (D77)."
+   "notes": "The dormant instance keeps its graph, its remembered cell and its reason through the second save (the core checks assert the bytes); its pending tick is kept, inert, and it never debits. A mid-loop snapshot of a graph this build cannot run is therefore kept, not erased (OPEN-8), and not guessed at (D77)."
   }
  ]
 }

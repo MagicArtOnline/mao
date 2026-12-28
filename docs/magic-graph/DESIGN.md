@@ -471,7 +471,9 @@ pending deliveries in one instance; version >= 4. Dormant instances keep their c
    is refused as today `[code: version mismatch]`.
 5. **Unsupported node version inside a saved instance** (`UnknownNodeVersion`, `UnknownNodeKind`, `ReservedNodeKind`,
    `UnknownSchema`): world state restores; the instance becomes **`dormant`** with its `reason`, its pending
-   deliveries are dropped, it produces **no new effect and no guess** `[D76]` "an instance with invalid state or
+   deliveries are kept verbatim (shape-checked only: at most 64, well-formed `node.port`, due within the beat bound, `left` at least -1;
+   a due beat at or before the snapshot beat is allowed, because a dormant instance does not advance) so a build that can run the graph
+   finds its work, it produces **no new effect and no guess** `[D76]` "an instance with invalid state or
    version does not produce new effects by guesswork", `[D77]` "no automatic upgrade without an explicit
    mapping" (scenario GS19). Recommended temporary choice, **OPEN-6**.
 6. **Structurally broken saved graph** (cycle, dangling edge, wrong type, bad pending reference) → the whole

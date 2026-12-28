@@ -169,7 +169,7 @@ static class PersistenceChecks
         var five = Enumerable.Range(1, 5).Select(i => new InstanceInfo(i, InstanceStatus.Active, GraphReason.None, "amber", inst.Graph, inst.Pending, inst.Cells)).ToArray();
         h.Check(!new MagicModel().TryRestore(new MagicSnapshot(3, 100, 5, many.Snapshot().Targets, 0, 6, five)), "five active instances in a snapshot are refused (bound 4)");
 
-        // Dormant (OPEN-6): the world restores, the instance keeps its graph and cells, drops its ticks, does nothing.
+        // Dormant (OPEN-6): the world restores, the instance keeps its graph, cells and pending deliveries, does nothing.
         var d = Start();
         d.Spawn(graph, "amber", On);
         for (var b = 1; b <= 5; b++) { d.Advance(b, On); World(d, b); }
@@ -181,10 +181,13 @@ static class PersistenceChecks
         h.Check(dormantOk && inst0.Status == InstanceStatus.Dormant && inst0.DormantReason == GraphReason.UnknownNodeVersion &&
                 dm.Mana == d.Mana && dm.CastCount == 1 && dm.Beat == 5 && dm.Snapshot().Targets["amber"].Temperature == d.Snapshot().Targets["amber"].Temperature,
             "unsupported node version: the world restores exactly, the instance is dormant with its reason");
+        var pendingBefore = d.Instances()[0].Pending.Select(p => $"{p.To}|{p.Due}|{p.Left}").ToArray();
+        h.Check(pendingBefore.Length >= 1 && inst0.Pending.Select(p => $"{p.To}|{p.Due}|{p.Left}").SequenceEqual(pendingBefore),
+            "a dormant instance keeps its pending deliveries on restore (nothing is lost for a later build)");
         var cellsBefore = inst0.Cells.Select(c => $"{c.Key}:{c.Value.Band}:{c.Value.Lo}:{c.Value.Hi}:{c.Value.Beat}").ToArray();
         var rowsDormant = Enumerable.Range(6, 4).Select(b => dm.Advance(b, On).Rows.Count).Sum();
         var asleep = dm.Instances()[0];
-        h.Check(rowsDormant == 0 && dm.Mana == d.Mana && dm.CastCount == 1 && asleep.Pending.Count == 0 &&
+        h.Check(rowsDormant == 0 && dm.Mana == d.Mana && dm.CastCount == 1 && asleep.Pending.Count == pendingBefore.Length &&
                 asleep.Cells.Select(c => $"{c.Key}:{c.Value.Band}:{c.Value.Lo}:{c.Value.Hi}:{c.Value.Beat}").SequenceEqual(cellsBefore),
             "a dormant instance produces no rows and no debit over four beats, and keeps its cells verbatim");
         var resaved = State(dm);
@@ -192,6 +195,30 @@ static class PersistenceChecks
         h.Check(dm2.TryRestore(Parse(resaved)) && State(dm2) == resaved && dm2.Instances()[0].Status == InstanceStatus.Dormant &&
                 resaved.Contains("heat@0") && resaved.Contains("\"mode\""),
             "a dormant instance survives a second save and load unchanged (kept, not erased)");
+        h.Check(dm2.Instances()[0].Pending.Count == pendingBefore.Length && resaved.Contains("\"pending\":[{"),
+            "the second save still carries the pending deliveries (byte-equal canonical snapshot)");
+        // A dormant instance's pending list is shape-checked: out-of-bounds entries refuse the whole snapshot, live state unchanged.
+        var dormantBefore = State(dm2);
+        var pendingText = "\"pending\":[{\"to\":\"wt.in\",\"due\":6,\"left\":6}]";
+        h.Check(old.Contains(pendingText), "dormant fixture carries the expected pending entry");
+        var badPending = new (string, string)[]
+        {
+            ("negative due", "{\"to\":\"wt.in\",\"due\":-1,\"left\":6}"),
+            ("left below -1", "{\"to\":\"wt.in\",\"due\":6,\"left\":-2}"),
+            ("to without a port", "{\"to\":\"wt\",\"due\":6,\"left\":6}"),
+            ("to with an empty node", "{\"to\":\".in\",\"due\":6,\"left\":6}"),
+            ("to far longer than any id.port", "{\"to\":\"" + new string('a', 5000) + ".in\",\"due\":6,\"left\":6}"),
+            ("due beyond the beat bound", "{\"to\":\"wt.in\",\"due\":2000000000,\"left\":6}"),
+            ("more than 64 deliveries", string.Join(",", Enumerable.Range(0, 65).Select(i => $"{{\"to\":\"wt.in\",\"due\":{6 + i % 5},\"left\":{i % 7}}}"))),
+        };
+        foreach (var (label, entries) in badPending)
+        {
+            var text = old.Replace(pendingText, "\"pending\":[" + entries + "]");
+            MagicSnapshot? parsed = null;
+            try { parsed = SnapshotJson.Parse(JsonNode.Parse(text)); } catch (Exception) { }
+            h.Check(text != old && (parsed is null || !dm2.TryRestore(parsed)) && State(dm2) == dormantBefore,
+                "dormant instance with a bad pending list is refused, live model unchanged: " + label);
+        }
         h.Check(dm2.Spawn(graph, "slate", On).InstanceId == 2 && dm2.Instances().Count == 2, "a new cast next to a dormant instance gets the next id");
 
         // Time that passed while saved is not completed: loading at beat 5 and advancing straight to beat 12 fires one tick, no burst.

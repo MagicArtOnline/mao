@@ -126,7 +126,7 @@ static class GraphChecks
         var dormantTarget = new MagicModel();
         h.Check(dormantTarget.TryRestore(ok) && dormantTarget.Instances()[0].Status == InstanceStatus.Dormant &&
                 dormantTarget.Instances()[0].DormantReason == GraphReason.UnknownNodeVersion &&
-                dormantTarget.Instances()[0].Pending.Count == 0, "unsupported node version restores as dormant with no pending");
+                dormantTarget.Instances()[0].Pending.Count == 1, "unsupported node version restores as dormant and keeps its pending delivery");
         var dormantSaved = dormantTarget.Snapshot();
         var again2 = new MagicModel();
         h.Check(dormantSaved.Version == 2 && dormantSaved.Instances!.Count == 1 && again2.TryRestore(dormantSaved) &&
