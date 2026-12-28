@@ -1,0 +1,88 @@
+# MAO: character lab
+
+An experiment: how far can one body, one skeleton and one plain record go in letting players look the way they choose,
+including their own starter clothes? Every range, colour and number here is a prototype value, not a design decision.
+Nothing in `core/` or `game/` depends on this folder.
+
+## Run
+
+```sh
+dotnet build labs/character/MAO.CharacterLab.csproj     # Godot 4.8 .NET, .NET SDK 10
+godot-mono --path labs/character                        # the creator screen
+dotnet run -c Release --project labs/character/checks/CharacterModel.Checks.csproj -- --report   # no Godot needed
+godot-mono --path labs/character res://shots.tscn -- out=DIR who=0,3,random:7 view=full,face-side light=dusk pose=walk:0.25
+```
+
+`-- pages=DIR` on the creator saves a picture of its pages and quits.
+
+## What is here
+
+| Folder | What |
+|---|---|
+| `model/` | engine-free C#: the record, its checks and text form, body shaping, clothes, hair, marks, poses |
+| `view/`, `shaders/` | the Godot side: meshes, materials, creator screen, picture taker |
+| `ui/` | a frozen copy of four files of `game/ui`, so that the screen looks like the game |
+| `data/body.bin` | the baked body |
+| `tools/bake_body.py` | makes `body.bin` from the source data |
+| `checks/` | console checks, also run by `tools/run_all.py` |
+
+One body (one topology, 53 bones and two eyes) is formed by blend shapes: height 155 to 195 cm, a continuous
+feminine to masculine axis, adult age, muscle and weight for torso, arms and legs, proportions, 21 face controls, three face bases and an
+unevenness that differs from person to person. Nothing is locked to a body type. Combinations that would look wrong are
+eased, and the creator says so. Skin, eyes, hair (seven styles, among them two coily ones and locs, or none), up to six tattoos or scars from
+built-in ornaments or an own drawing, and shirt or tunic, trousers, coat and boots are all made from parameters.
+
+**Adults only, and no undressed state.** The bake reads adult shapes only. Skin under the underwear does not exist in
+`body.bin`: the underwear is the surface there. The bake stops if such a point survives, and a check repeats it.
+
+## Where the body comes from, and its licence
+
+| | |
+|---|---|
+| Source | [makehumancommunity/mpfb2](https://github.com/makehumancommunity/mpfb2/tree/30c159e4632ce72a6c0c6ec9650987cf432608cc) at `30c159e4632ce72a6c0c6ec9650987cf432608cc`: base mesh, shape targets, rig, weights, masks (227 files) |
+| Data licence | CC0 1.0: [LICENSE.md, part C](https://github.com/makehumancommunity/mpfb2/blob/30c159e4632ce72a6c0c6ec9650987cf432608cc/LICENSE.md); the mesh and target files also say so in their own headers |
+| Code licence | GPLv3 there, AGPLv3 in [makehuman](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.md). **No code of either was used or copied**: `bake_body.py` was written here and only reads data |
+| Output | part D of both files: no claim on what is made with the tools |
+| In git | `data/body.bin`, 3920082 bytes, SHA-256 `eb5b48b153ca5c103283d054e56faf55fd19a78a4dd4d553e18c7eec78ee9d84` |
+| Not in git | the source checkout, the bake's Python packages, all pictures |
+
+Community packs for those tools carry other licences; none is used. Hair, clothes, eyes' surface detail, ornaments and
+all shaders are made here in code. No real person and no existing character was a model.
+
+## The record
+
+`MAOC1.` and URL-safe text: about 170 characters, under 700 with six marks and a full drawing. JSON is the readable form.
+It holds only the look, no name or account. It has a version and a check value; an unknown version, unknown entry, value
+out of range or damaged text is refused with a reason, never repaired silently. A code is shown first and applied
+only when the player agrees. Looks must never change strength or reach.
+
+## Limits stated and checked
+
+- At most 80,000 triangles and 5 draws (skin, eyes, lashes, cloth, hair) for one character close up. **That is a close-up
+  budget.** There are no simpler versions for distance yet; many characters at once need them.
+- Clothes cover the body: characters are drawn from eight sides without an engine, and pixels of skin, of a covered layer or
+  of nothing are counted, at slider extremes in five outfits, standing and walking. The allowed remainders are a few pixels
+  of 8 mm, chosen after measuring (`Limits` in `checks/Program.cs`). This finds faults; it does not prove a perfect fit.
+- **Speed was not measured.** All pictures so far came from software rendering. The target (RTX 3050, 1080p, 60 pictures a
+  second, many characters) is open.
+
+## Clothes
+
+A garment is cut from the body's own cloth surface, so it has the same skeleton and the same shapes, and each kind has a
+written mask of the skin it hides. This sits behind `IGarmentFitter` so that it can be replaced. **The method has not been
+checked against patents**; that check is open before any use in a product.
+
+## How the game would use it
+
+`model/` has no engine in it and could move into a `core/` project. The game would store the record with the player, send the
+code to others, build the meshes in the background as `view/CharacterView.cs` does, and keep them until the look changes. A
+server would run the same validation. In first person the head is not drawn and the hands and sleeves are the same body.
+
+## What needs an artist or more work
+
+- **Hair**: strips and shells read as thick locks close up, hairlines are a bit hard, beard edges a bit square.
+- **Clothes**: shoulders look puffy, band collars stand off the neck, the seam where coat and tunic skirts start is visible.
+- **Faces**: believable but related to each other, because all come from one source; lips rest slightly open. There are no
+  expressions, no blinking and no speech.
+- **Motion**: idle and walk are simple formulas to judge shapes in motion, not animation. Cloth does not simulate.
+- Distance versions, hats, jewellery and gloves do not exist.
