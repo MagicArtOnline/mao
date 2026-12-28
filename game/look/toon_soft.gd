@@ -15,6 +15,7 @@ const HOLE := Rect2i(-8, -18, 16, 24)
 const AREA := Rect2i(-64, -80, 128, 112)
 const POND_CENTER := Vector2(24, 14)
 const POND_RADIUS := 7.0
+const PLAZA_DUST := Color("#dcc0a4")
 static var _toon_cache := {}
 
 func id() -> String: return "toon_soft"
@@ -578,42 +579,17 @@ func apply_heat(handle: Object, body: Node3D, temperature: int, band: String) ->
 	if body.has_node("ember"): body.get_node("ember").emitting = band == "hot"
 	if body.has_node("steam"): body.get_node("steam").emitting = band == "warm"
 
-func push_burst(host: Node, at: Vector3) -> void:
-	var p := CPUParticles3D.new()
-	p.one_shot = true
-	p.emitting = true
-	p.explosiveness = 1.0
-	p.amount = 28
-	p.lifetime = 0.8
-	p.local_coords = false
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
-	p.emission_ring_axis = Vector3.UP
-	p.emission_ring_radius = 0.25
-	p.emission_ring_inner_radius = 0.2
-	p.emission_ring_height = 0.02
-	p.direction = Vector3.UP
-	p.spread = 12.0
-	p.initial_velocity_min = 0.1
-	p.initial_velocity_max = 0.3
-	p.radial_accel_min = 3.0
-	p.radial_accel_max = 3.6
-	p.tangential_accel_min = 1.0
-	p.tangential_accel_max = 1.6
-	p.damping_min = 2.0
-	p.damping_max = 3.0
-	var sphere := _sphere(0.5, 8, 4)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(1.0, 0.95, 0.85, 0.7)
-	sphere.material = m
-	p.mesh = sphere
-	p.scale_amount_min = 0.08
-	p.scale_amount_max = 0.16
-	host.add_child(p)
-	p.global_position = at
-	host.get_tree().create_timer(1.3).timeout.connect(p.queue_free)
+## Bright, pale ground: strands carry a little less air so that their line stays crisp.
+func fx_tokens() -> FxTokens:
+	var fx := FxTokens.new()
+	fx.halo = 0.16
+	fx.dust = PLAZA_DUST
+	return fx
+
+## Pale stone dust on the plaza, the ground's own green-gold elsewhere.
+func ground_tint(at: Vector3) -> Color:
+	if absf(at.x) <= 8.0 and at.z >= -2.0 and at.z <= 6.0: return PLAZA_DUST
+	return _ground_color(at.x, at.z, maxf(at.y, 0.0), 0.0).darkened(0.12)
 
 ## The shared journal interface, a little rounder and with a plum tint to its ink, to sit with the lavender shadows.
 func ui_tokens() -> UiTokens:

@@ -8,6 +8,8 @@ extends RefCounted
 ## returns non-empty visuals for each of them.
 
 const UiTokens = preload("res://ui/ui_tokens.gd")
+const FxTokens = preload("res://look/fx/fx_tokens.gd")
+const SpellFx = preload("res://look/fx/spell_fx.gd")
 
 ## Registry name, e.g. "voxel_placeholder".
 func id() -> String: return "base"
@@ -36,8 +38,18 @@ func build_prop(_body: Node3D, _id: String, _size: Vector3) -> Object: return nu
 ## one the read-out uses). Called every physics frame; cheap and idempotent.
 func apply_heat(_handle: Object, _body: Node3D, _temperature: int, _band: String) -> void: pass
 
-## A short burst where a push happened (at is a world position).
-func push_burst(_host: Node, _at: Vector3) -> void: pass
+## A look's own extra answer to a push, on top of the shared effect: grass that bends, water that rings. at is the ground under the
+## object, direction the way the force goes (unit length), strength the committed impulse. Default: nothing more.
+func push_burst(_host: Node, _at: Vector3, _direction: Vector3 = Vector3.ZERO, _strength: float = 0.0) -> void: pass
+
+## Colours and weights of the shared spell effects (look/fx/fx_tokens.gd); a look changes them on its own copy.
+func fx_tokens() -> FxTokens: return FxTokens.new()
+
+## The colour of loose ground at a world position: what a push lifts as dust. Default: the token's one colour.
+func ground_tint(_at: Vector3) -> Color: return fx_tokens().dust
+
+## The node that draws committed spell results. Every look shares one (look/fx/spell_fx.gd); override only to replace it whole.
+func build_fx() -> SpellFx: return SpellFx.new(fx_tokens(), ground_tint)
 
 ## How the interface is dressed over this look: the tokens (ui/ui_tokens.gd) the shared HUD and workbench are drawn from. A look
 ## changes colours, radius, line weight or grain on its own copy; it never builds its own HUD.
