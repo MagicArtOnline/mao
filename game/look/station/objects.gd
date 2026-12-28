@@ -70,7 +70,7 @@ static func _parts(paint: Paint, body: Node3D, id: String, size: Vector3) -> Arr
 			return [[wood, timber]]
 		"sack":
 			_sack(wood, size)
-			return [[wood, paint.shared("wood", {"grain": 0.45, "rough": 0.97}, "sacking")]]
+			return [[wood, paint.shared("wood", {"grain": 0.0, "rough": 0.97}, "sacking")]]
 		"jar":
 			_jar(wood, size)
 			return [[wood, paint.shared("wood", {"grain": 0.22, "rough": 0.62}, "clay")]]
@@ -171,7 +171,7 @@ static func _jar(kit: Kit, size: Vector3) -> void:
 	kit.ring(Transform3D(Basis(Vector3.RIGHT, 0.06), Vector3(0, 0.355 * size.y, 0)), 0.222 * size.x, 0.009, Color("a08d68"), 18)
 	kit.tube(PackedVector3Array([Vector3(0, 0.38, 0) * size.y, Vector3(0, 0.45, 0) * size.y, Vector3(0.004, 0.495 * size.y, 0)]), PackedFloat32Array([0.19 * size.x, 0.20 * size.x, 0.12 * size.x]), 12, Color("b5a888"), 0.06)
 
-## A stone cut to hug its collision shape: the big planes are the shape's own extent along a handful of directions.
+## A stone cut to hug its collision shape: every plane is the shape's own extent in one of many directions.
 static func _stone(kit: Kit, body: Node3D, size: Vector3) -> void:
 	var points := PackedVector3Array()
 	for child in body.get_children():
@@ -180,7 +180,9 @@ static func _stone(kit: Kit, body: Node3D, size: Vector3) -> void:
 		for i in 8: points.append(size * 0.5 * Vector3(1 if i & 1 else -1, 1 if i & 2 else -1, 1 if i & 4 else -1))
 	var planes := []
 	var dirs := [Vector3.UP, Vector3.DOWN]
-	for k in 11: dirs.append(Vector3(cos(k * 2.4), kit.rng.randf_range(-0.55, 0.85), sin(k * 2.4)).normalized())
+	for k in 46:
+		var y := 0.95 - 1.8 * k / 45.0
+		dirs.append(Vector3(cos(k * 2.4) * sqrt(1.0 - y * y), y, sin(k * 2.4) * sqrt(1.0 - y * y)))
 	for d: Vector3 in dirs:
 		var most := 0.0
 		for p in points: most = maxf(most, d.dot(p))

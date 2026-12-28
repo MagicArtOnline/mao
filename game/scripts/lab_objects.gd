@@ -101,10 +101,13 @@ static func _turned(profile: Array, turn: Basis) -> PackedVector3Array:
 static func _stone(seed_value: int, half: Vector3) -> PackedVector3Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var planes := [[Vector3.UP, 1.0], [Vector3.DOWN, 0.94], [Vector3.LEFT, 1.0], [Vector3.RIGHT, 1.0], [Vector3.FORWARD, 1.0], [Vector3.BACK, 1.0]]
-	for k in 7:
-		var a := TAU * (k + rng.randf_range(-0.3, 0.3)) / 7
-		planes.append([Vector3(cos(a), rng.randf_range(-0.5, 0.9), sin(a)), rng.randf_range(0.88, 1.06)])
+	# a tilted top, a flat foot, five leaning sides and five slanting shoulders: no two faces square to each other
+	var planes := [[Vector3(rng.randf_range(-0.3, 0.3), 1, rng.randf_range(-0.3, 0.3)), 0.86], [Vector3.DOWN, 0.94]]
+	for k in 5:
+		var a := TAU * (k + rng.randf_range(-0.25, 0.25)) / 5
+		planes.append([Vector3(cos(a), rng.randf_range(-0.15, 0.35), sin(a)), rng.randf_range(0.78, 0.95)])
+		a += TAU * rng.randf_range(0.35, 0.65) / 5
+		planes.append([Vector3(cos(a), rng.randf_range(0.6, 1.3), sin(a)), rng.randf_range(0.62, 0.84)])
 	var points := _cut(planes)
 	for i in points.size(): points[i] *= half
 	return points

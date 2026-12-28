@@ -25,6 +25,8 @@ void fragment() {
 	float crack = mix(smoothstep(0.030, 0.004, line), 0.55 + 0.45 * fine, even);
 	float near = exp(-pow(distance(op, touch) / (reach * mix(0.7, 1.15, heat)), 2.0));
 	float q = clamp(crack * near * heat * 1.3 + near * smoothstep(0.55, 1.0, heat) * fine * 0.35, 0.0, 1.0);
+	// iron goes a dull red as a whole, with the grain of its scale still showing
+	q *= mix(1.0, 0.30 + 0.32 * fine, even);
 	vec3 ember = mix(vec3(0.42, 0.035, 0.006), vec3(1.0, 0.24, 0.035), smoothstep(0.18, 0.65, q));
 	ember = mix(ember, vec3(1.0, 0.62, 0.26), smoothstep(0.75, 1.0, q));
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
