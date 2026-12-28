@@ -10,6 +10,10 @@ SHOT_ONLY=lab_idle,wb_empty tools/screenshot/run.sh         # a subset
 SHOT_SIZE=1920x1080 tools/screenshot/run.sh                 # another window size (default 1280x720)
 ```
 
+`SHOT_RENDERER=forward_plus` uses Godot's Forward+ renderer on software Vulkan (lavapipe; Ubuntu: `apt-get install
+mesa-vulkan-drivers`); the default is `compatibility`. The tool prints the renderer that really ran and exits with 3 when it
+is not the one asked for, because Godot falls back to OpenGL without failing.
+
 Needs `xvfb-run` and Mesa software OpenGL (Ubuntu: `apt-get install xvfb libgl1-mesa-dri libglx-mesa0`) plus the .NET
 Godot build (`godot-mono` on `PATH`, or `GODOT_MONO`). It uses no network and downloads nothing. It takes one to a few minutes, depending on the machine.
 
@@ -45,7 +49,7 @@ state directly.
 
 ## What it does not prove
 
-This is software rendering (Mesa llvmpipe), not a real GPU. Colours, shadow filtering, antialiasing, text hinting and
+This is software rendering (Mesa llvmpipe or lavapipe), not a real GPU. Colours, shadow filtering, antialiasing, text hinting and
 performance can differ on real hardware and on Windows. "Wall time" in the driver is frames on a slow software
 renderer, so physics may settle slightly differently from a real run. The PNGs are for looking at, not for pixel
 comparison, and are never committed. The CI job `screenshots.yml` runs the tool and uploads them as an artifact; it is
