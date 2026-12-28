@@ -17,6 +17,8 @@ var terrain_view: Node3D
 var terrain_hit: Dictionary = {}
 var tool := "spell"
 var target_marker: MeshInstance3D
+var environment_nodes: Dictionary = {}
+var ground_info: Dictionary = {}
 
 func _ready() -> void:
 	terrain = TerrainPort.create(requested_backend)
@@ -27,26 +29,20 @@ func _new_model() -> RefCounted:
 	return Model.new()
 
 func _build_room() -> void:
-	var environment := WorldEnvironment.new()
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#284656")
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#c4d6de")
-	env.ambient_light_energy = 0.85
-	environment.environment = env
-	add_child(environment)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-55, -35, 0)
-	sun.light_energy = 1.4
-	sun.shadow_enabled = true
-	add_child(sun)
-	_box(Vector3(16, 0.4, 8), Vector3(0, -0.2, 2), Color("#40515d"))
+	# The look (look/) draws the sky, the ground and the props; the world only keeps the physics and the site.
+	environment_nodes = look.build_environment(self, self)
+	# The lab floor keeps its collision box (top at y=0); what it looks like is the look's.
+	var floor_body := StaticBody3D.new()
+	add_child(floor_body)
+	floor_body.position = Vector3(0, -0.2, 2)
+	_add_shape(floor_body, Vector3(16, 0.4, 8))
 	# The terrain site's original flat surface (y=2) meets the lab floor (y=0).
 	terrain_view = terrain.make_view()
+	if "look" in terrain_view: terrain_view.look = look
 	add_child(terrain_view)
 	terrain_view.position = TERRAIN_ORIGIN
 	terrain_view.rebuild_all()
+	ground_info = look.build_ground(self)
 	spawn_positions = {"amber": Vector3(-0.8, 0.45, -0.5), "slate": Vector3(0.8, 0.45, -0.5), "bench": Vector3(2.8, 0.5, 2)}
 	_make_target("amber", Vector3(0.7, 0.7, 0.7), Color("#b4906a"), 2.0)
 	_make_target("slate", Vector3(0.7, 0.7, 0.7), Color("#7297b3"), 4.0)
@@ -145,6 +141,12 @@ func _update_hud() -> void:
 	var selected := " + ".join(PackedStringArray(recipe)).to_upper() if tool == "spell" else tool.to_upper() + "*"
 	if selected.is_empty(): selected = "EMPTY RECIPE"
 	hud.text = "MAO / WORLD LAB [%s / terrain: %s]   •   Mana %d/%d   •   Material %d   •   [%s]" % [model.backend_name(), terrain.backend_name(), model.mana, Model.MAX_MANA, site_work.material, selected]
+	_refresh_hud_view()
+
+func _slot() -> int:
+	if tool == "cut": return 3
+	if tool == "fill": return 4
+	return super._slot()
 
 func _capture_world() -> Dictionary:
 	# Terrain is our delta list as canonical text, whatever backend shows it. The view is never saved.

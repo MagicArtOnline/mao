@@ -106,7 +106,9 @@ func _run() -> void:
 	await _snap("lab_aimed")
 	# heat on amber, then let several beats of wall time pass
 	await _press(Controls.RECIPE_HEAT)
-	await _click()
+	for i in 4:
+		await _click()
+		await _wait(0.2)
 	await _wait(3.0)
 	await _snap("lab_heat")
 	await _press(Controls.RECIPE_PUSH)

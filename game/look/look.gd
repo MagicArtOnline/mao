@@ -1,0 +1,44 @@
+extends RefCounted
+## The Look contract: everything the player SEES, behind one small interface. The game logic, the magic bridge, the Terrain
+## port and the world scripts never name a concrete look; they ask the active one (look/look_registry.gd). A look only
+## consumes state (a solidity callable, a temperature, a mana count) and returns or adds visuals. It never changes any state
+## and never decides anything. Add a look by extending this script and listing it in look_registry.gd (see docs/LOOKS.md).
+##
+## Methods return nothing or empty by default so a minimal look still runs; test_looks.gd checks that every registered look
+## returns non-empty visuals for each of them.
+
+## Registry name, e.g. "voxel_placeholder".
+func id() -> String: return "base"
+
+## One line for humans, shown by the screenshot tool.
+func title() -> String: return "base look"
+
+## Adds the sky, light and environment to host. Returns {"sun": DirectionalLight3D, "nodes": Array of nodes added}.
+## camera_node is what far things (sun disc) follow.
+func build_environment(_host: Node3D, _camera_node: Node3D) -> Dictionary: return {}
+
+## Adds the ground around and under the lab (the floor look, decorative landscape). Never editable, never saved.
+## Returns {"nodes": Array, "stats": Dictionary}. The lab floor collision is the world's, not the look's.
+func build_ground(_host: Node3D) -> Dictionary: return {}
+
+## Turns one chunk of the editable site into a mesh. solid(Vector3i) -> bool answers from the Terrain port; the chunk covers
+## columns x0..x1-1, z0..z1-1 and layers 0..size_y-1. Returns {"mesh": ArrayMesh or null, "faces": int}. The same mesh is used
+## for collision, so it must follow the exposed cell faces (a look may soften shading and colour, not the cells).
+func site_chunk(_solid: Callable, _x0: int, _x1: int, _z0: int, _z1: int, _size_y: int) -> Dictionary: return {"mesh": null, "faces": 0}
+
+## Builds a prop ("amber", "slate", "bench") under body (a physics body whose shape is the lab's own). Returns a handle that
+## apply_heat receives. size is the collision box.
+func build_prop(_body: Node3D, _id: String, _size: Vector3) -> Object: return null
+
+## Shows a stone's heat. temperature is the model's, band the coarse category "cool" | "warm" | "hot" (the lab's own, the same
+## one the read-out uses). Called every physics frame; cheap and idempotent.
+func apply_heat(_handle: Object, _body: Node3D, _temperature: int, _band: String) -> void: pass
+
+## A short burst where a push happened (at is a world position).
+func push_burst(_host: Node, _at: Vector3) -> void: pass
+
+## Style for the small in-world name labels (always facing the camera).
+func style_label(_label: Label3D) -> void: pass
+
+## The HUD skin: a Control with set_labels(PackedStringArray of 5 slot names) and set_state(mana, max, selected_slot, mana_text).
+func make_hud() -> Control: return null

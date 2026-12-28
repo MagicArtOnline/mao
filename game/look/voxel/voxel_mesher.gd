@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## add_block_face(cell, dir, tile, solid) appends one quad. solid is a Callable(Vector3i) -> bool that says whether a
 ## neighbouring cell blocks light/sight (used for AO only; the caller has already decided the face is exposed).
-const Tex = preload("res://scripts/block_textures.gd")
+const Tex = preload("res://look/voxel/block_textures.gd")
 ## Face brightness by direction: a step between top, sides and bottom, baked into the vertex colour.
 const SHADE := {Vector3i(0, 1, 0): 1.0, Vector3i(0, -1, 0): 0.55, Vector3i(1, 0, 0): 0.84, Vector3i(-1, 0, 0): 0.84, Vector3i(0, 0, 1): 0.72, Vector3i(0, 0, -1): 0.72}
 const AO := [0.52, 0.68, 0.84, 1.0]
@@ -41,12 +41,17 @@ static func _occluder(solid: Callable, p: Vector3i) -> int:
 	return 1 if solid.call(p) else 0
 
 ## offset: where the cell's min corner sits in the mesh. scale: edge length of one cell (props use small cells).
-static func add_block_face(s: Surface, cell: Vector3i, dir: Vector3i, tile: int, solid: Callable, offset: Vector3 = Vector3.ZERO, scale: float = 1.0, tint: Color = Color.WHITE) -> void:
+static func add_block_face(s: Surface, cell: Vector3i, dir: Vector3i, tile: int, solid: Callable, offset: Vector3 = Vector3.ZERO, scale: float = 1.0, tint: Color = Color.WHITE, span: float = 1.0) -> void:
 	var f: Array = FACES[dir]
 	var u: Vector3i = f[0]
 	var v: Vector3i = f[1]
 	var o: Vector3i = f[2]
 	var rect := Tex.uv_rect(tile)
+	if span < 1.0:
+		# Small props sample a window of the tile, so a pixel is about as big as on the terrain; the window moves per cell.
+		var jx: float = float(posmod(cell.x * 73 + cell.y * 31 + cell.z * 17, 7)) / 6.0
+		var jy: float = float(posmod(cell.x * 19 + cell.y * 53 + cell.z * 29, 7)) / 6.0
+		rect = Rect2(rect.position + Vector2(jx, jy) * (1.0 - span) * rect.size, rect.size * span)
 	var ao_values := [0, 0, 0, 0]
 	var base := s.verts.size()
 	for k in 4:

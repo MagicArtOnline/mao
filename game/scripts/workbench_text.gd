@@ -26,6 +26,8 @@ const S := {
 	"world_load_refused": "Invalid world save (%s); live state unchanged.",
 	"refused_plain": "%s: %s",
 	"site_result": "%s \u2022 %s \u2022 %d mana",
+	"hud_mana": "Mana %d/%d",
+	"slot_1": "Heat", "slot_2": "Push", "slot_3": "Both", "slot_4": "Dig", "slot_5": "Fill",
 	"validation_title": "Validation",
 	"trace_title": "Trace",
 	"trace_empty": "No cast yet.",

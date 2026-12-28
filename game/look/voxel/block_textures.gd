@@ -112,10 +112,10 @@ static func _pixel(tile: int, x: int, y: int) -> Color:
 	var n := _h(tile, x, y)
 	match tile:
 		GRASS_TOP:
-			return _shade(Color("#5fa043"), n)
+			return _shade(Color("#4f8a38"), n)
 		GRASS_SIDE:
 			var edge := 3 + int(_h(tile, x, 99) * 3.0)
-			if y < edge: return _shade(Color("#5fa043"), n)
+			if y < edge: return _shade(Color("#4f8a38"), n)
 			return _shade(Color("#86593a"), n)
 		DIRT:
 			var c := _shade(Color("#86593a"), n)
@@ -149,7 +149,7 @@ static func _pixel(tile: int, x: int, y: int) -> Color:
 			return c
 		SLATE:
 			var band := ((y + x / 6) / 3) % 2
-			var c := _shade(Color("#5f83a1"), 0.3 + band * 0.25 + n * 0.35, 4)
+			var c := _shade(Color("#58728a"), 0.3 + band * 0.25 + n * 0.35, 4)
 			if n > 0.96: c = Color("#a7c4d9")
 			return c
 		WATER:

@@ -11,8 +11,9 @@ var rebuild_counts := {}
 
 ## PLACEHOLDER LOOK: textured blocks (scripts/block_textures.gd), exposed faces only, per-face shading and corner AO
 ## (scripts/voxel_mesher.gd). The material is picked by depth under the surface; presentation only.
-const Tex = preload("res://scripts/block_textures.gd")
-const Mesher = preload("res://scripts/voxel_mesher.gd")
+const LookRegistry = preload("res://look/look_registry.gd")
+## The active look turns cells into a mesh; set by the world, else created from the registry on first use.
+var look
 
 static func chunk_for(cell: Vector3i) -> Vector2i:
 	return Vector2i(floori(float(cell.x) / Terrain.CHUNK_SIZE), floori(float(cell.z) / Terrain.CHUNK_SIZE))
@@ -50,6 +51,7 @@ func consistency() -> int:
 	return -1
 
 func rebuild(model: RefCounted, chunk: Vector2i) -> void:
+	if look == null: look = LookRegistry.create()
 	if not meshes.has(chunk):
 		var mesh_instance := MeshInstance3D.new()
 		add_child(mesh_instance)
@@ -62,37 +64,15 @@ func rebuild(model: RefCounted, chunk: Vector2i) -> void:
 		var shape := CollisionShape3D.new()
 		body.add_child(shape)
 		shapes[chunk] = shape
-	var surface := Mesher.Surface.new()
 	var solid := func(p: Vector3i) -> bool: return model.is_solid(p)
-	var faces := 0
-	for x in range(chunk.x * Terrain.CHUNK_SIZE, mini((chunk.x + 1) * Terrain.CHUNK_SIZE, Terrain.SIZE.x)):
-		for z in range(chunk.y * Terrain.CHUNK_SIZE, mini((chunk.y + 1) * Terrain.CHUNK_SIZE, Terrain.SIZE.z)):
-			for y in range(Terrain.SIZE.y):
-				var cell := Vector3i(x, y, z)
-				if not model.is_solid(cell): continue
-				for direction in Terrain.DIRECTIONS:
-					if model.is_solid(cell + direction): continue
-					Mesher.add_block_face(surface, cell, direction, _tile(model, cell, direction), solid)
-					faces += 1
-	face_counts[chunk] = faces
+	var x0: int = chunk.x * Terrain.CHUNK_SIZE
+	var z0: int = chunk.y * Terrain.CHUNK_SIZE
+	var built: Dictionary = look.site_chunk(solid, x0, mini(x0 + Terrain.CHUNK_SIZE, Terrain.SIZE.x), z0, mini(z0 + Terrain.CHUNK_SIZE, Terrain.SIZE.z), Terrain.SIZE.y)
+	face_counts[chunk] = built.faces
 	rebuild_counts[chunk] = rebuild_counts.get(chunk, 0) + 1
-	if faces == 0:
+	if built.faces == 0 or built.mesh == null:
 		meshes[chunk].mesh = null
 		shapes[chunk].shape = null
 		return
-	var mesh := ArrayMesh.new()
-	surface.commit_into(mesh, Tex.block_material())
-	meshes[chunk].mesh = mesh
-	shapes[chunk].shape = mesh.create_trimesh_shape()
-
-## Which block a face shows: the lowest layer is the locked dark foundation; the exposed top is grass (gravel on the high
-## ridge); up to three below it is dirt; deeper is stone. Looks only; the terrain rules never see this.
-func _tile(model: RefCounted, cell: Vector3i, direction: Vector3i) -> int:
-	if cell.y == 0: return Tex.SLATE_DARK
-	var depth := 0
-	while depth < 4 and model.is_solid(cell + Vector3i(0, depth + 1, 0)): depth += 1
-	if depth == 0:
-		if cell.y >= 4: return Tex.GRAVEL if direction == Vector3i.UP else Tex.STONE
-		if direction == Vector3i.UP: return Tex.GRASS_TOP
-		return Tex.DIRT if direction == Vector3i.DOWN else Tex.GRASS_SIDE
-	return Tex.DIRT if depth <= 3 else Tex.STONE
+	meshes[chunk].mesh = built.mesh
+	shapes[chunk].shape = built.mesh.create_trimesh_shape()

@@ -5,6 +5,7 @@ const Workbench = preload("res://scripts/spell_workbench.gd")
 const Controls = preload("res://scripts/controls.gd")
 const Text = preload("res://scripts/workbench_text.gd")
 const EventLog = preload("res://scripts/event_log.gd")
+const LookRegistry = preload("res://look/look_registry.gd")
 const SAVE_FILE := "user://magic-sandbox-v1.save"
 ## Lab save versions. 1: model (magic snapshot version 1), bodies, player, pitch, recoil, recipe. 2: adds "workbench"
 ## (the run record) and lets "model" be a magic snapshot with running graph instances (version 2 or 3). Version 1 is
@@ -29,6 +30,9 @@ var recoil := Vector3.ZERO
 var hud: Label
 var status: Label
 var target_label: Label
+var hud_view: Control
+## The active look (look/look_registry.gd): everything the player sees comes through it.
+var look
 var cast_requested := false
 var read_requested := false
 var last_target: String = ""
@@ -40,6 +44,7 @@ func _new_model() -> RefCounted:
 
 func _ready() -> void:
 	Controls.install()
+	look = LookRegistry.create()
 	model = _new_model()
 	_build_room()
 	_build_player()
@@ -140,10 +145,12 @@ func _make_target(id: String, size: Vector3, tint: Color, mass: float) -> void:
 	body.position = spawn_positions[id]
 	body.set_meta("target_id", id)
 	_add_shape(body, size)
-	materials[id] = _add_mesh(body, size, tint)
+	materials[id] = look.build_prop(body, id, size)
 	objects[id] = body
-	var label := _label3d(self, id.capitalize(), body.position + Vector3.UP, 0.006)
+	# A small label that always faces the camera and is drawn over the scene so it stays readable.
+	var label := _label3d(self, id.capitalize(), body.position + Vector3.UP, 0.0032)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	look.style_label(label)
 	indicators[id] = label
 
 func _build_player() -> void:
@@ -195,8 +202,8 @@ func _build_hud() -> void:
 	target_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	target_label.offset_left = -300
 	target_label.offset_right = 300
-	target_label.offset_top = -145
-	target_label.offset_bottom = -110
+	target_label.offset_top = -205
+	target_label.offset_bottom = -175
 	status = Label.new()
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -205,8 +212,16 @@ func _build_hud() -> void:
 	status.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	status.offset_left = -460
 	status.offset_right = 460
-	status.offset_top = -95
-	status.offset_bottom = -20
+	status.offset_top = -165
+	status.offset_bottom = -95
+	hud_view = look.make_hud()
+	var slot_labels := PackedStringArray()
+	for i in range(1, 6): slot_labels.append(Text.t("slot_%d" % i))
+	hud_view.set_labels(slot_labels)
+	root.add_child(hud_view)
+	hud.add_theme_font_size_override("font_size", 18)
+	guidance.add_theme_font_size_override("font_size", 14)
+	guidance.add_theme_color_override("font_color", Color("#b8cfd0"))
 	for label in [hud, guidance, crosshair, target_label, status]:
 		label.add_theme_color_override("font_outline_color", Color("#10232f"))
 		label.add_theme_constant_override("outline_size", 6)
@@ -248,6 +263,7 @@ func workbench_apply_row(row: Dictionary, id: String, direction: Vector3) -> voi
 	if row.get("action", "") == "push" and objects.has(id) and objects[id] is RigidBody3D and direction.length_squared() > 0.01:
 		objects[id].apply_central_impulse(direction.normalized() * row.impulse)
 		recoil -= direction.normalized() * row.impulse / BODY_MASS
+		_puff(id)
 	_update_hud()
 
 func _input(event: InputEvent) -> void:
@@ -307,10 +323,15 @@ func _physics_process(delta: float) -> void:
 	for id in objects:
 		indicators[id].global_position = objects[id].global_position + Vector3(0, 0.8, 0)
 		# Coarse category only; the exact internal temperature is not exposed to the player.
-		var hot: float = clampf((model.targets[id].temperature - 20.0) / 100.0, 0, 1)
-		materials[id].emission_enabled = hot > 0.0
-		materials[id].emission = Color("#ff782e")
-		materials[id].emission_energy_multiplier = hot * 0.55
+		_look_thermal(id, model.targets[id].temperature)
+
+## Shows a stone's heat: the glowing texture variant fades in with the temperature and warm stones steam, hot ones throw
+## embers. The band is the lab's own coarse category (_heat_category), the same one RMB reads out; nothing here is a rule.
+func _look_thermal(id: String, temperature: int) -> void:
+	look.apply_heat(materials[id], objects[id], temperature, _heat_category(temperature))
+
+func _puff(id: String) -> void:
+	if objects.has(id): look.push_burst(self, objects[id].global_position - Vector3(0, 0.3, 0))
 
 func _aim() -> void:
 	last_target = ""
@@ -337,6 +358,7 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 			if row.action == "push":
 				objects[id].apply_central_impulse(direction.normalized() * row.impulse)
 				recoil -= direction.normalized() * row.impulse / BODY_MASS
+				_puff(id)
 			messages.append("%s: applied (-%d mana)" % [row.action, row.cost])
 		else:
 			messages.append(Text.t("refused_plain", [row.action, Text.reason(str(row.get("code", row.status)))]))
@@ -348,6 +370,17 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 
 func _update_hud() -> void:
 	hud.text = "MAO  /  MAGIC LAB    •    Mana %d/%d    •    [%s]" % [model.mana, Model.MAX_MANA, " + ".join(PackedStringArray(recipe)).to_upper()]
+	_refresh_hud_view()
+
+## The hotbar slot that is selected: 0 heat, 1 push, 2 both (either order), -1 for an empty recipe. The world adds the tools.
+func _slot() -> int:
+	if recipe == ["heat"]: return 0
+	if recipe == ["push"]: return 1
+	if recipe.size() == 2: return 2
+	return -1
+
+func _refresh_hud_view() -> void:
+	if hud_view != null: hud_view.set_state(model.mana, Model.MAX_MANA, _slot(), Text.t("hud_mana", [model.mana, Model.MAX_MANA]))
 
 func _report(message: String) -> void:
 	status.text = message
