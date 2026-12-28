@@ -37,10 +37,57 @@ public partial class CharacterView : Node3D
             if (body.Parents[i] >= 0) Skeleton.SetBoneParent(i, body.Parents[i]);
     }
 
-    public void Show(CharacterRecord record)
+    /// <summary>Entries that only change a material; all others need the meshes to be made again.</summary>
+    private static readonly HashSet<string> Paint =
+    [
+        "tone", "undertone", "flush", "freckles", "shine", "lines", "lip_colour", "iris_left", "iris_right", "iris_pattern", "iris_light", "iris_ring",
+        "lashes", "hair_colour", "hair_roots", "hair_root_length", "grey", "brows", "boots_dye", "boots_wear",
+        .. new[] { "top", "legs", "coat" }.SelectMany(k => new[] { "_fabric", "_dye", "_dye2", "_pattern", "_wear" }.Select(e => k + e)),
+    ];
+
+    private static string ShapeOf(CharacterRecord r) => string.Join(' ', Schema.Fields.Where(f => !Paint.Contains(f.Key)).Select(f => r[f.Key]));
+
+    private string _shown = "";
+    private CharacterRecord? _wanted;
+    private Task<(CharacterRecord Record, CharacterMeshes Made)>? _work;
+
+    public bool Busy => _work is not null || _wanted is not null;
+
+    /// <summary>Raised when new meshes are in place.</summary>
+    public event Action? Changed;
+
+    /// <summary>Shows a record as soon as it is ready. Colours change at once; shapes are made on another thread, always for the latest wish.</summary>
+    public void ShowSoon(CharacterRecord record)
     {
-        CharacterMeshes made = CharacterMeshes.Build(_body, _tailor, _hairdresser, record);
+        _wanted = record.Copy();
+        if (ShapeOf(record) != _shown) return;
+        _wanted = _work is null ? null : _wanted;
+        _materials.Set(record, _body);
+    }
+
+    private void LookAfterWork()
+    {
+        if (_work is { IsCompleted: true })
+        {
+            (CharacterRecord record, CharacterMeshes made) = _work.Result;
+            _work = null;
+            if (_wanted is not null && ShapeOf(_wanted) == ShapeOf(record)) (record, _wanted) = (_wanted, null);
+            Put(record, made);
+            Changed?.Invoke();
+        }
+        if (_work is null && _wanted is { } next)
+        {
+            _wanted = null;
+            _work = Task.Run(() => (next, CharacterMeshes.Build(_body, _tailor, _hairdresser, next)));
+        }
+    }
+
+    public void Show(CharacterRecord record) => Put(record, CharacterMeshes.Build(_body, _tailor, _hairdresser, record));
+
+    private void Put(CharacterRecord record, CharacterMeshes made)
+    {
         Meshes = made;
+        _shown = ShapeOf(record);
         // bones rest without rotation: the rest pose is only the joints' places, so all axes are the figure's own
         var skin = new Skin();
         Skeleton.ResetBonePoses();
@@ -69,7 +116,11 @@ public partial class CharacterView : Node3D
         Apply(0);
     }
 
-    public override void _Process(double delta) => Apply((float)delta);
+    public override void _Process(double delta)
+    {
+        LookAfterWork();
+        Apply((float)delta);
+    }
 
     private void Apply(float delta)
     {

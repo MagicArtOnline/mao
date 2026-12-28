@@ -49,13 +49,15 @@ public partial class Shots : Node3D
                     Frame(camera, view, body, made, angle);
                     for (int i = 0; i < 4; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     string name = $"{who.Replace(':', '-').Replace('+', '_')}_{angle}_{light}.png";
-                    if (name.Length > 80) name = $"code_{angle}_{light}.png";
+                    if (name.Length > 80) name = $"code{++_long}_{angle}_{light}.png";
                     GetViewport().GetTexture().GetImage().SavePng($"{folder}/{name}");
                 }
             }
         }
         GetTree().Quit();
     }
+
+    private int _long;
 
     private static CharacterRecord Pick(string who) =>
         who.StartsWith("random:") ? Randomiser.Next(new CharacterRecord(), int.Parse(who[7..]))

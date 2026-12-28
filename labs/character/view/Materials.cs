@@ -65,8 +65,8 @@ public sealed class Materials
             MarkPlacer.Frame f = MarkPlacer.Of(body, mark);
             var axes = new Transform3D(f.Right.ToGodot(), f.Up.ToGodot(), f.Out.ToGodot(), f.Origin.ToGodot());
             frames.Add(new Projection(axes.AffineInverse()));
-            shape[i] = new Vector4(f.OnArm ? f.Radius : -f.Radius, f.Size, mark.Turn / 256f * Mathf.Tau, (int)mark.Kind);
-            float fade = mark.Fade / 255f;
+            shape[i] = new Vector4(f.OnArm ? f.Radius : -f.Radius, f.Size, mark.Turn / (float)Schema.SliderMax * Mathf.Tau, (int)mark.Kind);
+            float fade = mark.Fade / (float)Schema.SliderMax;
             Color c = Palette.Ink(mark.Ink).ToColor();
             ink[i] = new Vector4(c.R, c.G, c.B, mark.Kind == MarkKind.Scar ? 1 - fade : 0.94f - 0.55f * fade);
             if (i >= r.Marks.Count) continue;

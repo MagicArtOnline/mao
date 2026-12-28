@@ -17,6 +17,9 @@ public partial class Stage : Node3D
     /// <summary>The renderer that is really running; Godot can fall back to Compatibility without failing.</summary>
     public static bool FullQuality => RenderingServer.GetCurrentRenderingMethod() == "forward_plus" && RenderingServer.GetRenderingDevice() != null;
 
+    /// <summary>Keeps the fire from flickering.</summary>
+    public bool Steady { get; set; }
+
     public string Light { get; private set; } = "";
 
     public Stage()
@@ -72,6 +75,6 @@ public partial class Stage : Node3D
     public override void _Process(double delta)
     {
         _clock += delta;
-        if (_fire.Visible) _fire.LightEnergy = _fireEnergy * (1 + 0.07f * MathF.Sin((float)_clock * 9) + 0.05f * MathF.Sin((float)_clock * 23 + 1));
+        if (_fire.Visible) _fire.LightEnergy = Steady ? _fireEnergy : _fireEnergy * (1 + 0.07f * MathF.Sin((float)_clock * 9) + 0.05f * MathF.Sin((float)_clock * 23 + 1));
     }
 }
