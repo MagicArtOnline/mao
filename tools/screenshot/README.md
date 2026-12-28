@@ -31,6 +31,7 @@ look prints `RENDERINFO` with its draw calls and primitives (software renderer n
 | `lab_idle` | the lab at spawn |
 | `lab_aimed` | looking at the amber stone, in reach |
 | `lab_heat` | after a heat cast on amber, a few seconds later |
+| `lab_inspect` | the closer look at the heated amber stone |
 | `lab_push` | just after a push on slate |
 | `lab_refused` | the same cast from out of reach: the gauge and crosshair react, a message says why |
 | `lab_carve` | terrain carved with tool 4, material count beside the slots |

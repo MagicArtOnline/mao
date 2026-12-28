@@ -585,10 +585,11 @@ func apply_heat(handle: Object, body: Node3D, temperature: int, band: String) ->
 	if body.has_node("ember"): body.get_node("ember").emitting = band == "hot"
 	if body.has_node("steam"): body.get_node("steam").emitting = band == "warm"
 
-## Bright, pale ground: strands carry a little less air so that their line stays crisp.
+## Bright, pale ground: light needs a little more body to be seen.
 func fx_tokens() -> FxTokens:
 	var fx := FxTokens.new()
-	fx.halo = 0.16
+	fx.cover = 0.8
+	fx.vapour = Color("#a9b4d6") # pale vapour would be lost on this ground
 	fx.dust = PLAZA_DUST
 	return fx
 
