@@ -181,6 +181,18 @@ public static class GraphValidator
         return new(GraphReason.None);
     }
 
+    /// <summary>
+    /// True when the graph has both lists and no null node, edge, id, kind or endpoint. A graph the build cannot run (a dormant
+    /// instance) is still kept and saved again, so a hole in it must be refused on restore, not carried and written out.
+    /// </summary>
+    internal static bool IsWellFormed(SpellGraph graph)
+    {
+        if (graph.Nodes is null || graph.Edges is null) return false;
+        foreach (var n in graph.Nodes) if (n is null || n.Id is null || n.Kind is null) return false;
+        foreach (var e in graph.Edges) if (e is null || e.From is null || e.To is null) return false;
+        return true;
+    }
+
     /// <summary>No lone surrogate: such text cannot be written as JSON and read back unchanged.</summary>
     private static bool WellFormedUtf16(string s)
     {
