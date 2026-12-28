@@ -79,11 +79,16 @@ static func _block(half: Vector3, knocks: Array) -> Array:
 	for knock in knocks: planes.append([(knock[0] as Vector3).normalized(), knock[1]])
 	return planes
 
-## A squat, heavy boulder of banded ochre: five big planes, softened edges.
+## A squat, heavy boulder of banded ochre: a few big leaning planes, softened edges.
 static func _amber(paint: Paint, body: Node3D, size: Vector3) -> ShaderMaterial:
 	var kit := Kit.new(301)
 	var half := size * 0.5
-	kit.rock(Transform3D.IDENTITY, _block(half, [[Vector3(1, 1.1, 0.35), 0.40], [Vector3(-0.8, 1.2, 0.7), 0.42], [Vector3(-0.4, 0.9, -1), 0.41], [Vector3(1, -0.1, 1), 0.41], [Vector3(-1, 0.1, 0.9), 0.43], [Vector3(-1, 0, -0.9), 0.42], [Vector3(0.9, 0.1, -1), 0.43]]), 4, 30.0, 0.03)
+	# a boulder that fills its box without repeating it: every face leans, the top slopes, the corners are long gone
+	var planes := [[Vector3.DOWN, half.y]]
+	for face in [[Vector3(0.22, 1, 0.12), 0.335], [Vector3(1, 0.20, 0.24), 0.345], [Vector3(-1, 0.30, -0.16), 0.345], [Vector3(0.18, 0.26, 1), 0.345], [Vector3(-0.28, 0.14, -1), 0.345],
+			[Vector3(1, 0.9, 0.7), 0.375], [Vector3(-0.8, 1.1, 0.8), 0.37], [Vector3(-0.6, 0.9, -1), 0.375], [Vector3(0.9, 0.7, -0.9), 0.385], [Vector3(1, -0.2, 1), 0.40], [Vector3(-1, -0.1, 0.9), 0.395], [Vector3(-1, -0.2, -0.9), 0.41], [Vector3(0.9, -0.1, -1), 0.39]]:
+		planes.append([(face[0] as Vector3).normalized(), face[1] * size.x / 0.7])
+	kit.rock(Transform3D.IDENTITY, planes, 4, 20.0, 0.05)
 	var material := paint.mat("stone", {"base": Color(0.455, 0.35, 0.245), "vein": Color(0.585, 0.47, 0.335)})
 	Paint.add(body, kit.mesh(), material).name = "stone"
 	return material
@@ -97,7 +102,7 @@ static func _slate(paint: Paint, body: Node3D, size: Vector3) -> ShaderMaterial:
 		var reach := half.x
 		# built round, then pressed flat, so the plate keeps even detail around its rim
 		var flat: float = half.y / reach
-		var planes := _block(Vector3(reach, reach, reach), [[Vector3(1, 0, 0.9), reach * 1.16], [Vector3(-1, 0, 0.8), reach * 1.20], [Vector3(-0.9, 0, -1), reach * 1.14], [Vector3(1, 0, -1), reach * 1.22]])
+		var planes := _block(Vector3(reach, reach, reach), [[Vector3(1, 0, 0.9), reach * 1.04], [Vector3(-1, 0, 0.8), reach * 1.09], [Vector3(-0.9, 0, -1), reach * 1.02], [Vector3(1, 0, -1), reach * 1.10]])
 		var turn := Basis(Vector3.UP, plate[2])
 		kit.rock(Transform3D(turn * Basis.from_scale(Vector3(1, flat, 1)), Vector3(plate[3].x, y + half.y, plate[3].y)), planes, 3, 34.0, 0.035)
 		y += half.y * 2.0
@@ -134,5 +139,5 @@ static func _bench(paint: Paint, body: Node3D, size: Vector3) -> ShaderMaterial:
 		var pan := hook - Vector3(0, side[1], 0)
 		for k in 3: brass.rod(hook, pan + Vector3(cos(k * TAU / 3) * 0.075, 0.015, sin(k * TAU / 3) * 0.075), 0.0025, tint, 4)
 		brass.lathe(Transform3D(Basis.IDENTITY, pan), PackedVector2Array([Vector2(0, 0), Vector2(0.05, 0.003), Vector2(0.085, 0.018), Vector2(0.08, 0.018), Vector2(0, 0.006)]), 16, tint)
-	Paint.add(body, brass.mesh(), paint.mat("wood", {"grain": 0.0, "rough": 0.38, "metal": 0.8})).name = "balance"
+	Paint.add(body, brass.mesh(), paint.mat("wood", {"grain": 0.0, "rough": 0.38, "metal": 0.8}), Transform3D.IDENTITY, false).name = "balance"
 	return material

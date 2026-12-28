@@ -117,8 +117,13 @@ static func add_many(parent: Node3D, mesh: Mesh, material: Material, transforms:
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.mesh = mesh
 	many.instance_count = transforms.size()
-	for i in transforms.size(): many.set_instance_transform(i, transforms[i])
+	var one := mesh.get_aabb()
+	var box := AABB()
+	for i in transforms.size():
+		many.set_instance_transform(i, transforms[i])
+		box = box.merge(transforms[i] * one) if i > 0 else transforms[i] * one
 	var node := MultiMeshInstance3D.new()
+	node.custom_aabb = box
 	node.multimesh = many
 	node.material_override = material
 	if not shadow: node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

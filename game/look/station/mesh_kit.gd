@@ -22,6 +22,16 @@ func vert(p: Vector3, normal: Vector3, tex: Vector2, col: Color) -> int:
 	return v.size() - 1
 
 
+## Takes over everything another kit has made, so several things become one draw call.
+func join(other: RefCounted) -> void:
+	var first := v.size()
+	v.append_array(other.v)
+	n.append_array(other.n)
+	uv.append_array(other.uv)
+	c.append_array(other.c)
+	for i in other.idx: idx.append(first + i)
+
+
 ## Adds a triangle with the winding Godot treats as front-facing for its own normals.
 func tri(a: int, b: int, d: int) -> void:
 	var face := (v[a] - v[d]).cross(v[a] - v[b])

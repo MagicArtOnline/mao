@@ -163,7 +163,8 @@ func build(host: Node3D, paint: Paint) -> Dictionary:
 		var grid := heights(square)
 		var mesh := patch(square, grid, SITE)
 		if mesh == null: continue
-		nodes.append(Paint.add(host, mesh, ground))
+		# only a hillside throws a shadow worth drawing the land again for
+		nodes.append(Paint.add(host, mesh, ground, Transform3D.IDENTITY, mesh.get_aabb().size.y > 2.2))
 		triangles += mesh.surface_get_array_index_len(0) / 3
 		# the world owns the lab floor's collision, so the walkable land leaves the whole play space out
 		_collide(host, patch(square, grid, PLAY) if square.intersects(PLAY) else mesh)

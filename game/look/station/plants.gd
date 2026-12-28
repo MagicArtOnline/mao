@@ -109,11 +109,13 @@ func trees() -> void:
 	var leaves := Kit.leaf_texture(false)
 	var leaf := paint.mat("leaf", {"leaf_tex": leaves, "dark": Color(0.215, 0.255, 0.16), "light": Color(0.43, 0.45, 0.29)})
 	var kinds := [_tree_meshes(3, 5.6, 0.16), _tree_meshes(8, 6.6, 0.10), _tree_meshes(14, 4.7, 0.22)]
+	var stems := [[], [], []]
 	for spot in [[-17.6, -13.5, 1], [-18.4, -6.0, 0], [-17.4, 5.6, 1], [-9.0, -25.5, 1], [-13.4, -23.0, 0], [18.8, -19.0, 1], [19.0, -9.6, 0], [16.6, 2.6, 2],
 			[11.4, -25.5, 0], [-3.4, 13.8, 2], [9.8, 14.2, 1], [-11.5, 15.0, 0], [20.5, 8.0, 0], [24.0, -14.0, 1]]:
 		var at := Transform3D(Basis(Vector3.UP, rng.randf_range(-0.5, 0.5)).scaled(Vector3.ONE * rng.randf_range(0.92, 1.18)), ground(Vector2(spot[0], spot[1])))
-		add(kinds[spot[2]][0], bark, at)
+		stems[spot[2]].append(at)
 		add(kinds[spot[2]][1], leaf, at)
+	for i in 3: Paint.add_many(root, kinds[i][0], bark, stems[i])
 	var bush := Kit.new(61)
 	for q in [Vector3(0, 0.30, 0), Vector3(0.45, 0.20, 0.12), Vector3(-0.38, 0.22, 0.2), Vector3(0.05, 0.18, -0.42)]:
 		bush.clump(q, Vector3(0.46, 0.34, 0.44), Vector3(0, 0.1, 0), 58, 0.30, 0.25)
@@ -175,7 +177,7 @@ func _forest(bark: ShaderMaterial) -> void:
 				var middle := Paint.add_many(root, plain[kind], needle, trees, false)
 				var back := Paint.add_many(root, simple, needle, trees, false)
 				# one box for all of them, so that each step begins exactly where the last one ends
-				var box: AABB = near[0].multimesh.get_aabb()
+				var box: AABB = near[0].custom_aabb
 				for node: MultiMeshInstance3D in near + [middle, back]: node.custom_aabb = box
 				for node: MultiMeshInstance3D in near: node.visibility_range_end = FULL_TREES
 				middle.visibility_range_begin = FULL_TREES
@@ -189,12 +191,20 @@ func grass(amount: float) -> int:
 	for i in across * across:
 		var square := Rect2(Land.CENTER - Vector2.ONE * Land.SIZE * 0.5 + Vector2(i % across, i / across) * TILE, Vector2.ONE * TILE)
 		# the near layer in quarters: it is gone after a few steps, so less of it is drawn in vain
-		for quarter in 4: planted += _plant(meadow_rows(Rect2(square.position + Vector2(quarter % 2, quarter / 2) * TILE * 0.5, square.size * 0.5), amount, true), true)
-		planted += _plant(meadow_rows(square, amount, false), false)
+		for quarter in 4: planted += _plant(Rect2(square.position + Vector2(quarter % 2, quarter / 2) * TILE * 0.5, square.size * 0.5), amount, true)
+		planted += _plant(square, amount, false)
 	return planted
 
-func _plant(rows: PackedFloat32Array, near: bool) -> int:
-	fields(root, paint, rows if near else PackedFloat32Array(), PackedFloat32Array() if near else rows)
+func _plant(square: Rect2, amount: float, near: bool) -> int:
+	var rows := meadow_rows(square, amount, near)
+	if rows.is_empty(): return 0
+	var low := INF
+	var high := -INF
+	for i in range(7, rows.size(), 16):
+		low = minf(low, rows[i])
+		high = maxf(high, rows[i])
+	var box := AABB(Vector3(square.position.x, low, square.position.y), Vector3(square.size.x, high - low + 1.0, square.size.y)).grow(0.5)
+	fields(root, paint, rows if near else PackedFloat32Array(), PackedFloat32Array() if near else rows, box)
 	return rows.size() / 16
 
 ## The clumps on one square of meadow: thicker towards the yard in the layer near the viewer, even in the layer that carries into
@@ -233,11 +243,11 @@ static func clump_row(at: Vector3, tall: float, turn: float, dry: float, random:
 	return PackedFloat32Array([c, 0.0, s, at.x, 0.0, tall, 0.0, at.y, -s, 0.0, c, at.z, dry, random, width, tall])
 
 ## The two layers of one patch of grass: "near" only around the viewer, "far" thinning out with the distance (grass.gdshader).
-static func fields(node: Node3D, a_paint: Paint, near: PackedFloat32Array, far: PackedFloat32Array) -> void:
-	if not near.is_empty(): node.add_child(_field(a_paint.once("near_clump", blade_clump.bind(7, 2)), near, a_paint.shared("grass", {"fade": NEAR_GRASS}, "grass_near"), NEAR_GRASS.y + TILE * 0.36))
-	if not far.is_empty(): node.add_child(_field(a_paint.once("far_clump", blade_clump.bind(6, 1)), far, a_paint.shared("grass", {"fade": FAR_GRASS}, "grass_far"), FAR_GRASS.y + TILE * 0.72))
+static func fields(node: Node3D, a_paint: Paint, near: PackedFloat32Array, far: PackedFloat32Array, box: AABB = AABB()) -> void:
+	if not near.is_empty(): node.add_child(_field(a_paint.once("near_clump", blade_clump.bind(7, 2)), near, a_paint.shared("grass", {"fade": NEAR_GRASS}, "grass_near"), NEAR_GRASS.y + TILE * 0.36, box))
+	if not far.is_empty(): node.add_child(_field(a_paint.once("far_clump", blade_clump.bind(6, 1)), far, a_paint.shared("grass", {"fade": FAR_GRASS}, "grass_far"), FAR_GRASS.y + TILE * 0.72, box))
 
-static func _field(clump: Mesh, rows: PackedFloat32Array, material: Material, reach: float) -> MultiMeshInstance3D:
+static func _field(clump: Mesh, rows: PackedFloat32Array, material: Material, reach: float, box: AABB) -> MultiMeshInstance3D:
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.use_custom_data = true
@@ -246,6 +256,7 @@ static func _field(clump: Mesh, rows: PackedFloat32Array, material: Material, re
 	many.buffer = rows
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = many
+	node.custom_aabb = box
 	node.material_override = material
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED

@@ -6,12 +6,18 @@ const TIMBER := "8a6a4e"
 const IRON := "35312e"
 const BRONZE := "9c7a48"
 
+## Timber and iron of all clusters: one draw call each.
+var _wood := Kit.new()
+var _iron := Kit.new()
+
 func build() -> void:
 	_fire()
 	_hut_wall()
 	_instruments()
 	_stream_side()
 	_yard()
+	add(_wood.mesh(), paint.mat("wood"))
+	add(_iron.mesh(), metal(0.55, 0.5), Transform3D.IDENTITY, false)
 	_rocks()
 
 func _log(kit: Kit, at: Vector3, along: Vector3, r: float, color: Color) -> void:
@@ -41,7 +47,7 @@ func _fire() -> void:
 		var a := TAU * i / 10 + ring.rng.randf_range(-0.12, 0.12)
 		var s := ring.rng.randf_range(0.17, 0.25)
 		ring.rock(Transform3D(Basis(Vector3.UP, a * 3.0).scaled(Vector3(s * 1.1, s * 0.85, s)), c + Vector3(cos(a) * 0.82, 0.05, sin(a) * 0.82)), ring.stone_planes(4), 2, 14.0)
-	add(ring.mesh(), paint.mat("rock", {"moss": 0.0, "soot": 0.35}))
+	add(ring.mesh(), paint.mat("rock", {"moss": 0.0, "soot": 0.35}), Transform3D.IDENTITY, false)
 	# fresh wood outside, burning in the middle, charred where they meet
 	var logs := Kit.new(32)
 	for i in 6:
@@ -56,12 +62,12 @@ func _fire() -> void:
 		wood.rod(c + Vector3(cos(a) * 1.02, -0.05, sin(a) * 1.02), c + Vector3(-cos(a) * 0.10, 2.02, -sin(a) * 0.10), 0.034, Color("6b5140"), 7)
 	for seat in [[Vector2(-0.4, -1.95), 0.15, 0.2], [Vector2(1.85, 0.55), 1.35, 0.19]]:
 		_log(wood, ground(Land.FIRE + seat[0], 0.17), Vector3(cos(seat[1]), 0, sin(seat[1])) * 0.72, seat[2], Color("5d4736"))
-	add(wood.mesh(), paint.mat("wood"))
+	_wood.join(wood)
 	var iron := Kit.new(34)
 	iron.rod(c + Vector3(0, 1.98, 0), c + Vector3(0, 1.36, 0), 0.010, Color(IRON), 5)
 	iron.lathe(Transform3D(Basis.IDENTITY, c + Vector3(0, 0.88, 0)), PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.15, 0.02), Vector2(0.235, 0.12), Vector2(0.24, 0.24), Vector2(0.20, 0.34), Vector2(0.23, 0.37), Vector2(0.20, 0.37), Vector2(0.18, 0.32), Vector2(0.0, 0.30)]), 20, Color("33302e"))
 	iron.ring(Transform3D(Basis(Vector3.RIGHT, PI * 0.5), c + Vector3(0, 1.22, 0)), 0.20, 0.010, Color(IRON), 20)
-	add(iron.mesh(), metal(0.55, 0.5))
+	_iron.join(iron)
 	prop_count += 4
 	var quad := QuadMesh.new()
 	quad.size = Vector2(1.15, 1.35)
@@ -86,8 +92,8 @@ func _hut_wall() -> void:
 	_crate(wood, hut * Transform3D(Basis(Vector3.UP, 0.35), Vector3(1.25, 0.20, 2.45)))
 	_barrel(wood, iron, hut * Transform3D(Basis.IDENTITY, Vector3(2.05, -0.08, 2.15)))
 	_bucket(wood, iron, hut * Transform3D(Basis(Vector3.UP, 0.8), Vector3(0.45, -0.08, 2.75)))
-	add(wood.mesh(), paint.mat("wood"))
-	add(iron.mesh(), metal(0.55, 0.5))
+	_wood.join(wood)
+	_iron.join(iron)
 	prop_count += 1
 
 ## A shuttered shelter for thermometers, a rain gauge, two marked poles and the box they came in.
@@ -111,7 +117,7 @@ func _instruments() -> void:
 		var foot := ground(pole)
 		for k in 6: wood.beam(foot + Vector3(0.01 * k, -0.1 + k * 0.27, 0), foot + Vector3(0.01 * (k + 1), 0.17 + k * 0.27, 0), 0.05, 0.05, pale if k % 2 else Color("7a4f3e"), 0.008, 0.0)
 	_crate(wood, Transform3D(Basis(Vector3.UP, 0.5), ground(Vector2(10.6, -4.1), 0.28)))
-	add(wood.mesh(), paint.mat("wood"))
+	_wood.join(wood)
 	add(bronze.mesh(), metal())
 	prop_count += 4
 
@@ -126,8 +132,8 @@ func _stream_side() -> void:
 	# a depth gauge standing in the water
 	var foot := Vector3(Land.stream_x(-3.0) + 0.9, -1.0, -3.0)
 	for k in 7: wood.beam(foot + Vector3.UP * k * 0.26, foot + Vector3.UP * (k + 1) * 0.26, 0.07, 0.05, Color("a89a84") if k % 2 else Color("6a4a3c"), 0.008, 0.0)
-	add(wood.mesh(), paint.mat("wood"))
-	add(iron.mesh(), metal(0.55, 0.5))
+	_wood.join(wood)
+	_iron.join(iron)
 	prop_count += 3
 
 ## Around the flat yard: a low rail, a coil of measuring cord, stacked crates. All outside the play space.
@@ -141,7 +147,7 @@ func _yard() -> void:
 	_crate(wood, Transform3D(Basis(Vector3.UP, 0.2), ground(Vector2(9.4, 5.3), 0.28)))
 	_crate(wood, Transform3D(Basis(Vector3.UP, -0.3), ground(Vector2(9.5, 4.5), 0.28)))
 	for k in 4: wood.ring(Transform3D(Basis(Vector3.UP, k * 0.9), ground(Vector2(9.45, 5.25), 0.60 + k * 0.045)), 0.20 - k * 0.012, 0.026, Color("9a8a6c"), 22)
-	add(wood.mesh(), paint.mat("wood"))
+	_wood.join(wood)
 	prop_count += 5
 
 func _rocks() -> void:
