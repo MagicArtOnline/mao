@@ -74,6 +74,7 @@ func _snap(name: String, settle: int = 6) -> void:
 	var image: Image = root.get_texture().get_image()
 	DirAccess.make_dir_recursive_absolute(out_dir.path_join(current_look))
 	var path := out_dir.path_join(current_look).path_join(name + ".png")
+	image.convert(Image.FORMAT_RGBA8)  # what the side-by-side pictures are put together from
 	if image.save_png(path) == OK:
 		made.append(name)
 		images[[current_look, name]] = image
