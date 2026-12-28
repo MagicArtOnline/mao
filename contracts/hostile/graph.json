@@ -1,0 +1,467 @@
+{
+ "format": "mao.hostile/1",
+ "family": "graph",
+ "what": "Hostile spell-graph documents; verdict is NotJson (text is not a JSON document) or a GraphReason name",
+ "entries": [
+  {
+   "id": "G01",
+   "what": "control: a valid heat graph",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"f\",\"kind\":\"find@1\"},{\"id\":\"h\",\"kind\":\"heat@1\"}],\"edges\":[{\"from\":\"f.target\",\"to\":\"h.target\"},{\"from\":\"start.out\",\"to\":\"h.in\"}]}",
+   "expect": {
+    "class": "accepted-bounded",
+    "reason": "None"
+   }
+  },
+  {
+   "id": "G02",
+   "what": "truncated JSON (cut mid-edge)",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"f\",\"kind\":\"find@1\"},{\"id\":\"h\",\"kind\":\"heat@1\"}],\"edges\":[{\"from\":\"f.target\",\"to\":\"h.target\"},{\"fr",
+   "expect": {
+    "class": "refused",
+    "reason": "NotJson"
+   }
+  },
+  {
+   "id": "G03",
+   "what": "empty text",
+   "text": "",
+   "expect": {
+    "class": "refused",
+    "reason": "NotJson"
+   }
+  },
+  {
+   "id": "G04",
+   "what": "top level is an array",
+   "text": "[]",
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed"
+   }
+  },
+  {
+   "id": "G05",
+   "what": "top level is null",
+   "text": "null",
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed"
+   }
+  },
+  {
+   "id": "G06",
+   "what": "25 nodes (one over the bound)",
+   "generate": {
+    "prefix": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"}",
+    "unit": ",{\"id\":\"a{i}\",\"kind\":\"anchor@1\"}",
+    "count": 24,
+    "suffix": "],\"edges\":[]}"
+   },
+   "expect": {
+    "class": "refused",
+    "reason": "TooManyNodes"
+   }
+  },
+  {
+   "id": "G07",
+   "what": "100000 nodes (oversized array, must be refused without being walked past the bound)",
+   "generate": {
+    "prefix": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"}",
+    "unit": ",{\"id\":\"a\",\"kind\":\"anchor@1\"}",
+    "count": 100000,
+    "suffix": "],\"edges\":[]}"
+   },
+   "expect": {
+    "class": "refused",
+    "reason": "TooManyNodes"
+   }
+  },
+  {
+   "id": "G08",
+   "what": "49 edges (one over the bound)",
+   "generate": {
+    "prefix": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"w\",\"kind\":\"wait@1\",\"params\":{\"beats\":1}}],\"edges\":[{\"from\":\"start.out\",\"to\":\"w.in\"}",
+    "unit": ",{\"from\":\"start.out\",\"to\":\"w.in\"}",
+    "count": 48,
+    "suffix": "]}"
+   },
+   "expect": {
+    "class": "refused",
+    "reason": "TooManyEdges"
+   }
+  },
+  {
+   "id": "G09",
+   "what": "100000 edges",
+   "generate": {
+    "prefix": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"}],\"edges\":[{\"from\":\"a.b\",\"to\":\"c.d\"}",
+    "unit": ",{\"from\":\"a.b\",\"to\":\"c.d\"}",
+    "count": 100000,
+    "suffix": "]}"
+   },
+   "expect": {
+    "class": "refused",
+    "reason": "TooManyEdges"
+   }
+  },
+  {
+   "id": "G10",
+   "what": "deeply nested array inside a param value (depth 5000)",
+   "generate": {
+    "prefix": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"w\",\"kind\":\"wait@1\",\"params\":{\"beats\":",
+    "unit": "[",
+    "count": 5000,
+    "suffix": "1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}}],\"edges\":[]}"
+   },
+   "expect": {
+    "class": "refused",
+    "reason": "NotJson",
+    "reason_any_of": [
+     "NotJson",
+     "BadParam"
+    ]
+   }
+  },
+  {
+   "id": "G11",
+   "what": "deeply nested objects as the whole document (depth 3000)",
+   "generate": {
+    "prefix": "",
+    "unit": "{\"a\":",
+    "count": 3000,
+    "suffix": "1}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}"
+   },
+   "expect": {
+    "class": "refused",
+    "reason": "NotJson",
+    "reason_any_of": [
+     "NotJson",
+     "Malformed"
+    ]
+   }
+  },
+  {
+   "id": "G12",
+   "what": "param value is a small nested object",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"w\",\"kind\":\"wait@1\",\"params\":{\"beats\":{\"x\":1}}}],\"edges\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "BadParam"
+   }
+  },
+  {
+   "id": "G13",
+   "what": "param value is an array",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"w\",\"kind\":\"wait@1\",\"params\":{\"beats\":[1]}}],\"edges\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "BadParam"
+   }
+  },
+  {
+   "id": "G14",
+   "what": "node id is a number",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":7,\"kind\":\"anchor@1\"}],\"edges\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed"
+   }
+  },
+  {
+   "id": "G15",
+   "what": "node kind is null",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"x\",\"kind\":null}],\"edges\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed"
+   }
+  },
+  {
+   "id": "G16",
+   "what": "param string of 65 characters (one over the text bound)",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"f\",\"kind\":\"find@1\",\"params\":{\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}],\"edges\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "TextTooLong"
+   }
+  },
+  {
+   "id": "G17",
+   "what": "edge endpoint of 65 characters",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"}],\"edges\":[{\"from\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"to\":\"x.y\"}]}",
+   "expect": {
+    "class": "refused",
+    "reason": "TextTooLong"
+   }
+  },
+  {
+   "id": "G18",
+   "what": "node id of 100000 characters",
+   "generate": {
+    "prefix": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"",
+    "unit": "a",
+    "count": 100000,
+    "suffix": "\",\"kind\":\"anchor@1\"}],\"edges\":[]}"
+   },
+   "expect": {
+    "class": "refused",
+    "reason": "BadNodeId",
+    "reason_any_of": [
+     "BadNodeId",
+     "TextTooLong"
+    ]
+   }
+  },
+  {
+   "id": "G19",
+   "what": "9 params on one node (one over the bound)",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"f\",\"kind\":\"find@1\",\"params\":{\"k0\":1,\"k1\":1,\"k2\":1,\"k3\":1,\"k4\":1,\"k5\":1,\"k6\":1,\"k7\":1,\"k8\":1}}],\"edges\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "TooManyParams"
+   }
+  },
+  {
+   "id": "G20",
+   "what": "wait beats beyond int64 (99999999999999999999)",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"w\",\"kind\":\"wait@1\",\"params\":{\"beats\":99999999999999999999}}],\"edges\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "BadParam"
+   }
+  },
+  {
+   "id": "G21",
+   "what": "wait beats 1e999 (overflowing exponent)",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"w\",\"kind\":\"wait@1\",\"params\":{\"beats\":1e999}}],\"edges\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "NotJson",
+    "reason_any_of": [
+     "NotJson",
+     "BadParam"
+    ]
+   }
+  },
+  {
+   "id": "G22",
+   "what": "wait beats with a leading zero (007)",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"w\",\"kind\":\"wait@1\",\"params\":{\"beats\":007}}],\"edges\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "NotJson"
+   }
+  },
+  {
+   "id": "G23",
+   "what": "NaN literal as a param value",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"w\",\"kind\":\"wait@1\",\"params\":{\"beats\":NaN}}],\"edges\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "NotJson"
+   }
+  },
+  {
+   "id": "G24",
+   "what": "Infinity literal as a param value",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"w\",\"kind\":\"wait@1\",\"params\":{\"beats\":Infinity}}],\"edges\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "NotJson"
+   }
+  },
+  {
+   "id": "G25",
+   "what": "wait beats as the string \"NaN\"",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"w\",\"kind\":\"wait@1\",\"params\":{\"beats\":\"NaN\"}}],\"edges\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "BadParam"
+   }
+  },
+  {
+   "id": "G26",
+   "what": "wait beats as the string \"2\" (a string is not a number)",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"w\",\"kind\":\"wait@1\",\"params\":{\"beats\":\"2\"}}],\"edges\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "BadParam"
+   }
+  },
+  {
+   "id": "G27",
+   "what": "wait beats 1.5 (fractional)",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"w\",\"kind\":\"wait@1\",\"params\":{\"beats\":1.5}}],\"edges\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "BadParam"
+   }
+  },
+  {
+   "id": "G28",
+   "what": "wait beats -0 and 0 (below the minimum)",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"w\",\"kind\":\"wait@1\",\"params\":{\"beats\":-0}}],\"edges\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "BadParam"
+   }
+  },
+  {
+   "id": "G29",
+   "what": "duplicate top-level key: nodes given twice (last one wins, still bounded)",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"f\",\"kind\":\"find@1\"},{\"id\":\"h\",\"kind\":\"heat@1\"}],\"nodes\":[],\"edges\":[{\"from\":\"f.target\",\"to\":\"h.target\"},{\"from\":\"start.out\",\"to\":\"h.in\"}]}",
+   "expect": {
+    "class": "accepted-bounded",
+    "reason": "NotJson",
+    "reason_any_of": [
+     "NotJson",
+     "StartCount",
+     "Malformed",
+     "None"
+    ]
+   }
+  },
+  {
+   "id": "G30",
+   "what": "lone high surrogate in a node id",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"\\ud800\",\"kind\":\"anchor@1\"}],\"edges\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "BadNodeId",
+    "reason_any_of": [
+     "BadNodeId",
+     "NotJson"
+    ]
+   }
+  },
+  {
+   "id": "G31",
+   "what": "lone low surrogate in the schema",
+   "text": "{\"schema\":\"mao.spellgraph/\\udc00\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"}],\"edges\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "UnknownSchema",
+    "reason_any_of": [
+     "UnknownSchema",
+     "NotJson"
+    ]
+   }
+  },
+  {
+   "id": "G32",
+   "what": "raw control character inside a string (unescaped tab)",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"f\",\"kind\":\"find@1\"},{\"id\":\"h\",\"kind\":\"heat@1\t\"}],\"edges\":[{\"from\":\"f.target\",\"to\":\"h.target\"},{\"from\":\"start.out\",\"to\":\"h.in\"}]}",
+   "expect": {
+    "class": "refused",
+    "reason": "NotJson"
+   }
+  },
+  {
+   "id": "G33",
+   "what": "schema is a number",
+   "text": "{\"schema\":1,\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"}],\"edges\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "UnknownSchema",
+    "reason_any_of": [
+     "UnknownSchema",
+     "Malformed"
+    ]
+   }
+  },
+  {
+   "id": "G34",
+   "what": "schema version wrong (mao.spellgraph/2)",
+   "text": "{\"schema\":\"mao.spellgraph/2\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"}],\"edges\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "UnknownSchema"
+   }
+  },
+  {
+   "id": "G35",
+   "what": "edge element is a string",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"}],\"edges\":[\"start.out>h.in\"]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed"
+   }
+  },
+  {
+   "id": "G36",
+   "what": "trailing garbage after the document",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"f\",\"kind\":\"find@1\"},{\"id\":\"h\",\"kind\":\"heat@1\"}],\"edges\":[{\"from\":\"f.target\",\"to\":\"h.target\"},{\"from\":\"start.out\",\"to\":\"h.in\"}]} x",
+   "expect": {
+    "class": "refused",
+    "reason": "NotJson"
+   }
+  },
+  {
+   "id": "G37",
+   "what": "trailing comma",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"f\",\"kind\":\"find@1\"},{\"id\":\"h\",\"kind\":\"heat@1\"}],\"edges\":[{\"from\":\"f.target\",\"to\":\"h.target\"},{\"from\":\"start.out\",\"to\":\"h.in\"}],}",
+   "expect": {
+    "class": "refused",
+    "reason": "NotJson"
+   }
+  },
+  {
+   "id": "G38",
+   "what": "unknown node kind with a huge version (heat@99999999999)",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"x\",\"kind\":\"heat@99999999999\"}],\"edges\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "UnknownNodeVersion"
+   }
+  },
+  {
+   "id": "G39",
+   "what": "duplicate node ids (two nodes named a)",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"a\",\"kind\":\"anchor@1\"},{\"id\":\"a\",\"kind\":\"anchor@1\"}],\"edges\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "DuplicateNodeId"
+   }
+  },
+  {
+   "id": "G40",
+   "what": "no start node",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"f\",\"kind\":\"find@1\"}],\"edges\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "StartCount"
+   }
+  },
+  {
+   "id": "G41",
+   "what": "two start nodes",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"s2\",\"kind\":\"start@1\"}],\"edges\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "StartCount"
+   }
+  },
+  {
+   "id": "G42",
+   "what": "edge to a node that does not exist",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"}],\"edges\":[{\"from\":\"start.out\",\"to\":\"ghost.in\"}]}",
+   "expect": {
+    "class": "refused",
+    "reason": "DanglingEdge"
+   }
+  },
+  {
+   "id": "G43",
+   "what": "a cycle through two wait nodes",
+   "text": "{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"w1\",\"kind\":\"wait@1\",\"params\":{\"beats\":1}},{\"id\":\"w2\",\"kind\":\"wait@1\",\"params\":{\"beats\":1}}],\"edges\":[{\"from\":\"start.out\",\"to\":\"w1.in\"},{\"from\":\"w1.out\",\"to\":\"w2.in\"},{\"from\":\"w2.out\",\"to\":\"w1.in\"}]}",
+   "expect": {
+    "class": "refused",
+    "reason": "MultipleInputs",
+    "reason_any_of": [
+     "MultipleInputs",
+     "Cycle"
+    ]
+   }
+  }
+ ]
+}

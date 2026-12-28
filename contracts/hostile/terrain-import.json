@@ -1,0 +1,404 @@
+{
+ "format": "mao.hostile/1",
+ "family": "terrain-import",
+ "what": "Hostile terrain deltas for ImportJson on the field-lab-v1 baseline; verdict is the ImportStatus name",
+ "entries": [
+  {
+   "id": "T01",
+   "what": "control: one valid edit",
+   "text": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":[[7,2,8,false]]}",
+   "expect": {
+    "class": "accepted-bounded",
+    "reason": "Ok"
+   }
+  },
+  {
+   "id": "T02",
+   "what": "truncated JSON",
+   "text": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":[[7,2,8,fa",
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed"
+   }
+  },
+  {
+   "id": "T03",
+   "what": "empty text",
+   "text": "",
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed"
+   }
+  },
+  {
+   "id": "T04",
+   "what": "top level is an array",
+   "text": "[]",
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed"
+   }
+  },
+  {
+   "id": "T05",
+   "what": "coordinate 1e999",
+   "text": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":[[1e999,2,8,false]]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed"
+   }
+  },
+  {
+   "id": "T06",
+   "what": "coordinate with a leading zero (07)",
+   "text": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":[[07,2,8,false]]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed"
+   }
+  },
+  {
+   "id": "T07",
+   "what": "coordinate -01",
+   "text": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":[[-01,2,8,false]]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed"
+   }
+  },
+  {
+   "id": "T08",
+   "what": "coordinate NaN",
+   "text": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":[[NaN,2,8,false]]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed"
+   }
+  },
+  {
+   "id": "T09",
+   "what": "coordinate as the string \"7\"",
+   "text": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":[[\"7\",2,8,false]]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed"
+   }
+  },
+  {
+   "id": "T10",
+   "what": "coordinate 9223372036854775807 (int64 max)",
+   "text": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":[[9223372036854775807,2,8,false]]}",
+   "expect": {
+    "class": "refused",
+    "reason": "OutOfBounds",
+    "reason_any_of": [
+     "OutOfBounds",
+     "Malformed"
+    ]
+   }
+  },
+  {
+   "id": "T11",
+   "what": "coordinate 99999999999999999999 (beyond int64)",
+   "text": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":[[99999999999999999999,2,8,false]]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed",
+    "reason_any_of": [
+     "Malformed",
+     "OutOfBounds"
+    ]
+   }
+  },
+  {
+   "id": "T12",
+   "what": "negative coordinate",
+   "text": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":[[-1,2,8,false]]}",
+   "expect": {
+    "class": "refused",
+    "reason": "OutOfBounds"
+   }
+  },
+  {
+   "id": "T13",
+   "what": "coordinate one past the site (16)",
+   "text": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":[[16,2,8,false]]}",
+   "expect": {
+    "class": "refused",
+    "reason": "OutOfBounds"
+   }
+  },
+  {
+   "id": "T14",
+   "what": "7.0 for 7 (a reader that cannot tell them apart)",
+   "text": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":[[7.0,2,8,false]]}",
+   "expect": {
+    "class": "accepted-bounded",
+    "reason": "Ok"
+   }
+  },
+  {
+   "id": "T15",
+   "what": "7.5 (fractional coordinate)",
+   "text": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":[[7.5,2,8,false]]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed"
+   }
+  },
+  {
+   "id": "T16",
+   "what": "edit in the locked foundation layer",
+   "text": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":[[7,0,8,false]]}",
+   "expect": {
+    "class": "refused",
+    "reason": "FoundationLocked"
+   }
+  },
+  {
+   "id": "T17",
+   "what": "redundant edit (equals the baseline)",
+   "text": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":[[7,2,8,true]]}",
+   "expect": {
+    "class": "refused",
+    "reason": "RedundantEdit"
+   }
+  },
+  {
+   "id": "T18",
+   "what": "the same cell edited twice",
+   "text": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":[[7,2,8,false],[7,2,8,false]]}",
+   "expect": {
+    "class": "refused",
+    "reason": "DuplicateEdit"
+   }
+  },
+  {
+   "id": "T19",
+   "what": "edit with three elements",
+   "text": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":[[7,2,8]]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed"
+   }
+  },
+  {
+   "id": "T20",
+   "what": "edit whose solid flag is the number 0",
+   "text": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":[[7,2,8,0]]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed"
+   }
+  },
+  {
+   "id": "T21",
+   "what": "edit that is an object",
+   "text": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":[{\"x\":7}]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed"
+   }
+  },
+  {
+   "id": "T22",
+   "what": "edits is an object",
+   "text": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":{}}",
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed"
+   }
+  },
+  {
+   "id": "T23",
+   "what": "edits is null",
+   "text": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":null}",
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed"
+   }
+  },
+  {
+   "id": "T24",
+   "what": "version 2 (unknown)",
+   "text": "{\"version\":2,\"baseline\":\"field-lab-v1\",\"edits\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "VersionMismatch"
+   }
+  },
+  {
+   "id": "T25",
+   "what": "version as the string \"1\"",
+   "text": "{\"version\":\"1\",\"baseline\":\"field-lab-v1\",\"edits\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "VersionMismatch"
+   }
+  },
+  {
+   "id": "T26",
+   "what": "version 1e999",
+   "text": "{\"version\":1e999,\"baseline\":\"field-lab-v1\",\"edits\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed"
+   }
+  },
+  {
+   "id": "T27",
+   "what": "version missing",
+   "text": "{\"baseline\":\"field-lab-v1\",\"edits\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "VersionMismatch"
+   }
+  },
+  {
+   "id": "T28",
+   "what": "baseline of another site",
+   "text": "{\"version\":1,\"baseline\":\"other-site\",\"edits\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "BaselineMismatch"
+   }
+  },
+  {
+   "id": "T29",
+   "what": "baseline is a number",
+   "text": "{\"version\":1,\"baseline\":7,\"edits\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "BaselineMismatch"
+   }
+  },
+  {
+   "id": "T30",
+   "what": "lone surrogate in the baseline",
+   "text": "{\"version\":1,\"baseline\":\"\\ud800\",\"edits\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "BaselineMismatch"
+   }
+  },
+  {
+   "id": "T31",
+   "what": "duplicate key edits (last wins, still bounded)",
+   "text": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":[[1,2,3,false]],\"edits\":[[7,2,8,false]]}",
+   "expect": {
+    "class": "accepted-bounded",
+    "reason": "Ok",
+    "reason_any_of": [
+     "Ok",
+     "Malformed"
+    ]
+   }
+  },
+  {
+   "id": "T32",
+   "what": "edit list of 1793 entries (one over the editable cells)",
+   "generate": {
+    "prefix": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":[[7,2,8,false]",
+    "unit": ",[7,2,8,false]",
+    "count": 1792,
+    "suffix": "]}"
+   },
+   "expect": {
+    "class": "refused",
+    "reason": "TooManyEdits"
+   }
+  },
+  {
+   "id": "T33",
+   "what": "edit list of 1000000 entries",
+   "generate": {
+    "prefix": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":[[7,2,8,false]",
+    "unit": ",[7,2,8,false]",
+    "count": 1000000,
+    "suffix": "]}"
+   },
+   "expect": {
+    "class": "refused",
+    "reason": "TooManyEdits"
+   }
+  },
+  {
+   "id": "T34",
+   "what": "text of 2 MB of whitespace around a valid document",
+   "generate": {
+    "prefix": " ",
+    "unit": " ",
+    "count": 2000000,
+    "suffix": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":[]}"
+   },
+   "expect": {
+    "class": "refused",
+    "reason": "TooManyEdits"
+   }
+  },
+  {
+   "id": "T35",
+   "what": "deeply nested edits (depth 3000)",
+   "generate": {
+    "prefix": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":",
+    "unit": "[",
+    "count": 3000,
+    "suffix": "]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}"
+   },
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed"
+   }
+  },
+  {
+   "id": "T36",
+   "what": "deeply nested object as the baseline (depth 3000)",
+   "generate": {
+    "prefix": "{\"version\":1,\"baseline\":",
+    "unit": "{\"a\":",
+    "count": 3000,
+    "suffix": "1}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}},\"edits\":[]}"
+   },
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed"
+   }
+  },
+  {
+   "id": "T37",
+   "what": "raw control character inside a string",
+   "text": "{\"version\":1,\"baseline\":\"field-lab-v1\t\",\"edits\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed"
+   }
+  },
+  {
+   "id": "T38",
+   "what": "trailing garbage after the document",
+   "text": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":[]} x",
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed"
+   }
+  },
+  {
+   "id": "T39",
+   "what": "byte order mark before the document",
+   "text": "\ufeff{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed"
+   }
+  },
+  {
+   "id": "T40",
+   "what": "trailing comma in edits",
+   "text": "{\"version\":1,\"baseline\":\"field-lab-v1\",\"edits\":[[7,2,8,false],]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Malformed"
+   }
+  }
+ ]
+}

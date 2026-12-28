@@ -1,0 +1,471 @@
+{
+ "format": "mao.hostile/1",
+ "family": "snapshot",
+ "what": "Hostile magic snapshots; verdict is NotJson, Shape (parsed JSON is not a snapshot), Restore (a snapshot, refused by TryRestore) or Ok",
+ "entries": [
+  {
+   "id": "S01",
+   "what": "control: a valid version 1 snapshot",
+   "text": "{\"version\":1,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}}}",
+   "expect": {
+    "class": "accepted-bounded",
+    "reason": "Ok"
+   }
+  },
+  {
+   "id": "S02",
+   "what": "truncated JSON",
+   "text": "{\"version\":1,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":1",
+   "expect": {
+    "class": "refused",
+    "reason": "NotJson"
+   }
+  },
+  {
+   "id": "S03",
+   "what": "empty text",
+   "text": "",
+   "expect": {
+    "class": "refused",
+    "reason": "NotJson"
+   }
+  },
+  {
+   "id": "S04",
+   "what": "top level is an array",
+   "text": "[]",
+   "expect": {
+    "class": "refused",
+    "reason": "Shape"
+   }
+  },
+  {
+   "id": "S05",
+   "what": "unknown version 99",
+   "text": "{\"version\":99,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}}}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S06",
+   "what": "version 0",
+   "text": "{\"version\":0,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}}}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S07",
+   "what": "version as a string",
+   "text": "{\"version\":\"1\",\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}}}",
+   "expect": {
+    "class": "refused",
+    "reason": "Shape"
+   }
+  },
+  {
+   "id": "S08",
+   "what": "version 2^31 (does not fit a 32-bit int)",
+   "text": "{\"version\":2147483648,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}}}",
+   "expect": {
+    "class": "refused",
+    "reason": "Shape"
+   }
+  },
+  {
+   "id": "S09",
+   "what": "version 1e999",
+   "text": "{\"version\":1e999,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}}}",
+   "expect": {
+    "class": "refused",
+    "reason": "NotJson",
+    "reason_any_of": [
+     "NotJson",
+     "Shape"
+    ]
+   }
+  },
+  {
+   "id": "S10",
+   "what": "mana 101 (above the cap)",
+   "text": "{\"version\":1,\"mana\":101,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}}}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S11",
+   "what": "mana -1",
+   "text": "{\"version\":1,\"mana\":-1,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}}}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S12",
+   "what": "mana 1.5 (fractional)",
+   "text": "{\"version\":1,\"mana\":1.5,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}}}",
+   "expect": {
+    "class": "refused",
+    "reason": "Shape"
+   }
+  },
+  {
+   "id": "S13",
+   "what": "mana 007 (leading zero)",
+   "text": "{\"version\":1,\"mana\":007,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}}}",
+   "expect": {
+    "class": "refused",
+    "reason": "NotJson"
+   }
+  },
+  {
+   "id": "S14",
+   "what": "mana NaN",
+   "text": "{\"version\":1,\"mana\":NaN,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}}}",
+   "expect": {
+    "class": "refused",
+    "reason": "NotJson"
+   }
+  },
+  {
+   "id": "S15",
+   "what": "cast_count 1000000001 (one over the counter bound)",
+   "text": "{\"version\":1,\"mana\":100,\"cast_count\":1000000001,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}}}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S16",
+   "what": "cast_count 99999999999999999999",
+   "text": "{\"version\":1,\"mana\":100,\"cast_count\":99999999999999999999,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}}}",
+   "expect": {
+    "class": "refused",
+    "reason": "Shape"
+   }
+  },
+  {
+   "id": "S17",
+   "what": "targets is an array",
+   "text": "{\"version\":1,\"mana\":100,\"cast_count\":0,\"targets\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Shape"
+   }
+  },
+  {
+   "id": "S18",
+   "what": "an unknown extra target",
+   "text": "{\"version\":1,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false},\"ghost\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true}}}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S19",
+   "what": "a missing target",
+   "text": "{\"version\":1,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true}}}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S20",
+   "what": "temperature 19 (below ambient)",
+   "text": "{\"version\":1,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":19,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}}}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S21",
+   "what": "temperature 201 (above the cap)",
+   "text": "{\"version\":1,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":201,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}}}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S22",
+   "what": "heat_capacity rewritten (material constants are immutable)",
+   "text": "{\"version\":1,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":999,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}}}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S23",
+   "what": "movable as the string \"true\"",
+   "text": "{\"version\":1,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":\"true\"},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}}}",
+   "expect": {
+    "class": "refused",
+    "reason": "Shape"
+   }
+  },
+  {
+   "id": "S24",
+   "what": "movable flipped (material constants are immutable)",
+   "text": "{\"version\":1,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":true}}}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S25",
+   "what": "lone surrogate as a target name",
+   "text": "{\"version\":1,\"mana\":100,\"cast_count\":0,\"targets\":{\"\\ud800\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}}}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore",
+    "reason_any_of": [
+     "Restore",
+     "NotJson"
+    ]
+   }
+  },
+  {
+   "id": "S26",
+   "what": "duplicate key mana (last wins, still bounded)",
+   "text": "{\"version\":1,\"mana\":999,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}}}",
+   "expect": {
+    "class": "accepted-bounded",
+    "reason": "NotJson",
+    "reason_any_of": [
+     "NotJson",
+     "Ok",
+     "Restore"
+    ]
+   }
+  },
+  {
+   "id": "S27",
+   "what": "deep nesting (depth 3000) in place of targets",
+   "generate": {
+    "prefix": "{\"version\":1,\"mana\":100,\"cast_count\":0,\"targets\":",
+    "unit": "[",
+    "count": 3000,
+    "suffix": "]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}"
+   },
+   "expect": {
+    "class": "refused",
+    "reason": "NotJson",
+    "reason_any_of": [
+     "NotJson",
+     "Shape"
+    ]
+   }
+  },
+  {
+   "id": "S28",
+   "what": "a 1 MB string value as a target name",
+   "generate": {
+    "prefix": "{\"version\":1,\"mana\":100,\"cast_count\":0,\"targets\":{\"",
+    "unit": "a",
+    "count": 1000000,
+    "suffix": "\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true}}}"
+   },
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S29",
+   "what": "control: a valid version 2 snapshot with one active instance",
+   "text": "{\"version\":2,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"beat\":2,\"next_instance_id\":3,\"instances\":[{\"id\":1,\"status\":\"active\",\"context\":{\"target\":\"amber\"},\"graph\":{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"w\",\"kind\":\"wait@1\",\"params\":{\"beats\":2}}],\"edges\":[{\"from\":\"start.out\",\"to\":\"w.in\"}]},\"pending\":[{\"to\":\"w.in\",\"due\":4}]}]}",
+   "expect": {
+    "class": "accepted-bounded",
+    "reason": "Ok"
+   }
+  },
+  {
+   "id": "S30",
+   "what": "version 2 without the instance list (the shared parsers read a missing list as empty; pinned as current behaviour)",
+   "text": "{\"version\":2,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"beat\":2,\"next_instance_id\":3}",
+   "expect": {
+    "class": "accepted-bounded",
+    "reason": "Ok"
+   }
+  },
+  {
+   "id": "S31",
+   "what": "version 2 without beat",
+   "text": "{\"version\":2,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"next_instance_id\":3,\"instances\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Shape"
+   }
+  },
+  {
+   "id": "S32",
+   "what": "beat beyond the bound (1000000001)",
+   "text": "{\"version\":2,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"beat\":1000000001,\"next_instance_id\":3,\"instances\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S33",
+   "what": "negative beat",
+   "text": "{\"version\":2,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"beat\":-1,\"next_instance_id\":3,\"instances\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S34",
+   "what": "next_instance_id 0",
+   "text": "{\"version\":2,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"beat\":2,\"next_instance_id\":0,\"instances\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S35",
+   "what": "duplicate instance ids",
+   "text": "{\"version\":2,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"beat\":2,\"next_instance_id\":3,\"instances\":[{\"id\":1,\"status\":\"active\",\"context\":{\"target\":\"amber\"},\"graph\":{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"w\",\"kind\":\"wait@1\",\"params\":{\"beats\":2}}],\"edges\":[{\"from\":\"start.out\",\"to\":\"w.in\"}]},\"pending\":[{\"to\":\"w.in\",\"due\":4}]},{\"id\":1,\"status\":\"active\",\"context\":{\"target\":\"amber\"},\"graph\":{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"w\",\"kind\":\"wait@1\",\"params\":{\"beats\":2}}],\"edges\":[{\"from\":\"start.out\",\"to\":\"w.in\"}]},\"pending\":[{\"to\":\"w.in\",\"due\":4}]}]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S36",
+   "what": "instance id not below next_instance_id",
+   "text": "{\"version\":2,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"beat\":2,\"next_instance_id\":3,\"instances\":[{\"id\":5,\"status\":\"active\",\"context\":{\"target\":\"amber\"},\"graph\":{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"w\",\"kind\":\"wait@1\",\"params\":{\"beats\":2}}],\"edges\":[{\"from\":\"start.out\",\"to\":\"w.in\"}]},\"pending\":[{\"to\":\"w.in\",\"due\":4}]}]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S37",
+   "what": "instance status unknown (zombie)",
+   "text": "{\"version\":2,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"beat\":2,\"next_instance_id\":3,\"instances\":[{\"id\":1,\"status\":\"zombie\",\"context\":{\"target\":\"amber\"},\"graph\":{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"w\",\"kind\":\"wait@1\",\"params\":{\"beats\":2}}],\"edges\":[{\"from\":\"start.out\",\"to\":\"w.in\"}]},\"pending\":[{\"to\":\"w.in\",\"due\":4}]}]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Shape"
+   }
+  },
+  {
+   "id": "S38",
+   "what": "a done instance (never saved)",
+   "text": "{\"version\":2,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"beat\":2,\"next_instance_id\":3,\"instances\":[{\"id\":1,\"status\":\"done\",\"context\":{\"target\":\"amber\"},\"graph\":{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"w\",\"kind\":\"wait@1\",\"params\":{\"beats\":2}}],\"edges\":[{\"from\":\"start.out\",\"to\":\"w.in\"}]},\"pending\":[{\"to\":\"w.in\",\"due\":4}]}]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S39",
+   "what": "dormant instance with an unknown reason name",
+   "text": "{\"version\":2,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"beat\":2,\"next_instance_id\":3,\"instances\":[{\"id\":1,\"status\":\"dormant\",\"context\":{\"target\":\"amber\"},\"graph\":{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"w\",\"kind\":\"wait@1\",\"params\":{\"beats\":2}}],\"edges\":[{\"from\":\"start.out\",\"to\":\"w.in\"}]},\"pending\":[{\"to\":\"w.in\",\"due\":4}],\"reason\":\"Nope\"}]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Shape"
+   }
+  },
+  {
+   "id": "S40",
+   "what": "instance graph is invalid (no start node)",
+   "text": "{\"version\":2,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"beat\":2,\"next_instance_id\":3,\"instances\":[{\"id\":1,\"status\":\"active\",\"context\":{\"target\":\"amber\"},\"graph\":{\"schema\":\"mao.spellgraph/1\",\"nodes\":[],\"edges\":[]},\"pending\":[{\"to\":\"w.in\",\"due\":4}]}]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S41",
+   "what": "pending delivery with a string due",
+   "text": "{\"version\":2,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"beat\":2,\"next_instance_id\":3,\"instances\":[{\"id\":1,\"status\":\"active\",\"context\":{\"target\":\"amber\"},\"graph\":{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"w\",\"kind\":\"wait@1\",\"params\":{\"beats\":2}}],\"edges\":[{\"from\":\"start.out\",\"to\":\"w.in\"}]},\"pending\":[{\"to\":\"w.in\",\"due\":\"3\"}]}]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Shape"
+   }
+  },
+  {
+   "id": "S42",
+   "what": "pending delivery for an input that does not exist",
+   "text": "{\"version\":2,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"beat\":2,\"next_instance_id\":3,\"instances\":[{\"id\":1,\"status\":\"active\",\"context\":{\"target\":\"amber\"},\"graph\":{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"w\",\"kind\":\"wait@1\",\"params\":{\"beats\":2}}],\"edges\":[{\"from\":\"start.out\",\"to\":\"w.in\"}]},\"pending\":[{\"to\":\"nope.in\",\"due\":3}]}]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S43",
+   "what": "pending delivery due in the past",
+   "text": "{\"version\":2,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"beat\":2,\"next_instance_id\":3,\"instances\":[{\"id\":1,\"status\":\"active\",\"context\":{\"target\":\"amber\"},\"graph\":{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"w\",\"kind\":\"wait@1\",\"params\":{\"beats\":2}}],\"edges\":[{\"from\":\"start.out\",\"to\":\"w.in\"}]},\"pending\":[{\"to\":\"w.in\",\"due\":1}]}]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S44",
+   "what": "a memory cell in a version 2 snapshot (cells need version 3)",
+   "text": "{\"version\":2,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"beat\":2,\"next_instance_id\":3,\"instances\":[{\"id\":1,\"status\":\"active\",\"context\":{\"target\":\"amber\"},\"graph\":{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"w\",\"kind\":\"wait@1\",\"params\":{\"beats\":2}}],\"edges\":[{\"from\":\"start.out\",\"to\":\"w.in\"}]},\"pending\":[{\"to\":\"w.in\",\"due\":4}],\"cells\":{\"c\":{\"band\":\"cold\",\"lo\":20,\"hi\":40,\"beat\":1}}}]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S45",
+   "what": "instance list of 20000 entries (oversized array)",
+   "generate": {
+    "prefix": "{\"version\":2,\"mana\":100,\"cast_count\":0,\"beat\":2,\"next_instance_id\":900000,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"instances\":[{\"id\":1,\"status\":\"active\",\"context\":{\"target\":\"amber\"},\"graph\":{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"f\",\"kind\":\"find@1\"},{\"id\":\"h\",\"kind\":\"heat@1\"}],\"edges\":[{\"from\":\"f.target\",\"to\":\"h.target\"},{\"from\":\"start.out\",\"to\":\"h.in\"}]},\"pending\":[]}",
+    "unit": ",{\"id\":2,\"status\":\"active\",\"context\":{\"target\":\"amber\"},\"graph\":{\"schema\":\"mao.spellgraph/1\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},{\"id\":\"f\",\"kind\":\"find@1\"},{\"id\":\"h\",\"kind\":\"heat@1\"}],\"edges\":[{\"from\":\"f.target\",\"to\":\"h.target\"},{\"from\":\"start.out\",\"to\":\"h.in\"}]},\"pending\":[]}",
+    "count": 20000,
+    "suffix": "]}"
+   },
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S46",
+   "what": "dormant instance (unknown schema) whose graph has a node element that is not an object",
+   "text": "{\"version\":2,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"beat\":2,\"next_instance_id\":3,\"instances\":[{\"id\":1,\"status\":\"dormant\",\"context\":{\"target\":\"amber\"},\"graph\":{\"schema\":\"mao.spellgraph/9\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"},2],\"edges\":[]},\"pending\":[{\"to\":\"w.in\",\"due\":4}],\"reason\":\"UnknownSchema\"}]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S47",
+   "what": "dormant instance (unknown schema) whose graph has an edge without a target",
+   "text": "{\"version\":2,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"beat\":2,\"next_instance_id\":3,\"instances\":[{\"id\":1,\"status\":\"dormant\",\"context\":{\"target\":\"amber\"},\"graph\":{\"schema\":\"mao.spellgraph/9\",\"nodes\":[{\"id\":\"start\",\"kind\":\"start@1\"}],\"edges\":[{\"from\":\"start.out\"}]},\"pending\":[{\"to\":\"w.in\",\"due\":4}],\"reason\":\"UnknownSchema\"}]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S48",
+   "what": "dormant instance (unknown schema) without a node list",
+   "text": "{\"version\":2,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"beat\":2,\"next_instance_id\":3,\"instances\":[{\"id\":1,\"status\":\"dormant\",\"context\":{\"target\":\"amber\"},\"graph\":{\"schema\":\"mao.spellgraph/9\"},\"pending\":[{\"to\":\"w.in\",\"due\":4}],\"reason\":\"UnknownSchema\"}]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  }
+ ]
+}

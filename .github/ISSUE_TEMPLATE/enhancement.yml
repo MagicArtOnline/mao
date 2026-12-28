@@ -1,0 +1,22 @@
+name: Enhancement
+description: A change to the code, checks, tooling or docs
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is the problem or the gap?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you change?
+      description: Behaviour decisions belong in `mao-plan`; here describe the engineering change only.
+    validations:
+      required: true
+  - type: textarea
+    id: verify
+    attributes:
+      label: How will we know it works?
+      description: The commands that must pass, or the check that fails today.

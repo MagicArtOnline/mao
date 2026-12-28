@@ -392,7 +392,7 @@ public sealed class MagicModel : IGraphWorld
             }
             // Every retained graph, runnable or not, is bounded like a live one (a dormant graph is saved again and again).
             if (s.Status != InstanceStatus.Dormant && s.Status != InstanceStatus.Active) return false; // done instances are never saved
-            if (GraphValidator.CheckContent(s.Graph).Reason != GraphReason.None) return false;
+            if (!GraphValidator.IsWellFormed(s.Graph) || GraphValidator.CheckContent(s.Graph).Reason != GraphReason.None) return false;
             if (s.Status == InstanceStatus.Dormant)
             {
                 if (!GraphRuntime.CausesDormant(s.DormantReason)) return false;

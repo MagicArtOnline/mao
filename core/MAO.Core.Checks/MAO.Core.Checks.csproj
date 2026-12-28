@@ -9,6 +9,7 @@
   <ItemGroup>
     <None Include="../../contracts/spell-graph/legacy-golden.txt" Link="legacy-golden.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../contracts/spell-graph/SCENARIOS.json" Link="SCENARIOS.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../contracts/hostile/*.json" Link="hostile/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../MAO.Core/MAO.Core.csproj" />

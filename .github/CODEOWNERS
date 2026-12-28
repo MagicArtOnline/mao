@@ -1,0 +1,6 @@
+# Review requests go to the owner. Later matches win, so the sensitive areas are listed on their own lines.
+*                @YehudaBriskman
+/contracts/      @YehudaBriskman
+/.github/        @YehudaBriskman
+/core/           @YehudaBriskman
+/scripts/        @YehudaBriskman

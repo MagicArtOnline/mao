@@ -8,10 +8,10 @@ working assumption of the experiments, not an approved decision.
 core/       MAO.Core, MAO.Terrain, MAO.SourceLedger (+ their *.Checks): rules, engine-free, .NET Standard 2.1
 contracts/  language-neutral data: scenarios, golden files (each folder has a README)
 game/       the Godot .NET project; adapters/ implement core's ports
-tools/      parity runner, terrain comparator, run_all
+tools/      parity runner, terrain comparator, source-queue fixture oracle, run_all.py
 labs/       frozen spikes and evaluations (GDScript sandboxes, Voxel Tools)
 docs/       engineering docs (this file, docs/magic-graph/)
-scripts/    checks run by CI: architecture.py, links.py
+scripts/    checks run by CI: checks/architecture.py, checks/links.py; counts.py (generated check counts)
 ```
 
 ## Dependency rule
@@ -51,10 +51,8 @@ fire: it copies `core/`, plants one violation of each rule in each of `MAO.Core`
 
 ## Checks at a glance
 
-```sh
-dotnet run --project core/MAO.Core.Checks -c Release       # 24 + golden 4480 + validator 75 + runtime 47 + repeat/memory 58 + editor 52 + persist 74 + scenarios 30
-dotnet run --project core/MAO.Terrain.Checks -c Release    # 47
-python3 tools/parity/run.py                                # 0 unexpected, 3 known
-python3 tools/terrain/compare.py                           # contract OK
-python3 scripts/checks/architecture.py && python3 scripts/checks/links.py
-```
+`python3 tools/run_all.py` runs every check and prints one verdict line per suite (`--godot` adds the
+Godot-dependent ones; use `python` on Windows). The suites, their commands and the expected counts are listed once,
+in generated form, in [CLAUDE.md](../CLAUDE.md#expected-results); this file does not repeat numbers, so they cannot
+go stale here. CI runs the same suites: `.github/workflows/magic-core-checks.yml` on Linux and Windows (the
+architecture check, its self-test and the link check run on both), `source-ledger-checks.yml` for the source ledger.
