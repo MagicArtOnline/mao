@@ -52,6 +52,11 @@ func shared(shader: String, params: Dictionary = {}, key: String = "") -> Shader
 	if not _shared.has(name): _shared[name] = mat(shader, params)
 	return _shared[name]
 
+## Something every caller shares, made the first time it is asked for.
+func once(key: String, make: Callable) -> Variant:
+	if not _shared.has(key): _shared[key] = make.call()
+	return _shared[key]
+
 static func _noise_texture() -> ImageTexture:
 	var source := FastNoiseLite.new()
 	source.seed = 3
@@ -126,8 +131,13 @@ static func add_many(parent: Node3D, mesh: Mesh, material: Material, transforms:
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.mesh = mesh
 	many.instance_count = transforms.size()
-	for i in transforms.size(): many.set_instance_transform(i, transforms[i])
+	var one := mesh.get_aabb()
+	var box := AABB()
+	for i in transforms.size():
+		many.set_instance_transform(i, transforms[i])
+		box = box.merge(transforms[i] * one) if i > 0 else transforms[i] * one
 	var node := MultiMeshInstance3D.new()
+	node.custom_aabb = box
 	node.multimesh = many
 	node.material_override = material
 	if not shadow: node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

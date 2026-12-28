@@ -77,7 +77,8 @@ With Godot 4.8 (the .NET build), without the Voxel Tools addon (with the addon `
 | test_graph_bridge | `godot-mono --headless --path game --script res://tests/test_graph_bridge.gd` | RESULT 61/61 checks passed |
 | test_graph_persist | `godot-mono --headless --path game --script res://tests/test_graph_persist.gd` | RESULT 49/49 checks passed |
 | test_spell_workbench | `godot-mono --headless --path game --script res://tests/test_spell_workbench.gd` | RESULT 115/115 checks passed |
-| test_looks | `godot-mono --headless --path game --script res://tests/test_looks.gd` | RESULT 68/68 checks passed |
+| test_looks | `godot-mono --headless --path game --script res://tests/test_looks.gd` | RESULT 70/70 checks passed |
+| test_smooth_ground | `godot-mono --headless --path game --script res://tests/test_smooth_ground.gd` | RESULT 23/23 checks passed |
 | test_hud | `godot-mono --headless --path game --script res://tests/test_hud.gd` | RESULT 27/27 checks passed |
 | test_fx | `godot-mono --headless --path game --script res://tests/test_fx.gd` | RESULT 87/87 checks passed |
 | test_inspect | `godot-mono --headless --path game --script res://tests/test_inspect.gd` | RESULT 31/31 checks passed |

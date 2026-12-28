@@ -2,6 +2,7 @@
 // little pale vapour out of the air. Compatibility has no bending, only the vapour.
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform, specular_disabled, diffuse_lambert_wrap, shadows_disabled, fog_disabled;
+#include "matter_light.gdshaderinc"
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear, repeat_disable;
@@ -20,6 +21,7 @@ varying float ring;              // 0 in the middle, 1 at the rim
 varying float turn;
 
 void vertex() {
+	matter_sky = matter_sky_at(center);
 	ring = UV.x;
 	turn = UV.y;
 	vec3 z = normalize(direction);
@@ -33,6 +35,7 @@ void vertex() {
 }
 
 void fragment() {
+	AO = sky_ambient(matter_sky);
 	float around = turn * 6.2831853;
 	vec2 circle = vec2(cos(around), sin(around));
 	float n = texture(noise_tex, circle * 0.13 * (0.4 + ring) + seed).r;

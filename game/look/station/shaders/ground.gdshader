@@ -23,7 +23,7 @@ void fragment() {
 	vec4 st = texture(mask, muv);
 	float edge = (mid - 0.5) * 0.9 + (fine - 0.5) * 0.5;
 
-	float slope = smoothstep(0.84, 0.70, wn.y + (mid - 0.5) * 0.12);
+	float slope = smoothstep(0.74, 0.62, wn.y + (mid - 0.5) * 0.5);
 	float earth = clamp(max(smoothstep(0.42, 0.58, st.a + edge * 0.35), slope), 0.0, 1.0);
 	vec3 soil = soil_color(big, mid, fine);
 	// small embedded stones, only on bare earth, in clusters

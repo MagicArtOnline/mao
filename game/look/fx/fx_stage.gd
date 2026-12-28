@@ -84,6 +84,7 @@ var dust: Motes
 var _ground_tint: Callable
 var _playing: Array = []
 var _boxes := {}
+var _materials: Array[ShaderMaterial] = []
 static var _noise: ImageTexture
 
 func _init(fx_tokens: FxTokens = null, ground_tint: Callable = Callable()) -> void:
@@ -125,10 +126,16 @@ func new_material(shader: Shader, priority: int) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = shader
 	material.render_priority = priority
+	_materials.append(material)
 	# Compatibility stores colour between 0 and 1: a gain above 1 would only clip light to white.
 	for pair in [["noise_tex", noise], ["core_color", tokens.core], ["rim_color", tokens.rim], ["cover", tokens.cover], ["gain", tokens.hdr_gain if bends else 1.15]]:
 		material.set_shader_parameter(pair[0], pair[1])
 	return material
+
+## Shader values that only the look knows, such as the light of the sky in dug places (matter_light.gdshaderinc).
+func give(values: Dictionary) -> void:
+	for material in _materials:
+		for key in values: material.set_shader_parameter(key, values[key])
 
 func new_light() -> OmniLight3D:
 	var light := OmniLight3D.new()

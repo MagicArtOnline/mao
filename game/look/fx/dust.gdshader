@@ -3,6 +3,7 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform, specular_disabled, diffuse_lambert_wrap, shadows_disabled;
 #include "motes.gdshaderinc"
+#include "matter_light.gdshaderinc"
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 varying flat float density;
 
@@ -17,12 +18,15 @@ void vertex() {
 	float size = MODEL_MATRIX[1].z * alive * (chip ? 1.0 : 0.5 + INSTANCE_CUSTOM.w * sqrt(age01));
 	float turn = mote_seed * 6.2831 + age * (mote_seed - 0.5) * (chip ? 26.0 * (1.0 - age01) : 2.0);
 	vec2 corner = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * VERTEX.xy * 2.0;
-	vec3 at = (VIEW_MATRIX * vec4(mote_position(MODEL_MATRIX, INSTANCE_CUSTOM, age), 1.0)).xyz + vec3(corner * size, 0.0);
+	vec3 place = mote_position(MODEL_MATRIX, INSTANCE_CUSTOM, age);
+	matter_sky = alive > 0.0 ? matter_sky_at(place + vec3(0.0, 0.2, 0.0)) : 1.0;
+	vec3 at = (VIEW_MATRIX * vec4(place, 1.0)).xyz + vec3(corner * size, 0.0);
 	// nearer to the eye along its own ray by its own size: same place on screen, not cut flat by the ground
 	VERTEX = at * (1.0 - (chip ? 0.3 : 1.2) * size / max(length(at), 0.5));
 }
 
 void fragment() {
+	AO = sky_ambient(matter_sky);
 	vec2 p = UV * 2.0 - 1.0;
 	float d = length(p);
 	if (density > 1.0) {

@@ -3,6 +3,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <Nullable>enable</Nullable>
+    <!-- the editor and the tests load the Debug build; the ground is meshed there too, and three times slower without this -->
+    <Optimize>true</Optimize>
     <AssemblyName>MAO.WorldLab</AssemblyName>
   </PropertyGroup>
   <ItemGroup>

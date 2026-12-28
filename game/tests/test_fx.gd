@@ -306,6 +306,17 @@ func _push_section(fx: SpellFx) -> void:
 	_run_for(fx, 0.12)
 	var strong := _front_reach(fx)
 	check(strong > usual * 1.3 and strong < usual * 3.0, "ten times the impulse is clearly bigger but compressed (%.2f to %.2f m)" % [usual, strong])
+	# uneven ground: the roll and its box follow the line from the caster's feet to the ground under the object
+	for climb: float in [0.9, -0.9]:
+		fx.clear()
+		var uneven := _events({"rows": [_ok("push")]})
+		uneven[0].base.y = uneven[0].anchor.y + climb
+		fx.play(uneven)
+		_run_for(fx, 0.12)
+		var roll: Node3D = _shown(fx.fronts)[0]
+		var climbed: float = _param(roll, "rise") * _param(roll, "run_up")
+		check(is_equal_approx(climbed, climb) and roll.global_transform.basis.get_scale().y * 0.5 > absf(climb) + 0.5, "on ground that goes %+.1f m the dust front goes with it" % climb)
+	fx.clear()
 
 func _front_reach(fx: SpellFx) -> float:
 	return _shown(fx.fronts)[0].global_transform.basis.get_scale().x

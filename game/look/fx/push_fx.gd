@@ -7,6 +7,8 @@ const Materials = preload("res://look/fx/materials.gd")
 const SQUEEZE := 0.045
 const RUN := 0.46
 const USUAL_IMPULSE := 3.0
+## Steepest ground line the dust follows, metres up for each metre along.
+const MAX_RISE := 0.8
 ## Shader globals (project.godot) that tell grass and leaves about the front: (x, z, metres run, strength) and (direction x, z).
 const BLOW := "mao_blow"
 const BLOW_WAY := "mao_blow_way"
@@ -27,9 +29,11 @@ func play(event: Dictionary, rng: RandomNumberGenerator) -> void:
 	stage.feel.kick(0.62 * size, 1.0, SQUEEZE)
 	_squeeze(event, size, rng)
 	for i in 2: _front(event, size, gap, reach, i, rng)
-	var ground: float = event.base.y
-	var foot := Vector3(event.source.x, ground, event.source.z)
-	_roll(foot, level, size, reach, rng)
+	# the ground is seldom flat: everything along it follows the line from under the caster to under the object
+	var foot := Vector3(event.source.x, event.anchor.y, event.source.z)
+	var run_up := maxf(Vector2(event.base.x - foot.x, event.base.z - foot.z).length(), 0.5)
+	var rise := clampf((event.base.y - foot.y) / run_up, -MAX_RISE, MAX_RISE)
+	_roll(foot, level, size, reach, rise, run_up, rng)
 	_blow = {"from": foot, "way": level, "born": stage.clock + SQUEEZE, "reach": reach + 1.5, "strength": size}
 	var tint := stage.dust_at(event.base).lightened(0.30)
 	# dust is lifted where the front passes, when it passes
@@ -38,7 +42,7 @@ func play(event: Dictionary, rng: RandomNumberGenerator) -> void:
 		var lean := rng.randfn() * 0.26
 		var way := (level + side * lean).normalized()
 		var pace := _pace(far, reach)
-		stage.puff(stage.clock + SQUEEZE + when(far, reach), foot + way * far + Vector3.UP * 0.05, way * pace * rng.randf_range(0.12, 0.34) + Vector3.UP * rng.randf_range(0.1, 0.55), rng.randf_range(0.5, 1.15), rng.randf_range(0.12, 0.30) * size, Stage.vary(tint, rng), -0.15, 2.4, rng.randf_range(0.45, 0.85), 1.6, rng)
+		stage.puff(stage.clock + SQUEEZE + when(far, reach), foot + way * far + Vector3.UP * (0.05 + rise * minf(far, run_up)), way * pace * rng.randf_range(0.12, 0.34) + Vector3.UP * rng.randf_range(0.1, 0.55), rng.randf_range(0.5, 1.15), rng.randf_range(0.12, 0.30) * size, Stage.vary(tint, rng), -0.15, 2.4, rng.randf_range(0.45, 0.85), 1.6, rng)
 	_thump(event, size, gap, reach, rng)
 	# the same push on the caster: dust slides back past the feet, from the edges of the view
 	var own := stage.dust_at(event.anchor)
@@ -82,11 +86,11 @@ func _front(event: Dictionary, size: float, gap: float, reach: float, index: int
 		Stage.tune(shell, {"center": at, "radius": (0.13 + 0.34 * far + 0.30 * maxf(far - gap, 0.0)) * sqrt(size) * (1.0 - 0.18 * index), "bend": weight * fade * minf(size, 1.5), "vapour": weight * fade * fade * 0.95, "flow": age * 3.0}))
 
 ## The front where it meets the ground.
-func _roll(foot: Vector3, level: Vector3, size: float, reach: float, rng: RandomNumberGenerator) -> void:
+func _roll(foot: Vector3, level: Vector3, size: float, reach: float, rise: float, run_up: float, rng: RandomNumberGenerator) -> void:
 	var roll := stage.take(stage.fronts, SQUEEZE + RUN + 0.35, true)
 	var tint := stage.dust_at(foot + level * reach * 0.5)
-	Stage.tune(roll, {"origin": foot, "direction": level, "seed": rng.randf(), "body_color": tint.lightened(0.35), "spread": 0.80})
-	roll.global_transform = Transform3D(Basis.from_scale(Vector3(reach * 2.4, 1.2, reach * 2.4)), foot)
+	Stage.tune(roll, {"origin": foot, "direction": level, "seed": rng.randf(), "body_color": tint.lightened(0.35), "spread": 0.80, "rise": rise, "run_up": run_up})
+	roll.global_transform = Transform3D(Basis.from_scale(Vector3(reach * 2.4, 1.4 + 2.0 * absf(rise) * run_up, reach * 2.4)), foot)
 	stage.start(roll, SQUEEZE, RUN + 0.35, func(age: float) -> void:
 		Stage.tune(roll, {"front": run(age, reach), "strength": minf(1.2 + 0.4 * size, 2.0) * smoothstep(0.0, 0.05, age) * pow(1.0 - age / (RUN + 0.35), 1.3)}))
 

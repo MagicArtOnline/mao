@@ -266,13 +266,19 @@ func workbench_show(trace: Dictionary, id: String, direction: Vector3, targets: 
 ## The one way a spell result reaches the eye: after the commit, as plain events (scripts/spell_events.gd).
 func _show_results(trace: Dictionary, id: String, direction: Vector3, targets: Dictionary = {}) -> void:
 	var forward := direction.normalized() if direction.length_squared() > 0.01 else -camera.global_basis.z
-	var view := {"beat": model.beat(), "target_id": id, "source": camera.global_transform * HAND, "anchor": player.global_position - Vector3(0, 0.95, 0), "direction": forward,
+	var view := {"beat": model.beat(), "target_id": id, "source": camera.global_transform * HAND, "anchor": _ground_under_player(), "direction": forward,
 		"aim": _aim_point()}
 	var events: Array = SpellEvents.from_trace(trace, view, _contact_place, targets)
 	fx.play(events)
 	for event in events:
 		if event.kind == "push" and event.status == "applied": look.push_burst(self, event.base, event.direction, event.impulse)
 	_refresh_waits()
+
+## The ground where the caster stands, or the feet in the air when it is far below.
+func _ground_under_player() -> Vector3:
+	var feet := player.global_position - Vector3(0, 0.95, 0)
+	feet.y = maxf(_ground_height(player.global_position, [player.get_rid()], feet.y), feet.y - 2.0)
+	return feet
 
 ## Where a cast that has no target ends: the first thing in the way within reach, else the air at arm's length.
 func _aim_point() -> Vector3:

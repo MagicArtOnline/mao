@@ -136,6 +136,20 @@ func _story() -> void:
 	lab._reset()
 	check(not inspect.active() and inspect.amount == 0.0 and not inspect.lens.visible, "a reset ends it at once")
 
+	# the mark of the digging tools
+	await _look_at("bench", 1.9)
+	lab.tool = "cut"
+	var ground := Vector3(0, 0, -7.5)
+	lab.player.global_position = Vector3(0, 0.95, -6.0)
+	lab.camera.look_at(ground)
+	for i in 2: await physics_frame
+	var marked: bool = lab.target_marker.visible
+	lab.inspect.amount = 0.5
+	for i in 2: await physics_frame
+	check(marked and not lab.target_marker.visible and not lab.terrain_hit.is_empty(), "the ground mark is not left blurred behind a closer look")
+	lab.inspect.amount = 0.0
+	lab.tool = "spell"
+
 	# what cannot be known
 	await _look_at("slate", 4.0)
 	lab.model.cast(["heat"], "slate", true, true)
