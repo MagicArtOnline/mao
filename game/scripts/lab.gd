@@ -4,6 +4,7 @@ const Model = preload("res://adapters/magic_model.gd")
 const Workbench = preload("res://scripts/spell_workbench.gd")
 const Controls = preload("res://scripts/controls.gd")
 const Text = preload("res://scripts/workbench_text.gd")
+const Mover = preload("res://scripts/mover.gd")
 const EventLog = preload("res://scripts/event_log.gd")
 const SpellEvents = preload("res://scripts/spell_events.gd")
 const FxSettings = preload("res://look/fx/fx_settings.gd")
@@ -16,7 +17,8 @@ const SAVE_FILE := "user://magic-sandbox-v1.save"
 ## read and migrated (no running spell); anything newer is refused by name. Saves are always written as 2.
 const LAB_SAVE_VERSION := 2
 const MAX_SAVE_BYTES := 200000
-const MOVE_SPEED := 4.0
+## A saved place further out than this is damage, not travel.
+const MAX_DISTANCE := 4096.0
 const BODY_MASS := 70.0
 ## An object in plain view this close shows its name even when it is not aimed at.
 const NAME_RANGE := 3.6
@@ -30,6 +32,7 @@ var last_load_error := ""
 var last_load_detail := ""
 var player: CharacterBody3D
 var camera: Camera3D
+var mover := Mover.new()
 var objects: Dictionary = {}
 var materials: Dictionary = {}
 var recipe: Array = ["heat"]
@@ -287,11 +290,16 @@ func _on_action(event: InputEvent) -> void:
 	elif Controls.pressed(event, Controls.SAVE): _save()
 	elif Controls.pressed(event, Controls.LOAD): _load()
 	elif Controls.pressed(event, Controls.RESET): _reset()
+	elif Controls.pressed(event, Controls.TOGGLE_FLY): _toggle_fly()
 	elif Controls.pressed(event, Controls.DEBUG): hud.toggle_debug()
 	elif Controls.pressed(event, Controls.TIME_OF_DAY): _report(Text.t("time_of_day_" + look.next_time_of_day()))
 	elif Controls.pressed(event, Controls.REDUCE_FLASHES): _toggle_reduce_flashes()
 	elif Controls.pressed(event, Controls.RELEASE_CURSOR): Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_update_hud()
+
+func _toggle_fly() -> void:
+	mover.set_flying(player, not mover.flying)
+	_report(Text.t("fly_on" if mover.flying else "fly_off"))
 
 ## Calmer spell effects, kept for the next start (look/fx/fx_settings.gd).
 func _toggle_reduce_flashes() -> void:
@@ -299,23 +307,17 @@ func _toggle_reduce_flashes() -> void:
 	FxSettings.set_reduce_flashes(fx.limiter.reduce)
 	_report(Text.t("reduce_flashes_on" if fx.limiter.reduce else "reduce_flashes_off"))
 
+## Where the held keys want to go: x right, y up, z back.
+func _wish() -> Vector3:
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or hud.help.visible: return Vector3.ZERO
+	return Vector3(
+		float(Controls.held(Controls.MOVE_RIGHT)) - float(Controls.held(Controls.MOVE_LEFT)),
+		float(Controls.held(Controls.JUMP)) - float(Controls.held(Controls.FLY_DOWN)),
+		float(Controls.held(Controls.MOVE_BACK)) - float(Controls.held(Controls.MOVE_FORWARD)))
+
 func _physics_process(delta: float) -> void:
 	if workbench != null: workbench.tick(delta)
-	var move := Vector3.ZERO
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not hud.help.visible:
-		if Controls.held(Controls.MOVE_FORWARD): move.z -= 1
-		if Controls.held(Controls.MOVE_BACK): move.z += 1
-		if Controls.held(Controls.MOVE_LEFT): move.x -= 1
-		if Controls.held(Controls.MOVE_RIGHT): move.x += 1
-	move = player.transform.basis * move.normalized() * MOVE_SPEED
-	player.velocity.x = move.x + recoil.x
-	player.velocity.z = move.z + recoil.z
-	if not player.is_on_floor():
-		player.velocity.y -= 9.8 * delta
-	else:
-		player.velocity.y = 0
-	player.velocity.y += recoil.y * delta
-	player.move_and_slide()
+	mover.step(player, camera.global_basis, _wish(), Controls.held(Controls.RUN), recoil, delta)
 	recoil = recoil.move_toward(Vector3.ZERO, 8.0 * delta)
 	_aim()
 	hud.set_aim(_reticle(), _prompts())
@@ -493,6 +495,7 @@ func _restore_state(data: Dictionary) -> bool:
 	model = candidate
 	recipe = selected.duplicate()
 	player.transform = data.player
+	mover.set_flying(player, false)
 	player.velocity = Vector3.ZERO
 	camera.rotation.x = pitch
 	recoil = data.recoil
@@ -513,7 +516,7 @@ func _note_refused() -> void:
 	if workbench != null: workbench.note_load_refused(last_load_error if last_load_error != "" else "not_a_save", last_load_detail)
 
 func _valid_transform(value: Variant) -> bool:
-	return value is Transform3D and value.is_finite() and value.origin.length() < 50 and absf(value.basis.determinant() - 1.0) < 0.05
+	return value is Transform3D and value.is_finite() and value.origin.length() < MAX_DISTANCE and absf(value.basis.determinant() - 1.0) < 0.05
 
 func _save() -> void:
 	var file := FileAccess.open(SAVE_FILE + ".tmp", FileAccess.WRITE)
@@ -555,6 +558,7 @@ func _reset() -> void:
 		body.angular_velocity = Vector3.ZERO
 		body.sleeping = false
 	player.transform = Transform3D(Basis.IDENTITY, Vector3(0, 0.95, 1))
+	mover.set_flying(player, false)
 	player.velocity = Vector3.ZERO
 	camera.rotation = Vector3.ZERO
 	recoil = Vector3.ZERO

@@ -100,7 +100,7 @@ func _enrich() -> void:
 	environment.volumetric_fog_sky_affect = 0.0
 	environment.volumetric_fog_albedo = Color(0.90, 0.92, 1.0)
 	environment.volumetric_fog_ambient_inject = 0.12
-	sun.light_angular_distance = 0.7
+	# The sun keeps its hard-edged shadow filter: a sun with a size (light_angular_distance) cost 5 ms on an RTX 3050 (issue 55).
 	_mist = FogVolume.new()
 	_mist.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
 	_mist.size = Vector3(9, 2.0, 62)
