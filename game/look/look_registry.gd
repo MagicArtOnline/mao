@@ -2,11 +2,12 @@ extends RefCounted
 ## Chooses the active look. One name decides: set forced (tests, the screenshot tool), else the environment variable
 ## MAO_LOOK, else the project setting mao/look/name, else DEFAULT. An unknown name falls back to DEFAULT with a warning.
 const LOOKS := {
+	"station": "res://look/station.gd",
 	"voxel_placeholder": "res://look/voxel_placeholder.gd",
 	"toon_soft": "res://look/toon_soft.gd",
 }
 ## The look used when nothing asks for another one.
-const DEFAULT := "toon_soft"
+const DEFAULT := "station"
 static var forced := ""
 
 static func names() -> Array:

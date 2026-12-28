@@ -28,7 +28,10 @@ func build_ground(_host: Node3D) -> Dictionary: return {}
 ## Turns one chunk of the editable site into a mesh. solid(Vector3i) -> bool answers from the Terrain port; the chunk covers
 ## columns x0..x1-1, z0..z1-1 and layers 0..size_y-1. Returns {"mesh": ArrayMesh or null, "faces": int}. The same mesh is used
 ## for collision, so it must follow the exposed cell faces (a look may soften shading and colour, not the cells).
-func site_chunk(_solid: Callable, _x0: int, _x1: int, _z0: int, _z1: int, _size_y: int) -> Dictionary: return {"mesh": null, "faces": 0}
+## Optional keys: "drawn", a mesh shown in place of "mesh" (never used for collision); "dressing", a Node3D of loose things on the
+## chunk (grass, clods) that must not hold a collider. original(Vector3i) -> bool, when valid, says whether the cell was solid
+## before anybody edited the site, so a look can tell a fresh cut or loose fill from old ground.
+func site_chunk(_solid: Callable, _x0: int, _x1: int, _z0: int, _z1: int, _size_y: int, _original: Callable = Callable()) -> Dictionary: return {"mesh": null, "faces": 0}
 
 ## Builds a prop ("amber", "slate", "bench") under body (a physics body whose shape is the lab's own). Returns a handle that
 ## apply_heat receives. size is the collision box.
@@ -50,6 +53,23 @@ func ground_tint(_at: Vector3) -> Color: return fx_tokens().dust
 
 ## The node that draws committed spell results. Every look shares one (look/fx/spell_fx.gd); override only to replace it whole.
 func build_fx() -> SpellFx: return SpellFx.new(fx_tokens(), ground_tint)
+
+## The times of day this look can show, first one the default; empty when it has only one. Purely visual: not saved, no rule reads it.
+func times_of_day() -> Array: return []
+func time_of_day() -> String: return ""
+func set_time_of_day(_time: String) -> void: pass
+
+## Moves to the next time of day and returns its name, "" when the look has only one.
+func next_time_of_day() -> String:
+	var times := times_of_day()
+	if times.is_empty(): return ""
+	set_time_of_day(times[(times.find(time_of_day()) + 1) % times.size()])
+	return time_of_day()
+
+## The time of day to start with: environment variable MAO_TIME_OF_DAY, else project setting mao/look/time_of_day, else "".
+static func wanted_time_of_day() -> String:
+	var env := OS.get_environment("MAO_TIME_OF_DAY")
+	return env if env != "" else str(ProjectSettings.get_setting("mao/look/time_of_day", ""))
 
 ## How the interface is dressed over this look: the tokens (ui/ui_tokens.gd) the shared HUD and workbench are drawn from. A look
 ## changes colours, radius, line weight or grain on its own copy; it never builds its own HUD.

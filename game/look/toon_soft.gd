@@ -427,7 +427,7 @@ static func _tuft_texture() -> ImageTexture:
 
 # ------------------------------------------------------------------ the editable site
 
-func site_chunk(solid: Callable, x0: int, x1: int, z0: int, z1: int, size_y: int) -> Dictionary:
+func site_chunk(solid: Callable, x0: int, x1: int, z0: int, z1: int, size_y: int, _original: Callable = Callable()) -> Dictionary:
 	var surface := Mesher.Surface.new()
 	var faces := 0
 	for x in range(x0, x1):

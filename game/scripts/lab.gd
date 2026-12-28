@@ -288,6 +288,7 @@ func _on_action(event: InputEvent) -> void:
 	elif Controls.pressed(event, Controls.LOAD): _load()
 	elif Controls.pressed(event, Controls.RESET): _reset()
 	elif Controls.pressed(event, Controls.DEBUG): hud.toggle_debug()
+	elif Controls.pressed(event, Controls.TIME_OF_DAY): _report(Text.t("time_of_day_" + look.next_time_of_day()))
 	elif Controls.pressed(event, Controls.REDUCE_FLASHES): _toggle_reduce_flashes()
 	elif Controls.pressed(event, Controls.RELEASE_CURSOR): Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_update_hud()

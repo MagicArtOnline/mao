@@ -14,6 +14,9 @@ SHOT_SIZE=1920x1080 tools/screenshot/run.sh                 # another window siz
 mesa-vulkan-drivers`); the default is `compatibility`. The tool prints the renderer that really ran and exits with 3 when it
 is not the one asked for, because Godot falls back to OpenGL without failing.
 
+The lab runs on a fixed clock of 60 steps a second and is drawn only in the last frames before each picture, so waiting costs
+little on a software renderer.
+
 Needs `xvfb-run` and Mesa software OpenGL (Ubuntu: `apt-get install xvfb libgl1-mesa-dri libglx-mesa0`) plus the .NET
 Godot build (`godot-mono` on `PATH`, or `GODOT_MONO`). It uses no network and downloads nothing. It takes one to a few minutes, depending on the machine.
 

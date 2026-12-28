@@ -69,7 +69,7 @@ func _tile(solid: Callable, cell: Vector3i, direction: Vector3i) -> int:
 		return Tex.DIRT if direction == Vector3i.DOWN else Tex.GRASS_SIDE
 	return Tex.DIRT if depth <= 3 else Tex.STONE
 
-func site_chunk(solid: Callable, x0: int, x1: int, z0: int, z1: int, size_y: int) -> Dictionary:
+func site_chunk(solid: Callable, x0: int, x1: int, z0: int, z1: int, size_y: int, _original: Callable = Callable()) -> Dictionary:
 	var surface := Mesher.Surface.new()
 	var faces := 0
 	for x in range(x0, x1):

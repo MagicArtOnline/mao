@@ -63,8 +63,14 @@ func _wanted(name: String) -> bool:
 	return only.is_empty() or name in only
 
 func _snap(name: String, settle: int = 6) -> void:
-	await _frames(settle)
-	if not _wanted(name): return
+	if not _wanted(name):
+		await _frames(settle)
+		return
+	# Nothing is drawn between pictures: on a software renderer that is most of the time. The last frames are, so that
+	# effects that build up over frames (anti-aliasing, fog) have something to build on.
+	RenderingServer.render_loop_enabled = true
+	await _frames(maxi(settle, 2))
+	RenderingServer.render_loop_enabled = false
 	var image: Image = root.get_texture().get_image()
 	DirAccess.make_dir_recursive_absolute(out_dir.path_join(current_look))
 	var path := out_dir.path_join(current_look).path_join(name + ".png")
@@ -120,6 +126,7 @@ func _pick_example(example_name: String) -> void:
 	await _press_button("example_load")
 
 func _run() -> void:
+	RenderingServer.render_loop_enabled = false
 	var looks: Array = LookRegistry.names()
 	if OS.get_environment("SHOT_LOOKS") != "": looks = Array(OS.get_environment("SHOT_LOOKS").split(","))
 	for look_name in looks:

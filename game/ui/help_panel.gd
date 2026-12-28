@@ -15,7 +15,8 @@ const COLUMNS := [
 	["help_group_lab", [
 		["help_save", [Controls.SAVE]],
 		["help_load", [Controls.LOAD]],
-		["help_reset", [Controls.RESET]]]]],
+		["help_reset", [Controls.RESET]],
+		["help_time", [Controls.TIME_OF_DAY]]]]],
 	[["help_group_actions", [
 		["action_heat", [Controls.RECIPE_HEAT]],
 		["action_push", [Controls.RECIPE_PUSH]],
