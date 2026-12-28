@@ -78,7 +78,7 @@ static class SnapshotJson
                 cells.Add(new(kv.Key, new CellValue(band == "absent", band, lo, hi, at)));
             }
         else if (o["cells"] is not null) return null;
-        return new InstanceInfo(id, status, reason, Str(o["context"]?["target"]), graph, pending, cells);
+        return new InstanceInfo(id, status, reason, Str((o["context"] as JsonObject)?["target"]), graph, pending, cells);
     }
 
     public static JsonObject ToJson(MagicSnapshot s)
