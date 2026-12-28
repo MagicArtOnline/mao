@@ -1,7 +1,10 @@
 name: Build lab
 
 # Windows x64 export of game/ as a downloadable artifact (see game/PLAY.md).
-# Does not touch magic-core-checks.yml; that workflow keeps compiling the game without Godot.
+# Not a required check. magic-core-checks.yml keeps compiling the game without Godot.
+#   pull_request     build only (proves the export still works); nothing is released
+#   push to main     build + artifact
+#   tag lab-*        build + artifact + a GitHub pre-release with a build provenance attestation
 on:
   push:
     branches: [main]
@@ -9,31 +12,47 @@ on:
       - 'game/**'
       - 'core/**'
       - 'scripts/build-windows.sh'
+      - 'scripts/godot-pin.sh'
+      - 'global.json'
       - '.github/workflows/build-lab.yml'
     tags: ['lab-*']
+  pull_request:
+    paths:
+      - 'game/**'
+      - 'core/**'
+      - 'scripts/build-windows.sh'
+      - 'scripts/godot-pin.sh'
+      - 'global.json'
+      - '.github/workflows/build-lab.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: build-lab-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/pull/') }}
 
 jobs:
   windows-export:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      contents: write   # only used to attach the zip to a release on lab-* tags
+      contents: read   # the build never writes to the repository
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          dotnet-version: '10.0.x'
-      - uses: actions/cache@v4
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: '10.0.4xx'
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/mao-build/dl
-          key: godot-4.8-stable-${{ hashFiles('scripts/build-windows.sh') }}
+          key: godot-4.8-stable-${{ hashFiles('scripts/godot-pin.sh') }}
       - name: Export (Godot 4.8 .NET, pinned and SHA-512 verified)
         run: scripts/build-windows.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: MAO-Lab-windows-x64
           path: |
@@ -41,8 +60,28 @@ jobs:
             dist/*.sha256
           if-no-files-found: error
           retention-days: 14
-      - name: Attach to the release (lab-* tags)
-        if: startsWith(github.ref, 'refs/tags/lab-')
+
+  release:
+    # Only on lab-* tags. The sole job with a write token; it never runs repository code, it only
+    # attaches the artifact built above (plus a provenance attestation) to a pre-release.
+    if: startsWith(github.ref, 'refs/tags/lab-')
+    needs: windows-export
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write       # create the release
+      id-token: write       # sign the attestation
+      attestations: write   # store the attestation
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: MAO-Lab-windows-x64
+          path: dist
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*.zip
+      - name: Attach to a pre-release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/*.zip dist/*.sha256 --title "MAO Lab $GITHUB_REF_NAME" --notes "Windows x64 build of the lab. Unsigned, not run on Windows by the build agent; see game/PLAY.md." --verify-tag
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.zip dist/*.sha256 --prerelease --title "MAO Lab $GITHUB_REF_NAME" --notes "Windows x64 build of the lab. Unsigned, not run on Windows by the build agent; see game/PLAY.md. Verify with gh attestation verify <zip> -R $GH_REPO." --verify-tag
