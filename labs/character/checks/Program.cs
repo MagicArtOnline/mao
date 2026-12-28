@@ -167,7 +167,7 @@ void Look(string name, CharacterRecord record, params (Motion Motion, float Time
 foreach ((string name, string changes) in extremes)
     foreach ((string outfit, string clothes) in outfits)
         Look($"{name}, {outfit}", With($"{changes} {clothes} hair:{Math.Abs(name.Length + outfit.Length) % 8}"), (Motion.Idle, 0), (Motion.Walk, 0), (Motion.Walk, 0.25f), (Motion.Walk, 0.6f));
-foreach ((string name, CharacterRecord record) in people) Look(name, record, (Motion.Idle, 0), (Motion.Walk, 0.1f), (Motion.Walk, 0.35f));
+foreach ((string name, CharacterRecord record) in people) Look(name, record, (Motion.Idle, 0), (Motion.Walk, 0.1f), (Motion.Walk, 0.25f), (Motion.Walk, 0.35f), (Motion.Walk, 0.75f));
 foreach ((string name, CharacterRecord record) in random) Look(name, record, (Motion.Idle, 0));
 Check("triangles in one character", most <= Limits.Triangles, $"{most}");
 
@@ -181,8 +181,8 @@ internal static class Limits
     /// <summary>One character close up, all surfaces, without simpler versions for distance.</summary>
     public const int Triangles = 80_000;
     /// <summary>
-    /// Allowed in all eight views together, at 8 mm a pixel. Chosen after measuring: the worst case today is 24, 14 and 25;
+    /// Allowed in all eight views together, at 8 mm a pixel. Chosen after measuring: the worst case today is 16, 0 and 25;
     /// the rest is room for rounding on other systems. They catch faults that appear, they do not prove a perfect fit.
     /// </summary>
-    public const int SkinPixels = 28, HolePixels = 18, LayerPixels = 36;
+    public const int SkinPixels = 20, HolePixels = 4, LayerPixels = 30;
 }

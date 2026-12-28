@@ -499,6 +499,7 @@ public partial class Creator : Node3D
         if (_spin) _turnTo += (float)delta * 0.5f;
         _turn = Mathf.Lerp(_turn, _turnTo, 1 - Mathf.Exp(-10 * (float)delta));
         bool own = _shot == "hands";
+        _stage.Beside = own;
         _view.FirstPerson = own;
         _view.Rotation = new Vector3(0, own ? 0 : _turn, 0);
         float ease = 1 - Mathf.Exp(-9 * (float)delta);

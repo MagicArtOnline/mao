@@ -29,7 +29,7 @@ godot-mono --path labs/character res://shots.tscn -- out=DIR who=0,3,random:7 vi
 One body (one topology, 53 bones and two eyes) is formed by blend shapes: height 155 to 195 cm, a continuous
 feminine to masculine axis, adult age, muscle and weight for torso, arms and legs, proportions, 21 face controls, three face bases and an
 unevenness that differs from person to person. Nothing is locked to a body type. Combinations that would look wrong are
-eased, and the creator says so. Skin, eyes, hair (seven styles, among them two coily ones and locs, or none), up to six tattoos or scars from
+eased, and the creator says so. Skin, eyes, hair (seven styles, among them two coily ones and locs, or none), up to eight tattoos or scars from
 built-in ornaments or an own drawing, and shirt or tunic, trousers, coat and boots are all made from parameters.
 
 **Adults only, and no undressed state.** The bake reads adult shapes only. Skin under the underwear does not exist in
@@ -51,7 +51,7 @@ all shaders are made here in code. No real person and no existing character was 
 
 ## The record
 
-`MAOC1.` and URL-safe text: about 170 characters, under 700 with six marks and a full drawing. JSON is the readable form.
+`MAOC1.` and URL-safe text: about 170 characters, under 700 with eight marks and a full drawing. JSON is the readable form.
 It holds only the look, no name or account. It has a version and a check value; an unknown version, unknown entry, value
 out of range or damaged text is refused with a reason, never repaired silently. A code is shown first and applied
 only when the player agrees. Looks must never change strength or reach.
@@ -62,7 +62,9 @@ only when the player agrees. Looks must never change strength or reach.
   budget.** There are no simpler versions for distance yet; many characters at once need them.
 - Clothes cover the body: characters are drawn from eight sides without an engine, and pixels of skin, of a covered layer or
   of nothing are counted, at slider extremes in five outfits, standing and walking. The allowed remainders are a few pixels
-  of 8 mm, chosen after measuring (`Limits` in `checks/Program.cs`). This finds faults; it does not prove a perfect fit.
+  of 8 mm, chosen after measuring (`Limits` in `checks/Program.cs`). This finds faults; it does not prove a perfect
+  fit. Not looked at: the lowest 12 cm of a long hem, what shows through the open front of a coat, and slider
+  combinations outside the tested ones.
 - **Speed was not measured.** All pictures so far came from software rendering. The target (RTX 3050, 1080p, 60 pictures a
   second, many characters) is open.
 

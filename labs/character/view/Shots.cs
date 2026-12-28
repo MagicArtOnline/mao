@@ -47,6 +47,7 @@ public partial class Shots : Node3D
                 foreach (string angle in Arg("view", "front").Split(','))
                 {
                     Frame(camera, view, body, made, angle);
+                    stage.Beside = angle.StartsWith("first");
                     for (int i = 0; i < 4; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     string name = $"{who.Replace(':', '-').Replace('+', '_')}_{angle}_{light}.png";
                     if (name.Length > 80) name = $"code{++_long}_{angle}_{light}.png";

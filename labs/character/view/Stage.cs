@@ -20,6 +20,11 @@ public partial class Stage : Node3D
     /// <summary>Keeps the fire from flickering.</summary>
     public bool Steady { get; set; }
 
+    private static readonly Vector3 FireInFront = new(-0.75f, 0.75f, 1.25f), FireBeside = new(-0.85f, 1.75f, -0.15f);
+
+    /// <summary>Moves the fire beside the viewer, so that it lights the backs of the hands in the hands view.</summary>
+    public bool Beside { set => _fire.Position = value ? FireBeside : FireInFront; }
+
     public string Light { get; private set; } = "";
 
     public Stage()
@@ -52,7 +57,7 @@ public partial class Stage : Node3D
         (Vector3 from, Color sun, float power, Color shade, float ambient, float fill, Color back, float exposure) = light switch
         {
             "dusk" => (new Vector3(-0.75f, 0.42f, 0.55f), new Color(1, 0.74f, 0.57f), 1.7f, new Color(0.44f, 0.47f, 0.60f), 0.75f, 0.5f, new Color(0.20f, 0.20f, 0.25f), 1.25f),
-            "firelight" => (new Vector3(0.3f, 0.7f, -0.6f), new Color(0.45f, 0.55f, 0.8f), 0.35f, new Color(0.24f, 0.27f, 0.38f), 0.45f, 0.12f, new Color(0.055f, 0.06f, 0.085f), 1.25f),
+            "firelight" => (new Vector3(0.3f, 0.7f, -0.6f), new Color(0.45f, 0.55f, 0.8f), 0.35f, new Color(0.36f, 0.31f, 0.32f), 0.95f, 0.30f, new Color(0.055f, 0.06f, 0.085f), 1.25f),
             _ => (new Vector3(0.55f, 0.75f, 0.65f), new Color(1, 0.95f, 0.88f), 1.75f, new Color(0.60f, 0.68f, 0.76f), 0.62f, 0.35f, new Color(0.44f, 0.48f, 0.50f), 0.80f),
         };
         _sun.LookAtFromPosition(from.Normalized() * 6, Vector3.Zero);
@@ -66,7 +71,7 @@ public partial class Stage : Node3D
         _air.BackgroundColor = back;
         _air.TonemapExposure = exposure;
         _fire.Visible = light == "firelight";
-        _fire.Position = new Vector3(-0.75f, 0.75f, 1.25f);
+        _fire.Position = FireInFront;
         _fire.LightColor = new Color(1, 0.58f, 0.27f);
         _fireEnergy = 3.2f * strength;
         _fire.LightEnergy = _fireEnergy;

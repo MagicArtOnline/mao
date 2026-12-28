@@ -144,14 +144,14 @@ public sealed class Tailor : IGarmentFitter
             return ease + loose * (0.006f + 0.010f * FaceMap.Smooth(0.42f, 0.2f, p.Y));
         }, 8 + (int)(16 * loose), p => (coat ? 0.7f : 1f) * (0.0013f + 0.0045f * loose) * Folds(p, bottom));
         Hang(cut, 0.35f + 0.6f * loose, coat ? 0.55f : r["top"] == 2 ? 0.15f : 0.3f);
-        if (hem < BodyPlan.TubeStart) AddTube(cut, shaped, hem, 0.05f + 0.16f * loose, (coat ? 0.020f : 0.012f) + (r["legs_on"] == 1 ? 0.024f * r.Unit("legs_fit") : 0), bottom, coat);
+        if (hem < BodyPlan.TubeStart) AddTube(cut, shaped, hem, 0.05f + 0.16f * loose, (coat ? 0.020f : 0.012f) + (r["legs_on"] == 1 ? 0.010f + 0.034f * r.Unit("legs_fit") : 0), bottom, coat);
         bool Hides(Vector3 p)
         {
             float a = _plan.Arm(p);
             return p.Y < 0.56f && a < sleeve - (a > 0.1f ? 0.045f : 0.014f) && BodyPlan.Neck(p, neck) > 0.022f && Front(p) > 0.02f && (a > 0 || p.Y > (coat && p.Z > 0 && Math.Abs(p.X) < 0.16f ? Math.Max(hem + 0.05f, -0.05f) : p.Y > BodyPlan.TubeStart ? hem + 0.05f : hem + 0.13f));
         }
-        // from a corner one looks past the open front at the outer thigh, further round the wider it stands open
-        float seenThrough = 0.135f + 0.085f * r.Unit("coat_open");
+        // from a corner one looks past the open front at the outer thigh, further round the wider it stands open and the further it hangs from the leg
+        float seenThrough = 0.135f + 0.085f * r.Unit("coat_open") + 0.025f * r.Unit("legs_fit");
         bool Covers(Vector3 p)
         {
             float a = _plan.Arm(p);
@@ -342,22 +342,44 @@ public sealed class Tailor : IGarmentFitter
         int thighL = _body.Bone("thigh_l"), thighR = _body.Bone("thigh_r"), pelvis = _body.Bone("pelvis"), calfL = _body.Bone("calf_l"), calfR = _body.Bone("calf_r");
         int[] above = [.. chain];
         float[] reach = [.. chain.Select(i => Polar(cloth.Points[i].At, centre).Radius)];
+        // round the seat the edge folds back on itself; further down the cloth hangs in even order
+        var turns = new float[chain.Count];
+        for (int c = 0; c < chain.Count; c++)
+        {
+            Vector3 at = cloth.Points[chain[c]].At;
+            float turn = MathF.Atan2(at.X, at.Z - centre);
+            turns[c] = c == 0 ? turn : turns[c - 1] + MathF.IEEERemainder(turn - turns[c - 1], MathF.Tau);
+        }
+        float round = closed ? MathF.Round((turns[^1] - turns[0]) / MathF.Tau) * MathF.Tau : 0;
+        float[] even = [.. turns];
+        for (int pass = 0; pass < 40; pass++)
+        {
+            float[] was = [.. even];
+            for (int c = 0; c < chain.Count; c++)
+            {
+                if (!closed && (c == 0 || c == chain.Count - 1)) continue;
+                float before = c == 0 ? was[^1] - round : was[c - 1], after = c == chain.Count - 1 ? was[0] + round : was[c + 1];
+                even[c] = 0.5f * was[c] + 0.25f * (before + after);
+            }
+        }
         for (int k = 1; k <= rows; k++)
         {
             float t = k / (float)rows, homeY = start + (hem - start) * t, down = Math.Min(yStart - yEnd, LegHeight(shaped, start) - LegHeight(shaped, homeY));
             var ring = new int[chain.Count];
             var wide = new float[chain.Count];
             for (int c = 0; c < chain.Count; c++)
-                wide[c] = Math.Max(reach[c] + flare * (yStart - yEnd) / rows, Read(legs[k], Polar(cloth.Points[chain[c]].At, centre).Turn) + clear + 0.01f * t + ((coat ? 0.05f : 0.095f) * FaceMap.Smooth(0.25f, 0.65f, down) * Math.Abs(Vector3.Normalize(cloth.Points[chain[c]].At with { Y = 0 }).Z)));
+                wide[c] = Math.Max(reach[c] + flare * (yStart - yEnd) / rows, Read(legs[k], Polar(cloth.Points[chain[c]].At, centre).Turn) + clear + 0.01f * t + ((coat ? 0.05f : 0.095f) * FaceMap.Smooth(0.25f, 0.65f, down) * Math.Abs(Vector3.Normalize(cloth.Points[chain[c]].At with { Y = 0 }).Z))
+                    // the calf of the leg behind kicks out furthest
+                    + 0.045f * FaceMap.Smooth(0.30f, 0.62f, down) * Math.Max(0, -Vector3.Normalize(cloth.Points[chain[c]].At with { Y = 0 }).Z));
             for (int c = 0; c < chain.Count; c++)
             {
                 int before = closed ? (c + chain.Count - 1) % chain.Count : Math.Max(0, c - 1), after = closed ? (c + 1) % chain.Count : Math.Min(chain.Count - 1, c + 1);
                 float w = Math.Max(0.5f * wide[c] + 0.25f * (wide[before] + wide[after]), wide[c] - 0.004f);
                 reach[c] = w;
                 ClothMesh.Point p = cloth.Points[chain[c]];
-                float angle = MathF.Atan2(p.At.X, p.At.Z - centre);
+                float angle = turns[c] + (even[c] - turns[c]) * Math.Min(1, k / 3f);
                 float wave = 1 + (0.012f + 0.10f * flare) * t * (1 + MathF.Sin(angle * 11 + 1.2f * MathF.Sin(angle * 3)));
-                float left = FaceMap.Smooth(coat ? -0.13f : -0.08f, coat ? 0.13f : 0.08f, p.At.X), leg = (coat ? 0.94f : 0.86f) * FaceMap.Smooth(0, coat ? 0.13f : 0.22f, down), low = 0.45f * FaceMap.Smooth(0.42f, 0.75f, down);
+                float half = (coat ? 0.13f : 0.10f) + 0.14f * FaceMap.Smooth(0.05f, 0.45f, down), left = FaceMap.Smooth(-half, half, p.At.X), leg = (coat ? 0.94f : 0.86f) * FaceMap.Smooth(0, coat ? 0.13f : 0.22f, down), low = 0.45f * FaceMap.Smooth(0.42f, 0.75f, down);
                 Bind bind = Bind.Mix(p.Bind, new Bind(pelvis, thighL, thighR, 0, 1 - leg, leg * left, leg * (1 - left), 0), FaceMap.Smooth(0, 0.08f, down));
                 if (low > 0) bind = Bind.Mix(bind, new Bind(calfL, calfR, 0, 0, left, 1 - left, 0, 0), low);
                 ring[c] = cloth.Points.Count;
