@@ -43,7 +43,7 @@ void fragment() {
 	float peb = smoothstep(0.60, 0.66, tri_noise(wp, n, 1.6)) * smoothstep(0.48, 0.60, side_mid);
 	col = mix(col, lin(vec3(0.56, 0.54, 0.50)), peb * 0.65);
 	// crumbs and root holes, so the cut holds up from close by
-	col *= mix(0.86, 1.06, smoothstep(0.36, 0.60, tri_noise(wp, n, 2.6)));
+	col *= mix(0.90, 1.05, smoothstep(0.15, 0.85, 0.5 * tri_noise(wp, n, 2.6) + 0.5 * tri_noise(wp.zxy, n.zxy, 1.1)));
 
 	// stone comes in through the earth in lumps, more of it the deeper the cut
 	float deep = max(depth - 1.75, 0.85 - UV.y + (side_big - 0.5) * 1.1);
@@ -79,7 +79,7 @@ void fragment() {
 	float amp = (1.0 - smoothstep(10.0, 26.0, length(VERTEX))) * mix(1.25, 0.35, turf) * mix(1.0, 1.5, fill);
 	float h = relief(wp, n, stone, fresh);
 	vec3 g = vec3(relief(wp + vec3(e, 0, 0), n, stone, fresh), relief(wp + vec3(0, e, 0), n, stone, fresh), relief(wp + vec3(0, 0, e), n, stone, fresh)) - h;
-	vec3 nn = normalize(n - (g - n * dot(g, n)) * 2.2 * amp);
+	vec3 nn = normalize(n - (g - n * dot(g, n)) * 1.5 * amp);
 	// blades catch the light like the meadow does, not like the bank under them
 	nn = normalize(mix(nn, vec3(0.0, 1.0, 0.0), turf * 0.45));
 	NORMAL = normalize((VIEW_MATRIX * vec4(nn, 0.0)).xyz);
