@@ -44,6 +44,30 @@ public static class Tunables
     [Tunable("3.3")] public const int SlateHeatCapacity = 4;
     /// <summary>Heat capacity of the immovable target "bench" (DESIGN 3.3).</summary>
     [Tunable("3.3")] public const int BenchHeatCapacity = 10;
+    /// <summary>Heat capacity of the lab body "crate" (DESIGN 3.7). Like every body below: a temporary lab value, not balance.</summary>
+    [Tunable("3.7")] public const int CrateHeatCapacity = 4;
+    /// <summary>Heat capacity of the lab body "barrel", an empty cask (DESIGN 3.7).</summary>
+    [Tunable("3.7")] public const int BarrelHeatCapacity = 5;
+    /// <summary>Heat capacity of the lab body "log" (DESIGN 3.7).</summary>
+    [Tunable("3.7")] public const int LogHeatCapacity = 5;
+    /// <summary>Heat capacity of the lab body "sack" (DESIGN 3.7).</summary>
+    [Tunable("3.7")] public const int SackHeatCapacity = 2;
+    /// <summary>Heat capacity of the lab body "jar", empty and stoppered (DESIGN 3.7).</summary>
+    [Tunable("3.7")] public const int JarHeatCapacity = 2;
+    /// <summary>Heat capacity of the lab body "pebble", the smallest loose stone (DESIGN 3.7).</summary>
+    [Tunable("3.7")] public const int PebbleHeatCapacity = 1;
+    /// <summary>Heat capacity of the lab body "cobble", the middle loose stone (DESIGN 3.7).</summary>
+    [Tunable("3.7")] public const int CobbleHeatCapacity = 2;
+    /// <summary>Heat capacity of the lab body "boulder", the largest loose stone (DESIGN 3.7).</summary>
+    [Tunable("3.7")] public const int BoulderHeatCapacity = 8;
+    /// <summary>Heat capacity of the lab body "lantern" (DESIGN 3.7).</summary>
+    [Tunable("3.7")] public const int LanternHeatCapacity = 2;
+    /// <summary>Heat capacity of the immovable lab body "wall", the hut's wall (DESIGN 3.7).</summary>
+    [Tunable("3.7")] public const int WallHeatCapacity = 10;
+    /// <summary>Heat capacity of the immovable lab body "rock", the big split rock (DESIGN 3.7).</summary>
+    [Tunable("3.7")] public const int RockHeatCapacity = 10;
+    /// <summary>Heat capacity of the immovable lab body "post", a fence post (DESIGN 3.7).</summary>
+    [Tunable("3.7")] public const int PostHeatCapacity = 5;
     /// <summary>Heat capacity of the thermal zone "potside", the contact surface of the lab pot (DESIGN 3.6, D145). A lab profile, not a calibration.</summary>
     [Tunable("3.6")] public const int PotSideHeatCapacity = 3;
     /// <summary>Heat capacity of the thermal zone "potbase", the underside of the lab pot (DESIGN 3.6, D145).</summary>

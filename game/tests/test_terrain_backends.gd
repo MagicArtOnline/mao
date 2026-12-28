@@ -137,7 +137,7 @@ func _backend(name: String) -> void:
 			for y in 8:
 				if (y < generator.initial_height(x, z)) != scene.terrain.baseline_solid(Vector3i(x, y, z)): drift += 1
 		check(drift == 0, tag + "the generator's copy of the baseline equals MAO.Terrain's, cell for cell")
-	check(scene.objects.size() == 3 and scene.model.mana == 100, tag + "magic targets and full mana alongside the terrain")
+	check(scene.objects.size() == scene.LabObjects.ids().size() and scene.objects.has_all(["amber", "slate", "bench"]) and scene.model.mana == 100, tag + "magic targets and full mana alongside the terrain")
 	# refused edits: no debit, no change, plugin untouched
 	var base_export: String = scene.terrain.export_json()
 	for case in [[Vector3i(7, 0, 7), "foundation_locked"], [Vector3i(16, 2, 5), "outside_site"], [Vector3i(7, 6, 7), "no_change"]]:

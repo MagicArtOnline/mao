@@ -36,7 +36,7 @@ A look extends `look.gd` and implements:
 | `site_margin()` | optional: how many cells away an edit can still change the surface (default 1); chunks that near are built again |
 | `prepare_site(solid, chunks, size_y, original)` | optional: told which chunks are about to be built, so a look can work on them side by side |
 | `has_own_ground()` | optional: true when the look brings its own site surface; the lab then picks the terrain view that shows it |
-| `build_prop(body, id, size)` | add the visuals of `amber`, `slate` or `bench` under a physics body; return a handle |
+| `build_prop(body, id, size)` | add the visuals of one lab body (`game/scripts/lab_objects.gd`) under its physics body, which already has its shapes and the meta `material`; return a handle. For an id it has no drawing for, a look can use `plain_props.gd`, smooth stand-ins made from the shapes |
 | `apply_heat(handle, body, temperature, band)` | show heat; `band` is `cool`, `warm` or `hot`; called every physics frame |
 | `push_burst(host, at, direction, strength)` | optional: the look's own extra answer to a push (grass that bends); the shared effect is drawn anyway. An override takes all four parameters |
 | `fx_tokens()`, `ground_tint(at)`, `build_fx()` | optional: the spell effects, see below |
@@ -58,6 +58,7 @@ use `MultiMesh` for repeated scenery, never one node per block or blade.
 | `buildings.gd`, `camp.gd`, `plants.gd` | hut and mast; fire, rocks and five clusters of props; trees and grass. `piece.gd` is what they share |
 | `earth.gd`, `SmoothEarth.cs` | the editable site: one smooth surface over the solid cells, and the grass, clods, stones and roots on it |
 | `stones.gd` | the amber and slate stones, the bench, and heat |
+| `objects.gd` | the other things a spell can act on: crate, cask, log, sack, jar, loose stones, lantern and its post. The hut's timber, the split rock and the pot stay where `buildings.gd` and `camp.gd` draw them; only their heat is added here |
 | `daylight.gd` | sky, sun, air and the times of day, for both renderers |
 | `sky_light.gd`, `SkyCells.cs` | how much sky reaches dug and closed places, see below |
 | `paint.gd`, `mesh_kit.gd`, `shaders/` | materials, noise and particles; procedural geometry |
@@ -85,7 +86,8 @@ layer whose blades shrink into the ground before their tile is left out; conifer
 throw no shadow; timber and iron of the camp are one mesh each. `tests/test_looks.gd` holds a bound on what the nodes ask for.
 
 **Heat.** Only the band (`cool`, `warm`, `hot`) reaches the picture, never the number: warm shows dull cracks and a little steam,
-hot shows bright cracks, a patch on the side the heat came from, sparks and light on the ground.
+hot shows bright cracks, a patch on the side the heat came from, sparks and light on the ground. On the bodies of `objects.gd` it is a second skin over the same mesh (`heat_skin.gdshader`), present only while
+the thing is warm, so all of them can share a few materials. Look-alikes further off (the crates by the hut, the firewood) are scenery and take no spell.
 
 **Renderers.** The look asks which renderer is really running (`daylight.gd`, `full_quality()`), because Godot can fall back without
 failing. Forward+ gets volumetric fog, mist over the stream, ambient occlusion, contact shadows, reflections,
@@ -152,7 +154,7 @@ plates with a brass hairline over the world, paper cards on the workbench. It is
 | `mana_gauge.gd`, `spell_slot.gd`, `reticle.gd`, `name_tag.gd`, `toast_stack.gd`, `key_prompts.gd`, `key_cap.gd`, `help_panel.gd`, `debug_overlay.gd` | the HUD's parts |
 | `step_book.gd`, `spell_card.gd`, `spell_board.gd`, `trace_timeline.gd` | the workbench's parts |
 
-Rules for the interface: every word comes from `game/scripts/workbench_text.gd`; meaning is never shown by colour alone (an
+Rules for the interface: every word comes from `game/scripts/workbench_text.gd` (names of things from `lab_objects.gd`); meaning is never shown by colour alone (an
 icon, a shape or a word goes with it); nothing is shown that the model or the lab does not provide, so a slot is dimmed only
 when the lab's own data proves the action cannot work. The lettering is Godot's built-in font with adjusted weight and
 spacing; no font file is shipped.

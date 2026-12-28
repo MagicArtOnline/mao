@@ -5,6 +5,9 @@ const DARK := "54402f"
 const TIMBER := "8a6a4e"
 const IRON := "35312e"
 const BRONZE := "9c7a48"
+## Drawn here, but also things a spell can heat (objects.gd).
+var split_rock: MeshInstance3D
+var pot: MeshInstance3D
 
 ## Timber and iron of all clusters: one draw call each.
 var _wood := Kit.new()
@@ -67,7 +70,7 @@ func _fire() -> void:
 	iron.rod(c + Vector3(0, 1.98, 0), c + Vector3(0, 1.36, 0), 0.010, Color(IRON), 5)
 	iron.lathe(Transform3D(Basis.IDENTITY, c + Vector3(0, 0.88, 0)), PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.15, 0.02), Vector2(0.235, 0.12), Vector2(0.24, 0.24), Vector2(0.20, 0.34), Vector2(0.23, 0.37), Vector2(0.20, 0.37), Vector2(0.18, 0.32), Vector2(0.0, 0.30)]), 20, Color("33302e"))
 	iron.ring(Transform3D(Basis(Vector3.RIGHT, PI * 0.5), c + Vector3(0, 1.22, 0)), 0.20, 0.010, Color(IRON), 20)
-	_iron.join(iron)
+	pot = add(iron.mesh(), metal(0.55, 0.5), Transform3D.IDENTITY, false)
 	prop_count += 4
 	var quad := QuadMesh.new()
 	quad.size = Vector2(1.15, 1.35)
@@ -168,7 +171,7 @@ func _rocks() -> void:
 	var at := ground(Land.ROCK, 0.85)
 	split.rock(Transform3D(turn * Basis(Vector3.BACK, 0.14), at + turn * Vector3(-0.24, 0, 0)), left, 4, 46.0)
 	split.rock(Transform3D(turn * Basis(Vector3.BACK, -0.13) * Basis(Vector3.UP, 0.12), at + turn * Vector3(0.30, -0.12, 0.1)), right, 4, 46.0)
-	add(split.mesh(), rock)
+	split_rock = add(split.mesh(), rock)
 	var spots := [
 		[Land.ROCK + Vector2(-2.0, 0.9), 0.62], [Land.ROCK + Vector2(2.0, 1.5), 0.42], [Land.ROCK + Vector2(1.3, 2.3), 0.26], [Land.ROCK + Vector2(-0.9, 2.3), 0.34],
 		[Land.HUT + Vector2(3.6, 1.6), 0.7], [Land.HUT + Vector2(4.3, 0.6), 0.4], [Land.MAST + Vector2(1.7, 0.6), 0.45], [Land.MAST + Vector2(-1.6, -0.3), 0.55],

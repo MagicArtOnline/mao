@@ -54,6 +54,11 @@ static func build(paint: Paint, body: Node3D, id: String, size: Vector3) -> Heat
 		_:
 			heat.material = _bench(paint, body, size)
 			heat.uniform_name = "ember"
+	add_sources(heat, paint, body, size)
+	return heat
+
+## The light, steam and sparks a warm thing gives off, dark and still until it is.
+static func add_sources(heat: Heat, paint: Paint, body: Node3D, size: Vector3) -> void:
 	var light := OmniLight3D.new()
 	light.name = "heat_light"
 	light.light_color = Color(1.0, 0.42, 0.16)
@@ -71,7 +76,6 @@ static func build(paint: Paint, body: Node3D, id: String, size: Vector3) -> Heat
 		source.emitting = false
 		source.position.y = size.y * 0.25
 		body.add_child(source)
-	return heat
 
 ## Cut planes of a block that fills the collision box, with corners knocked off.
 static func _block(half: Vector3, knocks: Array) -> Array:

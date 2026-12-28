@@ -29,7 +29,7 @@ func _run() -> void:
 	await physics_frame
 	check(scene.model.backend_name() == ProjectSettings.get_setting("mao/backend/name"), "requested backend actually loaded")
 	check(scene.model.max_mana() == load("res://adapters/magic_model.gd").MAX_MANA, "wrapper MAX_MANA matches MAO.Core")
-	check(scene.objects.size() == 3 and scene.terrain_view.meshes.size() == 4, "one scene contains magic targets and terrain")
+	check(scene.objects.size() == scene.LabObjects.ids().size() and scene.objects.has_all(["amber", "slate", "bench"]) and scene.terrain_view.meshes.size() == 4, "one scene contains magic targets and terrain")
 	scene.recipe = []
 	scene._toggle_action("push")
 	scene._toggle_action("heat")

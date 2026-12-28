@@ -2,6 +2,8 @@ extends "res://look/station/piece.gd"
 ## The two built landmarks of the station: the hut and the instrument mast.
 ## The glowing panes and the lantern flame; the time of day turns them up and down.
 var window: StandardMaterial3D
+## The hut's timber, which a spell can heat (objects.gd).
+var timber_work: MeshInstance3D
 var _at: Transform3D
 
 ## A one-room hut of thick, slightly crooked timber under a sagging shingle roof; door, two lit windows, chimney, lantern.
@@ -90,7 +92,7 @@ func hut() -> void:
 				if k > 0:
 					b.beam(prev, p, 0.09, 0.24, dark, 0.02)
 				prev = p
-	add(b.mesh(), paint.mat("wood"), _at)
+	timber_work = add(b.mesh(), paint.mat("wood"), _at)
 	# shingles
 	var r := Kit.new(8)
 	var rows := 15
