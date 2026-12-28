@@ -57,7 +57,7 @@ func site_chunk(solid: Callable, x0: int, x1: int, z0: int, z1: int, size_y: int
 
 func watch_site(solid: Callable, _size: Vector3i, corner: Vector3) -> void:
 	_solid = solid
-	paint.give("sky_corner", corner + SkyLight.corner())
+	paint.give("sky_corner", corner + sky_light.cells.Corner())
 	sky_light.read(solid)
 
 func site_changed(cells: Array) -> void:

@@ -1,7 +1,7 @@
 shader_type spatial;
 // Rock: form comes from the mesh. COLOR.r = worn edge, COLOR.g = height within the stone.
 #include "surface.gdshaderinc"
-#include "sky_light.gdshaderinc"
+#include "sky_lit.gdshaderinc"
 uniform vec3 base : source_color = vec3(0.41, 0.40, 0.375);
 uniform float moss = 1.0;
 uniform float soot = 0.0;
@@ -36,5 +36,6 @@ void fragment() {
 	vec3 nn = normalize(n - (g - n * dot(g, n)) * 0.55 * amp);
 	NORMAL = normalize((VIEW_MATRIX * vec4(nn, 0.0)).xyz);
 	AO = sky_ambient(sky);
-	EMISSION = sky_less_fill(sky, ALBEDO, NORMAL, VIEW, ROUGHNESS, vec3(0.0), VIEW_MATRIX);
+	lit_sky = sky;
+	lit_specular = SPECULAR;
 }

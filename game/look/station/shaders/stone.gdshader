@@ -3,7 +3,7 @@ shader_type spatial;
 // COLOR.r = worn edge, COLOR.g = height within the stone. heat is 0 cool, about 0.4 warm, 1 hot: it follows the coarse
 // band only, never the number behind it. touch is where the heat came in, in the stone's own space.
 #include "surface.gdshaderinc"
-#include "sky_light.gdshaderinc"
+#include "sky_lit.gdshaderinc"
 uniform vec3 base : source_color = vec3(0.5);
 uniform vec3 vein : source_color = vec3(0.6);
 uniform float layered = 0.0;
@@ -63,5 +63,6 @@ void fragment() {
 	vec3 nn = normalize(n - (g - n * dot(g, n)) * 0.75);
 	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(nn, 0.0)).xyz);
 	AO = sky_ambient(sky);
-	EMISSION += sky_less_fill(sky, ALBEDO, NORMAL, VIEW, ROUGHNESS, vec3(0.0), VIEW_MATRIX);
+	lit_sky = sky;
+	lit_specular = SPECULAR;
 }

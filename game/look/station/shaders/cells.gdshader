@@ -1,7 +1,7 @@
 shader_type spatial;
 // Plain cells of a terrain backend that makes its own mesh (Voxel Tools): the colours of the site by height and slope only.
 #include "surface.gdshaderinc"
-#include "sky_light.gdshaderinc"
+#include "sky_lit.gdshaderinc"
 varying vec3 wp;
 varying vec3 wn;
 void vertex() {
@@ -21,5 +21,6 @@ void fragment() {
 	ROUGHNESS = 0.94;
 	SPECULAR = 0.25;
 	AO = sky_ambient(sky);
-	EMISSION = sky_less_fill(sky, ALBEDO, NORMAL, VIEW, ROUGHNESS, vec3(0.0), VIEW_MATRIX);
+	lit_sky = sky;
+	lit_specular = SPECULAR;
 }

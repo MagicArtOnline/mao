@@ -22,12 +22,12 @@ const TIMES := {
 			"sun_tint": Color(1.0, 0.92, 0.78), "sun_glow": 0.6, "energy": 1.0, "stars": 0.0, "cover": 0.50},
 	},
 }
-var paint: Paint
 var sky_light: SkyLight
 var environment := Environment.new()
 var world_environment := WorldEnvironment.new()
 var sun := DirectionalLight3D.new()
-## The open sky opposite the sun: without it whatever turns away from the sun is flat. No shadow, no highlight.
+## The open sky opposite the sun: without it whatever turns away from the sun is flat. No shadow and no
+## highlight; by the missing highlight shaders/sky_light.gdshaderinc knows it, and keeps it out of closed places.
 var fill := DirectionalLight3D.new()
 var rich := false
 var now := ""
@@ -48,8 +48,7 @@ static func strength() -> float:
 static func full_quality() -> bool:
 	return RenderingServer.get_current_rendering_method() == "forward_plus" and RenderingServer.get_rendering_device() != null
 
-func build(a_paint: Paint, a_sky_light: SkyLight) -> void:
-	paint = a_paint
+func build(paint: Paint, a_sky_light: SkyLight) -> void:
 	sky_light = a_sky_light
 	rich = full_quality()
 	sun.shadow_enabled = true
@@ -141,10 +140,6 @@ func show_time(time: String) -> void:
 	fill.basis = Basis.looking_at(-across)
 	fill.light_color = t.shade
 	fill.light_energy = t.fill
-	# the shaders take the fill back where the earth keeps the sky out
-	paint.give("sky_fill_from", across)
-	paint.give("sky_fill_color", t.shade)
-	paint.give("sky_fill_energy", t.fill)
 	environment.ambient_light_color = t.shade
 	environment.ambient_light_energy = t.ambient
 	environment.tonemap_exposure = t.exposure

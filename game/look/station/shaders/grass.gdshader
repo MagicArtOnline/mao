@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, world_vertex_coords;
 #include "wind.gdshaderinc"
 #include "color.gdshaderinc"
-#include "sky_light.gdshaderinc"
+#include "sky_lit.gdshaderinc"
 // Blades are spines (UV.x = side -1..1, UV.y = height 0..1); width is added here so far blades do not flicker away.
 // INSTANCE_CUSTOM: x dryness, y random, z blade width factor, w clump height in metres.
 varying vec3 tint;
@@ -38,5 +38,6 @@ void fragment() {
 	AO = mix(0.45, 1.0, smoothstep(0.0, 0.6, up_blade)) * sky_ambient(sky);
 	BACKLIGHT = tint * 0.75 * up_blade;
 	if (!FRONT_FACING) NORMAL = -NORMAL; // the engine flips back faces; undo it
-	EMISSION = sky_less_fill(sky, ALBEDO, NORMAL, VIEW, ROUGHNESS, BACKLIGHT, VIEW_MATRIX);
+	lit_sky = sky;
+	lit_specular = SPECULAR;
 }

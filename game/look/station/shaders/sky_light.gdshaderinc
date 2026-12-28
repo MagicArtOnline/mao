@@ -1,12 +1,10 @@
 // The light of the open sky inside the editable site (sky_light.gd), read by world position. Outside the site it is 1.
-// It takes away ambient light and the sky fill, and nothing else: sun, fire, hot stones and spells light a cave as they are.
+// It takes away ambient light (sky_ambient, for AO) and the sky fill (sky_share, for light()), and nothing else: sun, fire, hot
+// stones and spells light a cave as they are.
 uniform sampler3D sky_cells : repeat_disable, filter_linear; // x, z, y; r = light * air, g = air
 uniform vec3 sky_corner = vec3(0.0);                         // world position of the texture's low corner
-uniform vec3 sky_fill_from = vec3(0.0, 1.0, 0.0);            // the fill light of daylight.gd: towards it, colour, energy
-uniform vec3 sky_fill_color : source_color = vec3(0.0);
-uniform float sky_fill_energy = 0.0;
 const float SKY_FINE = 2.0;    // texels per metre
-const float SKY_LEAST = 0.06;  // what is left where no sky reaches, so that a dark place still has a shape
+const float SKY_LEAST = 0.10;  // what is left where no sky reaches, so that a dark place still has a shape
 
 // 0 closed in .. 1 open sky. Smooth (quadratic, from eight filtered reads), so neither cells nor texels show.
 // Ask a little in front of a surface: at + normal * 0.4 keeps the far side of a thin wall out.
@@ -37,15 +35,8 @@ float sky_ambient(float sky) {
 	return mix(SKY_LEAST, 1.0, sky);
 }
 
-// For EMISSION: takes back the part of the fill light that the earth holds off. The fill is a second directional light; it
-// casts no shadow and a shader cannot tell it from the sun in light(), but it can work out the same diffuse term again
-// (Godot's default, Burley) and subtract it. n and v are in view space; backlight as written to BACKLIGHT.
-vec3 sky_less_fill(float sky, vec3 albedo, vec3 n, vec3 v, float roughness, vec3 backlight, mat4 view) {
-	vec3 l = normalize((view * vec4(sky_fill_from, 0.0)).xyz);
-	float nl = clamp(dot(n, l), 0.0, 1.0);
-	float nv = max(dot(n, v), 0.0001);
-	float lh = clamp(dot(l, normalize(l + v)), 0.0, 1.0);
-	float bend = 2.0 * lh * lh * roughness - 0.5;
-	float term = nl * (1.0 + bend * pow(1.0 - nv, 5.0)) * (1.0 + bend * pow(1.0 - nl, 5.0));
-	return -(1.0 - sky) * albedo * sky_fill_color * sky_fill_energy * (term + (1.0 - term) * backlight);
+// The part of a light that arrives, for light(). The sky fill of daylight.gd is a directional light without a highlight, which is
+// how it is told from the sun; it casts no shadow, so the earth has to hold it off here.
+float sky_share(bool directional, float specular_amount, float sky) {
+	return directional && specular_amount == 0.0 ? sky : 1.0;
 }

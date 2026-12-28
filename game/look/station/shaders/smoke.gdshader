@@ -24,6 +24,10 @@ void fragment() {
 	NORMAL = normalize(vec3(p.x, -p.y, sqrt(max(0.05, 1.0 - r * r))));
 	ALBEDO = base;
 	AO = sky_ambient(sky);
-	EMISSION = sky_less_fill(sky, base, NORMAL, VIEW, 1.0, vec3(0.0), VIEW_MATRIX);
 	ALPHA = a * a * density * COLOR.a;
+}
+// lambert wrap, as before, with the sky fill weakened where little sky is seen
+void light() {
+	float wrap = max(0.0, dot(NORMAL, LIGHT) + ROUGHNESS) / ((1.0 + ROUGHNESS) * (1.0 + ROUGHNESS));
+	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * sky_share(LIGHT_IS_DIRECTIONAL, SPECULAR_AMOUNT, sky) * wrap / PI;
 }
