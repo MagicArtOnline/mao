@@ -95,6 +95,8 @@ public sealed class GraphTrace
     public IReadOnlyList<GraphRow> Rows => _rows;
     public IReadOnlyList<GraphDecision> Decisions => _decisions;
     public IReadOnlyList<GraphRead> Reads => _reads;
+    /// <summary>What an Advance call did (always <see cref="AdvanceStatus.Advanced"/> for a Spawn). Anything else means nothing changed.</summary>
+    public AdvanceStatus Status { get; internal set; }
     internal void Add(GraphRow row) => _rows.Add(row);
     internal void Add(GraphDecision d) => _decisions.Add(d);
     internal void Add(GraphRead r) => _reads.Add(r);
@@ -108,9 +110,16 @@ public sealed class GraphCastResult
     public GraphReason Reason { get; }
     public int InstanceId { get; }
     public GraphTrace Trace { get; }
-    internal GraphCastResult(bool accepted, CastStatus status, GraphReason reason, int instanceId, GraphTrace trace)
+    /// <summary>
+    /// Boundary profile (D144): ids of the nodes whose own defect refused their branch while the rest of the graph ran. Empty
+    /// for a fully valid graph, for a refused graph, and always in the legacy profile. The same refusals are rows of the trace.
+    /// </summary>
+    public IReadOnlyList<string> RejectedBranches { get; }
+    internal GraphCastResult(bool accepted, CastStatus status, GraphReason reason, int instanceId, GraphTrace trace,
+        IReadOnlyList<string>? rejectedBranches = null)
     {
         Accepted = accepted; Status = status; Reason = reason; InstanceId = instanceId; Trace = trace;
+        RejectedBranches = rejectedBranches ?? System.Array.Empty<string>();
     }
 }
 

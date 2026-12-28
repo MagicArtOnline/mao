@@ -2,7 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 /// <summary>
-/// Runs contracts/spell-graph/SCENARIOS.json (format mao.graph-scenarios/1) against the core through
+/// Runs contracts/spell-graph/SCENARIOS.json (format mao.graph-scenarios/2) against the core through
 /// <see cref="ScenarioHost"/>. Comparison is deep equality, key order irrelevant, array order significant.
 /// The host builds the "actual" JSON in the same shape as the file's expectations; a key that the file
 /// leaves out must be absent (or empty) in the actual value too.
@@ -31,7 +31,7 @@ static class ScenarioRunner
     internal static void RunOne(JsonNode sc, List<string> errors)
     {
         var host = new ScenarioHost();
-        host.Reset(sc["initial"]);
+        host.Reset(sc["initial"], sc["scheduler"]?.GetValue<string>());
         var env = (contact: true, reaction: true);
         var stepNo = 0;
         foreach (var step in sc["steps"]!.AsArray())

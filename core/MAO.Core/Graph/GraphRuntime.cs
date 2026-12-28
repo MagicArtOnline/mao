@@ -7,6 +7,8 @@ namespace MAO.Core;
 internal interface IGraphWorld
 {
     bool TryGetTarget(string id, out TargetState state);
+    /// <summary>The boundary rules in force (D141).</summary>
+    SchedulerProfile Profile { get; }
     /// <summary>DESIGN 8.2: checks in fixed order, then commit. The only writer of mana and target state.</summary>
     BranchResult ApplyAction(SpellAction action, string? targetId, bool contact, bool reactionValid);
 }
@@ -142,7 +144,11 @@ internal static class GraphRuntime
                 {
                     var cond = PullCondition(inst, c, i, "cond", env, world, trace, obsCache, beat);
                     trace.Add(new GraphDecision(c.Nodes[i].Id!, cond));
-                    Fire(i, cond == GraphCondition.Yes ? "yes" : cond == GraphCondition.No ? "no" : "unknown", beat);
+                    // D141: what a NEW sensing decided at boundary n is requested for n+1 at the earliest. The request waits as a
+                    // pending delivery; nothing is reserved meanwhile (D83) and nothing is measured again, only the action's own
+                    // source, contact and path are checked at the target boundary.
+                    var at = world.Profile == SchedulerProfile.Boundary1 && SensesNow(c, i) ? beat + 1 : beat;
+                    Fire(i, cond == GraphCondition.Yes ? "yes" : cond == GraphCondition.No ? "no" : "unknown", at);
                     break;
                 }
                 case "wait":
@@ -218,6 +224,16 @@ internal static class GraphRuntime
             foreach (var (_, to) in c.Targets(r.Node, "done"))
                 r.Instance.Pending.Add(new Delivery(to, beat + 1));
         }
+    }
+
+    /// <summary>
+    /// True when the condition of this `when` is a fresh measurement (a read), false when it only recalls a fact committed
+    /// before this boundary (D141: that is not new sensing; how old it may be before it counts as unknown stays open).
+    /// </summary>
+    private static bool SensesNow(CompiledGraph c, int when)
+    {
+        var cmp = c.Source[(when, "cond")].Node;
+        return c.Names[c.Source[(cmp, "lhs")].Node] == "read";
     }
 
     private static string CellOf(CompiledGraph c, int node) => (string)c.Nodes[node].Params["cell"]!;

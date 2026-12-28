@@ -1,5 +1,5 @@
 {
- "format": "mao.graph-scenarios/1",
+ "format": "mao.graph-scenarios/2",
  "status": "PROPOSED paper scenarios; expected values computed with a throwaway reference interpreter (not committed) and hand-checked against MagicModel.cs. Not approved decisions.",
  "constants": {
   "MAX_MANA": 100,
@@ -9592,6 +9592,2022 @@
     }
    ],
    "notes": "The dormant instance keeps its graph, its remembered cell and its reason through the second save (the core checks assert the bytes); its pending tick is kept, inert, and it never debits. A mid-loop snapshot of a graph this build cannot run is therefore kept, not erased (OPEN-8), and not guessed at (D77)."
+  },
+  {
+   "id": "GS31",
+   "title": "Boundary scheduler: an initiated press takes the first boundary, a push decided by NEW sensing at boundary 0 is requested for boundary 1",
+   "cites": [
+    "D141",
+    "D49",
+    "D78",
+    "SA04"
+   ],
+   "scheduler": "boundary/1",
+   "initial": {},
+   "steps": [
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "f",
+          "kind": "find@1"
+         },
+         {
+          "id": "r",
+          "kind": "read@1",
+          "params": {
+           "property": "temperature"
+          }
+         },
+         {
+          "id": "k",
+          "kind": "const@1",
+          "params": {
+           "type": "temperature",
+           "value": 50
+          }
+         },
+         {
+          "id": "c",
+          "kind": "compare@1",
+          "params": {
+           "op": "lt"
+          }
+         },
+         {
+          "id": "g",
+          "kind": "when@1"
+         },
+         {
+          "id": "h",
+          "kind": "heat@1"
+         },
+         {
+          "id": "p",
+          "kind": "push@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "f.target",
+          "to": "r.target"
+         },
+         {
+          "from": "r.obs",
+          "to": "c.lhs"
+         },
+         {
+          "from": "k.value",
+          "to": "c.rhs"
+         },
+         {
+          "from": "c.result",
+          "to": "g.cond"
+         },
+         {
+          "from": "start.out",
+          "to": "h.in"
+         },
+         {
+          "from": "start.out",
+          "to": "g.in"
+         },
+         {
+          "from": "g.yes",
+          "to": "p.in"
+         },
+         {
+          "from": "f.target",
+          "to": "h.target"
+         },
+         {
+          "from": "f.target",
+          "to": "p.target"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 1
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "h",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "decisions": [
+       {
+        "node": "g",
+        "decision": "yes"
+       }
+      ],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 0,
+      "targets": {
+       "amber": 30,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "p.in",
+          "due": 1
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "beat": 1,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "p",
+        "status": "Applied",
+        "cost": 1,
+        "impulse": 3.0
+       }
+      ],
+      "mana": 97,
+      "cast_count": 1,
+      "beat": 1,
+      "targets": {
+       "amber": 30,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       }
+      ]
+     }
+    }
+   ],
+   "notes": "Heat hangs straight off start: an initiated press, executed at boundary 0. The push hangs off a when whose condition reads the world now: the decision is made at boundary 0 (the read saw 20, cold, before the heat landed) and the push is requested for boundary 1, never executed in the same boundary. Boundary 1 does not measure again: no decision row."
+  },
+  {
+   "id": "GS32",
+   "title": "Boundary scheduler on the GS08 graph: heat at boundary 0, a new measurement at boundary 1, the push at boundary 2",
+   "cites": [
+    "D141",
+    "D49",
+    "D50",
+    "D78",
+    "SA04",
+    "SA-T08"
+   ],
+   "scheduler": "boundary/1",
+   "initial": {
+    "targets": {
+     "amber": {
+      "temperature": 45
+     }
+    }
+   },
+   "steps": [
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "f",
+          "kind": "find@1"
+         },
+         {
+          "id": "h",
+          "kind": "heat@1"
+         },
+         {
+          "id": "r",
+          "kind": "read@1",
+          "params": {
+           "property": "temperature"
+          }
+         },
+         {
+          "id": "k",
+          "kind": "const@1",
+          "params": {
+           "type": "temperature",
+           "value": 50
+          }
+         },
+         {
+          "id": "c",
+          "kind": "compare@1",
+          "params": {
+           "op": "ge"
+          }
+         },
+         {
+          "id": "g",
+          "kind": "when@1"
+         },
+         {
+          "id": "p",
+          "kind": "push@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "h.in"
+         },
+         {
+          "from": "f.target",
+          "to": "h.target"
+         },
+         {
+          "from": "f.target",
+          "to": "r.target"
+         },
+         {
+          "from": "r.obs",
+          "to": "c.lhs"
+         },
+         {
+          "from": "k.value",
+          "to": "c.rhs"
+         },
+         {
+          "from": "c.result",
+          "to": "g.cond"
+         },
+         {
+          "from": "h.done",
+          "to": "g.in"
+         },
+         {
+          "from": "g.yes",
+          "to": "p.in"
+         },
+         {
+          "from": "f.target",
+          "to": "p.target"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 1
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "h",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 0,
+      "targets": {
+       "amber": 55,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "g.in",
+          "due": 1
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "beat": 1,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "decisions": [
+       {
+        "node": "g",
+        "decision": "yes"
+       }
+      ],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 1,
+      "targets": {
+       "amber": 55,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "p.in",
+          "due": 2
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "beat": 2,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "p",
+        "status": "Applied",
+        "cost": 1,
+        "impulse": 3.0
+       }
+      ],
+      "mana": 97,
+      "cast_count": 1,
+      "beat": 2,
+      "targets": {
+       "amber": 55,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       }
+      ]
+     }
+    }
+   ],
+   "notes": "Same graph and start state as GS08. GS08 keeps its legacy-profile expectation (push at boundary 1); this twin shows the D141 timing: the measurement made at boundary 1 decides, and the push it requests is the earliest at boundary 2."
+  },
+  {
+   "id": "GS33",
+   "title": "A request made at boundary 0 is re-checked at boundary 1: contact lost in between refuses it with no debit and no hidden re-measurement",
+   "cites": [
+    "D141",
+    "D83",
+    "D72"
+   ],
+   "scheduler": "boundary/1",
+   "initial": {},
+   "steps": [
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "f",
+          "kind": "find@1"
+         },
+         {
+          "id": "r",
+          "kind": "read@1",
+          "params": {
+           "property": "temperature"
+          }
+         },
+         {
+          "id": "k",
+          "kind": "const@1",
+          "params": {
+           "type": "temperature",
+           "value": 50
+          }
+         },
+         {
+          "id": "c",
+          "kind": "compare@1",
+          "params": {
+           "op": "lt"
+          }
+         },
+         {
+          "id": "g",
+          "kind": "when@1"
+         },
+         {
+          "id": "h",
+          "kind": "heat@1"
+         },
+         {
+          "id": "p",
+          "kind": "push@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "f.target",
+          "to": "r.target"
+         },
+         {
+          "from": "r.obs",
+          "to": "c.lhs"
+         },
+         {
+          "from": "k.value",
+          "to": "c.rhs"
+         },
+         {
+          "from": "c.result",
+          "to": "g.cond"
+         },
+         {
+          "from": "start.out",
+          "to": "h.in"
+         },
+         {
+          "from": "start.out",
+          "to": "g.in"
+         },
+         {
+          "from": "g.yes",
+          "to": "p.in"
+         },
+         {
+          "from": "f.target",
+          "to": "h.target"
+         },
+         {
+          "from": "f.target",
+          "to": "p.target"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 1
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "h",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "decisions": [
+       {
+        "node": "g",
+        "decision": "yes"
+       }
+      ],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 0,
+      "targets": {
+       "amber": 30,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "p.in",
+          "due": 1
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "beat": 1,
+     "env": {
+      "contact": false,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "p",
+        "status": "OutOfContact",
+        "cost": 0
+       }
+      ],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 1,
+      "targets": {
+       "amber": 30,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       }
+      ]
+     }
+    }
+   ],
+   "notes": "Nothing was reserved while waiting (D83). At boundary 1 the push finds no contact and is refused without cost. The decision of boundary 0 is not re-made (no decision row) and the refused request is not kept as a claim on a later boundary: the instance is done."
+  },
+  {
+   "id": "GS34",
+   "title": "Recalling a fact committed before the boundary is not new sensing: the decision and its heat happen in the same boundary",
+   "cites": [
+    "D141",
+    "D50",
+    "SA05"
+   ],
+   "scheduler": "boundary/1",
+   "initial": {},
+   "steps": [
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "f",
+          "kind": "find@1"
+         },
+         {
+          "id": "r",
+          "kind": "read@1",
+          "params": {
+           "property": "temperature"
+          }
+         },
+         {
+          "id": "m",
+          "kind": "remember@2",
+          "params": {
+           "cell": "seen"
+          }
+         },
+         {
+          "id": "w",
+          "kind": "wait@1",
+          "params": {
+           "beats": 1
+          }
+         },
+         {
+          "id": "rc",
+          "kind": "recall@1",
+          "params": {
+           "cell": "seen"
+          }
+         },
+         {
+          "id": "k",
+          "kind": "const@1",
+          "params": {
+           "type": "temperature",
+           "value": 50
+          }
+         },
+         {
+          "id": "c",
+          "kind": "compare@1",
+          "params": {
+           "op": "lt"
+          }
+         },
+         {
+          "id": "g",
+          "kind": "when@1"
+         },
+         {
+          "id": "ha",
+          "kind": "heat@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "m.in"
+         },
+         {
+          "from": "start.out",
+          "to": "w.in"
+         },
+         {
+          "from": "w.out",
+          "to": "g.in"
+         },
+         {
+          "from": "g.yes",
+          "to": "ha.in"
+         },
+         {
+          "from": "f.target",
+          "to": "r.target"
+         },
+         {
+          "from": "f.target",
+          "to": "ha.target"
+         },
+         {
+          "from": "r.obs",
+          "to": "m.value"
+         },
+         {
+          "from": "rc.obs",
+          "to": "c.lhs"
+         },
+         {
+          "from": "k.value",
+          "to": "c.rhs"
+         },
+         {
+          "from": "c.result",
+          "to": "g.cond"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 1
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "m",
+        "status": "Applied",
+        "cost": 0
+       }
+      ],
+      "mana": 100,
+      "cast_count": 1,
+      "beat": 0,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "g.in",
+          "due": 1
+         }
+        ],
+        "cells": {
+         "seen": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "beat": 1,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "ha",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "decisions": [
+       {
+        "node": "g",
+        "decision": "yes"
+       }
+      ],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 1,
+      "targets": {
+       "amber": 30,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       }
+      ]
+     }
+    }
+   ],
+   "notes": "The reading was taken and committed at boundary 0; at boundary 1 the when only recalls that cell, which senses nothing new, so its heat is not pushed to boundary 2. How old a recalled fact may be before it counts as unknown is open (D141) and is not decided here."
+  },
+  {
+   "id": "GS35",
+   "title": "Dependency failure: the refused heat blocks only the push that depends on it; the independent push still runs and no success output is made",
+   "cites": [
+    "D144",
+    "D82",
+    "D72"
+   ],
+   "scheduler": "boundary/1",
+   "initial": {
+    "mana": 1
+   },
+   "steps": [
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "f",
+          "kind": "find@1"
+         },
+         {
+          "id": "h",
+          "kind": "heat@1"
+         },
+         {
+          "id": "p1",
+          "kind": "push@1"
+         },
+         {
+          "id": "p2",
+          "kind": "push@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "h.in"
+         },
+         {
+          "from": "start.out",
+          "to": "p1.in"
+         },
+         {
+          "from": "h.done",
+          "to": "p2.in"
+         },
+         {
+          "from": "f.target",
+          "to": "h.target"
+         },
+         {
+          "from": "f.target",
+          "to": "p1.target"
+         },
+         {
+          "from": "f.target",
+          "to": "p2.target"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 1
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "h",
+        "status": "InsufficientMana",
+        "cost": 0
+       },
+       {
+        "node": "p1",
+        "status": "Applied",
+        "cost": 1,
+        "impulse": 3.0
+       }
+      ],
+      "mana": 0,
+      "cast_count": 1,
+      "beat": 0,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 1,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 0,
+      "cast_count": 1,
+      "beat": 1,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       }
+      ]
+     }
+    }
+   ],
+   "notes": "One mana: heat (2) is refused with no debit, so its done edge never fires and p2 is never requested; the independent push p1 (1) applies. The next boundary shows nothing came late."
+  },
+  {
+   "id": "GS36",
+   "title": "Rejected transfer: a push on the immovable bench is refused with no debit, its dependent heat never runs, the independent heat does",
+   "cites": [
+    "D144",
+    "D135",
+    "D82"
+   ],
+   "scheduler": "boundary/1",
+   "initial": {},
+   "steps": [
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "f",
+          "kind": "find@1"
+         },
+         {
+          "id": "p",
+          "kind": "push@1"
+         },
+         {
+          "id": "h1",
+          "kind": "heat@1"
+         },
+         {
+          "id": "h2",
+          "kind": "heat@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "p.in"
+         },
+         {
+          "from": "start.out",
+          "to": "h1.in"
+         },
+         {
+          "from": "p.done",
+          "to": "h2.in"
+         },
+         {
+          "from": "f.target",
+          "to": "p.target"
+         },
+         {
+          "from": "f.target",
+          "to": "h1.target"
+         },
+         {
+          "from": "f.target",
+          "to": "h2.target"
+         }
+        ]
+       },
+       "context": {
+        "target": "bench"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 1
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "p",
+        "status": "InvalidMovementOrReaction",
+        "cost": 0
+       },
+       {
+        "node": "h1",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 0,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 22
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 1,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 1,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 22
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       }
+      ]
+     }
+    }
+   ],
+   "notes": "The transfer that did not apply is not committed and produces no success output; only h1 (independent) is paid for."
+  },
+  {
+   "id": "GS37",
+   "title": "Invalid isolated branch: the branch with a bad input is refused and reported, its dependents do not run, the independent valid branch runs",
+   "cites": [
+    "D144",
+    "D16",
+    "D135"
+   ],
+   "scheduler": "boundary/1",
+   "initial": {},
+   "steps": [
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "f",
+          "kind": "find@1"
+         },
+         {
+          "id": "h",
+          "kind": "heat@1"
+         },
+         {
+          "id": "p",
+          "kind": "push@1"
+         },
+         {
+          "id": "h2",
+          "kind": "heat@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "h.in"
+         },
+         {
+          "from": "start.out",
+          "to": "p.in"
+         },
+         {
+          "from": "p.done",
+          "to": "h2.in"
+         },
+         {
+          "from": "f.target",
+          "to": "h.target"
+         },
+         {
+          "from": "f.target",
+          "to": "h2.target"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 1,
+        "rejected_branches": [
+         "p"
+        ]
+       }
+      },
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "f",
+          "kind": "find@1"
+         },
+         {
+          "id": "h",
+          "kind": "heat@1"
+         },
+         {
+          "id": "w",
+          "kind": "wait@1",
+          "params": {
+           "beats": 99
+          }
+         },
+         {
+          "id": "h2",
+          "kind": "heat@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "h.in"
+         },
+         {
+          "from": "start.out",
+          "to": "w.in"
+         },
+         {
+          "from": "w.out",
+          "to": "h2.in"
+         },
+         {
+          "from": "f.target",
+          "to": "h.target"
+         },
+         {
+          "from": "f.target",
+          "to": "h2.target"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 2,
+        "rejected_branches": [
+         "w"
+        ]
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "p",
+        "status": "GraphInvalid",
+        "cost": 0,
+        "reason": "MissingInput"
+       },
+       {
+        "node": "h",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       },
+       {
+        "node": "w",
+        "status": "GraphInvalid",
+        "cost": 0,
+        "reason": "BadParam"
+       },
+       {
+        "node": "h",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 96,
+      "cast_count": 2,
+      "beat": 0,
+      "targets": {
+       "amber": 40,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       },
+       {
+        "id": 2,
+        "status": "done"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 1,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 96,
+      "cast_count": 2,
+      "beat": 1,
+      "targets": {
+       "amber": 40,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       },
+       {
+        "id": 2,
+        "status": "done"
+       }
+      ]
+     }
+    }
+   ],
+   "notes": "Cast 1: the push has no target wired, a defect of that one branch; its dependent heat h2 hangs from it and is dropped with it. Cast 2: the wait has an out-of-range length (BadParam); h2 hangs from it. In both, the independent heat h runs. The refusal rows come first, then the applied rows. Each cast counts once; nothing runs on a guess (D144)."
+  },
+  {
+   "id": "GS38",
+   "title": "Invalid envelope: a duplicate id, a cycle or an unknown schema refuses the whole graph even though a valid branch is in it; nothing is counted, debited or created",
+   "cites": [
+    "D144",
+    "D47",
+    "D16"
+   ],
+   "scheduler": "boundary/1",
+   "initial": {},
+   "steps": [
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "f",
+          "kind": "find@1"
+         },
+         {
+          "id": "h",
+          "kind": "heat@1"
+         },
+         {
+          "id": "h",
+          "kind": "push@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "h.in"
+         },
+         {
+          "from": "f.target",
+          "to": "h.target"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": false,
+        "reason": "DuplicateNodeId"
+       }
+      },
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "f",
+          "kind": "find@1"
+         },
+         {
+          "id": "h",
+          "kind": "heat@1"
+         },
+         {
+          "id": "w1",
+          "kind": "wait@1",
+          "params": {
+           "beats": 1
+          }
+         },
+         {
+          "id": "w2",
+          "kind": "wait@1",
+          "params": {
+           "beats": 1
+          }
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "h.in"
+         },
+         {
+          "from": "f.target",
+          "to": "h.target"
+         },
+         {
+          "from": "w1.out",
+          "to": "w2.in"
+         },
+         {
+          "from": "w2.out",
+          "to": "w1.in"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": false,
+        "reason": "Cycle"
+       }
+      },
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/2",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "f",
+          "kind": "find@1"
+         },
+         {
+          "id": "h",
+          "kind": "heat@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "h.in"
+         },
+         {
+          "from": "f.target",
+          "to": "h.target"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": false,
+        "reason": "UnknownSchema"
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": null,
+        "status": "GraphInvalid",
+        "reason": "DuplicateNodeId"
+       },
+       {
+        "node": null,
+        "status": "GraphInvalid",
+        "reason": "Cycle"
+       },
+       {
+        "node": null,
+        "status": "GraphInvalid",
+        "reason": "UnknownSchema"
+       }
+      ],
+      "mana": 100,
+      "cast_count": 0,
+      "beat": 0,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": []
+     }
+    },
+    {
+     "beat": 1,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 100,
+      "cast_count": 0,
+      "beat": 1,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": []
+     }
+    }
+   ],
+   "notes": "Each graph holds a perfectly good start-to-heat branch next to the defect. The defect is in the envelope (identity, structure or version), so there is no safe boundary to run and the cast is refused whole, as GS16 expects."
+  },
+  {
+   "id": "GS39",
+   "title": "Consecutive time: a jump or a repeat of a boundary is refused without any change; each repeat tick fires exactly once, also across a save and load",
+   "cites": [
+    "D147",
+    "D141",
+    "D76",
+    "D52"
+   ],
+   "scheduler": "boundary/1",
+   "initial": {},
+   "steps": [
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "f",
+          "kind": "find@1"
+         },
+         {
+          "id": "w",
+          "kind": "wait@2",
+          "params": {
+           "beats": 1,
+           "repeat": 3
+          }
+         },
+         {
+          "id": "h",
+          "kind": "heat@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "w.in"
+         },
+         {
+          "from": "w.out",
+          "to": "h.in"
+         },
+         {
+          "from": "f.target",
+          "to": "h.target"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 1
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 100,
+      "cast_count": 1,
+      "beat": 0,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "w.in",
+          "due": 1,
+          "left": 2
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "beat": 3,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "NotConsecutive"
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 100,
+      "cast_count": 1,
+      "beat": 0,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "w.in",
+          "due": 1,
+          "left": 2
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "beat": 1,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      },
+      {
+       "op": "snapshot",
+       "name": "b1"
+      },
+      {
+       "op": "new_model"
+      },
+      {
+       "op": "restore_named",
+       "name": "b1",
+       "expect": {
+        "restored": true
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "h",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 1,
+      "targets": {
+       "amber": 30,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "w.in",
+          "due": 2,
+          "left": 1
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "beat": 1,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "NotForward"
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 1,
+      "targets": {
+       "amber": 30,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "w.in",
+          "due": 2,
+          "left": 1
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "NotForward"
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 1,
+      "targets": {
+       "amber": 30,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "w.in",
+          "due": 2,
+          "left": 1
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "beat": 2,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "h",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 96,
+      "cast_count": 1,
+      "beat": 2,
+      "targets": {
+       "amber": 40,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "w.in",
+          "due": 3,
+          "left": 0
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "beat": 4,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "NotConsecutive"
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 96,
+      "cast_count": 1,
+      "beat": 2,
+      "targets": {
+       "amber": 40,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "w.in",
+          "due": 3,
+          "left": 0
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "beat": 3,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "h",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 94,
+      "cast_count": 1,
+      "beat": 3,
+      "targets": {
+       "amber": 50,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 4,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 94,
+      "cast_count": 1,
+      "beat": 4,
+      "targets": {
+       "amber": 50,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       }
+      ]
+     }
+    }
+   ],
+   "notes": "The wait ticks at boundaries 1, 2 and 3. Advancing from 0 to 3, or from 2 to 4, is refused whole: beat, mana, targets and pending are exactly as before, and no catch-up burst follows. Re-reaching the current boundary (or an earlier one) is NotForward and changes nothing. The restored model after boundary 1 continues with the same single pending tick: no replay of the cast, no second heat for boundary 1. GS22 keeps its legacy-profile jump expectation."
   }
- ]
+ ],
+ "scheduler_profiles": {
+  "legacy/0": "scenario has no scheduler field: same-boundary decisions, an Advance may jump forward (GS01-GS30)",
+  "boundary/1": "D141 decisions on new sensing request the next boundary; whole-graph refusal only for an invalid envelope; Advance moves one boundary at a time (D141, D144, D147)"
+ }
 }

@@ -39,9 +39,9 @@ static class LegacyGolden
         yield return (100, 20, MagicModel.MaxCastCount);
     }
 
-    static MagicModel Make(int mana, int temp, int count)
+    static MagicModel Make(int mana, int temp, int count, SchedulerProfile profile)
     {
-        var m = new MagicModel();
+        var m = new MagicModel(profile);
         var t = new Dictionary<string, TargetState>
         {
             ["amber"] = new(temp, 2, true), ["slate"] = new(temp, 4, true), ["bench"] = new(temp, 10, false)
@@ -52,7 +52,7 @@ static class LegacyGolden
 
     static string F(float v) => v.ToString("0.###", CultureInfo.InvariantCulture);
 
-    public static IEnumerable<(string Key, string Value)> Rows()
+    public static IEnumerable<(string Key, string Value)> Rows(SchedulerProfile profile = SchedulerProfile.LegacySameBoundary)
     {
         foreach (var (mana, temp, count) in Setups())
         foreach (var (name, actions) in Recipes)
@@ -60,7 +60,7 @@ static class LegacyGolden
         foreach (var contact in new[] { true, false })
         foreach (var reaction in new[] { true, false })
         {
-            var m = Make(mana, temp, count);
+            var m = Make(mana, temp, count, profile);
             var results = m.Cast(actions, target, contact, reaction);
             var sb = new StringBuilder();
             foreach (var r in results)
@@ -83,7 +83,7 @@ static class LegacyGolden
     }
 
     /// <summary>Returns (rows compared, rows that differ, first differences).</summary>
-    public static (int Total, int Bad, List<string> Samples) Verify(string path)
+    public static (int Total, int Bad, List<string> Samples) Verify(string path, SchedulerProfile profile = SchedulerProfile.LegacySameBoundary)
     {
         var expected = new Dictionary<string, string>();
         foreach (var line in File.ReadAllLines(path))
@@ -93,7 +93,7 @@ static class LegacyGolden
         }
         int total = 0, bad = 0;
         var samples = new List<string>();
-        foreach (var (k, v) in Rows())
+        foreach (var (k, v) in Rows(profile))
         {
             total++;
             if (!expected.TryGetValue(k, out var e) || e != v)

@@ -38,11 +38,21 @@ public sealed class MagicModel : IGraphWorld
 
     private Dictionary<string, TargetState> _targets = NewTargets();
 
-    public MagicModel() : this(new ManaPool(MaxMana)) { }
+    public MagicModel() : this(new ManaPool(MaxMana), SchedulerProfile.LegacySameBoundary) { }
+
+    /// <summary>A model following the given scheduler profile (D141, D144, D147). The default constructor keeps the legacy profile.</summary>
+    public MagicModel(SchedulerProfile profile) : this(new ManaPool(MaxMana), profile) { }
 
     /// <summary>The seam for a different mana source (the ledger, #36). The model only asks it to debit; the lab pool is the sole shipped source.</summary>
-    internal MagicModel(IManaSource mana) { _mana = mana ?? throw new ArgumentNullException(nameof(mana)); }
+    internal MagicModel(IManaSource mana, SchedulerProfile profile = SchedulerProfile.LegacySameBoundary)
+    {
+        _mana = mana ?? throw new ArgumentNullException(nameof(mana));
+        Scheduler = profile;
+    }
     private readonly IManaSource _mana;
+
+    /// <summary>The boundary rules this model follows. Fixed at construction; not part of a snapshot.</summary>
+    public SchedulerProfile Scheduler { get; }
     public int Mana => _mana.Available;
     public int CastCount { get; private set; }
 
@@ -54,6 +64,8 @@ public sealed class MagicModel : IGraphWorld
     private readonly List<GraphInstance> _instances = new();
     private int _beat;
     private int _nextInstanceId = 1;
+
+    SchedulerProfile IGraphWorld.Profile => Scheduler;
 
     public int Beat => _beat;
     public int NextInstanceId => _nextInstanceId;
@@ -86,6 +98,23 @@ public sealed class MagicModel : IGraphWorld
     {
         var trace = new GraphTrace();
         var check = GraphValidator.Validate(graph);
+        var rejected = new List<string>();
+        var rejectedRows = new List<GraphRow>();
+        if (!check.Ok && Scheduler == SchedulerProfile.Boundary1)
+        {
+            // D144: refuse only the isolated branch, run the eligible closure. An invalid envelope stays a whole refusal.
+            var eligibility = GraphEligibilityRules.Analyze(graph);
+            if (eligibility.Runnable is not null)
+            {
+                graph = eligibility.Runnable;
+                check = new GraphValidation(GraphReason.None);
+                foreach (var (node, reason) in eligibility.Rejected)
+                {
+                    rejected.Add(node);
+                    rejectedRows.Add(new GraphRow(node, SpellAction.Unknown, CastStatus.GraphInvalid, reason));
+                }
+            }
+        }
         if (!check.Ok)
         {
             trace.Add(new GraphRow(null, SpellAction.Unknown, CastStatus.GraphInvalid, check.Reason));
@@ -109,21 +138,26 @@ public sealed class MagicModel : IGraphWorld
             Status = InstanceStatus.Active
         };
         _instances.Add(inst);
+        foreach (var row in rejectedRows) trace.Add(row);
         var requests = new List<PlannedRequest>();
         GraphRuntime.Plan(inst, _beat, env, true, this, trace, requests);
         GraphRuntime.Apply(this, requests, _beat, env, trace);
         Finish(inst);
-        return new GraphCastResult(true, CastStatus.Applied, GraphReason.None, inst.Id, trace);
+        return new GraphCastResult(true, CastStatus.Applied, GraphReason.None, inst.Id, trace, rejected);
     }
 
     /// <summary>
     /// The world reaches <paramref name="beat"/> (DESIGN 7.4): every active instance plans against the committed
-    /// state, then all requests apply in order. A beat that does not move forward changes nothing.
+    /// state, then all requests apply in order. A call that is refused changes nothing at all: the status on the returned
+    /// trace says why. A beat that does not move forward is never replayed. In the boundary profile only the next boundary
+    /// is accepted, so time never skips silently (D147).
     /// </summary>
     public GraphTrace Advance(int beat, Env env)
     {
         var trace = new GraphTrace();
-        if (beat <= _beat || beat > MaxBeat) return trace;
+        if (beat <= _beat) { trace.Status = AdvanceStatus.NotForward; return trace; }
+        if (beat > MaxBeat) { trace.Status = AdvanceStatus.BeyondLimit; return trace; }
+        if (Scheduler == SchedulerProfile.Boundary1 && beat != _beat + 1) { trace.Status = AdvanceStatus.NotConsecutive; return trace; }
         _beat = beat;
         var requests = new List<PlannedRequest>();
         foreach (var inst in _instances)

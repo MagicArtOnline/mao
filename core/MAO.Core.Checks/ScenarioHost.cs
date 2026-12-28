@@ -6,14 +6,21 @@ sealed class ScenarioHost
 {
     static readonly string[] Bodies = { "amber", "slate", "bench" };
     MagicModel _model = new();
+    SchedulerProfile _profile = SchedulerProfile.LegacySameBoundary;
     readonly Dictionary<string, MagicSnapshot> _named = new();
     readonly JsonArray _results = new();
     readonly JsonArray _decisions = new();
 
     /// <summary>Starting state: mana, cast_count, beat and body temperatures, installed through the public restore path.</summary>
-    public void Reset(JsonNode? initial)
+    public void Reset(JsonNode? initial, string? scheduler = null)
     {
-        _model = new MagicModel();
+        _profile = scheduler switch
+        {
+            null or "legacy/0" => SchedulerProfile.LegacySameBoundary,
+            "boundary/1" => SchedulerProfile.Boundary1,
+            _ => throw new InvalidOperationException("unknown scheduler profile " + scheduler)
+        };
+        _model = new MagicModel(_profile);
         if (initial is not JsonObject o || o.Count == 0) return;
         var snap = _model.Snapshot();
         var targets = new Dictionary<string, TargetState>(StringComparer.Ordinal);
@@ -99,13 +106,20 @@ sealed class ScenarioHost
         var o = new JsonObject { ["accepted"] = result.Accepted };
         if (result.Accepted) o["instance"] = result.InstanceId;
         else o["reason"] = result.Status == CastStatus.GraphInvalid ? result.Reason.ToString() : result.Status.ToString();
+        if (result.RejectedBranches.Count > 0)
+        {
+            var rejected = new JsonArray();
+            foreach (var id in result.RejectedBranches) rejected.Add(id);
+            o["rejected_branches"] = rejected;
+        }
         return o;
     }
 
     public JsonNode Advance(int beat, bool contact, bool reaction)
     {
-        Record(_model.Advance(beat, new Env(contact, reaction)));
-        return new JsonObject();
+        var trace = _model.Advance(beat, new Env(contact, reaction));
+        Record(trace);
+        return new JsonObject { ["advance"] = trace.Status.ToString() };
     }
 
     public JsonNode TakeSnapshot(string name)
@@ -133,7 +147,7 @@ sealed class ScenarioHost
         return new JsonObject();
     }
 
-    public JsonNode NewModel() { _model = new MagicModel(); return new JsonObject(); }
+    public JsonNode NewModel() { _model = new MagicModel(_profile); return new JsonObject(); }
 
     public JsonNode RestoreNamed(string name) => new JsonObject { ["restored"] = _model.TryRestore(_named[name]) };
 
