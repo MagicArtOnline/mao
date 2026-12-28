@@ -183,9 +183,9 @@ static class GraphChecks
         // deterministic even if two requests of one node ever existed. 40 equal keys are past the size where an unstable sort reorders.
         GraphInstance Inst(int id) => new(id, Graph(WaitHeat), "amber");
         var i1 = Inst(1); var i2 = Inst(2);
-        var reqs = new List<Request>();
-        for (var k = 0; k < 40; k++) reqs.Add(new Request(k % 2 == 0 ? i2 : i1, 3, new CellValue(false, "cold", 0, 49, k)));
-        reqs.Add(new Request(i2, 1)); reqs.Add(new Request(i1, 9)); reqs.Add(new Request(i1, 0));
+        var reqs = new List<PlannedRequest>();
+        for (var k = 0; k < 40; k++) reqs.Add(new PlannedRequest(k % 2 == 0 ? i2 : i1, 3, new CellValue(false, "cold", 0, 49, k)));
+        reqs.Add(new PlannedRequest(i2, 1)); reqs.Add(new PlannedRequest(i1, 9)); reqs.Add(new PlannedRequest(i1, 0));
         GraphRuntime.OrderRequests(reqs);
         var keysOk = true;
         for (var k = 1; k < reqs.Count; k++)

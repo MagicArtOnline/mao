@@ -109,7 +109,7 @@ public sealed class MagicModel : IGraphWorld
             Status = InstanceStatus.Active
         };
         _instances.Add(inst);
-        var requests = new List<Request>();
+        var requests = new List<PlannedRequest>();
         GraphRuntime.Plan(inst, _beat, env, true, this, trace, requests);
         GraphRuntime.Apply(this, requests, _beat, env, trace);
         Finish(inst);
@@ -125,7 +125,7 @@ public sealed class MagicModel : IGraphWorld
         var trace = new GraphTrace();
         if (beat <= _beat || beat > MaxBeat) return trace;
         _beat = beat;
-        var requests = new List<Request>();
+        var requests = new List<PlannedRequest>();
         foreach (var inst in _instances)
             if (inst.Status == InstanceStatus.Active)
                 GraphRuntime.Plan(inst, _beat, env, false, this, trace, requests);

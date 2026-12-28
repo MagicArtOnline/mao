@@ -8,7 +8,7 @@ public static class EditorExamples
 {
     public static readonly string[] Names = { "heat-after-wait", "keep-warm" };
 
-    public static EditResult Build(GraphEditor ed, string name)
+    public static GraphEditResult Build(GraphEditor ed, string name)
     {
         ed.Reset();
         switch (name)
@@ -19,23 +19,23 @@ public static class EditorExamples
         }
     }
 
-    private static EditResult Run(params EditResult[] steps)
+    private static GraphEditResult Run(params GraphEditResult[] steps)
     {
         foreach (var s in steps) if (!s.Ok) return s;
         return new(GraphReason.None);
     }
 
     /// <summary>start -> wait 2 beats -> heat the found target.</summary>
-    public static EditResult HeatAfterWait(GraphEditor ed) => Run(
+    public static GraphEditResult HeatAfterWait(GraphEditor ed) => Run(
         ed.AddNode("find@1", 0, 120, "f"),
         ed.AddNode("wait@1", 220, 0, "w"), ed.SetParam("w", "beats", 2),
         ed.AddNode("heat@1", 440, 0, "h"),
         ed.Connect("start.out", "w.in"), ed.Connect("w.out", "h.in"), ed.Connect("f.target", "h.target"));
 
     /// <summary>GS21: read, compare, when, heat every beat for 12 beats, with a remembered latch for hysteresis.</summary>
-    public static EditResult KeepWarm(GraphEditor ed)
+    public static GraphEditResult KeepWarm(GraphEditor ed)
     {
-        var steps = new System.Collections.Generic.List<EditResult>
+        var steps = new System.Collections.Generic.List<GraphEditResult>
         {
             ed.AddNode("wait@2", 220, 0, "wt"), ed.SetParam("wt", "beats", 1), ed.SetParam("wt", "repeat", 12),
             ed.AddNode("find@1", 0, 120, "f"),
