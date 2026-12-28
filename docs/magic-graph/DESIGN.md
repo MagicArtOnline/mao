@@ -619,6 +619,19 @@ GS25's restore step first expected the rows of the last live beat; DESIGN 10.2 r
 expectation was wrong and the runtime right. Unverified: CI, Windows, performance, and whether observation-valued cells are what the plan
 intends (`[SA05]` is a proposed contract).
 
+Persistence of a running spell in the lab (2026-12-28). The core part of section 10 was already implemented by step 9 (versions 2 and 3
+with instances, ticks and cells); the missing parts were the bridge (it wrote version 1 only, so a world save dropped a running spell) and the
+lab save. Real results: `GRAPH-PERSIST` 51/51 (a snapshot at every beat of the GS21 controller, restored into a fresh model, continues byte
+for byte like the uninterrupted run; restore into the same running model rolls back; 19 corrupt snapshots refused with the live state unchanged;
+dormant instances keep graph and cells through a second save), scenarios GS28-GS30 (30/30), `test_graph_bridge.gd` 41/41 and
+`test_graph_persist.gd` 44/44; the other suites unchanged. No scenario expectation had to be corrected and no rule of section 10 changed.
+Temporary prototype choices recorded (none is a product decision): the lab save has its own version 2 (adds a run record; version 1 is
+migrated as "no running spell" and may not carry instances); a restore resumes the run on the first active instance's target and starts a fresh
+clock, never catching up for time that was off (rule 2); the workbench trace is not saved; a lab save holds at most what four running
+18-node spells need (under 100000 bytes, load limit 200000); a restored instance whose `context.target` the world does not have is
+accepted (its `find` then reports no target) as the core already did. Unverified: how the overlay line looks, Windows, several simultaneous
+workbench spells.
+
 The design is accepted for implementation when (a) every scenario in `SCENARIOS.json` is reproduced by a C#
 runner (IMPLEMENTATION-PLAN step 4) and (b) the 24 existing checks still pass on the compatibility path. Neither
 is a gameplay claim: they are determinism checks of a prototype `[AGENTS.md: no invented performance results]`.
