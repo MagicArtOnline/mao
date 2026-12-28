@@ -403,6 +403,51 @@ public partial class MagicBridge : RefCounted
         return list;
     }
 
+    /// <summary>
+    /// What the active instances are waiting for, for display: {instance, target, beats_left, repeats_left} per pending delivery.
+    /// beats_left counts from the current beat; repeats_left is the wait@2 firings still to come after this one, or -1 for a step that
+    /// happens once. A read-only projection of MagicModel.Instances: nothing is scheduled, reserved or changed.
+    /// </summary>
+    public GArray Waits()
+    {
+        var list = new GArray();
+        foreach (var i in _model.Instances())
+        {
+            if (i.Status != InstanceStatus.Active) continue;
+            foreach (var p in i.Pending)
+                list.Add(new GDictionary { ["instance"] = i.Id, ["target"] = i.TargetId ?? "", ["beats_left"] = p.Due - _model.Beat, ["repeats_left"] = p.Left });
+        }
+        return list;
+    }
+
+    /// <summary>
+    /// For display: which target each read, heat and push of an instance's own graph names ({node: target}), because a result row
+    /// names only its node. Read-only; empty for an instance the model no longer holds.
+    /// </summary>
+    public GDictionary NodeTargets(int instance)
+    {
+        var d = new GDictionary();
+        foreach (var i in _model.Instances())
+        {
+            if (i.Id != instance) continue;
+            var finds = new Dictionary<string, string>(StringComparer.Ordinal);
+            var acts = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var n in i.Graph.Nodes ?? Array.Empty<CoreGraphNode?>())
+            {
+                if (n?.Id is null) continue;
+                var name = (n.Kind ?? "").Split('@')[0];
+                if (name == "find") finds[n.Id] = n.Params.TryGetValue("id", out var id) && id is string named ? named : i.TargetId ?? "";
+                else if (name is "read" or "heat" or "push") acts.Add(n.Id);
+            }
+            foreach (var e in i.Graph.Edges ?? Array.Empty<CoreGraphEdge?>())
+            {
+                var to = (e?.To ?? "").Split('.');
+                if (to.Length == 2 && to[1] == "target" && acts.Contains(to[0]) && finds.TryGetValue((e!.From ?? "").Split('.')[0], out var target)) d[to[0]] = target;
+            }
+        }
+        return d;
+    }
+
     /// <summary>Spawn a graph. Returns {accepted, reason, instance, rows, decisions, reads}.</summary>
     public GDictionary CastGraph(GDictionary graph, string target, bool contact, bool reactionValid)
     {
