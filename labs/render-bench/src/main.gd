@@ -57,8 +57,6 @@ func _ready() -> void:
 		get_window().content_scale_size = Vector2i(int(r[0]), int(r[1]))
 	elif not args.has("shot") and not args.has("windowed"):
 		get_window().mode = Window.MODE_EXCLUSIVE_FULLSCREEN
-	if args.has("esc-after"):
-		get_tree().create_timer(float(args["esc-after"])).timeout.connect(_press_escape)
 	hud = Hud.new()
 	add_child(hud)
 	# the HUD is laid out for 1920x1080 and scaled to other picture sizes
@@ -477,6 +475,9 @@ func _process(dt: float) -> void:
 	_frame_ms = (now - _last_us) / 1000.0
 	_last_us = now
 	_smooth = lerpf(_smooth, _frame_ms, 0.05)
+	if args.has("esc-after") and now / 1e6 > float(args["esc-after"]):
+		args.erase("esc-after")
+		_press_escape()
 	if mode == Mode.MENU:
 		cam.transform = station.camera_at(0.12 + 0.10 * sin(now / 1e6 * 0.10))
 		_menu_left -= dt
