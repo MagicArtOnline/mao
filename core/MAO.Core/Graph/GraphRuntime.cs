@@ -88,11 +88,17 @@ internal static class GraphRuntime
     /// </summary>
     internal static void OrderRequests(List<Request> requests)
     {
-        requests.Sort((a, b) =>
+        // (instance id, node index) is unique today (a node is active once per beat per instance), but nothing enforces it, and
+        // List.Sort is not stable: ties keep their arrival order so the beat is deterministic whatever happens (OPEN-3).
+        var keyed = new (Request Request, int Arrival)[requests.Count];
+        for (var i = 0; i < keyed.Length; i++) keyed[i] = (requests[i], i);
+        Array.Sort(keyed, (a, b) =>
         {
-            var c = a.Instance.Id.CompareTo(b.Instance.Id);
-            return c != 0 ? c : a.Node.CompareTo(b.Node);
+            var c = a.Request.Instance.Id.CompareTo(b.Request.Instance.Id);
+            if (c == 0) c = a.Request.Node.CompareTo(b.Request.Node);
+            return c != 0 ? c : a.Arrival.CompareTo(b.Arrival);
         });
+        for (var i = 0; i < keyed.Length; i++) requests[i] = keyed[i].Request;
     }
 
     /// <summary>Read phase for one instance at <paramref name="beat"/>. Mutates only the instance's pending list.</summary>

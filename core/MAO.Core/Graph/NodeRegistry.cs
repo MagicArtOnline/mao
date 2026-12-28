@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace MAO.Core;
 
@@ -58,7 +59,7 @@ public static class NodeRegistry
     /// Read-only query for tools (the spell editor's palette): every registered kind name in registration order.
     /// Versions and the reserved flag come from <see cref="NodeKindInfo"/>.
     /// </summary>
-    public static IReadOnlyList<string> KindNames() => Order;
+    public static IReadOnlyList<string> KindNames() => Array.AsReadOnly(Order.ToArray()); // a copy: the registry itself is shared by every model
 
     /// <summary>Splits "name@version". A missing or unparsable version gives version -1.</summary>
     public static void SplitKind(string kind, out string name, out int version)

@@ -167,6 +167,33 @@ static class GraphChecks
         var canon = GraphJson.ToJson(order1).ToJsonString();
         h.Check(canon.IndexOf("\"a\"", StringComparison.Ordinal) < canon.IndexOf("\"b\"", StringComparison.Ordinal) &&
                 GraphJson.ToJson(Graph(canon)).ToJsonString() == canon, "graph JSON round trip is byte-stable and unsorted");
+
+        // The registry's kind list is a copy: nothing a caller does to it reaches the shared registry (issue 25).
+        var names1 = NodeRegistry.KindNames();
+        var count1 = names1.Count;
+        var mutated = false;
+        try { ((IList<string>)names1).Add("zzz"); mutated = true; } catch (NotSupportedException) { }
+        try { ((IList<string>)names1)[0] = "zzz"; mutated = true; } catch (NotSupportedException) { }
+        try { if (names1 is List<string> raw) { raw.Clear(); mutated = true; } } catch (Exception) { }
+        var names2 = NodeRegistry.KindNames();
+        h.Check(!mutated && names2.Count == count1 && count1 > 0 && !names2.Contains("zzz") && names2[0] == "start" && !ReferenceEquals(names1, names2),
+            "NodeRegistry.KindNames cannot be mutated through a cast, and a second call is unaffected");
+
+        // OPEN-3 order: (instance id, node index); requests with an equal key keep their arrival order (a stable sort), so the beat is
+        // deterministic even if two requests of one node ever existed. 40 equal keys are past the size where an unstable sort reorders.
+        GraphInstance Inst(int id) => new(id, Graph(WaitHeat), "amber");
+        var i1 = Inst(1); var i2 = Inst(2);
+        var reqs = new List<Request>();
+        for (var k = 0; k < 40; k++) reqs.Add(new Request(k % 2 == 0 ? i2 : i1, 3, new CellValue(false, "cold", 0, 49, k)));
+        reqs.Add(new Request(i2, 1)); reqs.Add(new Request(i1, 9)); reqs.Add(new Request(i1, 0));
+        GraphRuntime.OrderRequests(reqs);
+        var keysOk = true;
+        for (var k = 1; k < reqs.Count; k++)
+            if (reqs[k - 1].Instance.Id > reqs[k].Instance.Id || (reqs[k - 1].Instance.Id == reqs[k].Instance.Id && reqs[k - 1].Node > reqs[k].Node)) keysOk = false;
+        var sameKey = reqs.Where(r => r.Instance.Id == 2 && r.Node == 3).Select(r => r.Value!.Beat).ToList();
+        var oddKey = reqs.Where(r => r.Instance.Id == 1 && r.Node == 3).Select(r => r.Value!.Beat).ToList();
+        h.Check(keysOk && sameKey.SequenceEqual(Enumerable.Range(0, 20).Select(x => x * 2)) && oddKey.SequenceEqual(Enumerable.Range(0, 20).Select(x => x * 2 + 1)),
+            "request order is (instance id, node index) and stable for equal keys");
         return h.Report();
     }
 

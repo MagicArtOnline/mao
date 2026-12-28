@@ -6,4 +6,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <RootNamespace>MAO.Core</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- The checks reach the beat order (GraphRuntime.OrderRequests) directly; nothing else sees internals. -->
+    <InternalsVisibleTo Include="MAO.Core.Checks" />
+  </ItemGroup>
 </Project>
