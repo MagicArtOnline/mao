@@ -117,7 +117,7 @@ def selftest():
     """Rules must fire for every library, not only for the one they were written for."""
     real = ROOT
     problems = []
-    tmp = pathlib.Path(tempfile.mkdtemp(prefix='mao-arch-selftest-'))
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix='mao-arch-selftest-')).resolve()  # resolved: Windows temp dirs have 8.3 short names
     try:
         shutil.copytree(real / 'core', tmp / 'core', ignore=shutil.ignore_patterns(*SKIP_DIRS))
         clean = scan(tmp)
