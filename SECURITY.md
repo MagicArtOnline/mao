@@ -9,10 +9,9 @@ downloads and runs something unverified) is still worth reporting.
 **Do not open a public issue or pull request for a security problem.** Report it privately through GitHub:
 the repository's **Security** tab, then **Report a vulnerability** (GitHub private vulnerability reporting).
 
-> **Owner action needed:** private vulnerability reporting must be enabled in the repository settings
-> (Settings, Code security, Private vulnerability reporting). This file does not claim it is enabled; until the
-> owner switches it on, the button is missing. If you cannot find it, open a public issue that says only
-> "I need a private channel for a security report", with no details, and the owner will arrange one.
+Private vulnerability reporting is enabled for this repository (checked 2026-12-28 through the GitHub API).
+If the button is ever missing, open a public issue that says only "I need a private channel for a security report",
+with no details, and the owner will arrange one.
 
 Please include what you found, where (file and line, or the command), how to reproduce it and what you think the
 impact is. Expect an acknowledgement from a person, not a guaranteed time.
