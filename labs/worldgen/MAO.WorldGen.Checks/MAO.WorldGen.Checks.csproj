@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../MAO.WorldGen/MAO.WorldGen.csproj" />
+    <!-- Only this test host uses it, to prove that saved changes fit the real terrain port. -->
+    <ProjectReference Include="../../../core/MAO.Terrain/MAO.Terrain.csproj" />
+  </ItemGroup>
+</Project>
