@@ -1,7 +1,7 @@
 extends Node
 ## Start screen, benchmark run, results and free look.
 ## Options after `--`:  --run  --quick  --out=DIR  --expect=vulkan|d3d12  --selftest  --validate=FILE
-##   --shot=morning|dusk  --preset=high  --cam=0..1  --frames=N  --look (start in free look)
+##   --shot=morning|dusk  --ui=start|look|results (with --from=FILE)  --preset=high  --cam=0..1  --frames=N  --look (start in free look)  --esc-after=SECONDS
 ## Exit codes: 0 fine, 1 a check failed, 2 aborted, 3 fell back to OpenGL (nothing measured), 4 results not saved.
 
 const Station := preload("res://src/station.gd")
@@ -35,6 +35,7 @@ var _pitch := 0.0
 var _look := {}
 var _look_name := "custom"
 var _show_help := true
+var _been_in_menu := false
 
 
 func _ready() -> void:
@@ -56,6 +57,8 @@ func _ready() -> void:
 		get_window().content_scale_size = Vector2i(int(r[0]), int(r[1]))
 	elif not args.has("shot") and not args.has("windowed"):
 		get_window().mode = Window.MODE_EXCLUSIVE_FULLSCREEN
+	if args.has("esc-after"):
+		get_tree().create_timer(float(args["esc-after"])).timeout.connect(_press_escape)
 	hud = Hud.new()
 	add_child(hud)
 	# the HUD is laid out for 1920x1080 and scaled to other picture sizes
@@ -80,6 +83,14 @@ func _ready() -> void:
 		if is_fallback():
 			await _save_fallback()
 		_menu()
+
+
+## Check helper: the same key event a person would send.
+func _press_escape() -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = KEY_ESCAPE
+	ev.pressed = true
+	Input.parse_input_event(ev)
 
 
 func make_scene() -> void:
@@ -376,7 +387,9 @@ func _menu() -> void:
 	var lines := PackedStringArray(["%s   |   %s on %s" % [r.adapter, "Forward+" if not r.fallback else "OpenGL", r.driver],
 		"Results are saved next to this program. Nothing is sent anywhere."])
 	hud.start_screen(lines, _problem(), not r.fallback)
-	_menu_left = AUTO_START
+	# only the first visit counts down; coming back from a run or free look must not start another run
+	_menu_left = INF if _been_in_menu else AUTO_START
+	_been_in_menu = true
 
 
 func _on_chosen(action: String) -> void:
@@ -508,6 +521,14 @@ func _shot() -> void:
 	if args.has("pos"):
 		var f: PackedFloat64Array = args.pos.split_floats(",")
 		cam.look_at_from_position(Vector3(f[0], f[1], f[2]), Vector3(f[3], f[4], f[5]))
+	match args.get("ui", ""):
+		"start":
+			_menu()
+			mode = Mode.BUILD
+		"results":
+			hud.results_screen(JSON.parse_string(FileAccess.get_file_as_string(args.from)), "results", "")
+		"look":
+			_enter_look()
 	await _frames(int(args.get("frames", "45")))
 	await RenderingServer.frame_post_draw
 	var im := get_viewport().get_texture().get_image()

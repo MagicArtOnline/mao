@@ -970,7 +970,7 @@ func _make_magic() -> void:
 	p.process_material.shader = load("res://shaders/magic.gdshader")
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var q := QuadMesh.new()
-	q.size = Vector2(0.11, 0.11)
+	q.size = Vector2(0.17, 0.17)
 	q.material = _mat("spark", {"energy": 3.4, "rim": 1.0})
 	p.draw_pass_1 = q
 	_magic.add_child(p)
@@ -1133,9 +1133,11 @@ func apply(p: Dictionary) -> void:
 		g.visible = p.grass > 0.0
 		# buffers hold the 200 % level
 		g.multimesh.visible_instance_count = int(g.multimesh.instance_count * clampf(p.grass / 2.0, 0.0, 1.0))
-	vp.use_taa = p.taa and not p.fsr2
+	# FSR2 brings its own anti-aliasing; Godot warns if both are on even for a moment
+	vp.use_taa = false
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if p.fsr2 else Viewport.SCALING_3D_MODE_BILINEAR
 	vp.scaling_3d_scale = 0.667 if p.fsr2 else 1.0
+	vp.use_taa = p.taa and not p.fsr2
 	_magic.visible = p.magic
 
 
