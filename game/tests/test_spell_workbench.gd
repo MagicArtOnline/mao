@@ -82,7 +82,7 @@ func _run() -> void:
 func _model_section() -> void:
 	var m = EditorModel.new()
 	var kinds: Array = m.kinds()
-	check(kinds.size() == 14 and kinds[0].kind == "start@1", "the palette comes from the registry: 14 kinds")
+	check(kinds.size() == 16 and kinds[0].kind == "start@1", "the palette comes from the registry: 16 kinds")
 	var s: Dictionary = m.state()
 	check(s.nodes.size() == 1 and s.nodes[0].id == "start" and s.validation.ok, "a new document holds a start node and validates")
 	check(m.add_node("heat@1").id == "heat" and m.add_node("find@1").id == "find", "nodes get ids from their kind")
@@ -358,7 +358,7 @@ func _codes_section() -> void:
 		if not Text.known(n): missing.append(n)
 	check(graph_reasons.size() >= 20 and missing.is_empty(), "every core GraphReason has a text row (%d read from the core source): missing %s" % [graph_reasons.size(), str(missing)])
 	var cast_statuses := _core_names("MagicModel.cs", "CastStatus")
-	if cast_statuses.is_empty(): cast_statuses = ["InvalidRecipe", "UnknownAction", "NoTarget", "OutOfContact", "InvalidMovementOrReaction", "ThermalLimit", "InsufficientMana", "CounterLimit", "GraphInvalid", "TooManyInstances", "MemoryConflict"]
+	if cast_statuses.is_empty(): cast_statuses = ["InvalidRecipe", "UnknownAction", "NoTarget", "OutOfContact", "InvalidMovementOrReaction", "ThermalLimit", "InsufficientMana", "CounterLimit", "GraphInvalid", "TooManyInstances", "MemoryConflict", "ZoneNotAccessible"]
 	missing = []
 	for n in cast_statuses:
 		if not Text.known(n): missing.append(n)
@@ -534,6 +534,23 @@ func _order_section() -> void:
 	var joined := "\n".join(view.safe_lines)
 	check("h request requested" in joined and "h result committed" in joined and "committed.cost=2" in joined, "the safe trace shows the request and its result apart: " + joined.replace("\n", " | "))
 	check(find(view, "safe_trace").text == joined and not ("ThermalLimit" in joined), "the safe trace is shown in the view, with no engine status name")
+	# D145: the workbench shows exactly the observation the runtime produced, in the log and in the safe trace
+	var tm = MagicModel.new()
+	for zone in ["potside", "water"]:
+		var tg := {"schema": "mao.spellgraph/1", "nodes": [{"id": "start", "kind": "start@1"}, {"id": "f", "kind": "find@1", "params": {"id": zone}},
+			{"id": "r", "kind": "read@2", "params": {"property": "temperature"}}, {"id": "k", "kind": "const@1", "params": {"type": "temperature", "value": 50}},
+			{"id": "c", "kind": "compare@1", "params": {"op": "lt"}}, {"id": "g", "kind": "when@1"}],
+			"edges": [{"from": "f.target", "to": "r.target"}, {"from": "r.obs", "to": "c.lhs"}, {"from": "k.value", "to": "c.rhs"}, {"from": "c.result", "to": "g.cond"}, {"from": "start.out", "to": "g.in"}]}
+		var tt: Dictionary = tm.cast_graph(tg, "amber", true)
+		var line: String = view.format_trace(0, tt)[0]
+		var safe: String = "\n".join(view.format_entries(tt.entries))
+		var rd: Dictionary = tt.reads[0]
+		if zone == "potside":
+			check(line == "beat 0  r read potside by touch.band3: cold 0..49 (sampled at beat 0, valid for 3 beats)" and "observed.range=0..49" in safe and "observed.region=potside" in safe and "observed.band=cold" in safe,
+				"a known typed read is the same text in the log and the safe trace: " + line)
+		else:
+			check(rd.absent and line == "beat 0  r read water by touch.band3: unknown, cannot be reached by touch (sampled at beat 0)" and "observed.unknownBecause=cannot be reached by touch" in safe and not ("observed.range" in safe),
+				"an unknown typed read says why, in the log and in the safe trace: " + line)
 	view.host.contact = false
 	view.editor.new_document(); view.refresh(); view.editor.example("heat-after-wait"); view.refresh()
 	view.safe_lines = PackedStringArray()

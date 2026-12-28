@@ -460,7 +460,12 @@ func selected_target() -> String:
 func format_trace(beat: int, trace: Dictionary) -> PackedStringArray:
 	var lines := PackedStringArray()
 	for r in trace.get("reads", []):
-		if r.absent: lines.append(t("read_absent", [beat, r.node, r.target]))
+		# A typed observation (D145) is shown exactly as the runtime produced it: zone, method, range or the reason it is unknown.
+		if r.has("method"):
+			var where: String = r.region if r.region != "" else r.target
+			if r.absent: lines.append(t("read_typed_unknown", [beat, r.node, where, r.method, r.because, r.sampled_at]))
+			else: lines.append(t("read_typed", [beat, r.node, where, r.method, r.band, r.lo, r.hi, r.sampled_at, r.valid_for]))
+		elif r.absent: lines.append(t("read_absent", [beat, r.node, r.target]))
 		else: lines.append(t("read_line", [beat, r.node, r.target, r.band, r.lo, r.hi]))
 	for d in trace.get("decisions", []):
 		lines.append(t("decision", [beat, d.node, d.decision]))

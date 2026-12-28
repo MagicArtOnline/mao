@@ -1,6 +1,1324 @@
 {
  "backend": "GDScript",
  "scenarios": {
+  "a zone thermal limit refuses and pays nothing": [
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 1,
+     "mana": 98,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 26
+      }
+     }
+    },
+    "step": 0
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 2,
+     "mana": 96,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 32
+      }
+     }
+    },
+    "step": 1
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 3,
+     "mana": 94,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 38
+      }
+     }
+    },
+    "step": 2
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 4,
+     "mana": 92,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 44
+      }
+     }
+    },
+    "step": 3
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 5,
+     "mana": 90,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 50
+      }
+     }
+    },
+    "step": 4
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 6,
+     "mana": 88,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 56
+      }
+     }
+    },
+    "step": 5
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 7,
+     "mana": 86,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 62
+      }
+     }
+    },
+    "step": 6
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 8,
+     "mana": 84,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 68
+      }
+     }
+    },
+    "step": 7
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 9,
+     "mana": 82,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 74
+      }
+     }
+    },
+    "step": 8
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 10,
+     "mana": 80,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 80
+      }
+     }
+    },
+    "step": 9
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 11,
+     "mana": 78,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 86
+      }
+     }
+    },
+    "step": 10
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 12,
+     "mana": 76,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 92
+      }
+     }
+    },
+    "step": 11
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 13,
+     "mana": 74,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 98
+      }
+     }
+    },
+    "step": 12
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 14,
+     "mana": 72,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 104
+      }
+     }
+    },
+    "step": 13
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 15,
+     "mana": 70,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 110
+      }
+     }
+    },
+    "step": 14
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 16,
+     "mana": 68,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 116
+      }
+     }
+    },
+    "step": 15
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 17,
+     "mana": 66,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 122
+      }
+     }
+    },
+    "step": 16
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 18,
+     "mana": 64,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 128
+      }
+     }
+    },
+    "step": 17
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 19,
+     "mana": 62,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 134
+      }
+     }
+    },
+    "step": 18
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 20,
+     "mana": 60,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 140
+      }
+     }
+    },
+    "step": 19
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 21,
+     "mana": 58,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 146
+      }
+     }
+    },
+    "step": 20
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 22,
+     "mana": 56,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 152
+      }
+     }
+    },
+    "step": 21
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 23,
+     "mana": 54,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 158
+      }
+     }
+    },
+    "step": 22
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 24,
+     "mana": 52,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 164
+      }
+     }
+    },
+    "step": 23
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 25,
+     "mana": 50,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 170
+      }
+     }
+    },
+    "step": 24
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 26,
+     "mana": 48,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 176
+      }
+     }
+    },
+    "step": 25
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 27,
+     "mana": 46,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 182
+      }
+     }
+    },
+    "step": 26
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 28,
+     "mana": 44,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 188
+      }
+     }
+    },
+    "step": 27
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 29,
+     "mana": 42,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 194
+      }
+     }
+    },
+    "step": 28
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 30,
+     "mana": 40,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 200
+      }
+     }
+    },
+    "step": 29
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 0,
+      "status": "thermal limit"
+     }
+    ],
+    "state": {
+     "cast_count": 31,
+     "mana": 40,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 200
+      }
+     }
+    },
+    "step": 30
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 32,
+     "mana": 38,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potbase": {
+       "capacity": 6,
+       "movable": false,
+       "temperature": 23
+      },
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 200
+      }
+     }
+    },
+    "step": 31
+   }
+  ],
   "cast counter at 999999999 then at the 1e9 limit": [
    {
     "op": "snapshot",
@@ -687,6 +2005,49 @@
      "version": 1
     },
     "step": 2
+   }
+  ],
+  "heat changes one thermal zone only": [
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 1,
+     "mana": 98,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 26
+      }
+     }
+    },
+    "step": 0
    }
   ],
   "invalid recipes do not count or debit": [
@@ -2622,6 +3983,141 @@
      "version": 1
     },
     "step": 51
+   }
+  ],
+  "one dose, different capacity per target": [
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 1,
+     "mana": 98,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 26
+      }
+     }
+    },
+    "step": 0
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 2,
+     "mana": 96,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potbase": {
+       "capacity": 6,
+       "movable": false,
+       "temperature": 23
+      },
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 26
+      }
+     }
+    },
+    "step": 1
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 2,
+      "energy": 20,
+      "status": "ok"
+     }
+    ],
+    "state": {
+     "cast_count": 3,
+     "mana": 94,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 25
+      }
+     },
+     "version": 3,
+     "zones": {
+      "potbase": {
+       "capacity": 6,
+       "movable": false,
+       "temperature": 23
+      },
+      "potside": {
+       "capacity": 3,
+       "movable": false,
+       "temperature": 26
+      }
+     }
+    },
+    "step": 2
    }
   ],
   "ordered two-branch recipes": [
@@ -6145,6 +7641,79 @@
     "step": 5
    }
   ],
+  "the interior zone refuses heat with no debit": [
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 0,
+      "status": "not accessible"
+     }
+    ],
+    "state": {
+     "cast_count": 1,
+     "mana": 100,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 1
+    },
+    "step": 0
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 0,
+      "status": "not accessible"
+     },
+     {
+      "action": "push",
+      "cost": 0,
+      "status": "no valid movement/reaction"
+     }
+    ],
+    "state": {
+     "cast_count": 2,
+     "mana": 100,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 1
+    },
+    "step": 1
+   }
+  ],
   "thermal limit on amber (step 10) then no debit": [
    {
     "op": "cast",
@@ -8412,6 +9981,140 @@
      "version": 1
     },
     "step": 5
+   }
+  ],
+  "zone rejection order: target, contact, accessibility, movement": [
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 0,
+      "status": "no target"
+     }
+    ],
+    "state": {
+     "cast_count": 1,
+     "mana": 100,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 1
+    },
+    "step": 0
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "heat",
+      "cost": 0,
+      "status": "out of contact"
+     }
+    ],
+    "state": {
+     "cast_count": 2,
+     "mana": 100,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 1
+    },
+    "step": 1
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "push",
+      "cost": 0,
+      "status": "no valid movement/reaction"
+     }
+    ],
+    "state": {
+     "cast_count": 3,
+     "mana": 100,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 1
+    },
+    "step": 2
+   },
+   {
+    "op": "cast",
+    "rows": [
+     {
+      "action": "push",
+      "cost": 0,
+      "status": "out of contact"
+     }
+    ],
+    "state": {
+     "cast_count": 4,
+     "mana": 100,
+     "targets": {
+      "amber": {
+       "capacity": 2,
+       "movable": true,
+       "temperature": 20
+      },
+      "bench": {
+       "capacity": 10,
+       "movable": false,
+       "temperature": 20
+      },
+      "slate": {
+       "capacity": 4,
+       "movable": true,
+       "temperature": 20
+      }
+     },
+     "version": 1
+    },
+    "step": 3
    }
   ]
  }

@@ -13,6 +13,9 @@ var cast_count: int:
 	get: return bridge.GetCastCount()
 var targets: Dictionary:
 	get: return bridge.GetTargets()
+## Thermal zones a heat has changed (D145, DESIGN 3.6): {id: {temperature, capacity, movable}}, empty until one is heated.
+var zones: Dictionary:
+	get: return bridge.GetZones()
 func backend_name() -> String:
 	return bridge.BackendName()
 func max_mana() -> int:

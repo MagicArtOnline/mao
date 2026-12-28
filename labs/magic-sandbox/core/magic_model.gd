@@ -14,6 +14,15 @@ const DEFAULT_TARGETS := {
 	"slate": {"temperature": 20, "capacity": 4, "movable": true},
 	"bench": {"temperature": 20, "capacity": 10, "movable": false},
 }
+# Thermal zones (DESIGN 3.6, D145): targets of their own with their own capacity, recorded only once a heat has changed one.
+# "water" is the interior of the pot: no contact reaches it, so it cannot be heated. Lab numbers, same as Tunables.cs.
+const ZONES := {
+	"potside": {"capacity": 3, "accessible": true},
+	"potbase": {"capacity": 6, "accessible": true},
+	"water": {"capacity": 12, "accessible": false},
+}
+const ZONE_SNAPSHOT_VERSION := 3 # the C# core writes a snapshot that holds a changed zone as version 3 only
+var zones: Dictionary = {} # changed zones only: id -> {temperature, capacity, movable}
 var mana: int = MAX_MANA
 var targets: Dictionary = DEFAULT_TARGETS.duplicate(true)
 var cast_count: int = 0
@@ -28,12 +37,14 @@ func cast(actions: Array, target_id: String, contact: bool, reaction_valid: bool
 		var row := {"action": action, "status": "ok", "cost": 0}
 		if not action in ["heat", "push"]:
 			row.status = "unknown action"
-		elif not targets.has(target_id):
+		elif not targets.has(target_id) and not ZONES.has(target_id):
 			row.status = "no target"
 		elif not contact:
 			row.status = "out of contact"
+		elif action == "heat" and ZONES.has(target_id) and not ZONES[target_id].accessible:
+			row.status = "not accessible"
 		else:
-			var target: Dictionary = targets[target_id]
+			var target: Dictionary = _target(target_id)
 			var cost: int = HEAT_COST if action == "heat" else PUSH_COST
 			if action == "push" and (not target.movable or not reaction_valid):
 				row.status = "no valid movement/reaction"
@@ -46,6 +57,7 @@ func cast(actions: Array, target_id: String, contact: bool, reaction_valid: bool
 				row.cost = cost
 				if action == "heat":
 					target.temperature += HEAT_ENERGY / target.capacity
+					if ZONES.has(target_id): zones[target_id] = target
 					row["energy"] = HEAT_ENERGY
 				else:
 					row["impulse"] = PUSH_IMPULSE
@@ -59,10 +71,19 @@ func try_spend(amount: int) -> bool:
 	mana -= amount
 	return true
 
+# The live record of a target: a body, a changed zone, or a zone nobody has changed (a fresh copy, not stored until it is heated).
+func _target(id: String) -> Dictionary:
+	if targets.has(id): return targets[id]
+	if zones.has(id): return zones[id]
+	return {"temperature": 20, "capacity": ZONES[id].capacity, "movable": false}
+
 func snapshot() -> Dictionary:
-	return {"version": VERSION, "mana": mana, "cast_count": cast_count, "targets": targets.duplicate(true)}
+	if zones.is_empty():
+		return {"version": VERSION, "mana": mana, "cast_count": cast_count, "targets": targets.duplicate(true)}
+	return {"version": ZONE_SNAPSHOT_VERSION, "mana": mana, "cast_count": cast_count, "targets": targets.duplicate(true), "zones": zones.duplicate(true)}
 
 func restore(data: Dictionary) -> bool:
+	# Version 1 only: a snapshot that holds a changed zone is version 3 and is not restored by this historical model (the C# core does).
 	# Reject malformed or incompatible saves without touching the live model.
 	if not _valid_int(data.get("version"), VERSION, VERSION) or not _valid_int(data.get("mana"), 0, MAX_MANA) or not _valid_int(data.get("cast_count"), 0, 1000000000):
 		return false

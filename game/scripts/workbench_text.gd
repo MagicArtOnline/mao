@@ -37,6 +37,8 @@ const S := {
 	"row_refused": "beat %d  %s %s: refused (%s)%s",
 	"read_line": "beat %d  %s read %s: %s %d..%d",
 	"read_absent": "beat %d  %s read %s: nothing to read",
+	"read_typed": "beat %d  %s read %s by %s: %s %d..%d (sampled at beat %d, valid for %d beats)",
+	"read_typed_unknown": "beat %d  %s read %s by %s: unknown, %s (sampled at beat %d)",
 	"decision": "beat %d  %s decided %s",
 	"safe_trace_title": "Trace (safe view)",
 	"entry_line": "beat %d  instance %d  #%d  %s %s %s  %s",
@@ -97,6 +99,7 @@ const REASONS := {
 	"GraphInvalid": "The graph is not valid",
 	"TooManyInstances": "Too many spells are running",
 	"MemoryConflict": "Two writers use one memory cell",
+	"ZoneNotAccessible": "That part cannot be reached by contact",
 	# adapter and lab codes
 	"busy": "A spell is still running",
 	"out_of_contact": "Out of contact",

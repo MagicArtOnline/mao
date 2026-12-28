@@ -174,6 +174,24 @@
       {"op": "snapshot", "slot": "s"},
       {"op": "restore", "from": "s", "set": {"mana": 2, "cast_count": 41, "targets.amber.temperature": 198, "targets.slate.temperature": 77}},
       {"op": "cast", "actions": ["heat", "push"], "target": "amber", "contact": true},
-      {"op": "cast", "actions": ["heat"], "target": "slate", "contact": true}]}
+      {"op": "cast", "actions": ["heat"], "target": "slate", "contact": true}]},
+    {"name": "heat changes one thermal zone only", "steps": [
+      {"op": "cast", "actions": ["heat"], "target": "potside", "contact": true}]},
+    {"name": "one dose, different capacity per target", "steps": [
+      {"op": "cast", "actions": ["heat"], "target": "potside", "contact": true},
+      {"op": "cast", "actions": ["heat"], "target": "potbase", "contact": true},
+      {"op": "cast", "actions": ["heat"], "target": "slate", "contact": true}]},
+    {"name": "the interior zone refuses heat with no debit", "steps": [
+      {"op": "cast", "actions": ["heat"], "target": "water", "contact": true},
+      {"op": "cast", "actions": ["heat", "push"], "target": "water", "contact": true}]},
+    {"name": "zone rejection order: target, contact, accessibility, movement", "steps": [
+      {"op": "cast", "actions": ["heat"], "target": "potmid", "contact": true},
+      {"op": "cast", "actions": ["heat"], "target": "water", "contact": false},
+      {"op": "cast", "actions": ["push"], "target": "potside", "contact": true},
+      {"op": "cast", "actions": ["push"], "target": "potside", "contact": false}]},
+    {"name": "a zone thermal limit refuses and pays nothing", "steps": [
+      {"op": "cast", "actions": ["heat"], "target": "potside", "contact": true, "repeat": 30},
+      {"op": "cast", "actions": ["heat"], "target": "potside", "contact": true},
+      {"op": "cast", "actions": ["heat"], "target": "potbase", "contact": true}]}
   ]
 }
