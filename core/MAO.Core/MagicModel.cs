@@ -124,7 +124,13 @@ public sealed class MagicModel : IGraphWorld
     };
 
     private Dictionary<string, TargetState> _targets = NewTargets();
-    public int Mana { get; private set; } = MaxMana;
+
+    public MagicModel() : this(new ManaPool(MaxMana)) { }
+
+    /// <summary>The seam for a different mana source (the ledger, #36). The model only asks it to debit; the lab pool is the sole shipped source.</summary>
+    internal MagicModel(IManaSource mana) { _mana = mana ?? throw new ArgumentNullException(nameof(mana)); }
+    private readonly IManaSource _mana;
+    public int Mana => _mana.Available;
     public int CastCount { get; private set; }
 
     public bool TryGetTarget(string id, out TargetState state) => _targets.TryGetValue(id, out state);
@@ -279,10 +285,9 @@ public sealed class MagicModel : IGraphWorld
             return new(action, CastStatus.ThermalLimit);
 
         var cost = action == SpellAction.Heat ? HeatCost : PushCost;
-        if (Mana < cost)
+        if (!_mana.TryDebit(cost))
             return new(action, CastStatus.InsufficientMana);
 
-        Mana -= cost;
         if (action == SpellAction.Heat)
         {
             _targets[targetId] = new TargetState(target.Temperature + HeatEnergy / target.HeatCapacity,
@@ -295,9 +300,7 @@ public sealed class MagicModel : IGraphWorld
     /// <summary>Lab-only debit for a validated synchronous world operation.</summary>
     public bool TrySpend(int amount)
     {
-        if (amount <= 0 || amount > Mana) return false;
-        Mana -= amount;
-        return true;
+        return _mana.TryDebit(amount);
     }
 
     /// <summary>
@@ -330,7 +333,7 @@ public sealed class MagicModel : IGraphWorld
     {
         if (!SnapshotRestorer.TryBuild(snapshot, out var restored)) return false;
         _targets = restored.Targets;
-        Mana = restored.Mana;
+        _mana.Restore(restored.Mana);
         CastCount = restored.CastCount;
         _instances.Clear();
         _instances.AddRange(restored.Instances);
