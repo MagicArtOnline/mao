@@ -23,9 +23,24 @@ var _layers: Array[Image] = []
 func _init(size: Vector3i, ground: int) -> void:
 	_size = size
 	cells.Setup(size, ground)
+	_rehearse()
 	var texels: Vector3i = cells.Texels()
 	for y in texels.y: _layers.append(_layer(y))
 	texture.create(Image.FORMAT_RG8, texels.x, texels.z, texels.y, false, _layers)
+
+## .NET compiles a method when it is first called, which would cost the first cut several milliseconds in one frame. So a tiny
+## site is cut once here, while the scene is still loading.
+func _rehearse() -> void:
+	var tiny := SkyCells.new()
+	tiny.Setup(Vector3i.ONE * 4, 2)
+	var earth := PackedByteArray()
+	earth.resize(64)
+	earth.fill(1)
+	tiny.Read(earth)
+	for solid in 2: tiny.Change([Vector3i(1, 3, 1), Vector3i(1, 2, 1)] as Array[Vector3i], PackedByteArray([solid, solid]))
+	tiny.Fade(0.5)
+	tiny.TakeLayers()
+	tiny.Layer(0)
 
 ## Reads the whole site and shows its light at once.
 func read(solid: Callable) -> void:

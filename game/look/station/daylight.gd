@@ -94,9 +94,6 @@ func _enrich() -> void:
 	environment.ssil_intensity = 0.9
 	environment.ssr_enabled = true
 	environment.ssr_max_steps = 48
-	# Off unless asked for: it keeps lighting a hole as if the earth were still there until it is switched off and on.
-	environment.sdfgi_enabled = bool(ProjectSettings.get_setting("mao/look/sdfgi", false))
-	environment.sdfgi_use_occlusion = true
 	environment.volumetric_fog_enabled = true
 	environment.volumetric_fog_length = 90.0
 	environment.volumetric_fog_detail_spread = 2.0

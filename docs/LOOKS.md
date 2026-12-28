@@ -37,6 +37,8 @@ A look extends `look.gd` and implements:
 | `apply_heat(handle, body, temperature, band)` | show heat; `band` is `cool`, `warm` or `hot`; called every physics frame |
 | `push_burst(host, at, direction, strength)` | optional: the look's own extra answer to a push (grass that bends); the shared effect is drawn anyway. An override takes all four parameters |
 | `fx_tokens()`, `ground_tint(at)`, `build_fx()` | optional: the spell effects, see below |
+| `watch_site(solid, size, corner)`, `site_changed(cells)` | optional: read the cells of the editable site once, then hear which changed, whatever backend draws them; for what a look works out besides the mesh, such as light |
+| `cell_material()` | optional: what a backend that draws plain cells itself draws them with |
 | `ui_tokens()` | the interface tokens for this look: a changed copy of `game/ui/ui_tokens.gd` (see below) |
 | `times_of_day()`, `time_of_day()`, `set_time_of_day(time)` | optional: the times this look can show, the first is its default |
 
@@ -54,6 +56,7 @@ use `MultiMesh` for repeated scenery, never one node per block or blade.
 | `earth.gd` | the editable site: the exact cell faces for collision, a finer worn mesh to look at, and grass, clods and stones on it |
 | `stones.gd` | the amber and slate stones, the bench, and heat |
 | `daylight.gd` | sky, sun, air and the times of day, for both renderers |
+| `sky_light.gd`, `SkyCells.cs` | how much sky reaches dug and closed places, see below |
 | `paint.gd`, `mesh_kit.gd`, `shaders/` | materials, noise and particles; procedural geometry |
 
 **Time of day.** `dusk` (default) or `morning`. The environment variable `MAO_TIME_OF_DAY` decides, then the project setting
@@ -72,8 +75,16 @@ hot shows bright cracks, a patch on the side the heat came from, sparks and ligh
 **Renderers.** The look asks which renderer is really running (`daylight.gd`, `full_quality()`), because Godot can fall back without
 failing. Forward+ gets volumetric fog, mist over the stream, ambient occlusion, indirect light, contact shadows, reflections,
 temporal anti-aliasing and more grass; Compatibility gets the same scene with plain fog. Compatibility lights colours as they are stored, so
-shaders write colours through `lin()` (`shaders/color.gdshaderinc`). SDFGI is off: after digging it keeps lighting
-the hole as if the earth were still there. `mao/look/sdfgi` turns it on in Forward+.
+shaders write colours through `lin()` (`shaders/color.gdshaderinc`). Neither uses
+SDFGI, see below.
+
+**Light in dug places.** `sky_light.gd` works out how much open sky each place in the editable site sees, from the cells alone (through
+the Terrain port, so it is the same for every backend and does not depend on the drawn mesh). Shaders read it by world position and
+weaken ambient light and the sky fill with it, never the sun, fires, hot stones or spells. An edit works out only what it can
+reach and fades in over 0.3 s. A material that can stand in the site includes `shaders/sky_lit.gdshaderinc`, sets `lit_sky` and
+`lit_specular`, and multiplies its `AO` by `sky_ambient(sky)`. Limits: the light has no colour and no bounce, outside the site it is always full
+sky, and the shared spell dust does not read it. SDFGI was tried instead and dropped: left alone it keeps lighting a hole as if the
+earth were still there, and restarting it after an edit cost a 52 ms frame on an RTX 3050.
 
 **Colour rule.** Without fire, heat or magic in view, at most 1% of the pixels are above OKLCH chroma 0.13, the median is at most 0.09, and
 the darkest 5% stay at OKLab lightness 0.20 or more. `python3 tools/look/colour_rule.py SHOT.png` measures screenshots.
