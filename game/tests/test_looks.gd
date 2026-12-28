@@ -8,6 +8,7 @@ const Terrain = preload("res://adapters/terrain_port.gd")
 const UiTokens = preload("res://ui/ui_tokens.gd")
 const ThemeBuilder = preload("res://ui/theme_builder.gd")
 const Hud = preload("res://ui/hud.gd")
+const Controls = preload("res://scripts/controls.gd")
 var checks := 0
 var failures := 0
 
@@ -31,6 +32,89 @@ func _contrast(a: Color, b: Color) -> float:
 	var la := a.srgb_to_linear().get_luminance()
 	var lb := b.srgb_to_linear().get_luminance()
 	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
+
+func _with(node: Node, type: Variant) -> Array:
+	var found := [node] if is_instance_of(node, type) else []
+	for c in node.get_children(): found.append_array(_with(c, type))
+	return found
+
+func _largest(colors: PackedColorArray, channel: int) -> float:
+	var most := 0.0
+	for c in colors: most = maxf(most, c[channel])
+	return most
+
+## What only the station look promises (docs/LOOKS.md): times of day, worn earth over an exact collision shape, heat by band.
+func _station() -> void:
+	var look = LookRegistry.create("station")
+	var tag := "station: "
+	check(LookRegistry.DEFAULT == "station" and look.times_of_day() == ["dusk", "morning"], tag + "is the default look, with dusk and morning")
+	check(LookRegistry.create("toon_soft").next_time_of_day() == "", tag + "a look with one time of day says so")
+	var host := Node3D.new()
+	root.add_child(host)
+	var sun: DirectionalLight3D = look.build_environment(host, host).sun
+	check(look.time_of_day() == "dusk", tag + "starts at dusk")
+	var dusk := [sun.light_energy, sun.basis]
+	check(look.next_time_of_day() == "morning" and sun.light_energy > dusk[0] and sun.basis != dusk[1], tag + "the next time of day is a brighter morning with the sun elsewhere")
+	check(look.next_time_of_day() == "dusk" and [sun.light_energy, sun.basis] == dusk, tag + "and then dusk again, exactly as before")
+	OS.set_environment("MAO_TIME_OF_DAY", "morning")
+	check(look.wanted_time_of_day() == "morning", tag + "MAO_TIME_OF_DAY chooses the time to start with")
+	OS.unset_environment("MAO_TIME_OF_DAY")
+	look.set_time_of_day("no_such_time")
+	check(look.time_of_day() == "dusk", tag + "an unknown time of day falls back to dusk")
+	look.build_ground(host)
+	check(_with(host.get_node("scenery"), CollisionObject3D).is_empty(), tag + "the scenery is only for the eye: no colliders")
+	# ground with one cell dug out of its flat top
+	var original := func(p: Vector3i) -> bool: return p.y < 2
+	var solid := func(p: Vector3i) -> bool: return p.y < 2 and p != Vector3i(5, 1, 5)
+	var whole: Dictionary = look.site_chunk(original, 4, 8, 4, 8, Terrain.SIZE.y, original)
+	var dug: Dictionary = look.site_chunk(solid, 4, 8, 4, 8, Terrain.SIZE.y, original)
+	var exact := true
+	var corners: PackedVector3Array = dug.mesh.get_faces()
+	for corner in corners: exact = exact and corner == corner.round()
+	check(exact and corners.size() == dug.faces * 6 and dug.faces == whole.faces + 4, tag + "the collision mesh is the plain cell faces")
+	var before: Array = whole.drawn.surface_get_arrays(0)
+	var after: Array = dug.drawn.surface_get_arrays(0)
+	var close := true
+	for point in after[Mesh.ARRAY_VERTEX]: close = close and point.y < 2.2 and point.y > -0.5
+	check(close and after[Mesh.ARRAY_VERTEX].size() > before[Mesh.ARRAY_VERTEX].size(), tag + "the drawn earth is finer and stays near the cells")
+	check(_largest(before[Mesh.ARRAY_COLOR], 1) == 0.0 and _largest(after[Mesh.ARRAY_COLOR], 1) == 1.0, tag + "a dug cell shows a fresh cut, untouched ground does not")
+	check(_with(whole.dressing, CollisionObject3D).is_empty() and _with(dug.dressing, CollisionObject3D).is_empty(), tag + "grass and clods never collide")
+	whole.dressing.free()
+	dug.dressing.free()
+	var body := StaticBody3D.new()
+	host.add_child(body)
+	var heat = look.build_prop(body, "amber", Vector3.ONE * 0.7)
+	var seen := {}
+	for reading in [["cool", 5], ["cool", 34], ["warm", 35], ["warm", 64], ["hot", 65], ["hot", 100]]:
+		for i in 120: look.apply_heat(heat, body, reading[1], reading[0])
+		var picture := [heat.material.get_shader_parameter("heat"), heat.light.visible, heat.light.light_energy, heat.steam.emitting, heat.steam.amount_ratio, heat.sparks.emitting]
+		if not seen.has(reading[0]): seen[reading[0]] = picture
+		elif seen[reading[0]] != picture: seen[reading[0]] = null
+	check(not null in seen.values() and seen.cool != seen.warm and seen.warm != seen.hot, tag + "heat looks the same all through a band and different in each")
+	check(not seen.cool[3] and not seen.warm[1] and seen.warm[3] and seen.hot[1] and seen.hot[5], tag + "steam from warm on, light and sparks only when hot")
+	host.queue_free()
+	await process_frame
+
+## The look inside the playable lab: digging and the time-of-day key.
+func _station_in_the_lab() -> void:
+	LookRegistry.forced = "station"
+	var lab = load("res://scenes/world.tscn").instantiate()
+	lab.requested_backend = "handmade"
+	root.add_child(lab)
+	await process_frame
+	var saved: String = JSON.stringify(lab._capture_world())
+	lab._input(Controls.action_event(Controls.TIME_OF_DAY))
+	check(lab.look.time_of_day() == "morning" and JSON.stringify(lab._capture_world()) == saved, "station: the time-of-day key changes the picture and nothing that is saved")
+	var cell := Vector3i(8, 1, 13)
+	lab.terrain.edit(cell, false)
+	var chunk := Vector2i(cell.x / 8, cell.z / 8)
+	var view = lab.terrain_view
+	var plain = LookRegistry.create("voxel_placeholder").site_chunk(func(p: Vector3i) -> bool: return lab.terrain.is_solid(p), chunk.x * 8, chunk.x * 8 + 8, chunk.y * 8, chunk.y * 8 + 8, Terrain.SIZE.y)
+	check(view.shapes[chunk].shape.get_faces().size() == plain.mesh.get_faces().size() and view.meshes[chunk].mesh.get_faces().size() > plain.mesh.get_faces().size(), "station: after digging the ground collides as cells and is drawn as earth")
+	check(view.dressings.size() == view.meshes.size() and _with(view.dressings[chunk], CollisionObject3D).is_empty(), "station: every chunk keeps one dressing, without colliders")
+	lab.queue_free()
+	await process_frame
+	await process_frame
 
 func _run() -> void:
 	var names: Array = LookRegistry.names()
@@ -58,6 +142,8 @@ func _run() -> void:
 		check(chunk.mesh != null and chunk.mesh.create_trimesh_shape() != null, tag + "the chunk mesh gives a collision shape")
 		var empty: Dictionary = look.site_chunk(func(_p: Vector3i) -> bool: return false, 0, 4, 0, 4, Terrain.SIZE.y)
 		check(empty.faces == 0, tag + "an empty chunk has no faces")
+		for built in [chunk, empty]:
+			if built.get("dressing") != null: built.dressing.free()
 		for prop in ["amber", "slate", "bench"]:
 			var body := StaticBody3D.new()
 			host.add_child(body)
@@ -84,6 +170,8 @@ func _run() -> void:
 		host.queue_free()
 		await process_frame
 		await process_frame
+	await _station()
+	await _station_in_the_lab()
 	LookRegistry.forced = ""
 	print("RESULT %d/%d checks passed" % [checks - failures, checks])
 	quit(0 if failures == 0 else 1)
