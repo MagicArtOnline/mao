@@ -6,11 +6,10 @@ var port
 var meshes := {}
 var bodies := {}
 var shapes := {}
+var dressings := {}
 var face_counts := {}
 var rebuild_counts := {}
 
-## PLACEHOLDER LOOK: textured blocks (scripts/block_textures.gd), exposed faces only, per-face shading and corner AO
-## (scripts/voxel_mesher.gd). The material is picked by depth under the surface; presentation only.
 const LookRegistry = preload("res://look/look_registry.gd")
 ## The active look turns cells into a mesh; set by the world, else created from the registry on first use.
 var look
@@ -21,13 +20,13 @@ static func chunk_for(cell: Vector3i) -> Vector2i:
 static func all_chunks() -> Array[Vector2i]:
 	return [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]
 
-## The chunk holding the cell plus any chunk that holds a neighbour (faces on a seam belong to both).
+## The chunk holding the cell plus any chunk that touches it, corners too: faces on a seam belong to both, and a look may shape
+## and shade a point by every cell around it.
 static func affected_chunks(cell: Vector3i) -> Array[Vector2i]:
 	var affected: Array[Vector2i] = [chunk_for(cell)]
-	for direction in Terrain.DIRECTIONS:
-		var neighbor: Vector3i = cell + direction
-		if neighbor.x >= 0 and neighbor.y >= 0 and neighbor.z >= 0 and neighbor.x < Terrain.SIZE.x and neighbor.y < Terrain.SIZE.y and neighbor.z < Terrain.SIZE.z:
-			var chunk := chunk_for(neighbor)
+	for x in range(maxi(cell.x - 1, 0), mini(cell.x + 2, Terrain.SIZE.x)):
+		for z in range(maxi(cell.z - 1, 0), mini(cell.z + 2, Terrain.SIZE.z)):
+			var chunk := chunk_for(Vector3i(x, cell.y, z))
 			if not chunk in affected: affected.append(chunk)
 	return affected
 
@@ -65,14 +64,21 @@ func rebuild(model: RefCounted, chunk: Vector2i) -> void:
 		body.add_child(shape)
 		shapes[chunk] = shape
 	var solid := func(p: Vector3i) -> bool: return model.is_solid(p)
+	var original := func(p: Vector3i) -> bool: return model.baseline_solid(p)
 	var x0: int = chunk.x * Terrain.CHUNK_SIZE
 	var z0: int = chunk.y * Terrain.CHUNK_SIZE
-	var built: Dictionary = look.site_chunk(solid, x0, mini(x0 + Terrain.CHUNK_SIZE, Terrain.SIZE.x), z0, mini(z0 + Terrain.CHUNK_SIZE, Terrain.SIZE.z), Terrain.SIZE.y)
+	var built: Dictionary = look.site_chunk(solid, x0, mini(x0 + Terrain.CHUNK_SIZE, Terrain.SIZE.x), z0, mini(z0 + Terrain.CHUNK_SIZE, Terrain.SIZE.z), Terrain.SIZE.y, original)
 	face_counts[chunk] = built.faces
 	rebuild_counts[chunk] = rebuild_counts.get(chunk, 0) + 1
+	if dressings.has(chunk): dressings[chunk].queue_free()
+	dressings.erase(chunk)
+	if built.get("dressing") != null:
+		dressings[chunk] = built.dressing
+		add_child(built.dressing)
 	if built.faces == 0 or built.mesh == null:
 		meshes[chunk].mesh = null
 		shapes[chunk].shape = null
 		return
-	meshes[chunk].mesh = built.mesh
+	# A look may draw something finer than the cell faces; the collision is always the cell faces.
+	meshes[chunk].mesh = built.get("drawn", built.mesh)
 	shapes[chunk].shape = built.mesh.create_trimesh_shape()
