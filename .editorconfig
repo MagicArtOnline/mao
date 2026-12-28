@@ -1,0 +1,37 @@
+# https://editorconfig.org  Editors that honour it keep the repository's whitespace as it is.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{json,yml,yaml}]
+indent_size = 2
+
+# GDScript is indented with tabs (Godot's own style).
+[*.gd]
+indent_style = tab
+
+# Godot-generated text resources and project files.
+[*.{tscn,tres,godot,cfg}]
+indent_style = unset
+indent_size = unset
+trim_trailing_whitespace = unset
+
+# Trailing double space is a line break in Markdown.
+[*.md]
+trim_trailing_whitespace = false
+
+# Contracts and goldens are compared byte for byte and some are written by a runner: an editor must not
+# reformat them (two of them have no final newline on purpose of the generator).
+[contracts/**]
+indent_size = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+
+[*.sh]
+indent_size = 2
