@@ -1,0 +1,17 @@
+MAO RENDER BENCH
+
+1. Unzip the whole folder somewhere normal, for example the Desktop.
+2. Close other games and videos. On a laptop, plug in the charger.
+3. Double-click MAO-Render-Bench.exe. Windows may warn that the program is unknown,
+   because it is not signed: "More info", then "Run anyway".
+4. It starts measuring by itself after 15 seconds. It takes about 3 minutes. Do not touch
+   the PC while it runs. Esc stops it.
+5. The results are shown at the end and saved in the "results" folder next to the program
+   (one .txt to read, one .json). If that folder is not writable, the screen shows where they went.
+6. Optional: run Start-D3D12.bat afterwards for the same test on the other graphics driver.
+
+Free look: WASD and the mouse. T switches morning and dusk, number keys switch effects,
+M shows magic, X digs a hole, Esc returns to the menu.
+
+The program does not use the network. The results hold the graphics card, driver, processor and
+Windows version, and no user name, PC name or folder path.
