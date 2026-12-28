@@ -4,93 +4,6 @@ using System.Collections.ObjectModel;
 
 namespace MAO.Core;
 
-public enum SpellAction { Unknown, Heat, Push, Remember }
-
-public enum CastStatus
-{
-    Applied,
-    InvalidRecipe,
-    UnknownAction,
-    NoTarget,
-    OutOfContact,
-    InvalidMovementOrReaction,
-    ThermalLimit,
-    InsufficientMana,
-    CounterLimit,
-    // Added with the graph runtime; existing values keep their numbers.
-    GraphInvalid,
-    TooManyInstances,
-    /// <summary>Two writers to one memory cell in one beat: neither is committed (OPEN-7, SA-T10).</summary>
-    MemoryConflict
-}
-
-/// <summary>Pure logical result. The adapter must apply the accepted physical intent exactly once.</summary>
-public readonly struct BranchResult
-{
-    public SpellAction Action { get; }
-    public CastStatus Status { get; }
-    public int ManaCost { get; }
-    public int HeatEnergy { get; }
-    public float Impulse { get; }
-
-    internal BranchResult(SpellAction action, CastStatus status, int cost = 0, int heatEnergy = 0, float impulse = 0)
-    {
-        Action = action;
-        Status = status;
-        ManaCost = cost;
-        HeatEnergy = heatEnergy;
-        Impulse = impulse;
-    }
-}
-
-public readonly struct TargetState
-{
-    public int Temperature { get; }
-    public int HeatCapacity { get; }
-    public bool Movable { get; }
-
-    public TargetState(int temperature, int heatCapacity, bool movable)
-    {
-        Temperature = temperature;
-        HeatCapacity = heatCapacity;
-        Movable = movable;
-    }
-}
-
-public sealed class MagicSnapshot
-{
-    public int Version { get; }
-    public int Mana { get; }
-    public int CastCount { get; }
-    public IReadOnlyDictionary<string, TargetState> Targets { get; }
-    /// <summary>Version 2 only: the logical beat. 0 for version 1.</summary>
-    public int Beat { get; }
-    /// <summary>Version 2 only: next instance id. 1 for version 1.</summary>
-    public int NextInstanceId { get; }
-    /// <summary>Version 2 only: saved (active or dormant) instances; null for version 1. Done instances are never saved.</summary>
-    public IReadOnlyList<InstanceInfo>? Instances { get; }
-
-    public MagicSnapshot(int version, int mana, int castCount, IReadOnlyDictionary<string, TargetState> targets)
-        : this(version, mana, castCount, targets, 0, 1, null)
-    {
-    }
-
-    public MagicSnapshot(int version, int mana, int castCount, IReadOnlyDictionary<string, TargetState> targets,
-        int beat, int nextInstanceId, IEnumerable<InstanceInfo>? instances)
-    {
-        if (targets is null) throw new ArgumentNullException(nameof(targets));
-        Version = version;
-        Mana = mana;
-        CastCount = castCount;
-        var copy = new Dictionary<string, TargetState>(StringComparer.Ordinal);
-        foreach (var pair in targets) copy.Add(pair.Key, pair.Value);
-        Targets = new ReadOnlyDictionary<string, TargetState>(copy);
-        Beat = beat;
-        NextInstanceId = nextInstanceId;
-        Instances = instances is null ? null : new List<InstanceInfo>(instances).AsReadOnly();
-    }
-}
-
 /// <summary>
 /// Candidate port of the first sandbox's bounded, synchronous logical model.
 /// Not production scheduling, conservation, authority, or arbitrary graph execution.
@@ -157,35 +70,11 @@ public sealed class MagicModel : IGraphWorld
 
     /// <summary>
     /// Compatibility path: the legacy recipe API, now evaluated as a graph (DESIGN 11). Same signature and
-    /// results as before; the 1..2 / no-duplicate rules live here, not in the graph validator.
+    /// results as before; the rules live in <see cref="LegacyCast"/>.
     /// </summary>
     public IReadOnlyList<BranchResult> Cast(
-        IReadOnlyList<SpellAction>? actions, string? targetId, bool contact, bool reactionValid = true)
-    {
-        if (actions is null || actions.Count < 1 || actions.Count > 2 ||
-            (actions.Count == 2 && actions[0] == actions[1]))
-            return Array.AsReadOnly(new[] { new BranchResult(SpellAction.Unknown, CastStatus.InvalidRecipe) });
-        if (CastCount >= MaxCastCount)
-            return Array.AsReadOnly(new[] { new BranchResult(SpellAction.Unknown, CastStatus.CounterLimit) });
-
-        // A legacy graph has no wait, so its instance is done at once: the active-instance bound does not apply.
-        var cast = SpawnCore(LegacyRecipe.ToGraph(actions), targetId, new Env(contact, reactionValid), false);
-        if (!cast.Accepted) throw new InvalidOperationException("legacy recipe graph was refused: " + cast.Reason);
-        var rows = cast.Trace.Rows;
-        var results = new List<BranchResult>(actions.Count);
-        var next = 0;
-        foreach (var action in actions)
-        {
-            if (action != SpellAction.Heat && action != SpellAction.Push)
-            {
-                results.Add(new BranchResult(action, CastStatus.UnknownAction));
-                continue;
-            }
-            var row = rows[next++];
-            results.Add(new BranchResult(row.Action, row.Status, row.ManaCost, row.HeatEnergy, row.Impulse));
-        }
-        return results.AsReadOnly();
-    }
+        IReadOnlyList<SpellAction>? actions, string? targetId, bool contact, bool reactionValid = true) =>
+        LegacyCast.Run(this, actions, targetId, contact, reactionValid);
 
     /// <summary>
     /// Create an instance and evaluate the current beat for it (DESIGN 7.4). Order: validate, counter bound,
@@ -193,7 +82,7 @@ public sealed class MagicModel : IGraphWorld
     /// </summary>
     public GraphCastResult Spawn(SpellGraph? graph, string? targetId, Env env) => SpawnCore(graph, targetId, env, true);
 
-    private GraphCastResult SpawnCore(SpellGraph? graph, string? targetId, Env env, bool enforceInstanceBound)
+    internal GraphCastResult SpawnCore(SpellGraph? graph, string? targetId, Env env, bool enforceInstanceBound)
     {
         var trace = new GraphTrace();
         var check = GraphValidator.Validate(graph);
