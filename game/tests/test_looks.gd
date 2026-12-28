@@ -43,7 +43,7 @@ func _largest(colors: PackedColorArray, channel: int) -> float:
 	for c in colors: most = maxf(most, c[channel])
 	return most
 
-## What only the station look promises (docs/LOOKS.md): times of day, worn earth over an exact collision shape, heat by band.
+## What only the station look promises (docs/LOOKS.md): times of day, one smooth ground over the cells (more in test_smooth_ground.gd), heat by band.
 func _station() -> void:
 	var look = LookRegistry.create("station")
 	var tag := "station: "
@@ -68,16 +68,16 @@ func _station() -> void:
 	var solid := func(p: Vector3i) -> bool: return p.y < 2 and p != Vector3i(5, 1, 5)
 	var whole: Dictionary = look.site_chunk(original, 4, 8, 4, 8, Terrain.SIZE.y, original)
 	var dug: Dictionary = look.site_chunk(solid, 4, 8, 4, 8, Terrain.SIZE.y, original)
-	var exact := true
-	var corners: PackedVector3Array = dug.mesh.get_faces()
-	for corner in corners: exact = exact and corner == corner.round()
-	check(exact and corners.size() == dug.faces * 6 and dug.faces == whole.faces + 4, tag + "the collision mesh is the plain cell faces")
-	var before: Array = whole.drawn.surface_get_arrays(0)
-	var after: Array = dug.drawn.surface_get_arrays(0)
+	check(dug.faces * 3 == dug.shapes.reduce(func(sum: int, shape: Shape3D) -> int: return sum + shape.get_faces().size(), 0) and dug.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size() == dug.faces * 3, tag + "one surface for the eye and for the hand")
+	var before: Array = whole.mesh.surface_get_arrays(0)
+	var after: Array = dug.mesh.surface_get_arrays(0)
 	var close := true
-	for point in after[Mesh.ARRAY_VERTEX]: close = close and point.y < 2.2 and point.y > -0.5
-	check(close and after[Mesh.ARRAY_VERTEX].size() > before[Mesh.ARRAY_VERTEX].size(), tag + "the drawn earth is finer and stays near the cells")
-	check(_largest(before[Mesh.ARRAY_COLOR], 1) == 0.0 and _largest(after[Mesh.ARRAY_COLOR], 1) == 1.0, tag + "a dug cell shows a fresh cut, untouched ground does not")
+	var lowest := 9.0
+	for point in after[Mesh.ARRAY_VERTEX]:
+		close = close and point.y < 2.2 and point.y > 0.5
+		lowest = minf(lowest, point.y)
+	check(close and lowest < 1.5, tag + "a dug cell is a hollow in the surface, no deeper than its cell")
+	check(_largest(before[Mesh.ARRAY_COLOR], 1) == 0.0 and _largest(after[Mesh.ARRAY_COLOR], 1) > 0.9, tag + "a dug cell shows a fresh cut, untouched ground does not")
 	check(_with(whole.dressing, CollisionObject3D).is_empty() and _with(dug.dressing, CollisionObject3D).is_empty(), tag + "grass and clods never collide")
 	whole.dressing.free()
 	dug.dressing.free()
@@ -95,6 +95,31 @@ func _station() -> void:
 	host.queue_free()
 	await process_frame
 
+## What the station asks of a graphics card in one view, worked out from the nodes because a headless run has no counters:
+## [triangles in the picture, triangles that throw shadows within their reach, things to draw in the picture]. Everything outside
+## the view or its own distance range is left out.
+func _load(node: Node, eye: Camera3D, planes: Array) -> Array:
+	var sum := [0, 0, 0]
+	if node is GeometryInstance3D and node.is_visible_in_tree() and not node is GPUParticles3D:
+		var triangles := 0
+		var many := node as MultiMeshInstance3D
+		var mesh: Mesh = many.multimesh.mesh if many != null else node.mesh
+		if mesh != null:
+			for i in mesh.get_surface_count(): triangles += (mesh.surface_get_array_index_len(i) if mesh is ArrayMesh else 36) / 3
+		if many != null: triangles *= many.multimesh.instance_count
+		# without a renderer a MultiMesh knows no bounds of its own, so the ones the look gave it count
+		var box: AABB = node.global_transform * (node.custom_aabb if node.custom_aabb.has_surface() else node.get_aabb())
+		var far: float = box.get_center().distance_to(eye.global_position)
+		if far >= node.visibility_range_begin and (node.visibility_range_end == 0.0 or far <= node.visibility_range_end):
+			var seen: bool = node.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			for plane in planes: seen = seen and not plane.is_point_over(box.get_support(-plane.normal))
+			if seen: sum = [triangles, 0, 1]
+			if node.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and far - box.size.length() * 0.5 < 70.0: sum[1] = triangles
+	for child in node.get_children():
+		var more := _load(child, eye, planes)
+		for i in 3: sum[i] += more[i]
+	return sum
+
 ## The look inside the playable lab: digging and the time-of-day key.
 func _station_in_the_lab() -> void:
 	LookRegistry.forced = "station"
@@ -102,6 +127,16 @@ func _station_in_the_lab() -> void:
 	lab.requested_backend = "handmade"
 	root.add_child(lab)
 	await process_frame
+	var asked := _load(lab, lab.camera, lab.camera.get_frustum())
+	check(asked[0] > 100000 and asked[0] < 1100000 and asked[1] < 500000 and asked[2] < 170, "station: the start view keeps its budget (%d triangles seen, %d throwing shadows, %d things)" % asked)
+	var one = lab.look.Plants.new(lab, lab.look.paint, lab.look.land)
+	var two = lab.look.Plants.new(lab, lab.look.paint, lab.look.Land.new())
+	var square := Rect2(160, 128, 8, 8)  # far outside what is built today
+	var meadow: PackedFloat32Array = one.meadow_rows(square, 1.0, true)
+	var forest: Array = one.forest_rows(Rect2(48, 48, 96, 96))
+	two.forest_rows(Rect2(-48, 48, 96, 96))
+	check(meadow.size() > 1600 and meadow == two.meadow_rows(square, 1.0, true) and forest.size() > 3 and forest == two.forest_rows(Rect2(48, 48, 96, 96))
+		and one.land.patch(square, one.land.heights(square), Rect2()).get_faces() == two.land.patch(square, two.land.heights(square), Rect2()).get_faces(), "station: any square of land, meadow and forest is the same whoever builds it, in any order")
 	var saved: String = JSON.stringify(lab._capture_world())
 	lab._input(Controls.action_event(Controls.TIME_OF_DAY))
 	check(lab.look.time_of_day() == "morning" and JSON.stringify(lab._capture_world()) == saved, "station: the time-of-day key changes the picture and nothing that is saved")
@@ -109,8 +144,7 @@ func _station_in_the_lab() -> void:
 	lab.terrain.edit(cell, false)
 	var chunk := Vector2i(cell.x / 8, cell.z / 8)
 	var view = lab.terrain_view
-	var plain = LookRegistry.create("voxel_placeholder").site_chunk(func(p: Vector3i) -> bool: return lab.terrain.is_solid(p), chunk.x * 8, chunk.x * 8 + 8, chunk.y * 8, chunk.y * 8 + 8, Terrain.SIZE.y)
-	check(view.shapes[chunk].shape.get_faces().size() == plain.mesh.get_faces().size() and view.meshes[chunk].mesh.get_faces().size() > plain.mesh.get_faces().size(), "station: after digging the ground collides as cells and is drawn as earth")
+	check(view.touch_faces(chunk).size() == view.face_counts[chunk] * 3, "station: after digging the ground collides as it is drawn")
 	check(view.dressings.size() == view.meshes.size() and _with(view.dressings[chunk], CollisionObject3D).is_empty(), "station: every chunk keeps one dressing, without colliders")
 	lab.queue_free()
 	await process_frame

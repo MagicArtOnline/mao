@@ -1,6 +1,8 @@
 extends RefCounted
 ## The land around the lab: its height, what covers it (wet bank, ash, bare earth), the meshes and the stream. Decorative
 ## and never saved. The play space (PLAY) stays exactly flat at y = 0; the site inside it is drawn by earth.gd.
+## height, far_height, cover and patch depend on nothing but the place asked for, so any patch of land can be built by itself, in
+## any order and on any thread.
 const Kit = preload("res://look/station/mesh_kit.gd")
 const Paint = preload("res://look/station/paint.gd")
 ## The lab floor and the editable site, as the world places them: x -8..8, z -18..6, and the site alone.
@@ -10,10 +12,20 @@ const SITE := Rect2(-8, -18, 16, 16)
 const CENTER := Vector2(0, -6)
 const SIZE := 64.0
 const STEP := 0.5
-const CHUNK := 8.0
+const CHUNK := 16.0
 const WATER_Y := -0.50
 ## How far the walkable land reaches from the centre (as far as the earlier looks).
 const REACH := 64.0
+## Where feet have worn the turf away, as lines with a half width in metres; the last ones run over the site itself.
+const PATHS := [
+	[0.55, Vector2(2.2, 1.2), Vector2(7.5, -1.0), Vector2(9.8, -4.6), Vector2(9.9, -7.4), Vector2(12.0, -11.4)],
+	[0.45, Vector2(-1.4, 1.8), Vector2(-7.5, 1.0), Vector2(-11.0, 1.6), Vector2(-16.0, 1.6), Vector2(-24.0, 4.0)],
+	[0.45, Vector2(0.4, 2.4), Vector2(0.9, 5.5), Vector2(0.0, 11.0), Vector2(2.5, 19.0), Vector2(1.0, 30.0)],
+	[0.95, Vector2(-0.6, 1.5), Vector2(1.6, 1.3)],
+	[0.40, Vector2(0.4, 0.8), Vector2(0.2, -2.4), Vector2(-0.9, -5.7)],
+	[0.32, Vector2(-0.9, -5.7), Vector2(-4.2, -6.0), Vector2(-6.4, -8.6), Vector2(-6.6, -13.5), Vector2(-5.4, -16.6), Vector2(0.5, -17.0), Vector2(4.6, -20.4)],
+	[0.32, Vector2(-0.9, -5.7), Vector2(3.6, -5.6), Vector2(6.8, -5.0), Vector2(9.6, -5.6)],
+]
 
 const FIRE := Vector2(10.9, -8.4)
 const HUT := Vector2(14.2, -14.6)
@@ -48,6 +60,23 @@ static func stream_x(z: float) -> float:
 static func opening(x: float, z: float) -> float:
 	return exp(-pow((atan2(x - CENTER.x, CENTER.y - z) + 0.16) / 0.42, 2.0))
 
+## The hillside the site is cut into: it climbs right behind the site and comes forward on its left, so the banks of the site
+## read as the worn nose of that hill. The hut and the fire keep their level ground, the mast stands on a small terrace.
+func _rise(p: Vector2) -> float:
+	var y := _hill(p)
+	return lerpf(_hill(MAST), y, smoothstep(1.7, 4.5, p.distance_to(MAST)))
+
+func _hill(p: Vector2) -> float:
+	var uneven := noise(p.x * 1.6 + 30.0, p.y * 1.6)
+	var back := SITE.position.y - p.y + uneven * 3.0
+	var y := (2.5 * smoothstep(-0.2, 4.2, back) + 1.9 * smoothstep(3.5, 13.0, back)) * smoothstep(46.0, 24.0, back)
+	y *= smoothstep(21.0, 9.0, absf(p.x - 0.5))
+	# the shoulder on the left, beside the split rock
+	y = maxf(y, (1.5 + uneven * 0.9) * smoothstep(0.0, 3.0, SITE.position.x - p.x + uneven * 0.8) * smoothstep(-4.0, -10.5, p.y + uneven * 2.5))
+	# and a lower one on the right, falling away before the hut and the fire
+	y = maxf(y, 1.15 * smoothstep(0.0, 1.7, p.x - SITE.end.x) * smoothstep(-9.6, -13.0, p.y + uneven * 2.0))
+	return y * smoothstep(0.0, 0.9, away(p.x, p.y)) * smoothstep(3.0, 6.2, p.distance_to(HUT)) * smoothstep(2.0, 4.6, p.distance_to(FIRE))
+
 func height(x: float, z: float) -> float:
 	var d := away(x, z)
 	if d <= 0.0: return 0.0
@@ -59,6 +88,7 @@ func height(x: float, z: float) -> float:
 	y += maxf(smoothstep(19.0, 48.0, far) * (3.6 + 5.0 * noise(x * 0.35 + 70.0, z * 0.35)), 0.0) * (1.0 - 0.85 * opening(x, z))
 	var s := absf(x - stream_x(z))
 	y = lerpf(y, minf(y, 0.05), smoothstep(6.0, 2.0, s))
+	y += _rise(p) * smoothstep(1.4, 4.4, s)
 	y -= smoothstep(2.4, 0.35, s) * 1.02
 	return y
 
@@ -73,36 +103,38 @@ func far_height(x: float, z: float) -> float:
 static func _site_distance(p: Vector2) -> float:
 	return maxf(maxf(SITE.position.x - p.x, p.x - SITE.end.x), maxf(SITE.position.y - p.y, p.y - SITE.end.y))
 
-func _path_distance(p: Vector2) -> float:
-	var best := 100.0
-	for line in [[Vector2(7.5, -1.0), Vector2(10.2, -5.0), FIRE + Vector2(-1.0, 0.8), HUT + Vector2(-1.9, 3.0)], [Vector2(-7.5, 1.0), Vector2(-11.0, 1.6), Vector2(-16.0, 1.6), Vector2(-24.0, 4.0)], [Vector2(0.5, 5.5), Vector2(0.0, 11.0), Vector2(2.5, 19.0), Vector2(1.0, 30.0)]]:
-		for i in line.size() - 1:
-			best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, line[i], line[i + 1])))
-	return best
+## How worn the ground is by feet, 0 to 1, with ragged edges. The same for the land and for the untouched site.
+func worn(p: Vector2) -> float:
+	var ragged := noise(p.x * 9.0, p.y * 9.0) * 0.5 + noise(p.x * 3.0 + 9.0, p.y * 3.0) * 0.5
+	var most := 0.0
+	for line in PATHS:
+		var best := 100.0
+		for i in range(1, line.size() - 1): best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, line[i], line[i + 1])))
+		most = maxf(most, smoothstep(line[0] + 0.55, line[0] - 0.25, best + ragged))
+	return most * 0.95
 
 ## What covers the ground: r wet, g ash, a bare earth.
-func _cover(x: float, z: float) -> Color:
+func cover(x: float, z: float) -> Color:
 	var p := Vector2(x, z)
 	var s := absf(x - stream_x(z))
 	var rough := noise(x * 9.0, z * 9.0) * 0.7
 	var wet := smoothstep(3.0, 1.9, s + rough * 0.6)
 	var ash := smoothstep(1.55, 0.75, p.distance_to(FIRE) + rough * 0.5)
-	var bare := smoothstep(1.3, 0.35, _path_distance(p) + rough * 0.7)
-	bare = maxf(bare, smoothstep(2.9, 1.5, p.distance_to(FIRE) + rough))
+	var bare := smoothstep(2.9, 1.5, p.distance_to(FIRE) + rough)
 	bare = maxf(bare, smoothstep(3.4, 2.6, p.distance_to(HUT) + rough))
 	bare = maxf(bare, smoothstep(2.6, 1.5, s + rough))
 	bare = maxf(bare, smoothstep(3.0, 1.6, p.distance_to(ROCK) + rough) * 0.8)
 	bare = maxf(bare, smoothstep(0.38, 0.55, noise(x * 2.2 + 40.0, z * 2.2)) * 0.9)
-	# at the site's border the land wears the same turf as the site does
-	bare *= smoothstep(0.1, 1.2, _site_distance(p))
-	# the yard: trodden earth, the grass creeping in from its edges
-	var yard := maxf(absf(x) - 6.6, absf(z - 2.5) - 3.1)
-	bare = maxf(bare, smoothstep(0.7, -0.6, yard + rough * 1.6) * 0.95)
+	# in the play space and at the site's border only feet wear the turf, as they do on the site itself
+	bare *= smoothstep(0.1, 1.6, away(x, z))
+	bare = maxf(bare, worn(p))
 	return Color(wet, ash, 0.0, bare)
 
+## The same, quickly where the mask has already been painted.
 func cover_at(x: float, z: float) -> Color:
-	var n := _mask.get_width()
-	return _mask.get_pixel(clampi(int((x - CENTER.x + SIZE * 0.5) / SIZE * n), 0, n - 1), clampi(int((z - CENTER.y + SIZE * 0.5) / SIZE * n), 0, n - 1))
+	var at := (Vector2(x, z) - CENTER) / SIZE + Vector2.ONE * 0.5
+	if _mask == null or at.x < 0.0 or at.y < 0.0 or at.x >= 1.0 or at.y >= 1.0: return cover(x, z)
+	return _mask.get_pixel(int(at.x * _mask.get_width()), int(at.y * _mask.get_height()))
 
 func _paint_mask() -> void:
 	var n := 256
@@ -111,7 +143,7 @@ func _paint_mask() -> void:
 	var i := 0
 	for row in n:
 		for column in n:
-			var c := _cover(((column + 0.5) / n - 0.5) * SIZE + CENTER.x, ((row + 0.5) / n - 0.5) * SIZE + CENTER.y)
+			var c := cover(((column + 0.5) / n - 0.5) * SIZE + CENTER.x, ((row + 0.5) / n - 0.5) * SIZE + CENTER.y)
 			data[i] = int(c.r * 255.0)
 			data[i + 1] = int(c.g * 255.0)
 			data[i + 3] = int(c.a * 255.0)
@@ -125,22 +157,17 @@ func build(host: Node3D, paint: Paint) -> Dictionary:
 	var triangles := 0
 	var corner := CENTER - Vector2.ONE * SIZE * 0.5
 	var ground := paint.mat("ground", {"mask": ImageTexture.create_from_image(_mask), "mask_rect": Vector4(corner.x, corner.y, SIZE, SIZE)})
-	var cells := int(SIZE / STEP)
-	# heights with one row of margin on every side, so normals meet across chunks
-	var row := cells + 3
-	var heights := PackedFloat32Array()
-	heights.resize(row * row)
-	for j in row:
-		for i in row: heights[j * row + i] = height(corner.x + (i - 1) * STEP, corner.y + (j - 1) * STEP)
-	var per := int(CHUNK / STEP)
-	for cj in range(0, cells, per):
-		for ci in range(0, cells, per):
-			var mesh := _chunk(heights, row, corner, ci, cj, per, SITE)
-			if mesh == null: continue
-			nodes.append(Paint.add(host, mesh, ground))
-			triangles += mesh.surface_get_array_index_len(0) / 3
-			# the world owns the lab floor's collision, so the walkable land leaves the whole play space out
-			_collide(host, mesh if away(corner.x + ci * STEP + CHUNK * 0.5, corner.y + cj * STEP + CHUNK * 0.5) > CHUNK else _chunk(heights, row, corner, ci, cj, per, PLAY))
+	var across := int(SIZE / CHUNK)
+	for i in across * across:
+		var square := Rect2(corner + Vector2(i % across, i / across) * CHUNK, Vector2.ONE * CHUNK)
+		var grid := heights(square)
+		var mesh := patch(square, grid, SITE)
+		if mesh == null: continue
+		# only a hillside throws a shadow worth drawing the land again for
+		nodes.append(Paint.add(host, mesh, ground, Transform3D.IDENTITY, mesh.get_aabb().size.y > 2.6))
+		triangles += mesh.surface_get_array_index_len(0) / 3
+		# the world owns the lab floor's collision, so the walkable land leaves the whole play space out
+		_collide(host, patch(square, grid, PLAY) if square.intersects(PLAY) else mesh)
 	_outer_collision(host)
 	nodes.append(Paint.add(host, _far_mesh(), paint.mat("far"), Transform3D.IDENTITY, false))
 	nodes.append(Paint.add(host, _water_mesh(), paint.mat("water"), Transform3D.IDENTITY, false))
@@ -164,19 +191,30 @@ static func _commit(verts: PackedVector3Array, normals: PackedVector3Array, indi
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
 
-## One square of land, leaving out the cells inside hole.
-static func _chunk(heights: PackedFloat32Array, row: int, corner: Vector2, ci: int, cj: int, per: int, hole: Rect2) -> ArrayMesh:
+## Heights every STEP over a square, with one row of margin on every side so that normals meet across squares.
+func heights(square: Rect2) -> PackedFloat32Array:
+	var row := int(square.size.x / STEP) + 3
+	var grid := PackedFloat32Array()
+	grid.resize(row * row)
+	for j in row:
+		for i in row: grid[j * row + i] = height(square.position.x + (i - 1) * STEP, square.position.y + (j - 1) * STEP)
+	return grid
+
+## One square of land from its heights, leaving out the cells inside hole.
+static func patch(square: Rect2, grid: PackedFloat32Array, hole: Rect2) -> ArrayMesh:
+	var per := int(square.size.x / STEP)
+	var row := per + 3
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var indices := PackedInt32Array()
-	for j in range(cj, cj + per + 1):
-		for i in range(ci, ci + per + 1):
+	for j in per + 1:
+		for i in per + 1:
 			var k := (j + 1) * row + i + 1
-			verts.append(Vector3(corner.x + i * STEP, heights[k], corner.y + j * STEP))
-			normals.append(Vector3(heights[k - 1] - heights[k + 1], 2.0 * STEP, heights[k - row] - heights[k + row]).normalized())
+			verts.append(Vector3(square.position.x + i * STEP, grid[k], square.position.y + j * STEP))
+			normals.append(Vector3(grid[k - 1] - grid[k + 1], 2.0 * STEP, grid[k - row] - grid[k + row]).normalized())
 	for j in per:
 		for i in per:
-			if hole.has_point(corner + Vector2(ci + i + 0.5, cj + j + 0.5) * STEP): continue
+			if hole.has_point(square.position + Vector2(i + 0.5, j + 0.5) * STEP): continue
 			var a := j * (per + 1) + i
 			indices.append_array([a, a + 1, a + per + 1, a + 1, a + per + 2, a + per + 1])
 	return null if indices.is_empty() else _commit(verts, normals, indices)
