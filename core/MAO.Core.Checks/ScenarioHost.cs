@@ -7,20 +7,31 @@ sealed class ScenarioHost
     static readonly string[] Bodies = { "amber", "slate", "bench" };
     MagicModel _model = new();
     SchedulerProfile _profile = SchedulerProfile.LegacySameBoundary;
+    SourceProfile _source = SourceProfile.Pool;
+    bool _hideSource;
     readonly Dictionary<string, MagicSnapshot> _named = new();
     readonly JsonArray _results = new();
     readonly JsonArray _decisions = new();
 
     /// <summary>Starting state: mana, cast_count, beat and body temperatures, installed through the public restore path.</summary>
-    public void Reset(JsonNode? initial, string? scheduler = null)
+    public void Reset(JsonNode? initial, string? scheduler = null, string? source = null, bool hideSource = false)
     {
+        _source = source switch
+        {
+            null or "pool" => SourceProfile.Pool,
+            "ledger/unbound" => SourceProfile.LedgerUnbound,
+            "ledger/paced" => SourceProfile.LedgerPaced,
+            "ledger/narrow" => SourceProfile.LedgerNarrow,
+            _ => throw new InvalidOperationException("unknown source profile " + source)
+        };
+        _hideSource = hideSource;
         _profile = scheduler switch
         {
             null or "legacy/0" => SchedulerProfile.LegacySameBoundary,
             "boundary/1" => SchedulerProfile.Boundary1,
             _ => throw new InvalidOperationException("unknown scheduler profile " + scheduler)
         };
-        _model = new MagicModel(_profile);
+        _model = new MagicModel(_profile, _source);
         if (initial is not JsonObject o || o.Count == 0) return;
         var snap = _model.Snapshot();
         var targets = new Dictionary<string, TargetState>(StringComparer.Ordinal);
@@ -96,12 +107,26 @@ sealed class ScenarioHost
         };
         // A step without `when` decisions leaves the key out of the expectation; an empty list must match that.
         if (_decisions.Count > 0) state["decisions"] = _decisions.DeepClone();
+        if (_source != SourceProfile.Pool && !_hideSource)
+        {
+            var src = _model.Snapshot().Source!;
+            var connections = new JsonArray();
+            foreach (var c in src.Connections) connections.Add(c);
+            state["source"] = new JsonObject
+            {
+                ["connections"] = connections,
+                ["next"] = src.Connections[src.Cursor],
+                ["window"] = src.LastWindow < 0 ? null : new JsonArray((int)(src.LastWindow / Tunables.SourceWindowsPerBeat), (int)(src.LastWindow % Tunables.SourceWindowsPerBeat)),
+                ["released"] = src.Released,
+                ["alive"] = src.Alive
+            };
+        }
         return state;
     }
 
-    public JsonNode Cast(JsonNode graph, string? target, bool contact, bool reaction)
+    public JsonNode Cast(JsonNode graph, string? target, bool contact, bool reaction, SourceLoss loss = SourceLoss.None)
     {
-        var result = _model.Spawn(GraphJson.Parse(graph), target, new Env(contact, reaction));
+        var result = _model.Spawn(GraphJson.Parse(graph), target, new Env(contact, reaction, loss));
         Record(result.Trace);
         var o = new JsonObject { ["accepted"] = result.Accepted };
         if (result.Accepted) o["instance"] = result.InstanceId;
@@ -115,9 +140,9 @@ sealed class ScenarioHost
         return o;
     }
 
-    public JsonNode Advance(int beat, bool contact, bool reaction)
+    public JsonNode Advance(int beat, bool contact, bool reaction, SourceLoss loss = SourceLoss.None)
     {
-        var trace = _model.Advance(beat, new Env(contact, reaction));
+        var trace = _model.Advance(beat, new Env(contact, reaction, loss));
         Record(trace);
         return new JsonObject { ["advance"] = trace.Status.ToString() };
     }
@@ -142,12 +167,12 @@ sealed class ScenarioHost
             targets[kv.Key] = new TargetState(temp, kv.Value.HeatCapacity, kv.Value.Movable);
         }
         var mana = op["mana"]?.GetValue<int>() ?? snap.Mana;
-        var next = new MagicSnapshot(snap.Version, mana, snap.CastCount, targets, snap.Beat, snap.NextInstanceId, snap.Instances);
+        var next = new MagicSnapshot(snap.Version, mana, snap.CastCount, targets, snap.Beat, snap.NextInstanceId, snap.Instances, snap.Source);
         if (!_model.TryRestore(next)) throw new InvalidOperationException("world op refused by TryRestore");
         return new JsonObject();
     }
 
-    public JsonNode NewModel() { _model = new MagicModel(_profile); return new JsonObject(); }
+    public JsonNode NewModel() { _model = new MagicModel(_profile, _source); return new JsonObject(); }
 
     public JsonNode RestoreNamed(string name) => new JsonObject { ["restored"] = _model.TryRestore(_named[name]) };
 

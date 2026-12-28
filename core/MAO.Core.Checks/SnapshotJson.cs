@@ -30,7 +30,7 @@ static class SnapshotJson
                 t["movable"] is not JsonValue mv || mv.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False)) return null;
             targets[kv.Key] = new TargetState(temp, cap, mv.GetValue<bool>());
         }
-        if (version != 2 && version != 3) return new MagicSnapshot(version, mana, casts, targets);
+        if (version != 2 && version != 3 && version != 4) return new MagicSnapshot(version, mana, casts, targets);
         if (!TryInt(o["beat"], out var beat) || !TryInt(o["next_instance_id"], out var next)) return null;
         var instances = new List<InstanceInfo>();
         if (o["instances"] is JsonArray ia)
@@ -41,7 +41,35 @@ static class SnapshotJson
                 instances.Add(inst);
             }
         else if (o["instances"] is not null) return null;
-        return new MagicSnapshot(version, mana, casts, targets, beat, next, instances);
+        SourceSnapshot? source = null;
+        if (o["source"] is not null)
+        {
+            source = ParseSource(o["source"]);
+            if (source is null) return null;
+        }
+        return new MagicSnapshot(version, mana, casts, targets, beat, next, instances, source);
+    }
+
+    static SourceSnapshot? ParseSource(JsonNode? n)
+    {
+        if (n is not JsonObject o || o["connections"] is not JsonArray ca || !TryInt(o["cursor"], out var cursor) ||
+            !TryLong(o["last_window"], out var window) || !TryLong(o["released"], out var released) ||
+            !TryInt(o["used_beat"], out var usedBeat) || !TryLong(o["used_rate"], out var usedRate) ||
+            o["alive"] is not JsonValue av || av.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False)) return null;
+        var connections = new List<string>();
+        foreach (var c in ca)
+        {
+            if (Str(c) is not { } text) return null;
+            connections.Add(text);
+        }
+        return new SourceSnapshot(connections, cursor, window, av.GetValue<bool>(), released, usedBeat, usedRate);
+    }
+
+    static bool TryLong(JsonNode? n, out long value)
+    {
+        value = 0;
+        if (n is not JsonValue v || v.GetValueKind() != JsonValueKind.Number) return false;
+        return v.TryGetValue<long>(out value);
     }
 
     static InstanceInfo? ParseInstance(JsonNode? n)
@@ -90,6 +118,16 @@ static class SnapshotJson
                 ["temperature"] = kv.Value.Temperature, ["heat_capacity"] = kv.Value.HeatCapacity, ["movable"] = kv.Value.Movable
             };
         var o = new JsonObject { ["version"] = s.Version, ["mana"] = s.Mana, ["cast_count"] = s.CastCount };
+        if (s.Source is { } src)
+        {
+            var conns = new JsonArray();
+            foreach (var c in src.Connections) conns.Add(c);
+            o["source"] = new JsonObject
+            {
+                ["connections"] = conns, ["cursor"] = src.Cursor, ["last_window"] = src.LastWindow, ["alive"] = src.Alive,
+                ["released"] = src.Released, ["used_beat"] = src.UsedBeat, ["used_rate"] = src.UsedRate
+            };
+        }
         if (s.Version >= 2)
         {
             o["beat"] = s.Beat;

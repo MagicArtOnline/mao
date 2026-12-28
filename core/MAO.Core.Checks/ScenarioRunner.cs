@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using MAO.Core;
 
 /// <summary>
 /// Runs contracts/spell-graph/SCENARIOS.json (format mao.graph-scenarios/2) against the core through
@@ -9,29 +10,36 @@ using System.Text.Json.Nodes;
 /// </summary>
 static class ScenarioRunner
 {
-    public static (int Passed, int Total) Run(string path, TextWriter log)
+    public static (int Passed, int Total) Run(string path, TextWriter log, string? sourceOverride = null, Func<string, bool>? only = null)
     {
         var doc = JsonNode.Parse(File.ReadAllText(path))!;
         var scenarios = doc["scenarios"]!.AsArray();
         var passed = 0;
+        var counted = 0;
         foreach (var sc in scenarios)
         {
             var id = sc!["id"]!.GetValue<string>();
+            if (only is not null && !only(id)) continue;
+            counted++;
             var errors = new List<string>();
-            try { RunOne(sc, errors); }
+            try { RunOne(sc, errors, sourceOverride); }
             catch (NotImplementedException e) { errors.Add("not implemented: " + e.Message); }
             catch (Exception e) { errors.Add($"exception {e.GetType().Name}: {e.Message}"); }
             if (errors.Count == 0) passed++;
             log.WriteLine($"{(errors.Count == 0 ? "PASS" : "FAIL")} {id} {sc["title"]!.GetValue<string>()}");
             foreach (var e in errors.Take(6)) log.WriteLine("     " + e);
         }
-        return (passed, scenarios.Count);
+        return (passed, only is null ? scenarios.Count : counted);
     }
 
-    internal static void RunOne(JsonNode sc, List<string> errors)
+    /// <summary>
+    /// <paramref name="sourceOverride"/> runs a scenario on another source than its own and leaves the source block out of the comparison:
+    /// used to show that a ledger that never limits gives the results of the pool (docs/magic-graph/SOURCE-SEAM.md).
+    /// </summary>
+    internal static void RunOne(JsonNode sc, List<string> errors, string? sourceOverride = null)
     {
         var host = new ScenarioHost();
-        host.Reset(sc["initial"], sc["scheduler"]?.GetValue<string>());
+        host.Reset(sc["initial"], sc["scheduler"]?.GetValue<string>(), sourceOverride ?? sc["source"]?.GetValue<string>(), sourceOverride is not null);
         var env = (contact: true, reaction: true);
         var stepNo = 0;
         foreach (var step in sc["steps"]!.AsArray())
@@ -40,12 +48,20 @@ static class ScenarioRunner
             var beat = step!["beat"]!.GetValue<int>();
             if (step["env"] is JsonObject e)
                 env = (e["contact"]?.GetValue<bool>() ?? true, e["reaction_valid"]?.GetValue<bool>() ?? true);
+            // A loss of the source is a fact of this step only; it is not carried into later steps like contact is.
+            var loss = (step["env"]?["source_loss"]?.GetValue<string>()) switch
+            {
+                null => SourceLoss.None,
+                "before_apply" => SourceLoss.BeforeApply,
+                "in_batch" => SourceLoss.InBatch,
+                var other => throw new InvalidOperationException("unknown source_loss " + other)
+            };
             host.BeginStep();
             var opNo = 0;
             foreach (var op in step["ops"]!.AsArray())
             {
                 opNo++;
-                var actual = ExecuteOp(host, op!, beat, env);
+                var actual = ExecuteOp(host, op!, beat, env, loss);
                 if (op!["expect"] is JsonNode want)
                     Compare(want, actual, $"step {stepNo} op {opNo} ({op["op"]})", errors);
             }
@@ -53,13 +69,13 @@ static class ScenarioRunner
         }
     }
 
-    static JsonNode ExecuteOp(ScenarioHost host, JsonNode op, int beat, (bool contact, bool reaction) env)
+    static JsonNode ExecuteOp(ScenarioHost host, JsonNode op, int beat, (bool contact, bool reaction) env, SourceLoss loss)
     {
         switch (op["op"]!.GetValue<string>())
         {
             case "cast":
-                return host.Cast(op["graph"]!, op["context"]?["target"]?.GetValue<string>(), env.contact, env.reaction);
-            case "advance": return host.Advance(beat, env.contact, env.reaction);
+                return host.Cast(op["graph"]!, op["context"]?["target"]?.GetValue<string>(), env.contact, env.reaction, loss);
+            case "advance": return host.Advance(beat, env.contact, env.reaction, loss);
             case "snapshot": return host.TakeSnapshot(op["name"]!.GetValue<string>());
             case "new_model": return host.NewModel();
             case "world": return host.World(op);

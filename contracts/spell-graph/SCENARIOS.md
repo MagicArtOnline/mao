@@ -1,7 +1,7 @@
 # Magic Graph scenarios (paper, executable)
 
 Status: **PROPOSED acceptance data**, not approved decisions. [SCENARIOS.json](SCENARIOS.json) holds
-39 scenarios (GS01-GS39) in a language-neutral format; this file explains the format and lists them. They are meant to
+51 scenarios (GS01-GS51) in a language-neutral format; this file explains the format and lists them. They are meant to
 become the shared acceptance data of the C# implementation ([IMPLEMENTATION-PLAN.md](../../docs/magic-graph/IMPLEMENTATION-PLAN.md) step 4).
 Rules come from [DESIGN.md](../../docs/magic-graph/DESIGN.md); numbers are the lab constants of the current `MagicModel`.
 
@@ -11,11 +11,13 @@ this task is documents only) and cross-checked by hand against `MagicModel.cs` a
 The C# runner (2026-12-27) is the first independent confirmation: 20/20 scenarios agreed with the implementation, no expectation was edited. GS21-GS27 (step 9) were written before the implementation from a separate hand model of the rules; 7/7 agreed, after one of them (GS25, the restore step must carry no rows) was corrected because the expectation, not the runtime, was wrong; a mismatch means DESIGN.md or the file is wrong, and
 it must be settled there, not by editing a number to pass.
 
-## Format (`mao.graph-scenarios/2`)
+## Format (`mao.graph-scenarios/3`)
 
 Version 2 adds three optional things to version 1 and changes no existing expectation: a scenario field `scheduler` (`legacy/0` when absent,
 or `boundary/1`: see DESIGN 7.5), an `advance` op expectation `{"advance": "<status>"}` (`Advanced`, `NotForward`, `NotConsecutive`,
 `BeyondLimit`), and a `cast` op expectation `rejected_branches` (node ids of refused isolated branches). Everything below is unchanged.
+
+Version 3 adds the source ledger (see [SOURCE-SEAM](../../docs/magic-graph/SOURCE-SEAM.md)): a scenario field `source` (`pool` when absent, or `ledger/unbound`, `ledger/paced`, `ledger/narrow`: the lab rate per boundary), a step `env.source_loss` (`before_apply` or `in_batch`; a fact of that step only), the extra step expectation `source` (`connections`, `next` = the connection the cursor points at, `window` = `[beat, sequence]` or null, `released`, `alive`; present exactly when the scenario has a ledger source), and the result statuses `SourceRateLimited` and `SourceLost`. Existing scenarios and expectations are unchanged.
 
 - `constants`: every lab constant a runner needs (pool, costs, band table, bounds, default targets).
 - A scenario: `id`, `title`, `cites` (decisions/contracts/code), optional `initial`
@@ -78,6 +80,18 @@ or `boundary/1`: see DESIGN 7.5), an `advance` op expectation `{"advance": "<sta
 | GS37 | Invalid isolated branch (missing input, bad parameter): refused and reported, dependents dropped, the valid branch runs | D144, D16 |
 | GS38 | Invalid envelope (duplicate id, cycle, unknown schema) next to a valid branch: refused whole, nothing counted | D144, D47 |
 | GS39 | Consecutive time: jump and repeat refused with no change; each repeat tick fires once, also across save and load | D147, D141, D76 |
+| GS40 | Ledger behind the model, unbound rate: the GS01 heat and push take one window and give the pool's results | D143, D144, D78 |
+| GS41 | Competing consumers at a rate of 3 per boundary: the cursor rotates, the two heats take turns | D143, D81, D82 |
+| GS42 | Per-source cursor restored across snapshot and restore into a new model (snapshot version 4) | D143, D147, D76 |
+| GS43 | Target-capacity conflict: two heats fit alone, not together; the refused heat's reservation is not given to the push | D143, D144, D145 |
+| GS44 | The same conflict with one more unit: the push still fits the opening balance and is served | D143, D144 |
+| GS45 | Rejected reservation: the source cannot cover the heat, nothing debited, the cursor does not move | D143, D82, D144 |
+| GS46 | A request above the source rate is skipped with a reason, the next consumer is served, no second pass | D143, D82 |
+| GS47 | Source lost before the boundary applies: nothing funded, remainder to the world, later casts refused | D143, D78, D144 |
+| GS48 | Source destroyed by the committed batch itself: accepted effects honoured, remainder to the world | D143, D78 |
+| GS49 | Variable frame rate: a jump of three boundaries is refused with no change, single steps give the GS41 results | D147, D143 |
+| GS50 | One boundary, one rate budget: a second cast in the same boundary shares what the first used | D143 |
+| GS51 | Two instances compete for one source: registration order across instances, the claim rotates between them | D143, D81 |
 
 GS01-GS30 run under `legacy/0`. Against the approved records GS03, GS04, GS08, GS21, GS25, GS26 and GS28 conflict with D141 (the action moves
 one boundary later under `boundary/1`) and GS22 with D147 (an arbitrary jump is refused); their expectations are kept as the compatibility
