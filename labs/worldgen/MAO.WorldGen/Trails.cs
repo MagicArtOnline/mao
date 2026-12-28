@@ -17,6 +17,8 @@ internal sealed class Trails
     private const double RowHeight = 0.8660254037844386 * Spacing;
     private const double Tile = 128;
     private const double Shoulder = 9;
+    private const double Shared = 240;  // how far trails agree on their levels: enough for 120 m of height
+    private const double SharedGrade = 0.5; // the steepest a trail gets to meet another one
     private const int Pace = 16;        // metres between search points
     private const int Margin = 10;      // search points beyond the box around both ends
 
@@ -135,7 +137,7 @@ internal sealed class Trails
     private Strip[] Build(int tileX, int tileZ)
     {
         double minX = tileX * Tile, minZ = tileZ * Tile, maxX = minX + Tile, maxZ = minZ + Tile;
-        const double reach = Shoulder + (Margin + 1) * Pace;
+        const double reach = Shoulder + Shared + (Margin + 1) * Pace;
         var strips = new List<Strip>();
         var (ci, cj) = StopNear((minX + maxX) / 2, (minZ + maxZ) / 2);
         for (var i = ci - 3; i <= ci + 3; i++)
@@ -146,9 +148,21 @@ internal sealed class Trails
                     var (a, b) = (Stop(i, j), Stop(i + Around[d].I, j + Around[d].J));
                     var box = new Strip(new(a.X, a.Z, 0, 0), new(b.X, b.Z, 0, 0), 0);
                     if (box.Touches(minX, minZ, maxX, maxZ, reach))
-                        strips.AddRange(_links.Get((i, j, d)).Where(s => s.Touches(minX, minZ, maxX, maxZ, Shoulder)));
+                        strips.AddRange(_links.Get((i, j, d)).Where(s => s.Touches(minX, minZ, maxX, maxZ, Shoulder + Shared)));
                 }
-        return strips.ToArray();
+        // Each trail was graded alone. Where two run together or cross, both take the lowest level that every trail point around
+        // allows, which depends on the place only: so they agree, and neither has a step where the other one leaves.
+        StripPoint Agree(StripPoint p)
+        {
+            var level = p.Level;
+            foreach (var s in strips)
+            {
+                double dx = s.A.X - p.X, dz = s.A.Z - p.Z;
+                if (dx * dx + dz * dz < Shared * Shared) level = Math.Min(level, s.A.Level + SharedGrade * Length(dx, dz));
+            }
+            return p with { Level = level };
+        }
+        return strips.Where(s => s.Touches(minX, minZ, maxX, maxZ, Shoulder)).Select(s => new Strip(Agree(s.A), Agree(s.B), 0)).ToArray();
     }
 
     private Strip[] FindWay(StripPoint a, StripPoint b)

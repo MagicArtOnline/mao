@@ -94,7 +94,7 @@ internal sealed class Scene
                     var normal = Vector3.Normalize(solid.Normal[i]);
                     var at = _eye + ray * distance;
                     var sun = Math.Max(0, Vector3.Dot(normal, Sun));
-                    if (sun > 0) sun *= (distance < 90 ? shadows[0] : shadows[1]).Lit(at + normal * 0.15f);
+                    if (sun > 0) sun *= (distance < 90 ? shadows[0] : shadows[1]).Lit(at, normal);
                     colour = solid.Colour[i] * (SunLight * sun + SkyLight * (0.55f + 0.45f * normal.Y));
                 }
                 if (water.Depth[i] > solid.Depth[i])
@@ -177,9 +177,9 @@ internal sealed class Scene
 
         private Vector3 Project(Vector3 p) => new(Size / 2f + Vector3.Dot(p, Right) * _scale, Size / 2f + Vector3.Dot(p, Up) * _scale, Vector3.Dot(p, Sun));
 
-        public float Lit(Vector3 p)
+        public float Lit(Vector3 p, Vector3 normal)
         {
-            var q = Project(p);
+            var q = Project(p + normal * (0.1f + 3 / _scale)); // clear of the ground's own coarse shadow
             var lit = 0;
             for (var n = 0; n < 9; n++)
             {

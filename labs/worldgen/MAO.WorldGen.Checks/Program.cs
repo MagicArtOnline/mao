@@ -10,6 +10,7 @@ using Cell = MAO.WorldGen.Cell;
 // Dependency-free executable checks; exits non-zero when one fails.
 //   dotnet run --project labs/worldgen/MAO.WorldGen.Checks -c Release               the checks
 //   dotnet run --project labs/worldgen/MAO.WorldGen.Checks -c Release -- --rivers N the river survey over N seeds, near and far
+//   dotnet run --project labs/worldgen/MAO.WorldGen.Checks -c Release -- --walk N   what can be reached on foot, over N seeds
 //   dotnet run --project labs/worldgen/MAO.WorldGen.Checks -c Release -- --cost     processor time per chunk on this machine
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 var checks = 0;
@@ -35,6 +36,18 @@ if (args is ["--rivers", var count])
             foreach (var fault in one.Faults) Console.WriteLine(fault);
         }
     Console.WriteLine($"ALL {total}");
+    return 0;
+}
+if (args is ["--walk", var worlds])
+{
+    var good = 0;
+    for (ulong seed = 1; seed <= ulong.Parse(worlds); seed++)
+    {
+        var (reached, stops, land) = Reach(Make(seed));
+        if (reached == stops) good++;
+        else Console.WriteLine($"seed {seed}: {reached} of {stops} trail stops reached, {land:P0} of the land");
+    }
+    Console.WriteLine($"every trail stop within 1 km of the start is reached on foot in {good} of {worlds} worlds");
     return 0;
 }
 if (args is ["--cost"])
@@ -99,7 +112,7 @@ string Fingerprint(World world)
 void SameEverywhere()
 {
     // Equal on Linux and Windows CI and on any machine. A different value means the land changed: raise GeneratorVersion.
-    (ulong Seed, string Hash)[] golden = [(1, "DB05172B1D45AC9B"), (2, "749D9687813E96A8"), (20261228, "1EF54F26307CA499")];
+    (ulong Seed, string Hash)[] golden = [(1, "5505E93895034D0D"), (2, "24BE66FA44532096"), (20261228, "2C29FC600D3D7103")];
     foreach (var (seed, expected) in golden)
     {
         var actual = Fingerprint(Make(seed));
@@ -259,15 +272,25 @@ void Places()
     Check(good, "the hand-made place is exact, dry and solid in 12 worlds");
 }
 
+// The trail stops within 1 km of the start and those of the opening lands: how many are reached on foot.
+static (int Reached, int Stops, double Land) Reach(World world)
+{
+    var stops = world.OpeningLands().Select(l => world.TrailStopNear(l.X, l.Z)).ToHashSet();
+    for (var x = -1000; x <= 1000; x += 200)
+        for (var z = -1000; z <= 1000; z += 200)
+            if (world.TrailStopNear(x, z) is var stop && Noise.Length(stop.X, stop.Z) < 1000) stops.Add(stop);
+    var (reached, land) = Walk.Reach(world, 1400, [.. stops]);
+    return (reached, stops.Count, land);
+}
+
 void OnFoot()
 {
     for (ulong seed = 1; seed <= 4; seed++)
     {
         var world = Make(seed);
         var lands = world.OpeningLands();
-        var stops = lands.Select(l => world.TrailStopNear(l.X, l.Z)).ToArray();
-        var (targets, land) = Walk.Reach(world, 1400, stops);
-        Check(targets == 3, $"seed {seed}: the trail stops in all three opening lands are reached on foot ({land:P0} of the land around is)");
+        var (reached, stops, land) = Reach(world);
+        Check(reached == stops && stops > 10, $"seed {seed}: all {stops} trail stops near the start and in the opening lands are reached on foot ({land:P0} of the land is)");
         Check(lands.All(l => world.At(l.X, l.Z).Regions.Strongest == l.Region), $"seed {seed}: the opening lands are where they should be");
     }
 }

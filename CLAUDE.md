@@ -64,6 +64,7 @@ What CI runs (no Godot):
 | parity | `python3 tools/parity/run.py` | PARITY OK: 0 unexpected difference(s), 3 known divergence(s) |
 | terrain-contract | `python3 tools/terrain/compare.py` | CONTRACT OK |
 | creature-lab | `dotnet run --project labs/creatures/MAO.Creatures.Checks/MAO.Creatures.Checks.csproj -c Release` | CREATURES 74/74 checks passed |
+| worldgen-checks | `python3 tools/worldgen.py` | RESULT 49/49 checks passed |
 <!-- counts:ci:end -->
 
 With Godot 4.8 (the .NET build), without the Voxel Tools addon (with the addon `test_terrain_backends` runs more checks):

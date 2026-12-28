@@ -11,6 +11,7 @@ representation, is not used by `game/`, and says nothing about performance in a 
 ```sh
 python3 tools/worldgen.py                 # the checks (also part of tools/run_all.py and CI)
 python3 tools/worldgen.py --rivers 24     # river survey over 24 seeds, near the start and near the edge
+python3 tools/worldgen.py --walk 60       # which trail stops near the start can be reached on foot, over 60 seeds
 python3 tools/worldgen.py --cost          # processor time per chunk on this machine
 P="dotnet run --project labs/worldgen/MAO.WorldGen.Preview -c Release --"
 $P out maps 16                            # 4 km: relief, regions, rivers, and a cut through caves
@@ -79,7 +80,8 @@ derives the same lattice from the same few kilometres, so borders cannot disagre
 The price: rivers cannot know anything farther away, so there are no great rivers hundreds of kilometres long.
 
 **Trails** join stops about 450 m apart as a tree towards the start. Each finds its way round steep ground and is graded to at
-most 28 percent, with fords, so every stop can be walked to.
+most 28 percent, with fords. Trails that meet or run side by side then share one level, the lowest that any trail point within
+240 m allows at 50 percent, so none leaves a step for another.
 
 **Ground.** Region weights, landforms, valleys and trails give a height; hollows in cliffs, tunnels and chambers then only take
 ground away, down to 90 m. Below that it is solid and can still be dug.
@@ -101,6 +103,7 @@ about 1 place in 250 water lies tilted against a bank that belongs to lower wate
 - Rivers on an even slope can run side by side, and all are small.
 - Craters are round and rather alike. Hills are the largest region and the plainest.
 - The level of detail drops fine shape, so far cliffs change a little when they come closer.
+- Thin ledges on cliffs end in small jagged teeth, and far cliffs show the shape of their large triangles in the shading.
 - Water is a still sheet; digging beside it does not let it flow.
 - The seed scores count variety, walkable ground, water and sight lines. They sort the sheet and do not judge beauty.
 
