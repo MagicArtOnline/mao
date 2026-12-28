@@ -14,7 +14,7 @@ public partial class EditorBridge : RefCounted
 {
     private readonly GraphEditor _editor = new();
 
-    private static GDictionary Result(EditResult r)
+    private static GDictionary Result(GraphEditResult r)
     {
         var d = new GDictionary
         {

@@ -6,6 +6,12 @@ if (args.Length == 2 && args[0] == "--emit-legacy-golden")
     return 0;
 }
 
+if (args.Length == 1 && args[0] == "--emit-tunables")
+{
+    Console.Write(TunablesChecks.Begin + "\n" + TunablesChecks.Table() + TunablesChecks.End + "\n");
+    return 0;
+}
+
 // Dependency-free executable acceptance suite; exits non-zero on failed checks.
 var checks = 0;
 var failures = 0;
@@ -96,8 +102,9 @@ var persistOk = PersistenceChecks.Run();
 var hostileOk = HostileChecks.Run();
 var fuzzOk = FuzzChecks.Run();
 var replayOk = ReplayChecks.Run();
+var tunablesOk = TunablesChecks.Run();
 
 // Graph scenarios (contracts/spell-graph/SCENARIOS.json), copied next to the executable by the csproj.
 var (scenPassed, scenTotal) = ScenarioRunner.Run(Path.Combine(AppContext.BaseDirectory, "SCENARIOS.json"), Console.Out);
 Console.WriteLine($"SCENARIOS {scenPassed}/{scenTotal} passed");
-return failures == 0 && goldenBad == 0 && validatorOk && runtimeOk && repeatOk && editorOk && persistOk && hostileOk && fuzzOk && replayOk && scenPassed == scenTotal ? 0 : 1;
+return failures == 0 && goldenBad == 0 && validatorOk && runtimeOk && repeatOk && editorOk && persistOk && hostileOk && fuzzOk && replayOk && tunablesOk && scenPassed == scenTotal ? 0 : 1;

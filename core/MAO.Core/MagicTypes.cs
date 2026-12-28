@@ -1,0 +1,92 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+
+namespace MAO.Core;
+
+public enum SpellAction { Unknown, Heat, Push, Remember }
+
+public enum CastStatus
+{
+    Applied,
+    InvalidRecipe,
+    UnknownAction,
+    NoTarget,
+    OutOfContact,
+    InvalidMovementOrReaction,
+    ThermalLimit,
+    InsufficientMana,
+    CounterLimit,
+    // Added with the graph runtime; existing values keep their numbers.
+    GraphInvalid,
+    TooManyInstances,
+    /// <summary>Two writers to one memory cell in one beat: neither is committed (OPEN-7, SA-T10).</summary>
+    MemoryConflict
+}
+
+/// <summary>Pure logical result. The adapter must apply the accepted physical intent exactly once.</summary>
+public readonly struct BranchResult
+{
+    public SpellAction Action { get; }
+    public CastStatus Status { get; }
+    public int ManaCost { get; }
+    public int HeatEnergy { get; }
+    public float Impulse { get; }
+
+    internal BranchResult(SpellAction action, CastStatus status, int cost = 0, int heatEnergy = 0, float impulse = 0)
+    {
+        Action = action;
+        Status = status;
+        ManaCost = cost;
+        HeatEnergy = heatEnergy;
+        Impulse = impulse;
+    }
+}
+
+public readonly struct TargetState
+{
+    public int Temperature { get; }
+    public int HeatCapacity { get; }
+    public bool Movable { get; }
+
+    public TargetState(int temperature, int heatCapacity, bool movable)
+    {
+        Temperature = temperature;
+        HeatCapacity = heatCapacity;
+        Movable = movable;
+    }
+}
+
+public sealed class MagicSnapshot
+{
+    public int Version { get; }
+    public int Mana { get; }
+    public int CastCount { get; }
+    public IReadOnlyDictionary<string, TargetState> Targets { get; }
+    /// <summary>Version 2 only: the logical beat. 0 for version 1.</summary>
+    public int Beat { get; }
+    /// <summary>Version 2 only: next instance id. 1 for version 1.</summary>
+    public int NextInstanceId { get; }
+    /// <summary>Version 2 only: saved (active or dormant) instances; null for version 1. Done instances are never saved.</summary>
+    public IReadOnlyList<InstanceInfo>? Instances { get; }
+
+    public MagicSnapshot(int version, int mana, int castCount, IReadOnlyDictionary<string, TargetState> targets)
+        : this(version, mana, castCount, targets, 0, 1, null)
+    {
+    }
+
+    public MagicSnapshot(int version, int mana, int castCount, IReadOnlyDictionary<string, TargetState> targets,
+        int beat, int nextInstanceId, IEnumerable<InstanceInfo>? instances)
+    {
+        if (targets is null) throw new ArgumentNullException(nameof(targets));
+        Version = version;
+        Mana = mana;
+        CastCount = castCount;
+        var copy = new Dictionary<string, TargetState>(StringComparer.Ordinal);
+        foreach (var pair in targets) copy.Add(pair.Key, pair.Value);
+        Targets = new ReadOnlyDictionary<string, TargetState>(copy);
+        Beat = beat;
+        NextInstanceId = nextInstanceId;
+        Instances = instances is null ? null : new List<InstanceInfo>(instances).AsReadOnly();
+    }
+}

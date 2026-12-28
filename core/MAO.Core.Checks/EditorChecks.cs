@@ -18,7 +18,7 @@ static class EditorChecks
         foreach (var k in EditorCatalog.Kinds())
         {
             var e = new GraphEditor();
-            var r = k.Kind == "start@1" ? new EditResult(GraphReason.None) : e.AddNode(k.Kind, 0, 0, "x");
+            var r = k.Kind == "start@1" ? new GraphEditResult(GraphReason.None) : e.AddNode(k.Kind, 0, 0, "x");
             if (!r.Ok) { allDefaultsOk = false; continue; }
             // Only the node's own parameters are in question: BadParam would name it.
             var v = e.Validate();
@@ -58,7 +58,7 @@ static class EditorChecks
         var e2 = new GraphEditor();
         e2.AddNode("find@1", 0, 0, "f"); e2.AddNode("read@1", 0, 0, "r"); e2.AddNode("heat@1", 0, 0, "h"); e2.AddNode("wait@1", 0, 0, "w");
         e2.AddNode("const@1", 0, 0, "k"); e2.AddNode("compare@1", 0, 0, "c");
-        void Refused(EditResult r, GraphReason reason, string? where, string label) =>
+        void Refused(GraphEditResult r, GraphReason reason, string? where, string label) =>
             h.Check(!r.Ok && r.Reason == reason && r.Where == where, $"{label}: {r.Text}");
         var before = Json(e2.ToSpellGraph());
         Refused(e2.Connect("r.obs", "h.target"), GraphReason.TypeMismatch, "r.obs>h.target", "an observation into a target port");
@@ -117,7 +117,7 @@ static class EditorChecks
         // ---- validator reasons, verbatim
         var v1 = new GraphEditor();
         v1.AddNode("heat@1", 0, 0, "h");
-        h.Check(EditResult.Format(v1.Validate().Reason, v1.Validate().Where) == "MissingInput at h.in", "validator reason and place verbatim: " + GraphEditor.Describe(v1.Validate()));
+        h.Check(GraphEditResult.Format(v1.Validate().Reason, v1.Validate().Where) == "MissingInput at h.in", "validator reason and place verbatim: " + GraphEditor.Describe(v1.Validate()));
         v1.Connect("start.out", "h.in");
         h.Check(GraphEditor.Describe(v1.Validate()) == "MissingInput at h.target", "next missing input named: " + GraphEditor.Describe(v1.Validate()));
         v1.AddNode("find@1", 0, 0, "f"); v1.Connect("f.target", "h.target");
@@ -145,7 +145,7 @@ static class EditorChecks
         auto.Load(parsed);
         h.Check(auto.PositionOf("ha").X > auto.PositionOf("wt").X && auto.PositionOf("wt").X > auto.PositionOf("start").X, "a graph without layout is laid out by depth");
         var snapshot = Json(auto.ToSpellGraph());
-        EditResult L(string nodes, string edges, string schema = "mao.spellgraph/1") =>
+        GraphEditResult L(string nodes, string edges, string schema = "mao.spellgraph/1") =>
             auto.Load(GraphJson.Parse(JsonNode.Parse("{\"schema\":\"" + schema + "\",\"nodes\":[" + nodes + "],\"edges\":[" + edges + "]}")), null);
         Refused(L("{\"id\":\"start\",\"kind\":\"start@1\"}", "", "mao.spellgraph/2"), GraphReason.UnknownSchema, null, "load: a newer schema");
         Refused(L("{\"id\":\"x\",\"kind\":\"frob@1\"}", ""), GraphReason.UnknownNodeKind, "x", "load: an unknown kind");
