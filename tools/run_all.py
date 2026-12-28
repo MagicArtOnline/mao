@@ -72,6 +72,7 @@ def _steps() -> list[Step]:
         Step("terrain-contract", "python3 tools/terrain/compare.py", [PY, "tools/terrain/compare.py"]),
         Step("creature-lab", f"dotnet run --project {creatures} -c Release",
              [DOTNET, "run", "--project", creatures, "-c", "Release"]),
+        Step("worldgen-checks", "python3 tools/worldgen.py", [PY, "tools/worldgen.py"]),
         # --- Godot-dependent ---
         Step("parity-live", "python3 tools/parity/run.py --live --bridge",
              [PY, "tools/parity/run.py", "--live", "--bridge"], godot=True),
