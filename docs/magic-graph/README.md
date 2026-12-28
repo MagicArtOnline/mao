@@ -14,7 +14,7 @@
 | File | Content |
 |---|---|
 | [DESIGN.md](DESIGN.md) | node kinds, port types, edge rules, validation, beat semantics, mana/atomicity, JSON, snapshots, OPEN items, plan contradictions |
-| [SCENARIOS.md](../../contracts/spell-graph/SCENARIOS.md) / [SCENARIOS.json](../../contracts/spell-graph/SCENARIOS.json) | 27 language-neutral executable paper scenarios |
+| [SCENARIOS.md](../../contracts/spell-graph/SCENARIOS.md) / [SCENARIOS.json](../../contracts/spell-graph/SCENARIOS.json) | 30 language-neutral executable paper scenarios |
 | [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md) | ordered C# steps, compatibility path, tests first, parallelism |
 
 Status: **prototype implemented (2026-12-27), still a proposal, not an approved decision.** Steps 1-8 of

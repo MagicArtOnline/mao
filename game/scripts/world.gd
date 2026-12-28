@@ -4,14 +4,14 @@ const TerrainPort = preload("res://adapters/terrain_port.gd")
 const SiteWork = preload("res://scripts/site_work.gd")
 const WORLD_SAVE := "user://world-lab-v1.save"
 ## Save versions. 1: the lab's private GDScript terrain snapshot (Vector3i-keyed dictionary). 2: our delta list as text.
-## 1 is read and migrated; anything newer than 2 is refused by name. Saves are always written as 2.
+## 1 is read and migrated; anything newer than 2 is refused by name. Saves are always written as 2. The lab state
+## inside has its own version (lab.gd LAB_SAVE_VERSION): version 2 world saves written before it carry lab version 1.
 const SAVE_VERSION := 2
 const TERRAIN_ORIGIN := Vector3(-8, -2, -18)
 ## Set before the node enters the tree to force a backend ("handmade", "voxeltools", "hybrid", "auto"); else
 ## env MAO_TERRAIN_BACKEND, else project setting mao/terrain/backend, else "auto" (Voxel Tools if the addon loads).
 var requested_backend := ""
 var terrain
-var last_load_error := ""
 var site_work = SiteWork.new()
 var terrain_view: Node3D
 var terrain_hit: Dictionary = {}
@@ -190,7 +190,7 @@ func _restore_world(data: Dictionary) -> bool:
 		return false
 	# Parent restore validates the entire lab snapshot before mutation, via _new_model().
 	if not super._restore_state(data.lab):
-		last_load_error = "lab state refused"
+		last_load_error = "lab state refused: " + last_load_error
 		terrain.import_json(previous)
 		return false
 	site_work.material = data.material
@@ -218,13 +218,14 @@ func _save() -> void:
 
 func _load() -> void:
 	var file := FileAccess.open(WORLD_SAVE, FileAccess.READ)
-	if file == null or file.get_length() > 200000:
+	if file == null or file.get_length() > MAX_SAVE_BYTES:
 		_report("No valid world save."); return
 	var data: Variant = file.get_var(false)
 	if data is Dictionary and _restore_world(data):
 		_report("World loaded. Player returned to the lab.")
 	else:
 		_report("Invalid world save (%s); live state unchanged." % (last_load_error if last_load_error != "" else "not a world save"))
+		_note_refused()
 
 func _reset() -> void:
 	terrain.reset()

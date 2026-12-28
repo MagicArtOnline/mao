@@ -57,11 +57,26 @@ the core: the document model is `core/MAO.Core/Graph/GraphEditor.cs` (engine-fre
 `GRAPH-EDITOR`), `adapters/EditorBridge.cs` + `adapters/magic_editor_model.gd` only marshal it, and `scripts/spell_workbench.gd`
 is a thin Control view (all text in `scripts/workbench_text.gd`). The view reaches the world only through Cast, which
 calls the same `cast_graph` / `advance` as any other cast on the lab's beat clock (one beat per second while it runs,
-or the Step button); a refused cast never debits. The bridge's graph rows gained an `action` name and `ActiveInstances()`
-(both read-only). The graph is saved to its own file, so the world save format is unchanged (still version 2).
+or the Step button); a refused cast never debits. The bridge's graph rows gained an `action` name, `ActiveInstances()` and `Instances()`
+(read-only). The graph document is saved to its own file; a running spell is saved with the world (next section).
 `tests/test_spell_workbench.gd` builds the view and drives it by emitting the controls' signals: 60/60. **No screenshot was
-possible here**: nothing visual is claimed. Limits: one running workbench spell at a time, contact is a distance proxy, graph
-instances are still not in the bridge snapshot (a world save taken mid-spell does not keep the running spell).
+possible here**: nothing visual is claimed. Limits: one running workbench spell at a time, contact is a distance proxy.
+
+## Saving a running spell (F5 / F9)
+
+MAO.Core already wrote snapshot versions 2 and 3 (instances, pending deliveries with repeat counts, memory cells, beat; DESIGN 10) and
+restored them under the no-replay rules; what was missing was the bridge and the lab. `MagicBridge.Snapshot()` now returns that snapshot as plain
+data (version 1 exactly as before while nothing runs, version 2 or 3 with an `instances` list otherwise) and `Restore()` parses it strictly and
+hands it to `MagicModel.TryRestore`, which keeps its all-or-nothing rules. The lab save has its **own version** (`LAB_SAVE_VERSION`): version 1
+(the previous format) is read and migrated as "no running spell", version 2 adds the workbench run record (the facing used for push), anything
+newer is refused by name, and a version 1 lab save that carries instances is refused (that shape never existed). The world save stays version 2
+and wraps the lab save, so terrain and material keep their own checks; the load is one transaction: terrain is imported first and put back when the
+lab part is refused (now including the magic instances), and nothing else is touched until every part passed. After a load,
+`spell_workbench.gd` follows the replaced model (`sync_to_model`): the running instance becomes the run on its saved target with a fresh clock, the trace
+restarts with one line from `workbench_text.gd`, and a refused load shows its reason there too (`note_load_refused`). Save size with four running
+18-node spells is checked in the test (limit 200000 bytes). `tests/test_graph_persist.gd` (44 checks) drives it all through the real lab and the
+workbench's controls; the core side is `GRAPH-PERSIST` (51) and scenarios GS28-GS30. Not covered: a visual check of the overlay line, Windows, and
+more than one running workbench spell (the core allows four instances; the overlay follows the first).
 
 ## Get started
 
@@ -110,13 +125,15 @@ dotnet build game/MAO.WorldLab.csproj
 XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_world.gd
 # the spell workbench: model bridge, view tree, lab wiring (60/60)
 XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_spell_workbench.gd
-# Magic Graph bridge (marshalling only, added 2026-12-27, repeat and memory cases added after): 12/12
+# Magic Graph bridge (marshalling only; repeat, memory and snapshot of running instances): 41/41
 XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_graph_bridge.gd
+# F5/F9 with a running spell: lab save version 2, resume in the workbench, refusals change nothing: 44/44
+XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_graph_persist.gd
 # the terrain seam: backend choice, no-addon fallback, bounds guard, atomic refusals, saves (v1 migration), each backend
 XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_terrain_backends.gd
 ```
 
-After the Magic Graph bridge wiring `test_world.gd` was re-run: 24/24 again. The composer still emits a legacy recipe through `Cast`; the graph entry points (`CastGraph`, `Advance`) are only exercised by the bridge test, and graph instances are not part of the bridge snapshot.
+After the Magic Graph bridge wiring `test_world.gd` was re-run: 24/24 again. The composer still emits a legacy recipe through `Cast`; the graph entry points (`CastGraph`, `Advance`) are exercised by the bridge test and the workbench; running instances are part of the bridge snapshot and the world save (see above).
 
 Executed 2026-12-27 on Linux with Godot 4.8 .NET and .NET SDK 10.0.405:
 **24/24 integrated tests passed** (the 23 original tests plus one that checks the
@@ -140,7 +157,7 @@ coarse voxel mass bookkeeping, temporary costs and a two-action linear
 recipe composer. It does not implement production spell graphs, scheduling,
 material simulation, infinite terrain, physics rollback,
 networked authority or full save recovery. One shared snapshot captures
-magic and rigid-body state, the terrain delta list and retained material. Loading
+magic (including a running spell) and rigid-body state, the terrain delta list and retained material. Loading
 returns the player to the safe lab platform. Not verified: GPU rendering, any
 Windows run, large worlds, plugin behaviour beyond this 16x8x16 site, performance
 (headless only, no timing claims).

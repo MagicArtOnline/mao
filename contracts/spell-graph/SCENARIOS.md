@@ -1,7 +1,7 @@
 # Magic Graph scenarios (paper, executable)
 
 Status: **PROPOSED acceptance data**, not approved decisions. [SCENARIOS.json](SCENARIOS.json) holds
-27 scenarios (GS01-GS27) in a language-neutral format; this file explains the format and lists them. They are meant to
+30 scenarios (GS01-GS30) in a language-neutral format; this file explains the format and lists them. They are meant to
 become the shared acceptance data of the C# implementation ([IMPLEMENTATION-PLAN.md](../../docs/magic-graph/IMPLEMENTATION-PLAN.md) step 4).
 Rules come from [DESIGN.md](../../docs/magic-graph/DESIGN.md); numbers are the lab constants of the current `MagicModel`.
 
@@ -61,6 +61,9 @@ it must be settled there, not by editing a number to pass.
 | GS25 | Snapshot mid-loop (version 3): the restored model repeats exactly what the original does | D76, D77, SA-T12, OPEN-5, OPEN-7 |
 | GS26 | Insufficient mana inside a loop: refused beats debit nothing, loop and cell survive, heating resumes on refill | D72, D73, D82, D83, OPEN-5 |
 | GS27 | Malformed repeat and memory nodes: eleven refusals, one named reason each, no debit | D47, D16, SA05, SA06, OPEN-5, OPEN-7 |
+| GS28 | Load into the same running model (F9) after the loop ran two beats on: rolled back to the saved beat, one instance, each row once | D76, D77, SA-T12, SA-T27, OPEN-5, OPEN-7 |
+| GS29 | A refused load mid-loop changes nothing: seven corrupt snapshots refused whole, the loop runs on, the uncorrupted one restores | D76, D77, SA-T12, OPEN-5, OPEN-6 |
+| GS30 | A dormant instance with a remembered cell survives a second save and load without effects; a new cast next to it gets the next id | D76, D77, OPEN-6, OPEN-8 |
 
 ## Coverage against the request
 

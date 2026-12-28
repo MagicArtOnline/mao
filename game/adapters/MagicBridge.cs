@@ -86,13 +86,80 @@ public partial class MagicBridge : RefCounted
         _ => "unknown result"
     };
 
-    public GDictionary Snapshot() => new()
+    /// <summary>
+    /// The model's committed state as plain data. With no running spell this is the old version 1 shape, unchanged; otherwise it is
+    /// the core snapshot (DESIGN 10.1 version 2 or 3) with the instance list, so a save carries pending ticks, cells and the beat.
+    /// </summary>
+    public GDictionary Snapshot()
     {
-        ["version"] = MagicModel.Version,
-        ["mana"] = _model.Mana,
-        ["cast_count"] = _model.CastCount,
-        ["targets"] = GetTargets()
-    };
+        var s = _model.Snapshot();
+        var d = new GDictionary
+        {
+            ["version"] = s.Version,
+            ["mana"] = _model.Mana,
+            ["cast_count"] = _model.CastCount,
+            ["targets"] = GetTargets()
+        };
+        if (s.Version < MagicModel.SnapshotVersion) return d;
+        d["beat"] = s.Beat;
+        d["next_instance_id"] = s.NextInstanceId;
+        var instances = new GArray();
+        foreach (var i in s.Instances ?? Array.Empty<InstanceInfo>())
+            instances.Add(InstanceToData(i));
+        d["instances"] = instances;
+        return d;
+    }
+
+    private static GDictionary InstanceToData(InstanceInfo i)
+    {
+        var pending = new GArray();
+        foreach (var p in i.Pending)
+        {
+            var row = new GDictionary { ["to"] = p.To, ["due"] = p.Due };
+            if (p.Left >= 0) row["left"] = p.Left;
+            pending.Add(row);
+        }
+        var cells = new GDictionary();
+        foreach (var c in i.Cells)
+            cells[c.Key] = new GDictionary { ["band"] = c.Value.Band, ["lo"] = c.Value.Lo, ["hi"] = c.Value.Hi, ["beat"] = c.Value.Beat };
+        var d = new GDictionary
+        {
+            ["id"] = i.Id,
+            ["status"] = i.Status.ToString().ToLowerInvariant(),
+            ["reason"] = i.Status == InstanceStatus.Dormant ? i.DormantReason.ToString() : "",
+            ["context"] = new GDictionary { ["target"] = i.TargetId ?? "" },
+            ["graph"] = GraphToData(i.Graph),
+            ["pending"] = pending
+        };
+        if (cells.Count > 0) d["cells"] = cells;
+        return d;
+    }
+
+    private static GDictionary GraphToData(SpellGraph g)
+    {
+        var nodes = new GArray();
+        foreach (var n in g.Nodes ?? Array.Empty<CoreGraphNode?>())
+        {
+            var ps = new GDictionary();
+            foreach (var kv in n!.Params)
+                ps[kv.Key] = kv.Value switch
+                {
+                    string t => t,
+                    bool b => b,
+                    int x => (long)x,
+                    long x => x,
+                    double f => f,
+                    _ => default(Variant)
+                };
+            var node = new GDictionary { ["id"] = n.Id ?? "", ["kind"] = n.Kind ?? "" };
+            if (ps.Count > 0) node["params"] = ps;
+            nodes.Add(node);
+        }
+        var edges = new GArray();
+        foreach (var e in g.Edges ?? Array.Empty<CoreGraphEdge?>())
+            edges.Add(new GDictionary { ["from"] = e!.From ?? "", ["to"] = e.To ?? "" });
+        return new GDictionary { ["schema"] = g.Schema ?? "", ["nodes"] = nodes, ["edges"] = edges };
+    }
 
     private static bool ReadInt(GDictionary dict, string key, out int value)
     {
@@ -122,7 +189,116 @@ public partial class MagicBridge : RefCounted
                 return false;
             targets[id] = new TargetState(temp, capacity, row["movable"].AsBool());
         }
-        return _model.TryRestore(new MagicSnapshot(version, mana, casts, targets));
+        if (version < MagicModel.SnapshotVersion && !data.ContainsKey("beat") && !data.ContainsKey("instances"))
+            return _model.TryRestore(new MagicSnapshot(version, mana, casts, targets));
+        // Any runtime part is parsed strictly; a version 1 that carries one is handed on so the core refuses it by name.
+        if (!ReadInt(data, "beat", out int beat) || !ReadInt(data, "next_instance_id", out int next)
+            || !data.ContainsKey("instances") || data["instances"].VariantType != Variant.Type.Array)
+            return false;
+        var instances = new List<InstanceInfo>();
+        foreach (var item in data["instances"].AsGodotArray())
+        {
+            var inst = item.VariantType == Variant.Type.Dictionary ? InstanceFromData(item.AsGodotDictionary()) : null;
+            if (inst is null) return false;
+            instances.Add(inst);
+        }
+        return _model.TryRestore(new MagicSnapshot(version, mana, casts, targets, beat, next, instances));
+    }
+
+    private static bool ReadString(GDictionary dict, string key, out string value)
+    {
+        value = "";
+        if (!dict.ContainsKey(key) || dict[key].VariantType != Variant.Type.String) return false;
+        value = dict[key].AsString();
+        return true;
+    }
+
+    private static bool ReadDict(GDictionary dict, string key, out GDictionary value)
+    {
+        value = new GDictionary();
+        if (!dict.ContainsKey(key) || dict[key].VariantType != Variant.Type.Dictionary) return false;
+        value = dict[key].AsGodotDictionary();
+        return true;
+    }
+
+    private static bool ReadArray(GDictionary dict, string key, out GArray value)
+    {
+        value = new GArray();
+        if (!dict.ContainsKey(key) || dict[key].VariantType != Variant.Type.Array) return false;
+        value = dict[key].AsGodotArray();
+        return true;
+    }
+
+    /// <summary>Strict shape check of one saved instance. Null for anything that is not exactly what Snapshot writes; the core then judges the content.</summary>
+    private static InstanceInfo? InstanceFromData(GDictionary d)
+    {
+        if (!ReadInt(d, "id", out int id) || !ReadString(d, "status", out var statusText) || !ReadString(d, "reason", out var reasonText)
+            || !ReadDict(d, "context", out var context) || !ReadString(context, "target", out var target)
+            || !ReadDict(d, "graph", out var graphData) || !ReadArray(d, "pending", out var pendingData))
+            return null;
+        InstanceStatus status;
+        switch (statusText)
+        {
+            case "active": status = InstanceStatus.Active; break;
+            case "dormant": status = InstanceStatus.Dormant; break;
+            case "done": status = InstanceStatus.Done; break;
+            default: return null;
+        }
+        var reason = GraphReason.None;
+        if (reasonText != "" && (!Enum.TryParse(reasonText, out reason) || !Enum.IsDefined(typeof(GraphReason), reason))) return null;
+        var graph = GraphFromDataStrict(graphData);
+        if (graph is null) return null;
+        var pending = new List<Delivery>();
+        foreach (var item in pendingData)
+        {
+            if (item.VariantType != Variant.Type.Dictionary) return null;
+            var p = item.AsGodotDictionary();
+            if (!ReadString(p, "to", out var to) || !ReadInt(p, "due", out int due)) return null;
+            var left = -1;
+            if (p.ContainsKey("left") && !ReadInt(p, "left", out left)) return null;
+            pending.Add(new Delivery(to, due, left));
+        }
+        var cells = new List<KeyValuePair<string, CellValue>>();
+        if (d.ContainsKey("cells"))
+        {
+            if (!ReadDict(d, "cells", out var cellData)) return null;
+            foreach (var key in cellData.Keys)
+            {
+                if (key.VariantType != Variant.Type.String || cellData[key].VariantType != Variant.Type.Dictionary) return null;
+                var c = cellData[key].AsGodotDictionary();
+                if (!ReadString(c, "band", out var band) || !ReadInt(c, "lo", out int lo) || !ReadInt(c, "hi", out int hi) || !ReadInt(c, "beat", out int at))
+                    return null;
+                cells.Add(new(key.AsString(), new CellValue(band == "absent", band, lo, hi, at)));
+            }
+        }
+        return new InstanceInfo(id, status, reason, target, graph, pending, cells);
+    }
+
+    /// <summary>Like ToGraph, but a graph that is not exactly the saved shape (a non-dictionary node, a non-scalar param) is refused instead of passed on.</summary>
+    private static SpellGraph? GraphFromDataStrict(GDictionary d)
+    {
+        if (!ReadString(d, "schema", out _) || !ReadArray(d, "nodes", out var nodes) || !ReadArray(d, "edges", out var edges)) return null;
+        foreach (var item in nodes)
+        {
+            if (item.VariantType != Variant.Type.Dictionary) return null;
+            var n = item.AsGodotDictionary();
+            if (!ReadString(n, "id", out _) || !ReadString(n, "kind", out _)) return null;
+            if (n.ContainsKey("params"))
+            {
+                if (!ReadDict(n, "params", out var ps)) return null;
+                foreach (var key in ps.Keys)
+                    if (key.VariantType != Variant.Type.String ||
+                        ps[key].VariantType is not (Variant.Type.String or Variant.Type.Bool or Variant.Type.Int or Variant.Type.Float))
+                        return null;
+            }
+        }
+        foreach (var item in edges)
+        {
+            if (item.VariantType != Variant.Type.Dictionary) return null;
+            var e = item.AsGodotDictionary();
+            if (!ReadString(e, "from", out _) || !ReadString(e, "to", out _)) return null;
+        }
+        return ToGraph(d);
     }
 
     // ---- Magic Graph v1 (docs/magic-graph). Additive: Cast above stays the legacy compatibility path. ----
@@ -138,6 +314,25 @@ public partial class MagicBridge : RefCounted
         var n = 0;
         foreach (var i in _model.Instances()) if (i.Status == InstanceStatus.Active) n++;
         return n;
+    }
+
+    /// <summary>Saved-state view of every instance that is not done, for the workbench after a load: {id, status, target, reason, pending}. Read-only.</summary>
+    public GArray Instances()
+    {
+        var list = new GArray();
+        foreach (var i in _model.Instances())
+        {
+            if (i.Status == InstanceStatus.Done) continue;
+            list.Add(new GDictionary
+            {
+                ["id"] = i.Id,
+                ["status"] = i.Status.ToString().ToLowerInvariant(),
+                ["target"] = i.TargetId ?? "",
+                ["reason"] = i.Status == InstanceStatus.Dormant ? i.DormantReason.ToString() : "",
+                ["pending"] = i.Pending.Count
+            });
+        }
+        return list;
     }
 
     /// <summary>Spawn a graph. Returns {accepted, reason, instance, rows, decisions, reads}.</summary>

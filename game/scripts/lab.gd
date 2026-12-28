@@ -3,10 +3,17 @@ extends Node3D
 const Model = preload("res://adapters/magic_model.gd")
 const Workbench = preload("res://scripts/spell_workbench.gd")
 const SAVE_FILE := "user://magic-sandbox-v1.save"
+## Lab save versions. 1: model (magic snapshot version 1), bodies, player, pitch, recoil, recipe. 2: adds "workbench"
+## (the run record) and lets "model" be a magic snapshot with running graph instances (version 2 or 3). Version 1 is
+## read and migrated (no running spell); anything newer is refused by name. Saves are always written as 2.
+const LAB_SAVE_VERSION := 2
+const MAX_SAVE_BYTES := 200000
 const MOVE_SPEED := 4.0
 const BODY_MASS := 70.0
 var model: RefCounted
 var workbench: Control
+## Why the last load was refused ("" when it was not).
+var last_load_error := ""
 var player: CharacterBody3D
 var camera: Camera3D
 var objects: Dictionary = {}
@@ -333,13 +340,29 @@ func _capture_state() -> Dictionary:
 		if objects[id] is RigidBody3D:
 			var body: RigidBody3D = objects[id]
 			body_states[id] = {"transform": body.transform, "linear": body.linear_velocity, "angular": body.angular_velocity}
-	return {"version": 1, "model": model.snapshot(), "bodies": body_states, "player": player.transform, "pitch": camera.rotation.x, "recoil": recoil, "recipe": recipe.duplicate()}
+	return {"version": LAB_SAVE_VERSION, "model": model.snapshot(), "bodies": body_states, "player": player.transform, "pitch": camera.rotation.x, "recoil": recoil, "recipe": recipe.duplicate(),
+		"workbench": workbench.export_run() if workbench != null else {"direction": Vector3.FORWARD}}
+
+func _refuse(reason: String) -> bool:
+	last_load_error = reason
+	return false
 
 func _restore_state(data: Dictionary) -> bool:
-	if data.get("version") != 1 or not data.get("model") is Dictionary or not data.get("bodies") is Dictionary:
-		return false
+	last_load_error = ""
+	var version: Variant = data.get("version")
+	if not version is int or version < 1 or version > LAB_SAVE_VERSION:
+		return _refuse("lab save version %s is not supported (this build reads 1 to %d)" % [version, LAB_SAVE_VERSION])
+	if not data.get("model") is Dictionary or not data.get("bodies") is Dictionary:
+		return _refuse("malformed lab state")
+	if version == 1 and data.model.get("version") != 1:
+		return _refuse("lab save version 1 cannot carry a running spell (magic snapshot version %s)" % str(data.model.get("version")))
+	var run_direction := Vector3.FORWARD
+	if version >= 2:
+		var problem: String = Workbench.run_record_problem(data.get("workbench"))
+		if problem != "": return _refuse(problem)
+		run_direction = data.workbench.direction
 	var candidate = _new_model()
-	if not candidate.restore(data.model): return false
+	if not candidate.restore(data.model): return _refuse("magic state refused (inconsistent or unsupported running spell)")
 	if not _valid_transform(data.get("player")) or not data.get("recoil") is Vector3 or not data.recoil.is_finite():
 		return false
 	var pitch: Variant = data.get("pitch")
@@ -367,8 +390,13 @@ func _restore_state(data: Dictionary) -> bool:
 		body.linear_velocity = row.linear
 		body.angular_velocity = row.angular
 		body.sleeping = false
+	if workbench != null: workbench.sync_to_model(run_direction, true)
 	_update_hud()
 	return true
+
+## Tell the overlay what a refused load did (nothing), from the one reason both lab and world set.
+func _note_refused() -> void:
+	if workbench != null: workbench.note_load_refused(last_load_error if last_load_error != "" else "not a save")
 
 func _valid_transform(value: Variant) -> bool:
 	return value is Transform3D and value.is_finite() and value.origin.length() < 50 and absf(value.basis.determinant() - 1.0) < 0.05
@@ -387,13 +415,14 @@ func _save() -> void:
 
 func _load() -> void:
 	var file := FileAccess.open(SAVE_FILE, FileAccess.READ)
-	if file == null or file.get_length() > 65536:
+	if file == null or file.get_length() > MAX_SAVE_BYTES:
 		_report("No valid save."); return
 	var data: Variant = file.get_var(false)
 	if data is Dictionary and _restore_state(data):
 		_report("Loaded saved state.")
 	else:
 		_report("Invalid or incompatible save; state unchanged.")
+		_note_refused()
 
 func _reset() -> void:
 	model = _new_model()
@@ -408,5 +437,6 @@ func _reset() -> void:
 	camera.rotation = Vector3.ZERO
 	recoil = Vector3.ZERO
 	recipe = ["heat"]
+	if workbench != null: workbench.sync_to_model(Vector3.FORWARD, false)
 	_update_hud()
 	_report("Lab reset (existing save retained).")
