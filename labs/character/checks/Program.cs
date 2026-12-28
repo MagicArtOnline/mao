@@ -1,0 +1,183 @@
+using System.Globalization;
+using System.Numerics;
+using System.Text;
+using MAO.CharacterLab.Model;
+
+CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+string file = args.FirstOrDefault(a => a.EndsWith(".bin")) ?? Find();
+bool report = args.Contains("--report");
+var body = new BodyData(File.ReadAllBytes(file));
+var tailor = new Tailor(body);
+var hairdresser = new Hairdresser(body);
+int passed = 0;
+var failures = new List<string>();
+
+void Check(string name, bool good, string detail = "")
+{
+    if (good) passed++;
+    else failures.Add($"{name}: {detail}");
+}
+
+void Refused(string name, string says, Action act)
+{
+    try { act(); failures.Add($"{name}: was accepted"); }
+    catch (RecordException e) { Check(name, e.Message.Contains(says, StringComparison.OrdinalIgnoreCase), $"message was '{e.Message}'"); }
+}
+
+static string Find()
+{
+    for (DirectoryInfo? d = new(AppContext.BaseDirectory); d is not null; d = d.Parent)
+        if (File.Exists(Path.Combine(d.FullName, "data", "body.bin"))) return Path.Combine(d.FullName, "data", "body.bin");
+    throw new FileNotFoundException("data/body.bin");
+}
+
+// --- the record ------------------------------------------------------------------------------------------------------
+
+var people = Enumerable.Range(0, People.All.Count).Select(i => (Name: People.All[i].Name, Record: People.Person(i))).ToList();
+var random = Enumerable.Range(1, 200).Select(seed => (Name: $"random {seed}", Record: Randomiser.Next(new CharacterRecord(), seed))).ToList();
+int longest = 0;
+foreach ((string name, CharacterRecord record) in people.Concat(random))
+{
+    string code = RecordFormat.ToCode(record), json = RecordFormat.ToJson(record);
+    longest = Math.Max(longest, code.Length);
+    Check($"{name} code round trip", RecordFormat.ToCode(RecordFormat.FromCode(code)) == code && RecordFormat.ToJson(RecordFormat.FromCode(code)) == json);
+    Check($"{name} json round trip", RecordFormat.ToJson(RecordFormat.FromJson(json)) == json);
+}
+Check("same seed, same person", RecordFormat.ToCode(Randomiser.Next(new(), 5)) == RecordFormat.ToCode(random[4].Record));
+Check("200 different people", random.Select(r => RecordFormat.ToCode(r.Record)).Distinct().Count() == 200);
+CharacterRecord before = people[1].Record, onlyHair = Randomiser.Next(before, 9, "Hair");
+Check("one group changes only itself", Schema.Fields.All(f => f.Group == "Hair" || before[f.Key] == onlyHair[f.Key]) && RecordFormat.ToCode(before) != RecordFormat.ToCode(onlyHair));
+
+var full = new CharacterRecord();
+for (int i = 0; i < CharacterRecord.MaxMarks; i++) full.AddMark(new(MarkKind.Tattoo, i, i, 200, 0, 200, i, i % 4, 200));
+full.SetDrawing(Enumerable.Range(0, 8).Select(i => new PenLine(1 + i, [.. Enumerable.Range(0, 20).Select(k => (k * 13, 255 - i * 30))])));
+string fullCode = RecordFormat.ToCode(full);
+Check("fullest record round trip", RecordFormat.ToCode(RecordFormat.FromCode(fullCode)) == fullCode);
+Check("fullest code is small", fullCode.Length < 1200, $"{fullCode.Length} characters");
+
+string good = RecordFormat.ToCode(people[0].Record), goodJson = RecordFormat.ToJson(people[0].Record);
+Refused("unknown code version", "MAOC2", () => RecordFormat.FromCode("MAOC2." + good[6..]));
+Refused("unknown json version", "mao.lab.character/9", () => RecordFormat.FromJson(goodJson.Replace(RecordFormat.Name, "mao.lab.character/9")));
+Refused("not a code", "", () => RecordFormat.FromCode("hello"));
+Refused("empty", "", () => RecordFormat.FromCode(""));
+Refused("changed character", "", () => RecordFormat.FromCode(good[..20] + (good[20] == 'A' ? 'B' : 'A') + good[21..]));
+Refused("cut off", "", () => RecordFormat.FromCode(good[..^7]));
+Refused("too long", "", () => RecordFormat.FromCode(good + new string('A', RecordFormat.MaxText)));
+Refused("broken json", "", () => RecordFormat.FromJson("{"));
+Refused("unknown json entry", "wings", () => RecordFormat.FromJson(goodJson.Insert(goodJson.IndexOf("\"height\"", StringComparison.Ordinal), "\"wings\": 1, ")));
+Refused("value outside", "height", () => new CharacterRecord()["height"] = 201);
+Refused("ninth mark", "8", () => full.Copy().AddMark(full.Marks[0]));
+Refused("pen outside", "", () => new CharacterRecord().SetDrawing([new PenLine(4, [(0, 300)])]));
+
+var noise = new Random(3);
+int odd = 0;
+for (int i = 0; i < 3000; i++)
+{
+    var text = new StringBuilder(good);
+    for (int k = 0; k <= i % 4; k++) text[noise.Next(text.Length)] = (char)noise.Next(32, 127);
+    try { RecordFormat.FromCode(text.ToString()); }
+    catch (RecordException) { }
+    catch (Exception) { odd++; }
+}
+Check("damaged codes never crash", odd == 0, $"{odd} other errors");
+
+var history = new History(people[0].Record);
+CharacterRecord work = people[0].Record.Copy();
+for (int v = 0; v <= 200; v += 10) { work["height"] = v; history.Push(work, "height"); }
+work["tone"] = 7;
+history.Push(work, "tone");
+Check("a pull is one step", history.Undo()["tone"] == people[0].Record["tone"] && history.Undo()["height"] == people[0].Record["height"] && !history.CanUndo);
+Check("redo", history.Redo()["height"] == 200 && history.Redo()["tone"] == 7 && !history.CanRedo);
+
+// --- bodies ----------------------------------------------------------------------------------------------------------
+
+CharacterRecord With(string changes)
+{
+    var r = new CharacterRecord();
+    foreach (string pair in changes.Split(' ', StringSplitOptions.RemoveEmptyEntries)) r[pair.Split(':')[0]] = int.Parse(pair.Split(':')[1]);
+    return r;
+}
+static string Each(int muscle, int weight) => $"torso_muscle:{muscle} arm_muscle:{muscle} leg_muscle:{muscle} torso_weight:{weight} arm_weight:{weight} leg_weight:{weight} ";
+var extremes = new List<(string Name, string Changes)>();
+foreach (int type in new[] { 0, 200 })
+    foreach (int age in new[] { 0, 200 })
+        foreach ((string build, int m, int w) in new[] { ("thin", 0, 0), ("strong", 200, 60), ("heavy", 0, 200), ("strong and heavy", 200, 200) })
+            extremes.Add(($"{(type == 0 ? "feminine" : "masculine")} {(age == 0 ? "young" : "old")} {build}", $"body_type:{type} age:{age} height:{(m + w) / 2} {Each(m, w)}"));
+extremes.Add(("widest", $"body_type:0 {Each(100, 200)}hips:200 bust:200 belly:200 waist:200 shoulders:200 neck:200 hands:200 height:0"));
+extremes.Add(("narrowest", $"body_type:200 {Each(20, 0)}hips:0 bust:0 belly:0 waist:0 shoulders:0 neck:0 hands:0 height:200 legs:200"));
+
+foreach ((string name, CharacterRecord record) in people.Concat(random).Concat(extremes.Select(e => (e.Name, With(e.Changes)))))
+{
+    ShapedBody shaped = Shaper.Build(body, record);
+    float chin = Enumerable.Range(0, body.SkinCount).Where(i => Math.Abs(body.Reference[i].X) < 0.01f && body.Reference[i].Z > 0.11f && body.Reference[i].Y is > 0.60f and < 0.66f).Min(i => shaped.Points[i].Y);
+    float heads = shaped.Height / (shaped.Height - chin);
+    Check($"{name} body", shaped.Points.All(p => float.IsFinite(p.X + p.Y + p.Z)) && shaped.Height is >= Shaper.ShortestMetres - 0.01f and <= Shaper.TallestMetres + 0.01f, $"{shaped.Height:0.00} m");
+    Check($"{name} is an adult", heads is > 6.2f and < 9.2f, $"{heads:0.0} heads tall");
+}
+for (int t = 0; t < body.SkinTriangles.Length; t += 3)
+{
+    Vector3 p = (body.Reference[body.SkinTriangles[t]] + body.Reference[body.SkinTriangles[t + 1]] + body.Reference[body.SkinTriangles[t + 2]]) / 3;
+    bool arm = body.Region[3 * body.SkinTriangles[t]] > 100;
+    if (!arm && (p.Y is > -0.04f and < 0.06f || (p.Y is > 0.34f and < 0.38f && p.Z > 0.05f))) { Check("no skin is modelled under the underwear", false, $"{p}"); break; }
+}
+
+var plan = new BodyPlan(body);
+var edges = new Dictionary<(int, int), int>();
+for (int t = 0; t < body.SkinTriangles.Length; t++)
+{
+    int a = body.SkinTriangles[t], b = body.SkinTriangles[t % 3 == 2 ? t - 2 : t + 1];
+    if (plan.Arm(body.Reference[a]) > 0.15f) edges[(Math.Min(a, b), Math.Max(a, b))] = edges.GetValueOrDefault((Math.Min(a, b), Math.Max(a, b))) + 1;
+}
+int open = edges.Count(e => e.Value == 1 && plan.Arm(body.Reference[e.Key.Item1]) > 0.2f && plan.Arm(body.Reference[e.Key.Item2]) > 0.2f);
+Check("arms and hands have no holes", open == 0, $"{open} open edges");
+
+// --- clothes ---------------------------------------------------------------------------------------------------------
+
+var outfits = new (string Name, string Changes)[]
+{
+    ("close", "top:1 top_fit:0 legs_on:1 legs_fit:0 boots:1 boots_height:0 top_length:0 top_sleeve:200 legs_length:200"),
+    ("loose", "top:2 top_fit:200 legs_on:1 legs_fit:200 boots:1 boots_height:200 top_length:100 top_sleeve:200"),
+    ("robe", "top:2 top_fit:100 top_length:200 legs_on:0 boots:1 boots_height:40"),
+    ("coat", "coat:1 coat_fit:60 coat_length:110 coat_sleeve:200 top:1 top_sleeve:200 top_length:30 legs_on:1"),
+    ("bare arms", "top:1 top_sleeve:0 top_collar:0 legs_on:1 legs_length:0 boots:0"),
+};
+int most = 0, mostHair = 0, worstSkin = 0, worstHoles = 0, worstLayers = 0;
+void Look(string name, CharacterRecord record, params (Motion Motion, float Time)[] poses)
+{
+    CharacterMeshes made = CharacterMeshes.Build(body, tailor, hairdresser, record);
+    most = Math.Max(most, made.Triangles);
+    mostHair = Math.Max(mostHair, made.Hair.Triangles.Count / 3);
+    Check($"{name} mesh", new[] { made.Skin, made.Eyes, made.Lashes, made.Cloth, made.Hair }.All(m => m.Points.All(p => float.IsFinite(p.At.X + p.At.Y + p.At.Z + p.Normal.X + p.Normal.Y + p.Normal.Z)) && m.Triangles.All(i => i < m.Points.Count)));
+    Check($"{name} underwear", made.Outfit[0].Slot == Slot.Underwear);
+    MeshPart bare = BodyMeshes.Skin(body, made.Body, _ => false);
+    var pose = new Pose(body, made.Body);
+    foreach ((Motion motion, float time) in poses)
+    {
+        pose.Set(motion, time);
+        (int skin, int layers, int holes, string where) = Raster.Look(body, made, pose, bare);
+        worstSkin = Math.Max(worstSkin, skin);
+        worstLayers = Math.Max(worstLayers, layers);
+        worstHoles = Math.Max(worstHoles, holes);
+        if (report && skin + layers + holes > 0) Console.WriteLine($"  {name}, {motion} {time}: skin {skin}, layers {layers}, holes {holes} {where}");
+        Check($"{name}, {motion} {time} covers", skin <= Limits.SkinPixels && layers <= Limits.LayerPixels && holes <= Limits.HolePixels, $"{skin} pixels of skin, {layers} of a covered layer, {holes} of nothing; {where}");
+    }
+}
+foreach ((string name, string changes) in extremes)
+    foreach ((string outfit, string clothes) in outfits)
+        Look($"{name}, {outfit}", With($"{changes} {clothes} hair:{Math.Abs(name.Length + outfit.Length) % 8}"), (Motion.Idle, 0), (Motion.Walk, 0), (Motion.Walk, 0.25f), (Motion.Walk, 0.6f));
+foreach ((string name, CharacterRecord record) in people) Look(name, record, (Motion.Idle, 0), (Motion.Walk, 0.1f), (Motion.Walk, 0.35f));
+foreach ((string name, CharacterRecord record) in random) Look(name, record, (Motion.Idle, 0));
+Check("triangles in one character", most <= Limits.Triangles, $"{most}");
+
+foreach (string f in failures.Take(40)) Console.WriteLine("FAIL " + f);
+Console.WriteLine($"most triangles {most} (limit {Limits.Triangles}), hair {mostHair}, 5 surfaces; longest code {longest} characters, fullest {fullCode.Length}; worst view: {worstSkin} pixels of covered skin, {worstLayers} of a covered layer, {worstHoles} of nothing, in 8 views");
+Console.WriteLine($"character-checks: {passed} passed, {failures.Count} failed");
+return failures.Count == 0 ? 0 : 1;
+
+internal static class Limits
+{
+    /// <summary>One character close up, all surfaces, without simpler versions for distance.</summary>
+    public const int Triangles = 80_000;
+    /// <summary>Allowed in all eight views together, at 8 mm a pixel.</summary>
+    public const int SkinPixels = 24, HolePixels = 14, LayerPixels = 36;
+}
