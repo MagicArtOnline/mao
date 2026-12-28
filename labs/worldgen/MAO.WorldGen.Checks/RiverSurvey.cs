@@ -46,7 +46,11 @@ internal sealed class RiverSurvey
         foreach (var piece in all.Where(s => s.A != s.B))
         {
             survey.Pieces++;
-            if (piece.B.Level > piece.A.Level) survey.Uphill++;
+            if (piece.B.Level > piece.A.Level)
+            {
+                survey.Uphill++;
+                survey.Fault(FormattableString.Invariant($"uphill by {piece.B.Level - piece.A.Level}"), world, piece.B.X, piece.B.Z);
+            }
             var inside = piece.B.X > minX && piece.B.X < minX + side && piece.B.Z > minZ && piece.B.Z < minZ + side;
             if (inside && !starts.Contains(piece.B) && !standing.Any(s => Noise.Length(s.A.X - piece.B.X, s.A.Z - piece.B.Z) <= s.A.Half))
             {

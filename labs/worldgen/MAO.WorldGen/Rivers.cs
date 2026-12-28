@@ -241,7 +241,8 @@ internal sealed class Rivers
             if (shore > 0)
             {
                 var left = Math.Clamp((Length(point.X - b.X, point.Z - b.Z) - shore) / (whole - shore), 0, 1);
-                point = point with { Level = b.Level + (a.Level - b.Level) * left };
+                // A bend can lead away from the lake for a moment; the water still must not rise.
+                point = point with { Level = Math.Min(previous.Level, b.Level + (a.Level - b.Level) * left) };
             }
             // The last point is the end itself, to the last bit: the next bend starts there.
             point = k < Pieces ? Avoid(point) : shore > 0 ? b : Avoid(b);

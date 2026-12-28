@@ -94,9 +94,10 @@ the coarser line's ends, so both sides have the same vertices. Flat ground is th
 ## What the river survey found
 
 Failures found and fixed: river ends that missed the next piece by a rounding error, rivers that ended beside a lake moved
-by a crater, and trails that filled in a river below a cliff. What remains: where a crater presses two waters of different
-level together, the drawn surface can rise by up to about a metre over a few metres (the check allows 1 place in 1000), and at
-about 1 place in 250 water lies tilted against a bank that belongs to lower water beside it.
+by a crater, trails that filled in a river below a cliff, and water that rose for a moment where a bend
+led away from its lake (2 of 26,000 pieces, seen only with 24 seeds). What remains: where a crater presses two waters of different
+level together, the drawn surface can rise by up to two metres over a few metres (about 1 place in 2000; the check allows 1 in 1000), and at
+about 1 place in 300 water lies tilted against a bank that belongs to lower water beside it.
 
 ## Known limits
 
