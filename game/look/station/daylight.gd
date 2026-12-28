@@ -3,6 +3,7 @@ extends Node3D
 ## Purely visual: nothing here is saved or read by a rule. Forward+ gets volumetric fog, ambient occlusion, indirect light and
 ## contact shadows; the Compatibility renderer has none of those, so it gets denser distance fog and a stronger sky fill.
 const Paint = preload("res://look/station/paint.gd")
+const SkyLight = preload("res://look/station/sky_light.gd")
 const TIMES := {
 	"dusk": {
 		"sun_from": Vector3(-0.80, 0.27, -0.52), "sun": Color(1.0, 0.74, 0.57), "sun_energy": 1.5, "sun_fog": 1.0,
@@ -21,6 +22,8 @@ const TIMES := {
 			"sun_tint": Color(1.0, 0.92, 0.78), "sun_glow": 0.6, "energy": 1.0, "stars": 0.0, "cover": 0.50},
 	},
 }
+var paint: Paint
+var sky_light: SkyLight
 var environment := Environment.new()
 var world_environment := WorldEnvironment.new()
 var sun := DirectionalLight3D.new()
@@ -45,7 +48,9 @@ static func strength() -> float:
 static func full_quality() -> bool:
 	return RenderingServer.get_current_rendering_method() == "forward_plus" and RenderingServer.get_rendering_device() != null
 
-func build(paint: Paint) -> void:
+func build(a_paint: Paint, a_sky_light: SkyLight) -> void:
+	paint = a_paint
+	sky_light = a_sky_light
 	rich = full_quality()
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.04
@@ -136,6 +141,10 @@ func show_time(time: String) -> void:
 	fill.basis = Basis.looking_at(-across)
 	fill.light_color = t.shade
 	fill.light_energy = t.fill
+	# the shaders take the fill back where the earth keeps the sky out
+	paint.give("sky_fill_from", across)
+	paint.give("sky_fill_color", t.shade)
+	paint.give("sky_fill_energy", t.fill)
 	environment.ambient_light_color = t.shade
 	environment.ambient_light_energy = t.ambient
 	environment.tonemap_exposure = t.exposure
@@ -152,6 +161,7 @@ func show_time(time: String) -> void:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	sky_light.advance(delta)
 	for row in _moving:
 		if row.has("spin"): row.node.rotation.y += delta * row.spin
 		else: row.node.rotation.y = row.vane + sin(_clock * 0.9) * 0.14

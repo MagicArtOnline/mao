@@ -10,6 +10,8 @@ const Terrain = preload("res://adapters/terrain_port.gd")
 const Generator = preload("res://adapters/ridge_generator.gd")
 const Z_OFF := 8
 var port
+## The active look, set by the world: it may give the cells a material.
+var look
 var terrain: VoxelTerrain
 var viewer: VoxelViewer
 var tool: VoxelTool
@@ -26,6 +28,7 @@ func _ready() -> void:
 	mesher.library = library
 	terrain = VoxelTerrain.new()
 	terrain.mesher = mesher
+	if look != null: terrain.material_override = look.cell_material()
 	terrain.generator = Generator.new()
 	terrain.bounds = AABB(Vector3(0, 0, Z_OFF), Vector3(Terrain.SIZE))
 	terrain.generate_collisions = true
