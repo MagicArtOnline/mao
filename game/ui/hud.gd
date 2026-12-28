@@ -8,6 +8,7 @@ const Icons = preload("res://ui/icons.gd")
 const ThemeBuilder = preload("res://ui/theme_builder.gd")
 const DebugOverlay = preload("res://ui/debug_overlay.gd")
 const HelpPanel = preload("res://ui/help_panel.gd")
+const InspectPanel = preload("res://ui/inspect_panel.gd")
 const KeyPrompts = preload("res://ui/key_prompts.gd")
 const ManaGauge = preload("res://ui/mana_gauge.gd")
 const NameTag = preload("res://ui/name_tag.gd")
@@ -26,6 +27,7 @@ var reticle: Reticle
 var prompts: KeyPrompts
 var help: HelpPanel
 var debug: DebugOverlay
+var inspect_panel: InspectPanel
 var material_chip: PanelContainer
 var _material_count: Label
 var _slot_row: HBoxContainer
@@ -50,6 +52,9 @@ func _init(ui_tokens) -> void:
 	_intro = KeyPrompts.new(tokens)
 	_pin(_intro, Control.PRESET_BOTTOM_RIGHT, Vector2(-24, -24))
 	_intro.show_prompts([{"key": Controls.label(Controls.HELP), "text": Text.t("help_title")}, {"key": Controls.label(Controls.WORKBENCH_OPEN), "text": Text.t("workbench")}])
+	inspect_panel = InspectPanel.new(tokens)
+	add_child(inspect_panel)
+	inspect_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	debug = DebugOverlay.new(tokens, Text.t("debug_title", [Controls.label(Controls.DEBUG)]))
 	add_child(debug)
 	debug.position = Vector2(20, 20)
@@ -133,6 +138,10 @@ func set_state(state: Dictionary) -> void:
 func set_aim(reticle_state: int, prompt_list: Array) -> void:
 	reticle.set_state(reticle_state)
 	prompts.show_prompts([] if help.visible else prompt_list)
+
+## While something is looked at closely its panel speaks for it: crosshair, prompts and name tags step back.
+func set_inspecting(on: bool) -> void:
+	for control in [reticle, prompts, _tag_layer]: control.modulate.a = 0.0 if on else 1.0
 
 ## tags: {id: {title, note, at (screen point)}}; a tag that is no longer listed fades out.
 func set_tags(tags: Dictionary) -> void:
