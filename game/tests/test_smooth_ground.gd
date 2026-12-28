@@ -42,7 +42,7 @@ func _ray(from: Vector3, to: Vector3) -> Dictionary:
 func _open_edges() -> int:
 	var uses := {}
 	for chunk in lab.terrain_view.meshes:
-		var faces: PackedVector3Array = lab.terrain_view.shapes[chunk].shape.get_faces()
+		var faces: PackedVector3Array = lab.terrain_view.touch_faces(chunk)
 		for i in range(0, faces.size(), 3):
 			if faces[i] == faces[i + 1] or faces[i + 1] == faces[i + 2] or faces[i] == faces[i + 2]: continue
 			for k in 3:
@@ -131,9 +131,11 @@ func _run() -> void:
 	var same := true
 	for chunk in view.meshes:
 		var drawn: Array = view.meshes[chunk].mesh.surface_get_arrays(0)
-		var felt: PackedVector3Array = view.shapes[chunk].shape.get_faces()
+		var felt: PackedVector3Array = view.touch_faces(chunk)
 		same = same and felt.size() == drawn[Mesh.ARRAY_INDEX].size() and felt.size() > 1000
-		for i in mini(felt.size(), drawn[Mesh.ARRAY_INDEX].size()): same = same and felt[i] == drawn[Mesh.ARRAY_VERTEX][drawn[Mesh.ARRAY_INDEX][i]]
+		var seen := {}
+		for i in range(0, drawn[Mesh.ARRAY_INDEX].size(), 3): seen[[0, 1, 2].map(func(k: int) -> Vector3: return drawn[Mesh.ARRAY_VERTEX][drawn[Mesh.ARRAY_INDEX][i + k]])] = true
+		for i in range(0, felt.size(), 3): same = same and seen.has([felt[i], felt[i + 1], felt[i + 2]])
 	check(same, "what is seen is what is touched")
 	await _survey("untouched")
 
@@ -169,7 +171,7 @@ func _run() -> void:
 			for z in Port.SIZE.z:
 				if rng.randf() < 0.33: lab.terrain.edit(Vector3i(x, y, z), not lab.terrain.is_solid(Vector3i(x, y, z)))
 	await _survey("a random sponge")
-	for chunk in view.shapes: most = maxi(most, view.shapes[chunk].shape.get_faces().size() / 3)
+	for chunk in view.shapes: most = maxi(most, view.touch_faces(chunk).size() / 3)
 	check(most <= CHUNK_TRIANGLES, "even a sponge stays under %d triangles a chunk (%d)" % [CHUNK_TRIANGLES, most])
 
 	# an edit builds only what it can change, and leaves the rest as a full build would make it
@@ -184,12 +186,18 @@ func _run() -> void:
 		var first := func(p: Vector3i) -> bool: return lab.terrain.baseline_solid(p)
 		var again: Dictionary = LookRegistry.create("station").site_chunk(solid, chunk.x * 8, chunk.x * 8 + 8, chunk.y * 8, chunk.y * 8 + 8, Port.SIZE.y, first)
 		fresh = fresh and again.mesh.get_faces() == view.meshes[chunk].mesh.get_faces()
+		var felt := PackedVector3Array()
+		for shape in again.shapes: felt.append_array(shape.get_faces())
+		fresh = fresh and felt == view.touch_faces(chunk)
 		again.dressing.free()
-	check(fresh, "after many edits the surface is exactly what a fresh build of the same cells gives")
-	var began := Time.get_ticks_usec()
-	for i in 10: lab.terrain.edit(Vector3i(7, 3, 7), i % 2 == 0)
-	var took := (Time.get_ticks_usec() - began) / 10000.0
-	check(took < 250.0, "an edit at the worst corner is not wildly slow here (%.0f ms, four chunks)" % took)
+	check(fresh, "after many edits the surface, seen and touched, is exactly what a fresh build of the same cells gives")
+	# the best of ten, because other work on the machine can only make an edit look slower than it is
+	var best := INF
+	for i in 10:
+		var began := Time.get_ticks_usec()
+		lab.terrain.edit(Vector3i(7, 3, 7), i % 2 == 0)
+		best = minf(best, (Time.get_ticks_usec() - began) / 1000.0)
+	check(best < 150.0, "an edit at the worst corner is not wildly slow here (%.0f ms, four chunks)" % best)
 	LookRegistry.forced = ""
 	lab.queue_free()
 	await process_frame

@@ -1,6 +1,6 @@
 extends RefCounted
 ## The editable site of the station look: one smooth surface over the solid cells, and what lies on it.
-##   mesh      the surface, for the eye and (as "shape") for the hand: what you see is what you touch;
+##   mesh      the surface, for the eye and (as "shapes") for the hand: what you see is what you touch;
 ##   dressing  grass where the old turf still lies, clods where it was dug, stones and roots in the cuts. It never collides.
 ## The cells stay the only truth. SmoothEarth.cs makes the surface from them; this file reads the cells and gives it materials.
 ## The land around the site (y below GROUND) counts as solid earth, so a hole dug at the border has a wall.
@@ -20,7 +20,11 @@ const AROUND := 6
 const CUTS := 4
 
 var paint: Paint
-var _smooth = Smooth.new()
+var _worn := PackedFloat32Array()
+## One mesher for each chunk seen so far, by its columns, so chunks can be built at the same time.
+var _smooth := {}
+## The collision shapes each chunk was given last: pieces an edit does not move are used again, as making one is slow.
+var _touch := {}
 var _lump: ArrayMesh
 var _root: ArrayMesh
 
@@ -30,39 +34,65 @@ func _init(a_paint: Paint, land: Land) -> void:
 	kit.rock(Transform3D(Basis.from_scale(Vector3(1.0, 0.7, 0.85)), Vector3.ZERO), kit.stone_planes(5), 1, 12.0)
 	_lump = kit.mesh()
 	_root = _root_mesh()
-	var worn := PackedFloat32Array()
 	for x in SIZE.x * CUTS + 1:
-		for z in SIZE.z * CUTS + 1: worn.append(land.worn(Vector2(x, z) / CUTS + Land.SITE.position))
-	_smooth.SetWorn(worn)
+		for z in SIZE.z * CUTS + 1: _worn.append(land.worn(Vector2(x, z) / CUTS + Land.SITE.position))
 
-static func _inside(cell: Vector3i) -> bool:
-	return cell.x >= 0 and cell.y >= 0 and cell.z >= 0 and cell.x < SIZE.x and cell.y < SIZE.y and cell.z < SIZE.z
+func prepare(solid: Callable, original: Callable, chunks: Array[Rect2i], size_y: int) -> void:
+	if chunks.is_empty(): return
+	var all := chunks[0]
+	for c in chunks: all = all.merge(c)
+	var cells := _read(solid, original, all, size_y)
+	for c in chunks: _start(cells, solid, original, c, size_y)
 
 func build(solid: Callable, original: Callable, x0: int, x1: int, z0: int, z1: int, size_y: int) -> Dictionary:
+	var key := Rect2i(x0, z0, x1 - x0, z1 - z0)
+	if not _smooth.has(key) or not _smooth[key].Started(): _start(_read(solid, original, key, size_y), solid, original, key, size_y)
+	var built: Dictionary = _smooth[key].Finish()
+	var last: Array = _touch.get(key, [])
+	var shapes: Array[Shape3D] = []
+	for i in built.touch.size():
+		if built.touch[i] == null:
+			shapes.append(last[i])
+			continue
+		var shape := ConcavePolygonShape3D.new()
+		if not built.touch[i].is_empty(): shape.set_faces(built.touch[i])
+		shapes.append(shape)
+	_touch[key] = shapes
+	if not built.has("indices") or built.indices.is_empty(): return {"mesh": null, "faces": 0}
+	return {"mesh": _mesh(built), "shapes": shapes, "faces": built.indices.size() / 3, "dressing": _dressing(built)}
+
+## The cells of the whole site, now and before any edit, x first, then y, then z: [now, before]. Only the columns within reach of
+## the square are asked for; several chunks share one reading.
+static func _read(solid: Callable, original: Callable, square: Rect2i, size_y: int) -> Array[PackedByteArray]:
+	var near := square.grow(MARGIN).intersection(Rect2i(0, 0, SIZE.x, SIZE.z))
 	var now := PackedByteArray()
+	now.resize(SIZE.x * size_y * SIZE.z)
+	for x in range(near.position.x, near.end.x):
+		for y in size_y:
+			for z in range(near.position.y, near.end.y):
+				if solid.call(Vector3i(x, y, z)): now[(x * size_y + y) * SIZE.z + z] = 1
+	if not original.is_valid(): return [now, now]
 	var before := PackedByteArray()
-	var known := original.is_valid()
-	var any := false
-	for x in range(x0 - MARGIN, x1 + MARGIN):
-		for y in range(-MARGIN, size_y + MARGIN):
-			for z in range(z0 - MARGIN, z1 + MARGIN):
-				var cell := Vector3i(x, y, z)
-				if not _inside(cell):
-					var around := 1 if y < GROUND else 0
-					now.append(around)
-					before.append(around)
-					continue
-				var here: bool = solid.call(cell)
-				now.append(1 if here else 0)
-				before.append(1 if (original.call(cell) if known else here) else 0)
-				any = any or (here and x >= x0 and x < x1 and z >= z0 and z < z1)
-	if not any: return {"mesh": null, "faces": 0}
-	var columns := PackedFloat32Array() if _smooth.Knows(before, x0, z0) else _columns(original if known else solid, x0, x1, z0, z1, size_y)
-	var built: Dictionary = _smooth.Build(now, before, columns, x0, x1, z0, z1, size_y)
-	if built.indices.is_empty(): return {"mesh": null, "faces": 0}
-	var shape := ConcavePolygonShape3D.new()
-	shape.set_faces(built.soup)
-	return {"mesh": _mesh(built), "shape": shape, "faces": built.indices.size() / 3, "dressing": _dressing(built)}
+	before.resize(now.size())
+	for x in range(near.position.x, near.end.x):
+		for y in size_y:
+			for z in range(near.position.y, near.end.y):
+				if original.call(Vector3i(x, y, z)): before[(x * size_y + y) * SIZE.z + z] = 1
+	return [now, before]
+
+## Sets the chunk's mesher to work; build waits for what it makes.
+func _start(cells: Array[PackedByteArray], solid: Callable, original: Callable, square: Rect2i, size_y: int) -> void:
+	if not _smooth.has(square):
+		_smooth[square] = Smooth.new()
+		_smooth[square].SetWorn(_worn)
+	var smooth = _smooth[square]
+	var x0 := square.position.x
+	var x1 := square.end.x
+	var z0 := square.position.y
+	var z1 := square.end.y
+	if not smooth.Take(cells[0], cells[1], x0, x1, z0, z1, size_y): return
+	var columns := PackedFloat32Array() if smooth.Knows(x0, z0) else _columns(original if original.is_valid() else solid, x0, x1, z0, z1, size_y)
+	smooth.Start(columns, x0, x1, z0, z1, size_y)
 
 ## The top of every column before any edit, with the margin the untouched ground needs (SmoothEarth.Around).
 static func _columns(original: Callable, x0: int, x1: int, z0: int, z1: int, size_y: int) -> PackedFloat32Array:

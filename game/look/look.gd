@@ -29,10 +29,14 @@ func build_ground(_host: Node3D) -> Dictionary: return {}
 ## columns x0..x1-1, z0..z1-1 and layers 0..size_y-1. Returns {"mesh": ArrayMesh or null, "faces": int}. What is seen is what is
 ## touched: the mesh is the collision too, whether it follows the cell faces or rounds them. A look that rounds them must keep
 ## every solid cell visible and solid, keep every empty cell open, and stay within CellPick.REACH of the cells.
-## Optional keys: "shape", the same surface as a ready collision shape; "dressing", a Node3D of loose things on the chunk (grass,
+## Optional keys: "shapes", the same surface as ready collision shapes (an Array of Shape3D, of which unchanged ones may be handed over again); "dressing", a Node3D of loose things on the chunk (grass,
 ## clods) that must not hold a collider. original(Vector3i) -> bool, when valid, says whether the cell was solid before anybody
 ## edited the site, so a look can tell a fresh cut or loose fill from old ground.
 func site_chunk(_solid: Callable, _x0: int, _x1: int, _z0: int, _z1: int, _size_y: int, _original: Callable = Callable()) -> Dictionary: return {"mesh": null, "faces": 0}
+
+## Told before several chunks are built one after the other (Rect2i of columns each), so a look may work on them at the same time.
+## It may do nothing: site_chunk has to give the same answer either way.
+func prepare_site(_solid: Callable, _chunks: Array[Rect2i], _size_y: int, _original: Callable = Callable()) -> void: pass
 
 ## How many cells away from an edit site_chunk can change; chunks nearer than that are built again.
 func site_margin() -> int: return 1

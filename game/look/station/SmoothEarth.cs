@@ -2,6 +2,8 @@ using Godot;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using GDictionary = Godot.Collections.Dictionary;
 
 namespace MAO.WorldLab;
@@ -21,6 +23,8 @@ public partial class SmoothEarth : RefCounted
     /// <summary>Lattice steps in a cell, and how many cells away an edit can still move the surface.</summary>
     private const int Cuts = 4;
     public const int Margin = 2;
+    /// <summary>Cells along one side of a piece of the collision surface; only pieces that an edit moved are made again.</summary>
+    private const int Piece = 4;
     private const float Step = 1f / Cuts;
     /// <summary>Half the width of the two boxes the earth is averaged over: the near one keeps the shape, the wide one rounds it.</summary>
     private const float Near = 0.49f, Wide = 1.2f, Touched = 0.8f;
@@ -41,7 +45,7 @@ public partial class SmoothEarth : RefCounted
     private readonly int _ground;
     private readonly float[] _worn;
     // noise for the whole site, once: it depends only on the place
-    private readonly float[] _broad, _rough;
+    private static float[] _broad = [], _rough = [];
     private readonly int _nx, _ny, _nz;
 
     // the chunk being built
@@ -67,6 +71,7 @@ public partial class SmoothEarth : RefCounted
         _nx = size.X * Cuts + 2 * (Beyond + Rim) + 1;
         _ny = size.Y * Cuts + 2 * Rim + 3;
         _nz = size.Z * Cuts + 2 * (Beyond + Rim) + 1;
+        if (_broad.Length > 0) return;  // the same for every mesher
         _broad = new float[_nx * _ny * _nz];
         _rough = new float[_nx * _ny * _nz];
         for (int x = 0, at = 0; x < _nx; x++)
@@ -192,7 +197,10 @@ public partial class SmoothEarth : RefCounted
     {
         var field = new float[near.Length];
         int dx = _sy * _sz, dy = _sz;
-        for (int x = 0, at = 0; x < _sx; x++)
+        // every slice reads shared numbers and writes its own, so the processor's cores can share the work
+        Parallel.For(0, _sx, x =>
+        {
+            int at = x * dx;
             for (int y = 0; y < _sy; y++)
                 for (int z = 0; z < _sz; z++, at++)
                 {
@@ -207,6 +215,7 @@ public partial class SmoothEarth : RefCounted
                         f += Rough(x, y, z, wide[at + dx] - wide[at - dx], wide[at + dy] - wide[at - dy], wide[at + 1] - wide[at - 1], w, dug);
                     field[at] = Keep(f, dug, x + _x0, y + _y0, z + _z0, cells, low, span);
                 }
+        });
         return field;
     }
 
@@ -240,12 +249,77 @@ public partial class SmoothEarth : RefCounted
 
     // ---- the surface -------------------------------------------------------------------------------------------------
 
+    private Task<GDictionary>? _work;
+    private List<Vector3>[] _pieces = [], _handed = [];
+
+    public bool Started() => _work != null;
+
+    private byte[] _now = [], _before = [];
+
+    /// <summary>
+    /// Takes the chunk's cells out of the whole site's (x first, then y, then z) and puts the land around the site beside them.
+    /// False, and an empty chunk, when it holds no earth.
+    /// </summary>
+    public bool Take(byte[] now, byte[] before, int x0, int x1, int z0, int z1, int sizeY)
+    {
+        _work?.Wait();
+        int wide = x1 - x0 + 2 * Margin, tall = sizeY + 2 * Margin, deep = z1 - z0 + 2 * Margin;
+        _now = new byte[wide * tall * deep];
+        _before = new byte[wide * tall * deep];
+        bool any = false;
+        for (int x = 0, at = 0; x < wide; x++)
+            for (int y = 0; y < tall; y++)
+                for (int z = 0; z < deep; z++, at++)
+                {
+                    int cx = x + x0 - Margin, cy = y - Margin, cz = z + z0 - Margin;
+                    if (cx < 0 || cz < 0 || cy < 0 || cx >= _size.X || cz >= _size.Z || cy >= sizeY)
+                    {
+                        _now[at] = _before[at] = (byte)(cy < _ground ? 1 : 0);
+                        continue;
+                    }
+                    int cell = (cx * sizeY + cy) * _size.Z + cz;
+                    _now[at] = now[cell];
+                    _before[at] = before[cell];
+                    any |= now[cell] != 0 && cx >= x0 && cx < x1 && cz >= z0 && cz < z1;
+                }
+        if (!any) _work = Task.FromResult(new GDictionary());
+        return any;
+    }
+
+    /// <summary>Is the ground before any edit the same as in the last build, so that it needs no columns?</summary>
+    public bool Knows(int x0, int z0) => Knows(_before, x0, z0);
+
+    /// <summary>Begins <see cref="Build"/> on another thread; it only reads what it is given and touches no node or resource.</summary>
+    public void Start(float[] columns, int x0, int x1, int z0, int z1, int sizeY)
+    {
+        byte[] now = _now, before = _before;
+        _work = Task.Run(() => Build(now, before, columns, x0, x1, z0, z1, sizeY));
+    }
+
+    /// <summary>Waits for the chunk that was started and hands it over once. "touch" is its surface in pieces for collision shapes, null for each piece that is still what the last call handed over.</summary>
+    public GDictionary Finish()
+    {
+        var made = _work!.GetAwaiter().GetResult();
+        _work = null;
+        if (made.Count == 0) _pieces = [];
+        var touch = new Godot.Collections.Array();
+        for (int i = 0; i < _pieces.Length; i++)
+        {
+            var now = CollectionsMarshal.AsSpan(_pieces[i]);
+            bool same = i < _handed.Length && MemoryMarshal.AsBytes(now).SequenceEqual(MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(_handed[i])));
+            touch.Add(same ? default : Variant.From(now.ToArray()));
+        }
+        _handed = _pieces;
+        made["touch"] = touch;
+        return made;
+    }
+
     /// <summary>
     /// Builds the chunk [x0, x1) x [z0, z1). now and before are the cells with a margin of <see cref="Margin"/> on all six
     /// sides (x, then y, then z; bit 0 = earth). columns are the tops of the
     /// columns before any edit with a margin of <see cref="Around"/>; they may be empty when <see cref="Knows"/> says so. See earth.gd for what the colours mean.
     /// </summary>
-    public GDictionary Build(byte[] now, byte[] before, float[] columns, int x0, int x1, int z0, int z1, int sizeY)
+    private GDictionary Build(byte[] now, byte[] before, float[] columns, int x0, int x1, int z0, int z1, int sizeY)
     {
         var low = new Vector3I(x0 - Margin, -Margin, z0 - Margin);
         var span = new Vector3I(x1 - x0 + 2 * Margin, sizeY + 2 * Margin, z1 - z0 + 2 * Margin);
@@ -295,12 +369,13 @@ public partial class SmoothEarth : RefCounted
                     if (solid != _field[at + 1] > 0f) Quad(surface, slot, tops, solid, (x - 1, y - 1, z), (x, y - 1, z), (x, y, z), (x - 1, y, z));
                 }
         var result = surface.Arrays();
+        _pieces = surface.Pieces(x0, x1, z0, z1);
         if (surface.Indices.Count > 0) Dress(surface, result);
         return result;
     }
 
     /// <summary>True when the untouched ground of this chunk is already worked out for these cells.</summary>
-    public bool Knows(byte[] before, int x0, int z0) =>
+    private bool Knows(byte[] before, int x0, int z0) =>
         _befores.TryGetValue(new Vector2I(x0, z0), out var kept) && kept.Cells.AsSpan().SequenceEqual(before);
 
     private float[] Before(Vector2I key, float[] was, Vector3I low, Vector3I span, float[] banks)
@@ -502,18 +577,26 @@ public partial class SmoothEarth : RefCounted
 
         public void Triangle(int a, int b, int c) { Indices.Add(a); Indices.Add(b); Indices.Add(c); }
 
-        /// <summary>The same triangles, corner by corner, as a collision shape wants them.</summary>
-        private Vector3[] Soup()
+        /// <summary>The same triangles, corner by corner, as collision shapes want them, in squares of <see cref="Piece"/> cells.</summary>
+        public List<Vector3>[] Pieces(int x0, int x1, int z0, int z1)
         {
-            var soup = new Vector3[Indices.Count];
-            for (int i = 0; i < soup.Length; i++) soup[i] = Points[Indices[i]];
-            return soup;
+            int wide = (x1 - x0 + Piece - 1) / Piece, deep = (z1 - z0 + Piece - 1) / Piece;
+            var pieces = new List<Vector3>[wide * deep];
+            for (int i = 0; i < pieces.Length; i++) pieces[i] = [];
+            for (int i = 0; i < Indices.Count; i += 3)
+            {
+                Vector3 a = Points[Indices[i]], b = Points[Indices[i + 1]], c = Points[Indices[i + 2]], middle = (a + b + c) / 3f;
+                int x = Math.Clamp((int)MathF.Floor((middle.X - x0) / Piece), 0, wide - 1);
+                int z = Math.Clamp((int)MathF.Floor((middle.Z - z0) / Piece), 0, deep - 1);
+                pieces[x * deep + z].AddRange([a, b, c]);
+            }
+            return pieces;
         }
 
         public GDictionary Arrays() => new()
         {
             ["points"] = Points.ToArray(), ["normals"] = Normals.ToArray(), ["colors"] = Colors.ToArray(),
-            ["soup"] = Soup(), ["depths"] = Depths.ToArray(), ["marks"] = Marks.ToArray(), ["indices"] = Indices.ToArray(),
+            ["depths"] = Depths.ToArray(), ["marks"] = Marks.ToArray(), ["indices"] = Indices.ToArray(),
         };
     }
 

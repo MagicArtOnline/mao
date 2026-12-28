@@ -50,6 +50,9 @@ func build_ground(host: Node3D) -> Dictionary:
 func site_chunk(solid: Callable, x0: int, x1: int, z0: int, z1: int, size_y: int, original: Callable = Callable()) -> Dictionary:
 	return earth.build(solid, original, x0, x1, z0, z1, size_y)
 
+func prepare_site(solid: Callable, chunks: Array[Rect2i], size_y: int, original: Callable = Callable()) -> void:
+	earth.prepare(solid, original, chunks, size_y)
+
 func build_prop(body: Node3D, prop_id: String, size: Vector3) -> Object:
 	return Stones.build(paint, body, prop_id, size)
 
