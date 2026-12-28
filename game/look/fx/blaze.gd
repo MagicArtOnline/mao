@@ -135,16 +135,22 @@ func _burn_locally(slot: Slot, body: Node3D, box: AABB) -> void:
 	if not _touched.has(slot.id) and is_instance_valid(stage.feel.camera):
 		# after a load nobody remembers the touch: the side towards the eye
 		var eye := body.to_local(stage.feel.camera.global_position)
-		slot.spot = eye.clamp(box.position, box.end)
-		slot.facing = (eye - slot.spot).normalized() if eye.distance_to(slot.spot) > 0.01 else Vector3.UP
+		var middle := box.get_center()
+		var hit = box.intersects_segment(eye, middle)
+		slot.spot = hit if hit != null else middle
+		var out := (slot.spot - middle) / (box.size * 0.5)
+		var axis := out.abs().max_axis_index()
+		slot.facing = Vector3.ZERO
+		slot.facing[axis] = 1.0 if out[axis] >= 0.0 else -1.0
 	var up := (body.global_basis.inverse() * Vector3.UP).normalized()
 	var side := slot.facing.cross(up)
 	side = side.normalized() if side.length() > 0.2 else Vector3.RIGHT
+	var room := box.grow(0.09)
 	for i in TONGUES:
 		var across := (i / (TONGUES - 1.0) - 0.5) * 0.62 + slot.rng.randf_range(-0.03, 0.03)
 		var middle := 1.0 - absf(across) / 0.40
 		var lift := slot.rng.randf_range(-0.16, 0.16) * middle
-		slot.feet.append({"at": slot.spot + side * across + up * lift + slot.facing * slot.rng.randf_range(0.03, 0.09), "high": 0.0,
+		slot.feet.append({"at": (slot.spot + side * across + up * lift + slot.facing * slot.rng.randf_range(0.03, 0.09)).clamp(room.position, room.end), "high": 0.0,
 			"wide": slot.rng.randf_range(0.10, 0.17), "tall": slot.rng.randf_range(0.28, 0.42) + 0.38 * middle * slot.rng.randf(), "seed": slot.rng.randf()})
 	_dress(slot)
 
@@ -169,13 +175,13 @@ func _draw(slot: Slot, body: Node3D, delta: float) -> void:
 			many.set_instance_custom_data(i, Color(foot.seed, breath, 0.0, 0.0))
 		var speed: Vector3 = body.linear_velocity if body is RigidBody3D else Vector3.ZERO
 		Stage.tune(slot.flames, {"now": now, "strength": smoothstep(0.0, 1.0, slot.level) * minf(answer.flame + 0.25, 1.0), "lean": (Vector3(0.10, 0.0, 0.04) - speed * 0.10).limit_length(0.35)})
-	slot.glow.visible = answer.lasting > 0.0 or answer.char > 0.0
+	slot.glow.visible = answer.lasting > 0.0 or answer.char * stage.tokens.char_amount > 0.0
 	stage.enclose(slot.glow, body)
 	var pulse := 1.0 if stage.limiter.reduce else 1.0 + 0.05 * sin(now * 7.3) + 0.04 * sin(now * 12.7 + 1.0)
-	Stage.tune(slot.glow, {"strength": 0.62 * answer.lasting * slot.level * pulse, "cracks": answer.cracks, "char_amount": answer.char * slot.level * 0.9})
+	Stage.tune(slot.glow, {"strength": 0.62 * answer.lasting * slot.level * pulse, "cracks": answer.cracks, "char_amount": answer.char * slot.level * 0.9 * stage.tokens.char_amount})
 	slot.haze.visible = stage.bends
 	Stage.tune(slot.haze, {"center": body.global_transform * (slot.spot + slot.facing * 0.1) + Vector3.UP * 0.5 if slot.local else Vector3(world.get_center().x, world.end.y - 0.15 * slot.size, world.get_center().z), "flow": now, "strength": 0.8 * slot.level})
-	if slot.light != null: _shine(slot, body, world, pulse)
+	if slot.light != null: _shine(slot, body, world, pulse * minf(answer.flame + answer.lasting, 1.0))
 	_shed(slot, body, world, answer, delta)
 
 func _shine(slot: Slot, body: Node3D, world: AABB, pulse: float) -> void:
@@ -183,10 +189,10 @@ func _shine(slot: Slot, body: Node3D, world: AABB, pulse: float) -> void:
 	var toward := (eye.global_position - world.get_center()).normalized() if is_instance_valid(eye) else Vector3.BACK
 	slot.light.visible = true
 	if slot.local: slot.light.position = body.global_transform * (slot.spot + slot.facing * 0.35) + Vector3.UP * 0.2
-	else: slot.light.position = world.get_center() + toward * world.size.length() * 0.45 + Vector3.UP * world.size.y * 0.45
+	else: slot.light.position = world.get_center() + toward * world.size.length() * 0.36 + Vector3.UP * world.size.y * 0.35
 	slot.light.light_color = stage.tokens.heat.lerp(stage.tokens.core, 0.15)
-	slot.light.omni_range = stage.tokens.light_range * 0.8 * slot.size
-	slot.light.light_energy = stage.tokens.light_energy * 0.55 * slot.level * pulse
+	slot.light.omni_range = stage.tokens.light_range * 0.62 * slot.size
+	slot.light.light_energy = stage.tokens.light_energy * 0.42 * slot.level * pulse
 
 ## Embers and smoke at a steady rate, whatever the frame rate. They stop when the thing is no longer hot.
 func _shed(slot: Slot, body: Node3D, world: AABB, answer: Dictionary, delta: float) -> void:

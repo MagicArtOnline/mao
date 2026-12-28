@@ -263,7 +263,7 @@ func enclose(glow: MeshInstance3D, body: Node3D) -> void:
 	var box := box_of(body)
 	var grown := box.grow(0.05)
 	glow.global_transform = body.global_transform * Transform3D(Basis.from_scale(grown.size), grown.get_center())
-	tune(glow, {"to_local": body.global_transform.affine_inverse(), "half_size": box.size * 0.5 + Vector3.ONE * 0.04, "middle": box.get_center()})
+	tune(glow, {"to_local": body.global_transform.affine_inverse(), "half_size": box.size * 0.5 + Vector3.ONE * 0.04, "foot": (body.global_transform * box).position.y, "middle": box.get_center()})
 
 ## A soft body of light at a place that may move. shape(age01) -> shader values for that moment.
 func flare(at: Callable, delay: float, life: float, colors: Array, shape: Callable, rng: RandomNumberGenerator) -> Node3D:

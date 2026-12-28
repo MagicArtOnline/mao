@@ -27,5 +27,7 @@ var light_range := 3.0
 var hdr_gain := 2.2
 ## How much light hides what is behind it, 0 to 1. A pale, bright look needs more, or its fire washes out.
 var cover := 0.6
+## How dark a hot surface chars under the shared effect. A look that draws the scorched surface itself sets 0.
+var char_amount := 1.0
 ## How much loose matter a push lifts: 0 none, 1 normal.
 var dust_amount := 1.0

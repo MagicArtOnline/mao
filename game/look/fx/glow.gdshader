@@ -7,6 +7,7 @@ uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform mat4 to_local;           // world to the object
 uniform vec3 half_size = vec3(0.35);
 uniform vec3 middle = vec3(0.0); // of the box, in the object
+uniform float foot = -1000.0;    // world height of the object's lowest point: the ground it stands on keeps its own look
 uniform vec3 touch;              // the contact, in the object
 uniform vec3 toward;             // a sweep's direction, in the object
 uniform float radius = 0.2;      // how far the heat has come, metres
@@ -25,9 +26,10 @@ float cloud(vec3 p, float scale) {
 }
 
 void fragment() {
-	vec3 p = (to_local * vec4(surface_at(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX), 1.0)).xyz;
+	vec3 place = surface_at(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX);
+	vec3 p = (to_local * vec4(place, 1.0)).xyz;
 	vec3 out_by = abs(p - middle) - half_size;
-	float inside = 1.0 - smoothstep(0.0, 0.03, max(out_by.x, max(out_by.y, out_by.z)));
+	float inside = 1.0 - smoothstep(0.0, 0.03, max(out_by.x, max(out_by.y, out_by.z))) * smoothstep(0.015, 0.07, place.y - foot);
 	float n = cloud(p, 0.55);
 	float light = 0.0;
 	float dark = 0.0;

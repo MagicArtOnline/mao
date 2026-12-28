@@ -7,6 +7,9 @@ const Paint = preload("res://look/station/paint.gd")
 const Stones = preload("res://look/station/stones.gd")
 ## What heat does to the surface of each material (kind in heat_skin.gdshader); anything else answers like stone.
 const SKIN := {"stone": 0, "wood": 1, "metal": 2, "clay": 3, "cloth": 4}
+const SHINE := {"wood": 0.6, "clay": 0.35, "cloth": 0.15}
+## How far the heat spreads in it, against stone.
+const SPREAD := {"wood": 0.8, "cloth": 0.62}
 const TIMBER := Color("8a6a4e")
 const DARK := Color("54402f")
 const PALE := Color("b39470")
@@ -52,7 +55,9 @@ static func build(paint: Paint, body: Node3D, id: String, size: Vector3, drawn: 
 	elif id == "bench": warm.skins.append(Stones.bench(paint, body, size))
 	else:
 		for part in _parts(paint, body, id, size): warm.skins.append(Paint.add(body, part[0].mesh(), part[1]))
-	warm.material = paint.mat("heat_skin", {"kind": SKIN.get(body.get_meta("material", ""), 0), "reach": clampf(size.length() * 0.45, 0.16, 0.6)})
+	var made_of: String = body.get_meta("material", "")
+	warm.shine = SHINE.get(made_of, 1.0)
+	warm.material = paint.mat("heat_skin", {"kind": SKIN.get(made_of, 0), "reach": clampf(size.length() * 0.45, 0.16, 0.6) * SPREAD.get(made_of, 1.0)})
 	return warm
 
 ## [[Kit, material], ...]: everything of one material is one mesh.

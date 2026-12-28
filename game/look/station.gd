@@ -74,6 +74,12 @@ func time_of_day() -> String: return daylight.now if daylight != null else ""
 func set_time_of_day(time: String) -> void:
 	if daylight != null: daylight.show_time(time if Daylight.TIMES.has(time) else times_of_day()[0])
 
+## The shared effects; what heat leaves on a surface is drawn by heat_skin.gdshader and the stones' own material.
+func fx_tokens() -> FxTokens:
+	var fx := FxTokens.new()
+	fx.char_amount = 0.0
+	return fx
+
 ## Cool dark ink and slightly greyer paper, so the interface sits back in the dusk and still reads in the morning.
 func ui_tokens() -> UiTokens:
 	var tokens := UiTokens.new()

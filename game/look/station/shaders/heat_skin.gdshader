@@ -48,7 +48,7 @@ void fragment() {
 		cover = max(brown * mix(0.35, 0.75, smoothstep(0.0, 0.5, heat)) * smoothstep(0.0, 0.3, heat), black * 0.96);
 		q = rim(front, 0.40, 0.045, fine * 0.6 + grit * 0.4) * hot * 0.95 + (1.0 - scale) * black * smoothstep(0.55, 0.95, near) * 0.45;
 	} else if (kind == 2) {
-		float whole = exp(-pow(d / 2.4, 2.0));
+		float whole = exp(-pow(d / 1.9, 2.0));
 		// scale on the metal shows as darker flecks; the side that took the heat is the brighter one
 		q = whole * hot * mix(0.30, 0.74, near) * (0.86 + 0.28 * fine) + whole * smoothstep(0.1, 0.45, heat) * 0.07;
 		skin = lin(vec3(0.17, 0.12, 0.12));
@@ -73,6 +73,11 @@ void fragment() {
 	q = clamp(q, 0.0, 1.0);
 	vec3 ember = mix(vec3(0.42, 0.035, 0.006), vec3(1.0, 0.24, 0.035), smoothstep(0.18, 0.65, q));
 	ember = mix(ember, vec3(1.0, 0.62, 0.26), smoothstep(0.75, 1.0, q));
+	if (kind == 2) {
+		// thick iron does not reach white here: deep red, then orange only on the side that took the heat
+		ember = mix(vec3(0.30, 0.012, 0.003), vec3(0.85, 0.13, 0.012), smoothstep(0.15, 0.50, q));
+		ember = mix(ember, vec3(1.0, 0.36, 0.05), smoothstep(0.50, 0.85, q)) * 0.62;
+	}
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	EMISSION = ember * q * 1.8;
 #else
@@ -80,5 +85,5 @@ void fragment() {
 #endif
 	ALBEDO = skin;
 	ROUGHNESS = rough;
-	ALPHA = clamp(cover + q, 0.0, 0.97);
+	ALPHA = clamp(cover + q * (kind == 2 ? 0.6 : 1.0), 0.0, 0.97);
 }

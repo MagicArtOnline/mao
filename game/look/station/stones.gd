@@ -19,6 +19,8 @@ class Heat extends RefCounted:
 	var sparks: GPUParticles3D
 	var band := "cool"
 	var level := 0.0
+	## How much of its heat it throws as light: a scorched sack hardly any.
+	var shine := 1.0
 
 	func show_band(body: Node3D, now: String) -> void:
 		var target: float = GLOW.get(now, 0.0)
@@ -31,7 +33,7 @@ class Heat extends RefCounted:
 		if level == target: return
 		level = move_toward(level, target, body.get_physics_process_delta_time() / FADE)
 		material.set_shader_parameter("heat", level)
-		light.light_energy = (HOT_LIGHT if Daylight.full_quality() else HOT_LIGHT_COMPAT) * smoothstep(0.5, 1.0, level)
+		light.light_energy = (HOT_LIGHT if Daylight.full_quality() else HOT_LIGHT_COMPAT) * shine * smoothstep(0.5, 1.0, level)
 		light.visible = light.light_energy > 0.0
 
 	## Heat in this lab comes from the caster's touch, so it enters on the side that faces the viewer.

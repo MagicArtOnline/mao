@@ -113,7 +113,7 @@ func _soak(event: Dictionary, size: float, level: Dictionary, answer: Dictionary
 		if not is_instance_valid(body): glow.visible = false; return
 		stage.enclose(glow, body)
 		var t: float = age / level.life
-		Stage.tune(glow, {"radius": level.spread * size * (0.35 + 0.65 * (1.0 - pow(1.0 - t, 3.0))), "char_amount": answer.char * smoothstep(0.05, 0.35, t) * (1.0 - smoothstep(0.7, 1.0, t)),
+		Stage.tune(glow, {"radius": level.spread * size * (0.35 + 0.65 * (1.0 - pow(1.0 - t, 3.0))), "char_amount": answer.char * tokens.char_amount * smoothstep(0.05, 0.35, t) * (1.0 - smoothstep(0.7, 1.0, t)),
 			"strength": answer.glow * smoothstep(0.0, 0.06 if bright else 0.35, age) * pow(1.0 - t, 1.6) * (1.0 if bright else 0.75)}))
 
 ## The one light of a transfer: faint and violet with the head of the mana, then fire at the contact.
