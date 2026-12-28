@@ -31,7 +31,8 @@ signal opened
 signal closed
 
 ## The host (the lab) supplies: model (its current magic model, replaced on reset/load, so always read through
-## the host), workbench_env(target_id) -> {contact, reaction_valid, direction}, workbench_apply_row(row, target, dir).
+## the host), workbench_env(target_id) -> {contact, reaction_valid, direction}, workbench_apply_row(row, target, dir)
+## and, optionally, workbench_show(trace, target, dir, node_targets) to draw a committed beat.
 var host: Object
 var editor: RefCounted
 var save_path := "user://spell-workbench-v1.json"
@@ -493,6 +494,12 @@ func _apply(trace: Dictionary) -> void:
 		if row.status == "ok" and host.has_method("workbench_apply_row"):
 			host.workbench_apply_row(row, run.target, run.direction)
 
+## Hands the committed beat to the host for display. The instance comes from the trace itself (0 when it cannot say).
+func _show(trace: Dictionary) -> void:
+	if not host.has_method("workbench_show"): return
+	var entries: Array = trace.get("entries", [])
+	host.workbench_show(trace, run.target, run.direction, host.model.node_targets(entries[0].instance) if not entries.is_empty() else {})
+
 ## Casts the document through the magic model. A refusal (invalid graph, counter or instance limit) is shown with
 ## the core's reason and debits nothing, because the core refuses before it touches mana.
 func cast() -> Dictionary:
@@ -522,6 +529,7 @@ func cast() -> Dictionary:
 	_log_entries(result)
 	_log_refused_rows(beat, result)
 	_apply(result)
+	_show(result)
 	_finish_if_done()
 	return result
 
@@ -537,6 +545,7 @@ func step_beat() -> Dictionary:
 	_log_entries(trace)
 	_log_refused_rows(beat, trace)
 	_apply(trace)
+	_show(trace)
 	_finish_if_done()
 	return trace
 

@@ -26,7 +26,8 @@ const COLUMNS := [
 	["help_group_pages", [
 		["workbench", [Controls.WORKBENCH_OPEN]],
 		["help_title", [Controls.HELP]],
-		["help_debug", [Controls.DEBUG]]]]],
+		["help_debug", [Controls.DEBUG]],
+		["help_reduce_flashes", [Controls.REDUCE_FLASHES]]]]],
 ]
 
 func _init(tokens) -> void:

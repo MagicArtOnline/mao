@@ -36,6 +36,7 @@ instead of falling back.
 | Tab | Open the spell workbench (see below) |
 | F1 | Show or hide the controls page (Esc closes it too) |
 | F3 | Show or hide the debug overlay (off by default) |
+| F4 | Reduce flashes: calmer spell effects on or off (kept for the next start, not part of a save) |
 
 On screen: the mana gauge and the five action slots at the bottom (the open paper one is selected; a crossed-out one cannot
 work right now, for example Fill with no material), the material count beside them while a terrain tool is selected, and
@@ -75,6 +76,7 @@ wins. There is no rebinding screen. Mouse buttons are not actions.
 | `mao_release_cursor` | Esc | lab | Release the mouse cursor |
 | `mao_help` | F1 | lab | Show or hide the controls page |
 | `mao_debug` | F3 | lab | Show or hide the debug overlay |
+| `mao_reduce_flashes` | F4 | lab | Calmer spell effects (reduce flashes) on or off |
 | `mao_workbench_open` | Tab | lab | Open the spell workbench |
 | `mao_workbench_close` | Esc | workbench | Close the workbench |
 | `mao_workbench_undo` | Ctrl+Z | workbench | Undo a structural edit |
