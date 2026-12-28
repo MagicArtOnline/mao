@@ -55,6 +55,16 @@ void fragment() {
 		dark = char_amount * (1.0 - smoothstep(0.55, 1.5, edge)) * (0.7 + 0.5 * n);
 	}
 	float a = light * strength * inside;
-	ALBEDO = color * gain * a;
-	ALPHA = clamp(max(a * 0.5, dark * inside), 0.0, 1.0);
+	float lift = gain;
+	if (sweep >= 0.0) {
+		// a reading is a hint on the surface, never a cover over it; light adds up in linear space in Forward+, so far less is needed there
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		lift = 0.8;
+#else
+		lift = 0.22;
+#endif
+		a *= 0.8;
+	}
+	ALBEDO = color * lift * a;
+	ALPHA = clamp(max(sweep >= 0.0 ? 0.0 : a * 0.5, dark * inside), 0.0, 1.0);
 }

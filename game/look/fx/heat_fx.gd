@@ -41,7 +41,7 @@ func gather(hand: Vector3, seconds: float, amount: float, rng: RandomNumberGener
 	var tokens := stage.tokens
 	stage.flare(func() -> Vector3: return hand, 0.0, seconds + 0.16, [tokens.mana, tokens.mana_edge], func(t: float) -> Dictionary:
 		var full := smoothstep(0.0, 0.35, t)
-		return {"size": 0.13 * amount * lerpf(1.25, 0.75, full), "torn": 0.75, "core": full, "strength": smoothstep(0.0, 0.18, t) * (1.0 - smoothstep(0.55, 1.0, t))}, rng)
+		return {"size": 0.13 * amount * lerpf(1.25, 0.75, full), "torn": 0.38, "core": full, "strength": smoothstep(0.0, 0.18, t) * (1.0 - smoothstep(0.55, 1.0, t))}, rng)
 	for i in count:
 		var from := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized() * rng.randf_range(0.08, 0.17) * amount
 		var life := seconds * rng.randf_range(0.7, 1.3)

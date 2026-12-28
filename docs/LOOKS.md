@@ -85,28 +85,41 @@ hands it plain events. A look tunes it with two hooks and needs neither:
 
 | Hook | Default | What a look does with it |
 |---|---|---|
-| `fx_tokens()` | a new `fx_tokens.gd` | returns its own copy with other colours, strand width, halo, light energy or dust amount |
+| `fx_tokens()` | a new `fx_tokens.gd` | returns its own copy with other colours, stream width, cover, light energy or dust amount |
 | `ground_tint(at)` | the `dust` token | returns the colour of loose ground at a world position; a push lifts dust of that colour |
-| `build_fx()` | the shared node | replaces the effects as a whole; keep `play`, `set_waits`, `shown_temperature`, `clear` and `limiter` |
+| `build_fx()` | the shared node | replaces the effects as a whole; keep `play`, `set_waits`, `shown_temperature`, `show_band`, `clear`, `limiter`, `feel` and `box_of` |
 
 **What is shown comes from results.** `game/scripts/spell_events.gd` turns committed result rows and readings into events
-(`kind`, `status`, places, `direction`, `energy`, `impulse`, `cost`, `beat`, `reason`). The lab calls it after the commit, so an
+(`kind`, `status`, places, `direction`, `energy`, `impulse`, `cost`, `band`, `material`, `beat`, `reason`). The lab calls it after the commit, so an
 effect may lag a result and never leads one: `shown_temperature` even holds a stone's old glow until the mana has reached it. A
 refusal carries only a reason the safe trace also tells (`mana`, `contact`, otherwise nothing), and a reading never carries what it
 read. Pending waits are state, read through `MagicBridge.Waits()`: after a load the rings are there and no burst is played.
 
 | Effect | Reads as |
 |---|---|
-| heat | 2 to 5 thin violet strands from the hand; they turn to heat at the contact, which opens into a patch, embers and warm air. The lasting glow of the material stays with the look's `apply_heat` |
-| push | a flat wedge along the force and dust of the ground; dust also slides back past the caster. No light of its own |
-| refused | the strand stops short, turns grey and drops: broken into pieces (not enough mana), split open at the end (out of contact), or cut off flat (anything else). The target is not touched |
-| reading | an open bracket that closes once, and a thread back to the hand; it stays open when nothing could be read |
+| heat | mana gathers at the hand as a small body of light, crosses as one torn stream that turns to fire, and lands: a bright core, sparks that arc, bounce and die, heat spreading in the surface, light on the surroundings. Three levels, see below |
+| push | air is squeezed at the hand and leaves as a pressure front: it bends the view (Forward+) or shows as thin vapour (Compatibility), rolls the ground's dust ahead of it, lays the grass down and thumps dust and chips out of the object. The view kicks a little. No light of its own |
+| hot things | flames, embers, smoke, wavering air and a flickering light on whatever is in the band "hot" now (`blaze.gd`, at most four, two of them with a light) |
+| refused | the mana stops short, turns grey and drops: broken into pieces (not enough mana), frayed open (out of contact), or cut off flat (anything else). A grey breath and a few dull specks at the point aimed at; never light, glow or a front |
+| reading | one soft pale band passes over the thing and a few motes return to the hand; when nothing could be read, only a grey breath |
 | waiting | a ring beside the target, one notch for each beat left, one dot for each repeat left |
+
+**Heat has three levels**, chosen by the coarse band the target has *after* the commit (the one the glow and RMB already show) and scaled
+by the committed energy: cool is a warm glow and a few sparks; warm a larger burst, more glow and steam; hot a fireball, many sparks and
+smoke, after which the thing burns. `materials.gd` says how a material answers (body meta `"material"`: stone, wood, metal, clay, cloth;
+anything else counts as stone): stone cracks and sparks, wood chars and flames, metal glows cleanly without flames, clay steams.
+
+**Flames are only a picture of the band "hot".** There is no burning rule: nothing is used up, nothing catches fire from it, and the fire
+dies down when the band does. After a load a hot thing burns again without a burst.
+
+The parts: `fx_stage.gd` (fixed node pools, the clock, sparks and dust), `heat_fx.gd`, `push_fx.gd`, `blaze.gd`, `camera_feel.gd` (moves only
+the lens, never the aim) and `spell_fx.gd` (the node the lab talks to, refusals, readings, rings). A push tells plants about its front
+through two shader globals, `mao_blow` and `mao_blow_way`, read in the station's `wind.gdshaderinc`.
 
 Limits, held by `tests/test_fx.gd`: every node is made once and reused; at most 4 lights, without shadows; 1500 particles in all; size
 grows with energy and impulse on a compressed curve; one bright pulse a second for all effects together (`flash_limiter.gd`), and none
-with "reduce flashes" (F4, `MAO_REDUCE_FLASHES=1`, or the project setting `mao/fx/reduce_flashes`). The same seed, events and steps
-give the same picture. The shaders use nothing that only one renderer has; outside Compatibility the strands are also a little
+with "reduce flashes", which also stops the kick, the zoom and the flicker (F4, `MAO_REDUCE_FLASHES=1`, or the project setting `mao/fx/reduce_flashes`). The same seed, events and steps
+give the same picture. Bending the view needs Forward+; Compatibility draws the same effects without it. Outside Compatibility light is also a little
 brighter than white (`hdr_gain`), so that a look with glow picks them up.
 
 ## The interface (`game/ui/`)
@@ -122,6 +135,7 @@ plates with a brass hairline over the world, paper cards on the workbench. It is
 | `theme_builder.gd` | builds the one Godot `Theme` from tokens, on ink or on paper, with its label and button roles |
 | `plate_style.gd` | the shared surface: fill, soft shadow, grain, hairline, corner ticks |
 | `icons.gd` | every icon, written as SVG in this project and rasterised by the engine |
+| `inspect_panel.gd`, `inspect_lens.gdshader` | the closer look: the panel beside the object, and the one full-screen pass that softens and dims the rest (hidden, so free, when nothing is inspected). `scripts/inspect.gd` runs it |
 | `hud.gd` | puts the HUD together; the lab hands it state, it reads no model |
 | `mana_gauge.gd`, `spell_slot.gd`, `reticle.gd`, `name_tag.gd`, `toast_stack.gd`, `key_prompts.gd`, `key_cap.gd`, `help_panel.gd`, `debug_overlay.gd` | the HUD's parts |
 | `step_book.gd`, `spell_card.gd`, `spell_board.gd`, `trace_timeline.gd` | the workbench's parts |

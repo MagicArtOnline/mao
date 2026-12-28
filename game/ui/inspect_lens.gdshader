@@ -5,11 +5,12 @@ render_mode unshaded;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap, repeat_disable;
 uniform float amount = 0.0;
 uniform int count = 0;
-uniform vec2 corners[8];         // convex outline of the object, in pixels of the viewport
+uniform vec2 corners[8];         // convex outline of the object, in the units of the interface
+uniform vec2 view = vec2(1280.0, 720.0); // the whole screen in those units: the window may have more or fewer pixels
 
 const int TAPS = 14;
 
-// Distance outside the outline, in pixels; negative inside.
+// Distance outside the outline; negative inside.
 float outside(vec2 p) {
 	if (count < 3) return 1000.0;
 	float turn = 0.0;
@@ -31,13 +32,11 @@ float outside(vec2 p) {
 }
 
 void fragment() {
-	vec2 size = 1.0 / SCREEN_PIXEL_SIZE;
-	float unit = size.y / 1080.0;
-	float far = smoothstep(-4.0 * unit, 90.0 * unit, outside(SCREEN_UV * size)) * amount;
+	float far = smoothstep(-3.0, 34.0, outside(SCREEN_UV * view)) * amount;
 	vec3 sharp = textureLod(screen_tex, SCREEN_UV, 0.0).rgb;
 	vec3 soft = sharp;
 	if (far > 0.004) {
-		float reach = 15.0 * unit * far;
+		float reach = 0.013 / SCREEN_PIXEL_SIZE.y * far; // pixels
 		float lod = clamp(log2(max(reach * 0.45, 1.0)), 0.0, 3.0);
 		soft = vec3(0.0);
 		for (int i = 0; i < TAPS; i++) {
@@ -48,7 +47,7 @@ void fragment() {
 		soft /= float(TAPS);
 	}
 	float grey = dot(soft, vec3(0.2126, 0.7152, 0.0722));
-	vec3 rest = mix(soft, vec3(grey), 0.35 * far) * mix(1.0, 0.48, far);
-	vec3 lifted = rest * (1.0 + 0.14 * amount * (1.0 - smoothstep(0.0, 0.35, far)));
+	vec3 rest = mix(soft, vec3(grey), 0.35 * far) * mix(1.0, 0.60, far);
+	vec3 lifted = rest * (1.0 + 0.10 * amount * (1.0 - smoothstep(0.0, 0.35, far)));
 	COLOR = vec4(lifted, 1.0);
 }

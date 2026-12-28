@@ -14,7 +14,7 @@ extends SceneTree
 const World = preload("res://scenes/world.tscn")
 const Controls = preload("res://scripts/controls.gd")
 const LookRegistry = preload("res://look/look_registry.gd")
-const NAMES := ["lab_idle", "lab_aimed", "lab_heat", "lab_push", "lab_refused", "lab_carve", "lab_help", "lab_debug", "wb_empty", "wb_keepwarm", "wb_wires", "wb_dropdown", "wb_cast_trace", "wb_refused"]
+const NAMES := ["lab_idle", "lab_aimed", "lab_heat", "lab_inspect", "lab_push", "lab_refused", "lab_carve", "lab_help", "lab_debug", "wb_empty", "wb_keepwarm", "wb_wires", "wb_dropdown", "wb_cast_trace", "wb_refused"]
 var size := Vector2i(1280, 720)
 var lab: Node
 var out_dir := ""
@@ -85,9 +85,9 @@ func _press(action: String) -> void:
 	root.push_input(Controls.action_event(action))
 	await _frames(2)
 
-func _click(settle: float = 0.1) -> void:
+func _click(settle: float = 0.1, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
 	var e := InputEventMouseButton.new()
-	e.button_index = MOUSE_BUTTON_LEFT
+	e.button_index = button
 	e.pressed = true
 	root.push_input(e)
 	await _wait(settle)
@@ -171,6 +171,9 @@ func _states() -> void:
 		await _wait(0.2)
 	await _wait(3.0)
 	await _snap("lab_heat")
+	await _click(0.6, MOUSE_BUTTON_RIGHT)
+	await _snap("lab_inspect")
+	await _click(0.4, MOUSE_BUTTON_RIGHT)
 	await _press(Controls.RECIPE_PUSH)
 	await _look_at_point(lab.objects.slate.global_position)
 	await _click()

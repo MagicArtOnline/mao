@@ -30,20 +30,28 @@ instead of falling back.
 | 1 / 2 / 3 | Heat / push / heat then push |
 | Q / E | Toggle heat / push in the recipe; insertion order is execution order |
 | 4 / 5 | Experimental excavate / fill tools |
-| LMB / RMB | Execute selected action / read target |
+| LMB / RMB | Execute selected action / look closely at the target (again to stop) |
 | F5 / F9 | Save / load the integrated world |
 | R | Reset the world (the existing save is kept) |
-| Esc | Release the cursor (closes the workbench when it is open) |
+| Esc | End the closer look, else release the cursor (closes the workbench when it is open) |
 | Tab | Open the spell workbench (see below) |
 | F1 | Show or hide the controls page (Esc closes it too) |
 | F3 | Show or hide the debug overlay (off by default) |
 | T | Change the time of day, dusk or clear morning (only the picture; not saved) |
-| F4 | Reduce flashes: calmer spell effects on or off (kept for the next start, not part of a save) |
+| F4 | Reduce flashes: calmer spell effects, no camera kick or zoom, on or off (kept for the next start, not part of a save) |
 
 On screen: the mana gauge and the five action slots at the bottom (the open paper one is selected; a crossed-out one cannot
 work right now, for example Fill with no material), the material count beside them while a terrain tool is selected, and
 short messages above for what a cast did or why it was refused. The crosshair is a ring over a stone that is too far, and
 brackets over one in reach; names appear on what you aim at or stand next to.
+
+**Heat** lands harder the hotter the thing already is: a few sparks while it stays cool, a burst and steam when it is warm, a fireball when
+it is hot; a hot thing keeps burning until it cools. The flames are only a picture of "hot": nothing is used up and nothing spreads. **Push** is a
+pressure front that throws dust, bends the grass and kicks the view a little. A cast that is refused fizzles out in grey.
+
+**Looking closely (RMB)**: the view leans in, the rest goes soft, and a panel beside the object says what it is made of, how warm it felt
+(cool, warm or hot, never a number), when, and what is not known. It is one reading, not a live gauge: look again for a new one. A thing out of
+reach is "unknown", with the reason. It ends on RMB, a cast, Esc, walking or turning away; the world does not stop.
 
 The keys are actions defined in one table, `scripts/controls.gd` (see **Input actions** below).
 

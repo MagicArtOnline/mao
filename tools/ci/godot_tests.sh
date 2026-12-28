@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the eight headless game tests and fail on anything that is not exactly the expected result.
+# Run the nine headless game tests and fail on anything that is not exactly the expected result.
 #
 #   tools/ci/godot_tests.sh                   # addon optional
 #   tools/ci/godot_tests.sh --require-addon   # fail if the git-ignored Voxel Tools addon is absent
@@ -19,7 +19,7 @@ require_addon=0
 G="${GODOT_MONO:-godot-mono}"
 command -v "$G" >/dev/null 2>&1 || [[ -x "$G" ]] || { echo "godot binary not found: $G (set GODOT_MONO)" >&2; exit 2; }
 
-EXPECTED_WORLD=24 EXPECTED_BRIDGE=61 EXPECTED_PERSIST=48 EXPECTED_WORKBENCH=115 EXPECTED_LOOKS=68 EXPECTED_HUD=27 EXPECTED_FX=62
+EXPECTED_WORLD=24 EXPECTED_BRIDGE=61 EXPECTED_PERSIST=48 EXPECTED_WORKBENCH=115 EXPECTED_LOOKS=68 EXPECTED_HUD=27 EXPECTED_FX=84 EXPECTED_INSPECT=29
 EXPECTED_TERRAIN_NO_ADDON=84 EXPECTED_TERRAIN_ADDON=149
 
 if [[ -d game/addons/zylann.voxel ]]; then
@@ -54,6 +54,7 @@ run test_spell_workbench "$EXPECTED_WORKBENCH"
 run test_looks "$EXPECTED_LOOKS"
 run test_hud "$EXPECTED_HUD"
 run test_fx "$EXPECTED_FX"
+run test_inspect "$EXPECTED_INSPECT"
 run test_terrain_backends "$terrain"
 
 if [[ $failed -ne 0 ]]; then echo "godot_tests: $failed suite(s) FAILED"; exit 1; fi

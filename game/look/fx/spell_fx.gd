@@ -138,7 +138,7 @@ func _refusal(event: Dictionary, rng: RandomNumberGenerator) -> void:
 	var place: Vector3 = event.target + event.normal * 0.06
 	var end := HeatFx.bezier(path, reach)
 	for i in 5: puff(clock + FIZZLE + rng.randf() * 0.1, end + _any_way(rng) * 0.05, _any_way(rng) * 0.25 + Vector3.UP * 0.12, rng.randf_range(0.4, 0.8), rng.randf_range(0.04, 0.08), vary(tokens.refused, rng), 0.1, 2.0, 0.45, 1.5, rng)
-	for i in 5: puff(clock + FIZZLE + rng.randf() * 0.08, place + _any_way(rng) * 0.03, event.normal * 0.2 + _any_way(rng) * 0.12 + Vector3.UP * 0.1, rng.randf_range(0.4, 0.75), rng.randf_range(0.05, 0.09), vary(tokens.refused.lightened(0.25), rng), 0.1, 2.0, 0.55, 1.6, rng)
+	for i in 5: puff(clock + FIZZLE + rng.randf() * 0.08, place + _any_way(rng) * 0.03, event.normal * 0.2 + _any_way(rng) * 0.12 + Vector3.UP * 0.1, rng.randf_range(0.4, 0.75), rng.randf_range(0.08, 0.14), vary(tokens.refused.lightened(0.35), rng), 0.1, 2.0, 0.7, 1.6, rng)
 	spray(9, clock + FIZZLE, place, event.normal, event.base.y, {"speed": 0.8, "life": 0.55, "size": 0.007, "heat": 0.42, "wide": 1.2, "up": 0.5, "trail": 0.03}, rng)
 
 ## A reading by touch: one soft band of pale light passes over the thing, and a few motes bring the answer back. When nothing could be
@@ -161,7 +161,7 @@ func _sense(event: Dictionary, rng: RandomNumberGenerator) -> void:
 	for i in 10:
 		var life := rng.randf_range(0.30, 0.45)
 		var from := HeatFx.bezier(path, rng.randf_range(0.72, 1.0)) + _any_way(rng) * 0.05
-		sparks.emit(clock, clock + 0.22 + rng.randf() * 0.12, from, (hand - from) / life * 0.9, life, rng.randf_range(0.004, 0.007), tokens.sense, 0.0, 0.01, rng.randf(), Color(-1.0, -1.0, 0.0, 0.03))
+		sparks.emit(clock, clock + 0.22 + rng.randf() * 0.12, from, (hand - from) / life * 0.9, life, rng.randf_range(0.004, 0.007), tokens.sense, 0.0, 0.01, rng.randf(), Color(-1.0, -1.0, 0.0, 0.008))
 
 func _place_rings() -> void:
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null

@@ -38,7 +38,7 @@ func play(event: Dictionary, rng: RandomNumberGenerator) -> void:
 		var lean := rng.randfn() * 0.26
 		var way := (level + side * lean).normalized()
 		var pace := _pace(far, reach)
-		stage.puff(stage.clock + SQUEEZE + when(far, reach), foot + way * far + Vector3.UP * 0.05, way * pace * rng.randf_range(0.12, 0.34) + Vector3.UP * rng.randf_range(0.1, 0.55), rng.randf_range(0.5, 1.15), rng.randf_range(0.12, 0.30) * size, Stage.vary(tint, rng), -0.15, 2.4, rng.randf_range(0.35, 0.7), 1.5, rng)
+		stage.puff(stage.clock + SQUEEZE + when(far, reach), foot + way * far + Vector3.UP * 0.05, way * pace * rng.randf_range(0.12, 0.34) + Vector3.UP * rng.randf_range(0.1, 0.55), rng.randf_range(0.5, 1.15), rng.randf_range(0.12, 0.30) * size, Stage.vary(tint, rng), -0.15, 2.4, rng.randf_range(0.45, 0.85), 1.6, rng)
 	_thump(event, size, gap, reach, rng)
 	# the same push on the caster: dust slides back past the feet, from the edges of the view
 	var own := stage.dust_at(event.anchor)
@@ -61,7 +61,7 @@ func _squeeze(event: Dictionary, size: float, rng: RandomNumberGenerator) -> voi
 	var tokens := stage.tokens
 	var hand: Vector3 = event.source + event.direction * 0.18
 	stage.flare(func() -> Vector3: return hand, 0.0, SQUEEZE + 0.10, [tokens.mana, tokens.mana_edge], func(t: float) -> Dictionary:
-		return {"size": 0.16 * size * (1.0 - 0.55 * smoothstep(0.0, 0.4, t)), "torn": 0.8, "core": 0.5, "strength": 0.8 * smoothstep(0.0, 0.15, t) * (1.0 - smoothstep(0.35, 1.0, t))}, rng)
+		return {"size": 0.16 * size * (1.0 - 0.55 * smoothstep(0.0, 0.4, t)), "torn": 0.4, "core": 0.5, "strength": 0.8 * smoothstep(0.0, 0.15, t) * (1.0 - smoothstep(0.35, 1.0, t))}, rng)
 	var shell := stage.take(stage.shocks, SQUEEZE + 0.02, true)
 	Stage.tune(shell, {"direction": event.direction, "depth": -0.5, "body_color": tokens.vapour, "seed": rng.randf(), "center": hand})
 	stage.start(shell, 0.0, SQUEEZE + 0.02, func(age: float) -> void:
@@ -88,7 +88,7 @@ func _roll(foot: Vector3, level: Vector3, size: float, reach: float, rng: Random
 	Stage.tune(roll, {"origin": foot, "direction": level, "seed": rng.randf(), "body_color": tint.lightened(0.35), "spread": 0.80})
 	roll.global_transform = Transform3D(Basis.from_scale(Vector3(reach * 2.4, 1.2, reach * 2.4)), foot)
 	stage.start(roll, SQUEEZE, RUN + 0.35, func(age: float) -> void:
-		Stage.tune(roll, {"front": run(age, reach), "strength": minf(0.95 + 0.3 * size, 1.5) * smoothstep(0.0, 0.05, age) * pow(1.0 - age / (RUN + 0.35), 1.3)}))
+		Stage.tune(roll, {"front": run(age, reach), "strength": minf(1.2 + 0.4 * size, 2.0) * smoothstep(0.0, 0.05, age) * pow(1.0 - age / (RUN + 0.35), 1.3)}))
 
 ## The hit itself: matter jumps off the struck side, sideways along the surface, and a little of it comes back at the caster.
 func _thump(event: Dictionary, size: float, gap: float, reach: float, rng: RandomNumberGenerator) -> void:

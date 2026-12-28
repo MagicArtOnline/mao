@@ -93,6 +93,7 @@ func _apply() -> void:
 	material.set_shader_parameter("amount", eased)
 	material.set_shader_parameter("count", mini(_outline.size(), MAX_CORNERS))
 	material.set_shader_parameter("corners", corners)
+	material.set_shader_parameter("view", get_viewport().get_visible_rect().size)
 
 ## The outline of an object on the screen: the hull of its box's corners, clockwise or not, without a repeated end point.
 static func outline(camera: Camera3D, body: Node3D, box: AABB) -> PackedVector2Array:

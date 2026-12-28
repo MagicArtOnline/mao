@@ -41,7 +41,11 @@ void fragment() {
 	float veil = smoothstep(0.1, 0.8, ring) * (1.0 - smoothstep(0.85, 1.0, ring));
 	float near = smoothstep(0.12, 0.5, -VERTEX.z);
 	float mist = (band * (0.35 + 1.1 * n * fine * 2.0) + veil * 0.10) * vapour * near;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	mist = clamp(mist * 0.6, 0.0, 0.5);
+#else
+	mist = clamp(mist * 0.34, 0.0, 0.32); // here the bent view does most of the work
+#endif
 	// vapour is lit like any other matter; the bent picture behind it is already lit
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
