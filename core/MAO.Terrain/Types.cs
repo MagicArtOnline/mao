@@ -76,7 +76,52 @@ namespace MAO.Terrain
         public ImportStatus Status { get; }
         public string Detail { get; }
         public bool Accepted => Status == ImportStatus.Ok;
-        public ImportResult(ImportStatus status, string detail = "") { Status = status; Detail = detail; }
+        /// <summary>
+        /// Cells whose solidity differs between the state before the import and the state after it, ascending (X,Y,Z).
+        /// Empty unless Status is Ok. An adapter that applies exactly these cells ends up with the imported state.
+        /// </summary>
+        public System.Collections.Generic.IReadOnlyList<Cell> Changed { get; }
+        public ImportResult(ImportStatus status, string detail = "", System.Collections.Generic.IReadOnlyList<Cell>? changed = null)
+        {
+            Status = status; Detail = detail; Changed = changed ?? Array.Empty<Cell>();
+        }
+    }
+
+    /// <summary>
+    /// Which chunk of a regular grid a cell falls in: floor(coordinate / size) on every axis. A pure address, not a
+    /// representation: the terrain stores no chunks, and a view may pick any size (or ignore the key).
+    /// </summary>
+    public readonly struct ChunkKey : IEquatable<ChunkKey>, IComparable<ChunkKey>
+    {
+        public long X { get; }
+        public long Y { get; }
+        public long Z { get; }
+        public ChunkKey(long x, long y, long z) { X = x; Y = y; Z = z; }
+
+        /// <summary>Floor division in 64-bit arithmetic, so a negative cell and any int size never overflow. size must be positive.</summary>
+        public static ChunkKey Of(Cell cell, int size)
+        {
+            if (size <= 0) throw new ArgumentOutOfRangeException(nameof(size), "chunk size must be positive");
+            return new ChunkKey(FloorDiv(cell.X, size), FloorDiv(cell.Y, size), FloorDiv(cell.Z, size));
+        }
+
+        private static long FloorDiv(long a, long b)
+        {
+            var q = a / b;
+            return (a % b != 0 && (a < 0) != (b < 0)) ? q - 1 : q;
+        }
+
+        public bool Equals(ChunkKey o) => X == o.X && Y == o.Y && Z == o.Z;
+        public override bool Equals(object? obj) => obj is ChunkKey k && Equals(k);
+        public override int GetHashCode() => unchecked((int)(X * 73856093) ^ (int)(Y * 19349663) ^ (int)(Z * 83492791));
+        public int CompareTo(ChunkKey o)
+        {
+            var c = X.CompareTo(o.X);
+            if (c != 0) return c;
+            c = Y.CompareTo(o.Y);
+            return c != 0 ? c : Z.CompareTo(o.Z);
+        }
+        public override string ToString() => $"[{X},{Y},{Z}]";
     }
 
     /// <summary>One saved edit: the cell's solidity differs from the baseline.</summary>
@@ -125,5 +170,9 @@ namespace MAO.Terrain
         ImportResult ImportJson(string json);
         ImportResult Import(TerrainDelta delta);
         int EditCount { get; }
+        /// <summary>The saved edits that fall in one chunk of the given size, in the canonical order and with the same version and baseline as <see cref="Export"/>.</summary>
+        TerrainDelta ExportChunk(ChunkKey key, int chunkSize);
+        /// <summary>Every chunk that holds at least one saved edit, ascending by key. Their edits together are exactly <see cref="Export"/>.</summary>
+        System.Collections.Generic.IReadOnlyList<ChunkKey> EditedChunks(int chunkSize);
     }
 }

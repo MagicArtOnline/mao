@@ -47,8 +47,9 @@ terrain was accepted rolls the terrain back).
 
 What stays GDScript: the view scripts, backend choice and the thin port wrapper (engine side),
 the lab's mana/material transaction (lab rules, not terrain rules), and `ridge_generator.gd`, a
-**copy** of the baseline needed because the plugin generates blocks on worker threads (and the
-hybrid's base boxes use it); the test compares every cell of it with the port, so a drift fails.
+**generated** height table of the baseline, needed because the plugin generates blocks on worker threads (and the
+hybrid's base boxes use it). The table comes from `contracts/terrain/baseline-field-lab-v1.json`, which C# generates;
+`tools/terrain/check_baseline.py` (run by CI through `compare.py`) and the Godot test (every cell against the port) fail on a drift.
 
 ## Spell workbench
 

@@ -1,16 +1,41 @@
 extends VoxelGeneratorScript
-## Same stepped ridge as terrain-sandbox/core/terrain_model.gd initial_solid().
+## Same stepped ridge as terrain-sandbox/core/terrain_model.gd initial_solid(). The table is generated from contracts/terrain/baseline-field-lab-v1.json and checked by tools/terrain/check_baseline.py; this lab project cannot read the game folder, so it keeps its own generated copy.
 ## Site cell (x, y, z) lives at world voxel (x, y, z + Z_OFFSET) so that the
 ## 16-voxel Voxel Tools block seam falls at site z = 8, exactly where the
 ## hand-made sandbox has its chunk seam.
 const Z_OFFSET := 8
 const SIZE := Vector3i(16, 8, 16)
 
+# BEGIN GENERATED baseline-field-lab-v1 (tools/terrain/check_baseline.py --update; source contracts/terrain/baseline-field-lab-v1.json; do not edit)
+const SITE_X := 16
+const SITE_Y := 8
+const SITE_Z := 16
+## Column height at (x, z) is HEIGHTS[x * SITE_Z + z]; a cell is solid when y < height.
+const HEIGHTS: Array[int] = [
+	2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+	2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+	2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+	2, 2, 2, 4, 4, 4, 4, 4, 4, 4, 4, 2, 2, 2, 2, 2,
+	2, 2, 2, 4, 4, 4, 4, 4, 4, 4, 4, 2, 2, 2, 2, 2,
+	2, 2, 2, 4, 4, 5, 5, 5, 5, 4, 4, 2, 2, 2, 2, 2,
+	2, 2, 2, 4, 4, 5, 5, 5, 5, 4, 4, 2, 2, 2, 2, 2,
+	2, 2, 2, 4, 4, 5, 5, 5, 5, 4, 4, 2, 2, 2, 2, 2,
+	2, 2, 2, 4, 4, 5, 5, 5, 5, 4, 4, 2, 2, 2, 2, 2,
+	2, 2, 2, 4, 4, 5, 5, 5, 5, 4, 4, 2, 2, 2, 2, 2,
+	2, 2, 2, 4, 4, 5, 5, 5, 5, 4, 4, 2, 2, 2, 2, 2,
+	2, 2, 2, 4, 4, 4, 4, 4, 4, 4, 4, 2, 2, 2, 2, 2,
+	2, 2, 2, 4, 4, 4, 4, 4, 4, 4, 4, 2, 2, 2, 2, 2,
+	2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+	2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+	2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2
+]
+# END GENERATED
+
+
+## Height of the column at site (x, z); 0 outside the site. Reads the generated table above.
 static func initial_height(x: int, z: int) -> int:
-	var h := 2
-	if x >= 3 and x <= 12 and z >= 3 and z <= 10: h = 4
-	if x >= 5 and x <= 10 and z >= 5 and z <= 8: h = 5
-	return h
+	if x < 0 or x >= SITE_X or z < 0 or z >= SITE_Z: return 0
+	return HEIGHTS[x * SITE_Z + z]
 
 func _get_used_channels_mask() -> int:
 	return 1 << VoxelBuffer.CHANNEL_TYPE

@@ -97,9 +97,13 @@ namespace MAO.Terrain
         }
 
         /// <summary>Canonical wire format: fixed key order, edits ascending by (x,y,z), no whitespace.</summary>
-        public string ExportJson()
+        public string ExportJson() => ToJson(Export());
+
+        /// <summary>The chunk's edits in the same wire format as <see cref="ExportJson"/> (same header, only the edits that fall in the chunk).</summary>
+        public string ExportChunkJson(ChunkKey key, int chunkSize) => ToJson(ExportChunk(key, chunkSize));
+
+        private static string ToJson(TerrainDelta d)
         {
-            var d = Export();
             var sb = new StringBuilder();
             sb.Append("{\"version\":").Append(d.Version.ToString(CultureInfo.InvariantCulture));
             sb.Append(",\"baseline\":\"");
@@ -128,6 +132,34 @@ namespace MAO.Terrain
                 else if (c < ' ') sb.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
                 else sb.Append(c);
             }
+        }
+
+        public TerrainDelta ExportChunk(ChunkKey key, int chunkSize)
+        {
+            var list = new List<DeltaEdit>();
+            foreach (var kv in _edits)
+                if (ChunkKey.Of(kv.Key, chunkSize).Equals(key)) list.Add(new DeltaEdit(kv.Key, kv.Value));
+            list.Sort((a, b) => a.Cell.CompareTo(b.Cell));
+            return new TerrainDelta(TerrainDelta.CurrentVersion, _baseline.Id, list);
+        }
+
+        public IReadOnlyList<ChunkKey> EditedChunks(int chunkSize)
+        {
+            var keys = new HashSet<ChunkKey>();
+            foreach (var cell in _edits.Keys) keys.Add(ChunkKey.Of(cell, chunkSize));
+            var list = new List<ChunkKey>(keys);
+            list.Sort();
+            return list;
+        }
+
+        /// <summary>The distinct chunks that hold any of the cells, ascending. What a view refreshes after <see cref="EditResult.Changed"/> or <see cref="ImportResult.Changed"/>.</summary>
+        public static IReadOnlyList<ChunkKey> ChunksOf(IEnumerable<Cell> cells, int chunkSize)
+        {
+            var keys = new HashSet<ChunkKey>();
+            foreach (var cell in cells) keys.Add(ChunkKey.Of(cell, chunkSize));
+            var list = new List<ChunkKey>(keys);
+            list.Sort();
+            return list;
         }
 
         public ImportResult Import(TerrainDelta delta)
@@ -218,9 +250,15 @@ namespace MAO.Terrain
                 if (scratch.ContainsKey(cell)) return new ImportResult(ImportStatus.DuplicateEdit, $"edit {i} repeats a cell");
                 scratch[cell] = e.Solid;
             }
+            // An edit exists only where the solidity differs from the baseline, so a cell changed exactly when it is an edit
+            // in one state and not in the other (when it is an edit in both, both say "not the baseline", so the same value).
+            var changed = new List<Cell>();
+            foreach (var c in _edits.Keys) if (!scratch.ContainsKey(c)) changed.Add(c);
+            foreach (var c in scratch.Keys) if (!_edits.ContainsKey(c)) changed.Add(c);
+            changed.Sort();
             _edits = scratch;
             Revision++;
-            return new ImportResult(ImportStatus.Ok);
+            return new ImportResult(ImportStatus.Ok, "", changed);
         }
     }
 }

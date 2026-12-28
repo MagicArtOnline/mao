@@ -107,6 +107,17 @@ func _port_rules() -> void:
 	var q = Port.create("handmade", false)
 	var imp: Dictionary = q.import_json(saved)
 	check(imp.accepted and q.is_solid(Vector3i(7, 2, 8)) == false and imp.changed == [Vector3i(7, 2, 8)], "import reports exactly the cells that changed")
+	check(imp.chunks == [Vector3i(0, 0, 1)], "import reports the chunks holding the changed cells (chunk size 8: z=8 is chunk 1)")
+	# The changed set of a second import is the symmetric difference, not the whole site; the port's chunk view splits the saved edits.
+	q.edit(Vector3i(7, 2, 7), false)
+	var other: String = q.export_json()
+	var swap: Dictionary = p.import_json(other)
+	check(swap.accepted and swap.changed == [Vector3i(7, 2, 7)] and swap.chunks == [Vector3i(0, 0, 0)], "importing a state that differs in one cell reports that one cell and its chunk")
+	var parts := 0
+	for key in q.edited_chunks():
+		var piece: Dictionary = JSON.parse_string(q.export_chunk_json(key))
+		parts += piece.edits.size()
+	check(parts == q.edit_count() and q.edited_chunks() == [Vector3i(0, 0, 0), Vector3i(0, 0, 1)], "per-chunk exports hold every saved edit once")
 
 # ---- C ----
 func _backend(name: String) -> void:
