@@ -2,5 +2,4 @@
 .mono/
 bin/
 obj/
-*.uid
 /addons/

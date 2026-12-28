@@ -1,0 +1,26 @@
+# Line endings: the repository stores LF and every checkout gets LF, on Windows too. Goldens and
+# contracts are compared byte for byte by the checks, and a CRLF shell script does not run.
+* text=auto eol=lf
+
+*.sh text eol=lf
+*.py text eol=lf
+*.gd text eol=lf
+*.uid text eol=lf
+*.cs text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+
+# Binary files git must never convert (none are committed today; this keeps a future one safe).
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.zip binary
+*.tpz binary
+*.dll binary
+*.pck binary
+*.wav binary
+*.ogg binary
+*.ttf binary
+*.otf binary
