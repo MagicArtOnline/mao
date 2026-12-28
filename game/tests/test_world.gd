@@ -19,6 +19,8 @@ func ray(scene: Node3D, from: Vector3, to: Vector3) -> Dictionary:
 	return scene.get_world_3d().direct_space_state.intersect_ray(query)
 
 func _run() -> void:
+	# The plain look draws the cells as they are, so the exact faces can be measured; test_smooth_ground.gd holds the smooth ground.
+	preload("res://look/look_registry.gd").forced = "voxel_placeholder"
 	var scene = World.instantiate()
 	# This suite checks the hand-made view's meshes and colliders; the other backends have their own suite.
 	scene.requested_backend = "handmade"

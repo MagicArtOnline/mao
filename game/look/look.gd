@@ -26,12 +26,19 @@ func build_environment(_host: Node3D, _camera_node: Node3D) -> Dictionary: retur
 func build_ground(_host: Node3D) -> Dictionary: return {}
 
 ## Turns one chunk of the editable site into a mesh. solid(Vector3i) -> bool answers from the Terrain port; the chunk covers
-## columns x0..x1-1, z0..z1-1 and layers 0..size_y-1. Returns {"mesh": ArrayMesh or null, "faces": int}. The same mesh is used
-## for collision, so it must follow the exposed cell faces (a look may soften shading and colour, not the cells).
-## Optional keys: "drawn", a mesh shown in place of "mesh" (never used for collision); "dressing", a Node3D of loose things on the
-## chunk (grass, clods) that must not hold a collider. original(Vector3i) -> bool, when valid, says whether the cell was solid
-## before anybody edited the site, so a look can tell a fresh cut or loose fill from old ground.
+## columns x0..x1-1, z0..z1-1 and layers 0..size_y-1. Returns {"mesh": ArrayMesh or null, "faces": int}. What is seen is what is
+## touched: the mesh is the collision too, whether it follows the cell faces or rounds them. A look that rounds them must keep
+## every solid cell visible and solid, keep every empty cell open, and stay within CellPick.REACH of the cells.
+## Optional keys: "shape", the same surface as a ready collision shape; "dressing", a Node3D of loose things on the chunk (grass,
+## clods) that must not hold a collider. original(Vector3i) -> bool, when valid, says whether the cell was solid before anybody
+## edited the site, so a look can tell a fresh cut or loose fill from old ground.
 func site_chunk(_solid: Callable, _x0: int, _x1: int, _z0: int, _z1: int, _size_y: int, _original: Callable = Callable()) -> Dictionary: return {"mesh": null, "faces": 0}
+
+## How many cells away from an edit site_chunk can change; chunks nearer than that are built again.
+func site_margin() -> int: return 1
+
+## True when the look's ground is more than cubes, so that a terrain backend which draws its own should not be picked by default.
+func has_own_ground() -> bool: return false
 
 ## Builds a prop ("amber", "slate", "bench") under body (a physics body whose shape is the lab's own). Returns a handle that
 ## apply_heat receives. size is the collision box.

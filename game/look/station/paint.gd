@@ -38,6 +38,11 @@ func shared(shader: String, params: Dictionary = {}, key: String = "") -> Shader
 	if not _shared.has(name): _shared[name] = mat(shader, params)
 	return _shared[name]
 
+## Something every caller shares, made the first time it is asked for.
+func once(key: String, make: Callable) -> Variant:
+	if not _shared.has(key): _shared[key] = make.call()
+	return _shared[key]
+
 static func _noise_texture() -> ImageTexture:
 	var source := FastNoiseLite.new()
 	source.seed = 3

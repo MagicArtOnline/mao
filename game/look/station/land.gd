@@ -14,6 +14,16 @@ const CHUNK := 8.0
 const WATER_Y := -0.50
 ## How far the walkable land reaches from the centre (as far as the earlier looks).
 const REACH := 64.0
+## Where feet have worn the turf away, as lines with a half width in metres; the last ones run over the site itself.
+const PATHS := [
+	[0.55, Vector2(2.2, 1.2), Vector2(7.5, -1.0), Vector2(9.8, -4.6), Vector2(9.9, -7.4), Vector2(12.0, -11.4)],
+	[0.45, Vector2(-1.4, 1.8), Vector2(-7.5, 1.0), Vector2(-11.0, 1.6), Vector2(-16.0, 1.6), Vector2(-24.0, 4.0)],
+	[0.45, Vector2(0.4, 2.4), Vector2(0.9, 5.5), Vector2(0.0, 11.0), Vector2(2.5, 19.0), Vector2(1.0, 30.0)],
+	[0.95, Vector2(-0.6, 1.5), Vector2(1.6, 1.3)],
+	[0.40, Vector2(0.4, 0.8), Vector2(0.2, -2.4), Vector2(-0.9, -5.7)],
+	[0.32, Vector2(-0.9, -5.7), Vector2(-4.2, -6.0), Vector2(-6.4, -8.6), Vector2(-6.6, -13.5), Vector2(-5.4, -16.6), Vector2(0.5, -17.0), Vector2(4.6, -20.4)],
+	[0.32, Vector2(-0.9, -5.7), Vector2(3.6, -5.6), Vector2(6.8, -5.0), Vector2(9.6, -5.6)],
+]
 
 const FIRE := Vector2(10.9, -8.4)
 const HUT := Vector2(14.2, -14.6)
@@ -48,6 +58,23 @@ static func stream_x(z: float) -> float:
 static func opening(x: float, z: float) -> float:
 	return exp(-pow((atan2(x - CENTER.x, CENTER.y - z) + 0.16) / 0.42, 2.0))
 
+## The hillside the site is cut into: it climbs right behind the site and comes forward on its left, so the banks of the site
+## read as the worn nose of that hill. The hut and the fire keep their level ground, the mast stands on a small terrace.
+func _rise(p: Vector2) -> float:
+	var y := _hill(p)
+	return lerpf(_hill(MAST), y, smoothstep(1.7, 4.5, p.distance_to(MAST)))
+
+func _hill(p: Vector2) -> float:
+	var uneven := noise(p.x * 1.6 + 30.0, p.y * 1.6)
+	var back := SITE.position.y - p.y + uneven * 3.0
+	var y := (2.5 * smoothstep(-0.2, 4.2, back) + 1.9 * smoothstep(3.5, 13.0, back)) * smoothstep(46.0, 24.0, back)
+	y *= smoothstep(21.0, 9.0, absf(p.x - 0.5))
+	# the shoulder on the left, beside the split rock
+	y = maxf(y, (1.5 + uneven * 0.9) * smoothstep(0.0, 3.0, SITE.position.x - p.x + uneven * 0.8) * smoothstep(-4.0, -10.5, p.y + uneven * 2.5))
+	# and a lower one on the right, falling away before the hut and the fire
+	y = maxf(y, 1.15 * smoothstep(0.0, 1.7, p.x - SITE.end.x) * smoothstep(-9.6, -13.0, p.y + uneven * 2.0))
+	return y * smoothstep(0.0, 0.9, away(p.x, p.y)) * smoothstep(3.0, 6.2, p.distance_to(HUT)) * smoothstep(2.0, 4.6, p.distance_to(FIRE))
+
 func height(x: float, z: float) -> float:
 	var d := away(x, z)
 	if d <= 0.0: return 0.0
@@ -59,6 +86,7 @@ func height(x: float, z: float) -> float:
 	y += maxf(smoothstep(19.0, 48.0, far) * (3.6 + 5.0 * noise(x * 0.35 + 70.0, z * 0.35)), 0.0) * (1.0 - 0.85 * opening(x, z))
 	var s := absf(x - stream_x(z))
 	y = lerpf(y, minf(y, 0.05), smoothstep(6.0, 2.0, s))
+	y += _rise(p) * smoothstep(1.4, 4.4, s)
 	y -= smoothstep(2.4, 0.35, s) * 1.02
 	return y
 
@@ -73,12 +101,15 @@ func far_height(x: float, z: float) -> float:
 static func _site_distance(p: Vector2) -> float:
 	return maxf(maxf(SITE.position.x - p.x, p.x - SITE.end.x), maxf(SITE.position.y - p.y, p.y - SITE.end.y))
 
-func _path_distance(p: Vector2) -> float:
-	var best := 100.0
-	for line in [[Vector2(7.5, -1.0), Vector2(10.2, -5.0), FIRE + Vector2(-1.0, 0.8), HUT + Vector2(-1.9, 3.0)], [Vector2(-7.5, 1.0), Vector2(-11.0, 1.6), Vector2(-16.0, 1.6), Vector2(-24.0, 4.0)], [Vector2(0.5, 5.5), Vector2(0.0, 11.0), Vector2(2.5, 19.0), Vector2(1.0, 30.0)]]:
-		for i in line.size() - 1:
-			best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, line[i], line[i + 1])))
-	return best
+## How worn the ground is by feet, 0 to 1, with ragged edges. The same for the land and for the untouched site.
+func worn(p: Vector2) -> float:
+	var ragged := noise(p.x * 9.0, p.y * 9.0) * 0.5 + noise(p.x * 3.0 + 9.0, p.y * 3.0) * 0.5
+	var most := 0.0
+	for line in PATHS:
+		var best := 100.0
+		for i in range(1, line.size() - 1): best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, line[i], line[i + 1])))
+		most = maxf(most, smoothstep(line[0] + 0.55, line[0] - 0.25, best + ragged))
+	return most * 0.95
 
 ## What covers the ground: r wet, g ash, a bare earth.
 func _cover(x: float, z: float) -> Color:
@@ -87,20 +118,19 @@ func _cover(x: float, z: float) -> Color:
 	var rough := noise(x * 9.0, z * 9.0) * 0.7
 	var wet := smoothstep(3.0, 1.9, s + rough * 0.6)
 	var ash := smoothstep(1.55, 0.75, p.distance_to(FIRE) + rough * 0.5)
-	var bare := smoothstep(1.3, 0.35, _path_distance(p) + rough * 0.7)
-	bare = maxf(bare, smoothstep(2.9, 1.5, p.distance_to(FIRE) + rough))
+	var bare := smoothstep(2.9, 1.5, p.distance_to(FIRE) + rough)
 	bare = maxf(bare, smoothstep(3.4, 2.6, p.distance_to(HUT) + rough))
 	bare = maxf(bare, smoothstep(2.6, 1.5, s + rough))
 	bare = maxf(bare, smoothstep(3.0, 1.6, p.distance_to(ROCK) + rough) * 0.8)
 	bare = maxf(bare, smoothstep(0.38, 0.55, noise(x * 2.2 + 40.0, z * 2.2)) * 0.9)
-	# at the site's border the land wears the same turf as the site does
-	bare *= smoothstep(0.1, 1.2, _site_distance(p))
-	# the yard: trodden earth, the grass creeping in from its edges
-	var yard := maxf(absf(x) - 6.6, absf(z - 2.5) - 3.1)
-	bare = maxf(bare, smoothstep(0.7, -0.6, yard + rough * 1.6) * 0.95)
+	# in the play space and at the site's border only feet wear the turf, as they do on the site itself
+	bare *= smoothstep(0.1, 1.6, away(x, z))
+	bare = maxf(bare, worn(p))
 	return Color(wet, ash, 0.0, bare)
 
+## Bare earth until the land has been built.
 func cover_at(x: float, z: float) -> Color:
+	if _mask == null: return Color(0, 0, 0, 1)
 	var n := _mask.get_width()
 	return _mask.get_pixel(clampi(int((x - CENTER.x + SIZE * 0.5) / SIZE * n), 0, n - 1), clampi(int((z - CENTER.y + SIZE * 0.5) / SIZE * n), 0, n - 1))
 

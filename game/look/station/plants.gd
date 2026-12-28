@@ -2,6 +2,9 @@ extends "res://look/station/piece.gd"
 ## What grows: two kinds of tree (leaning broadleaves near the station, conifers in the middle distance), bushes and dry grass.
 ## Everything reads the one wind. Nothing stands in the play space, and tall crowns keep clear of it.
 const TILE := 8.0
+## Where each layer of grass begins to thin out and where it is gone, in metres from the viewer.
+const NEAR_GRASS := Vector2(6.0, 15.0)
+const FAR_GRASS := Vector2(16.0, 38.0)
 
 func _tree_meshes(seed_value: int, tall: float, lean: float) -> Array:
 	var b := Kit.new(seed_value)
@@ -65,26 +68,24 @@ func _conifer_mesh(seed_value: int) -> ArrayMesh:
 	return b.mesh()
 
 
-static func blade_clump() -> ArrayMesh:
+## blades: how many; bends: pieces per blade under its tip.
+static func blade_clump(blades: int, bends: int) -> ArrayMesh:
 	var b := Kit.new(5)
-	for k in 7:
+	for k in blades:
 		var a := k * 2.399
 		var out := Vector3(cos(a), 0, sin(a))
-		var root := out * 0.15 * sqrt(k / 7.0 + 0.1)
+		var root := out * 0.42 * sqrt(k / float(blades) + 0.05)
 		var tall := b.rng.randf_range(0.62, 1.05)
-		var bend := b.rng.randf_range(0.10, 0.34)
+		var bend := b.rng.randf_range(0.12, 0.42)
 		var ids := []
-		for q in 4:
-			var t := q / 3.0
+		for q in bends + 2:
+			var t := q / float(bends + 1)
 			var p := root + out * bend * t * t + Vector3.UP * tall * (t - 0.12 * t * t)
 			ids.append(b.vert(p, out, Vector2(-1, t), Color.WHITE))
-			ids.append(b.vert(p, out, Vector2(1, t), Color.WHITE))
-		for q in 2:
-			b.idx.append_array([ids[q * 2], ids[q * 2 + 1], ids[q * 2 + 3], ids[q * 2], ids[q * 2 + 3], ids[q * 2 + 2]])
-		b.idx.append_array([ids[4], ids[5], ids[6]])
+			if q <= bends: ids.append(b.vert(p, out, Vector2(1, t), Color.WHITE))
+		for q in bends: b.idx.append_array([ids[q * 2], ids[q * 2 + 1], ids[q * 2 + 3], ids[q * 2], ids[q * 2 + 3], ids[q * 2 + 2]])
+		b.idx.append_array([ids[bends * 2], ids[bends * 2 + 1], ids[bends * 2 + 2]])
 	return b.mesh()
-
-
 
 
 func trees() -> void:
@@ -130,7 +131,8 @@ func _conifers(rng: RandomNumberGenerator, bark: ShaderMaterial) -> void:
 		Paint.add_many(root, trunk_mesh, bark, near[i])
 		Paint.add_many(root, crown, needle, far[i], false)
 
-## Grass in tiles, so what is behind the camera is not drawn. amount is how many clumps are tried.
+## A calm meadow in tiles, so what is behind the camera is not drawn. amount is how many clumps are tried: most of them for
+## the layer near the viewer, planted thicker towards the station, the rest evenly for the layer that carries into the distance.
 func grass(amount: int) -> int:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12
@@ -138,38 +140,42 @@ func grass(amount: int) -> int:
 	var tiles := {}
 	var planted := 0
 	for i in amount:
-		var p := Land.CENTER + Vector2.from_angle(rng.randf() * TAU) * 31.5 * pow(rng.randf(), 0.62)
+		var far := i % 4 == 0
+		var p := Land.CENTER + Vector2.from_angle(rng.randf() * TAU) * 31.5 * pow(rng.randf(), 0.5 if far else 0.62)
 		if Land.SITE.has_point(p): continue
 		var cover := land.cover_at(p.x, p.y)
-		if rng.randf() < cover.a * 1.25 + cover.g * 2.0: continue
+		if rng.randf() < cover.a * 1.2 + cover.g * 2.0: continue
 		var bank := absf(p.x - Land.stream_x(p.y))
 		if bank < 1.75: continue
 		var in_hut := hut * Vector3(p.x, 0, p.y)
 		if absf(in_hut.x) < 2.3 and absf(in_hut.z) < 1.9: continue
 		var patch := land.noise(p.x * 2.6 + 20.0, p.y * 2.6)
-		var tall := clampf(0.27 + patch * 0.42 + rng.randf_range(-0.05, 0.10), 0.08, 0.60) * (1.0 - 0.55 * smoothstep(0.0, 0.8, cover.a))
+		var tall := clampf(0.24 + patch * 0.34 + rng.randf_range(-0.05, 0.10), 0.09, 0.50) * (1.0 - 0.5 * smoothstep(0.0, 0.8, cover.a))
 		var reed := bank < 2.6 and patch > 0.05
 		if reed: tall = rng.randf_range(0.55, 0.95)
 		# low beside and in the play space, so nothing there is hidden
-		tall = minf(tall, 0.13 + 0.25 * Land.away(p.x, p.y))
-		var dry := clampf(0.60 + land.noise(p.x * 0.9, p.y * 0.9 + 90.0) * 1.5 + rng.randf_range(-0.18, 0.18), 0.0, 1.0)
+		tall = minf(tall, 0.11 + 0.06 * rng.randf() + 0.20 * Land.away(p.x, p.y))
+		var dry := clampf(0.5 + land.noise(p.x * 0.9, p.y * 0.9 + 90.0) + rng.randf_range(-0.18, 0.18), 0.0, 1.0)
 		var key := Vector2i((p / TILE).floor())
-		if not tiles.has(key): tiles[key] = PackedFloat32Array()
-		tiles[key].append_array(clump_row(Vector3(p.x, land.height(p.x, p.y) - 0.015, p.y), tall, rng.randf() * TAU, dry, rng.randf(), 1.5 if reed else rng.randf_range(0.8, 1.2)))
+		if not tiles.has(key): tiles[key] = [PackedFloat32Array(), PackedFloat32Array()]
+		tiles[key][1 if far else 0].append_array(clump_row(Vector3(p.x, land.height(p.x, p.y) - 0.015, p.y), tall, rng.randf() * TAU, dry, rng.randf(), 1.5 if reed else rng.randf_range(0.85, 1.2)))
 		planted += 1
-	var clump := blade_clump()
-	var material := paint.shared("grass")
-	for key in tiles: root.add_child(clump_field(clump, tiles[key], material))
+	for key in tiles: fields(root, paint, tiles[key][0], tiles[key][1])
 	return planted
 
-## One clump for clump_field: twelve floats of transform, then what the grass shader reads (dryness, random, width, height).
+## One clump of a grass field: twelve floats of transform, then what the grass shader reads (dryness, random, width, height).
 static func clump_row(at: Vector3, tall: float, turn: float, dry: float, random: float, width: float) -> PackedFloat32Array:
 	var spread := tall * 0.75 + 0.12
 	var c := cos(turn) * spread
 	var s := sin(turn) * spread
 	return PackedFloat32Array([c, 0.0, s, at.x, 0.0, tall, 0.0, at.y, -s, 0.0, c, at.z, dry, random, width, tall])
 
-static func clump_field(clump: Mesh, rows: PackedFloat32Array, material: Material) -> MultiMeshInstance3D:
+## The two layers of one patch of grass: "near" only around the viewer, "far" thinning out with the distance (grass.gdshader).
+static func fields(node: Node3D, a_paint: Paint, near: PackedFloat32Array, far: PackedFloat32Array) -> void:
+	if not near.is_empty(): node.add_child(_field(a_paint.once("near_clump", blade_clump.bind(7, 2)), near, a_paint.shared("grass", {"fade": NEAR_GRASS}, "grass_near"), NEAR_GRASS.y))
+	if not far.is_empty(): node.add_child(_field(a_paint.once("far_clump", blade_clump.bind(6, 1)), far, a_paint.shared("grass", {"fade": FAR_GRASS}, "grass_far"), FAR_GRASS.y))
+
+static func _field(clump: Mesh, rows: PackedFloat32Array, material: Material, reach: float) -> MultiMeshInstance3D:
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.use_custom_data = true
@@ -181,4 +187,6 @@ static func clump_field(clump: Mesh, rows: PackedFloat32Array, material: Materia
 	node.material_override = material
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	# the clumps have shrunk to nothing before their tile goes, so nothing pops; the distance is taken from the tile's middle
+	node.visibility_range_end = reach + TILE * 0.75
 	return node

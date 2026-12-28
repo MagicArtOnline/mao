@@ -43,7 +43,7 @@ func _largest(colors: PackedColorArray, channel: int) -> float:
 	for c in colors: most = maxf(most, c[channel])
 	return most
 
-## What only the station look promises (docs/LOOKS.md): times of day, worn earth over an exact collision shape, heat by band.
+## What only the station look promises (docs/LOOKS.md): times of day, one smooth ground over the cells (more in test_smooth_ground.gd), heat by band.
 func _station() -> void:
 	var look = LookRegistry.create("station")
 	var tag := "station: "
@@ -68,16 +68,16 @@ func _station() -> void:
 	var solid := func(p: Vector3i) -> bool: return p.y < 2 and p != Vector3i(5, 1, 5)
 	var whole: Dictionary = look.site_chunk(original, 4, 8, 4, 8, Terrain.SIZE.y, original)
 	var dug: Dictionary = look.site_chunk(solid, 4, 8, 4, 8, Terrain.SIZE.y, original)
-	var exact := true
-	var corners: PackedVector3Array = dug.mesh.get_faces()
-	for corner in corners: exact = exact and corner == corner.round()
-	check(exact and corners.size() == dug.faces * 6 and dug.faces == whole.faces + 4, tag + "the collision mesh is the plain cell faces")
-	var before: Array = whole.drawn.surface_get_arrays(0)
-	var after: Array = dug.drawn.surface_get_arrays(0)
+	check(dug.faces * 3 == dug.shape.get_faces().size() and dug.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size() == dug.faces * 3, tag + "one surface for the eye and for the hand")
+	var before: Array = whole.mesh.surface_get_arrays(0)
+	var after: Array = dug.mesh.surface_get_arrays(0)
 	var close := true
-	for point in after[Mesh.ARRAY_VERTEX]: close = close and point.y < 2.2 and point.y > -0.5
-	check(close and after[Mesh.ARRAY_VERTEX].size() > before[Mesh.ARRAY_VERTEX].size(), tag + "the drawn earth is finer and stays near the cells")
-	check(_largest(before[Mesh.ARRAY_COLOR], 1) == 0.0 and _largest(after[Mesh.ARRAY_COLOR], 1) == 1.0, tag + "a dug cell shows a fresh cut, untouched ground does not")
+	var lowest := 9.0
+	for point in after[Mesh.ARRAY_VERTEX]:
+		close = close and point.y < 2.2 and point.y > 0.5
+		lowest = minf(lowest, point.y)
+	check(close and lowest < 1.5, tag + "a dug cell is a hollow in the surface, no deeper than its cell")
+	check(_largest(before[Mesh.ARRAY_COLOR], 1) == 0.0 and _largest(after[Mesh.ARRAY_COLOR], 1) > 0.9, tag + "a dug cell shows a fresh cut, untouched ground does not")
 	check(_with(whole.dressing, CollisionObject3D).is_empty() and _with(dug.dressing, CollisionObject3D).is_empty(), tag + "grass and clods never collide")
 	whole.dressing.free()
 	dug.dressing.free()
@@ -109,8 +109,7 @@ func _station_in_the_lab() -> void:
 	lab.terrain.edit(cell, false)
 	var chunk := Vector2i(cell.x / 8, cell.z / 8)
 	var view = lab.terrain_view
-	var plain = LookRegistry.create("voxel_placeholder").site_chunk(func(p: Vector3i) -> bool: return lab.terrain.is_solid(p), chunk.x * 8, chunk.x * 8 + 8, chunk.y * 8, chunk.y * 8 + 8, Terrain.SIZE.y)
-	check(view.shapes[chunk].shape.get_faces().size() == plain.mesh.get_faces().size() and view.meshes[chunk].mesh.get_faces().size() > plain.mesh.get_faces().size(), "station: after digging the ground collides as cells and is drawn as earth")
+	check(view.shapes[chunk].shape is ConcavePolygonShape3D and view.shapes[chunk].shape.get_faces().size() == view.face_counts[chunk] * 3, "station: after digging the ground collides as it is drawn")
 	check(view.dressings.size() == view.meshes.size() and _with(view.dressings[chunk], CollisionObject3D).is_empty(), "station: every chunk keeps one dressing, without colliders")
 	lab.queue_free()
 	await process_frame

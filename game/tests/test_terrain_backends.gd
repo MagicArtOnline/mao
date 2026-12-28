@@ -49,6 +49,8 @@ func free_scene(scene: Node3D) -> void:
 	await physics_frame
 
 func _run() -> void:
+	# The plain look draws the cells as they are, so every backend can be held to the same exact faces.
+	preload("res://look/look_registry.gd").forced = "voxel_placeholder"
 	var addon := Port.voxel_addon_present()
 	print("Voxel Tools addon: ", "present" if addon else "absent")
 	_selection()

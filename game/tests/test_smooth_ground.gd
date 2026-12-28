@@ -1,0 +1,198 @@
+extends SceneTree
+## The smooth ground of the station look, headless. The cells are the truth and the surface is drawn over them, so this suite holds
+## what the surface promises: it is closed, also across chunk seams; the eye and the hand get the same one; every solid cell can be
+## touched and every empty one is open, however thin; a touch means the right cell; a passage two cells high can be walked; an
+## edit rebuilds a bounded amount. It says nothing about beauty: see tools/screenshot for that.
+const World = preload("res://scenes/world.tscn")
+const LookRegistry = preload("res://look/look_registry.gd")
+const CellPick = preload("res://scripts/cell_pick.gd")
+const ChunkView = preload("res://scripts/chunk_view.gd")
+const Port = preload("res://adapters/terrain_port.gd")
+const SIDES := [Vector3i.RIGHT, Vector3i.LEFT, Vector3i.UP, Vector3i.DOWN, Vector3i.BACK, Vector3i.FORWARD]
+## Most triangles one chunk may have, however it is dug.
+const CHUNK_TRIANGLES := 16000
+## The middle of a cell, a few millimetres off the surface's lattice: a ray exactly along the shared edge of two triangles may slip
+## between them by rounding, which no hand or eye ever does.
+const MIDDLE := Vector3(0.507, 0.511, 0.496)
+var checks := 0
+var failures := 0
+var lab: Node3D
+var origin: Vector3
+
+func check(ok: bool, description: String) -> void:
+	checks += 1
+	if ok: print("PASS ", description)
+	else:
+		failures += 1
+		push_error("FAIL " + description)
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _solid(cell: Vector3i) -> bool:
+	return lab._ground_at(cell)
+
+func _ray(from: Vector3, to: Vector3) -> Dictionary:
+	var query := PhysicsRayQueryParameters3D.create(from + origin, to + origin)
+	query.exclude = [lab.player.get_rid()]
+	var hit := lab.get_world_3d().direct_space_state.intersect_ray(query)
+	return hit if not hit.is_empty() and lab.terrain_view.is_terrain_hit(hit) else {}
+
+## Edges that do not have exactly two triangles, away from the open rim of the site; corners are compared bit by bit.
+func _open_edges() -> int:
+	var uses := {}
+	for chunk in lab.terrain_view.meshes:
+		var faces: PackedVector3Array = lab.terrain_view.shapes[chunk].shape.get_faces()
+		for i in range(0, faces.size(), 3):
+			if faces[i] == faces[i + 1] or faces[i + 1] == faces[i + 2] or faces[i] == faces[i + 2]: continue
+			for k in 3:
+				var a := faces[i + k]
+				var b := faces[i + (k + 1) % 3]
+				var key := [a, b] if a < b else [b, a]
+				uses[key] = uses.get(key, 0) + (1 if a < b else -1)
+	var open := 0
+	for key: Array in uses:
+		if uses[key] == 0: continue
+		var rim := true
+		for p: Vector3 in key: rim = rim and (p.x < 0.3 or p.z < 0.3 or p.x > Port.SIZE.x - 0.3 or p.z > Port.SIZE.z - 0.3 or p.y < 0.6)
+		if not rim: open += 1
+	return open
+
+## Straight from every empty cell to every solid neighbour: [touching pairs, pairs with no surface between, wrong cell to dig,
+## wrong cell to fill].
+func _pairs() -> Array:
+	var seen := [0, 0, 0, 0]
+	for x in Port.SIZE.x:
+		for y in range(1, Port.SIZE.y):
+			for z in Port.SIZE.z:
+				var here := Vector3i(x, y, z)
+				if lab.terrain.is_solid(here): continue
+				for side: Vector3i in SIDES:
+					var next := here + side
+					if not lab.terrain.contains(next) or not lab.terrain.is_solid(next): continue
+					seen[0] += 1
+					var hit := _ray(Vector3(here) + MIDDLE, Vector3(next) + MIDDLE)
+					if hit.is_empty():
+						seen[1] += 1
+						continue
+					var at: Vector3 = hit.position - origin
+					if CellPick.pick(_solid, at, hit.normal, false) != next: seen[2] += 1
+					if CellPick.pick(_solid, at, hit.normal, true) != here: seen[3] += 1
+	return seen
+
+## Many eyes, many angles: every touch must give a dug cell that is solid and open to the air and a filled cell that is empty and
+## rests on something, both within reach of the point touched, and the same again when asked again.
+func _angles(count: int) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var hits := 0
+	var wrong := 0
+	for i in count:
+		var to := Vector3(rng.randf_range(1, 15), rng.randf_range(1.2, 5), rng.randf_range(1, 15))
+		var from := to + Vector3(rng.randfn(), rng.randf_range(-0.2, 1.2), rng.randfn()).normalized() * 9.0
+		var hit := _ray(from, to + (to - from) * 0.5)
+		if hit.is_empty(): continue
+		hits += 1
+		var at: Vector3 = hit.position - origin
+		for empty in [false, true]:
+			var cell: Vector3i = CellPick.pick(_solid, at, hit.normal, empty)
+			var good: bool = cell != CellPick.NONE and _solid(cell) != empty and cell == CellPick.pick(_solid, at, hit.normal, empty)
+			if good:
+				var away: Vector3 = (at - Vector3(cell) - Vector3.ONE * 0.5).abs() - Vector3.ONE * 0.5
+				good = away.max(Vector3.ZERO).length() <= CellPick.REACH + 0.02
+				good = good and SIDES.any(func(s: Vector3i) -> bool: return _solid(cell + s) == empty)
+			if not good: wrong += 1
+	return [hits, wrong]
+
+func _settle() -> void:
+	for i in 3: await physics_frame
+
+func _survey(what: String) -> void:
+	await _settle()
+	var open := _open_edges()
+	check(open == 0, "%s: the surface is closed, seams included (%d open edges)" % [what, open])
+	var pairs := _pairs()
+	check(pairs[0] > 300 and pairs[1] == 0, "%s: a surface lies between every empty cell and its solid neighbours (%d of %d missing)" % [what, pairs[1], pairs[0]])
+	check(pairs[2] == 0 and pairs[3] == 0, "%s: touched straight on, the cell behind is dug and the cell before is filled (%d, %d wrong)" % [what, pairs[2], pairs[3]])
+	var angles := _angles(1500)
+	check(angles[0] > 700 and angles[1] == 0, "%s: from any angle a touch means a real, open cell at the point touched (%d of %d wrong)" % [what, angles[1], angles[0]])
+
+func _cells(cells: Array, solid: bool) -> void:
+	for cell in cells: lab.terrain.edit(cell, solid)
+
+func _run() -> void:
+	LookRegistry.forced = "station"
+	lab = World.instantiate()
+	root.add_child(lab)
+	origin = lab.TERRAIN_ORIGIN
+	await _settle()
+	check(lab.terrain.backend_name() == "handmade", "with nothing asked for, a look with its own ground gets the view that shows it")
+	var view = lab.terrain_view
+	var same := true
+	for chunk in view.meshes:
+		var drawn: Array = view.meshes[chunk].mesh.surface_get_arrays(0)
+		var felt: PackedVector3Array = view.shapes[chunk].shape.get_faces()
+		same = same and felt.size() == drawn[Mesh.ARRAY_INDEX].size() and felt.size() > 1000
+		for i in mini(felt.size(), drawn[Mesh.ARRAY_INDEX].size()): same = same and felt[i] == drawn[Mesh.ARRAY_VERTEX][drawn[Mesh.ARRAY_INDEX][i]]
+	check(same, "what is seen is what is touched")
+	await _survey("untouched")
+
+	# a trench, a tunnel right through across the seams, an overhang, a heap, a lone block, a thin wall
+	_cells(range(3, 7).map(func(x: int) -> Vector3i: return Vector3i(x, 1, 12)), false)
+	for z in range(3, 11): _cells([Vector3i(7, 2, z), Vector3i(7, 3, z)], false)
+	_cells([Vector3i(10, 2, 10), Vector3i(11, 2, 10), Vector3i(10, 2, 9)], false)
+	_cells([Vector3i(1, 2, 14), Vector3i(2, 2, 14), Vector3i(2, 3, 14)], true)
+	_cells([Vector3i(13, 5, 13)], true)
+	_cells([Vector3i(14, 2, 1), Vector3i(14, 3, 1), Vector3i(14, 2, 2), Vector3i(14, 3, 2)], true)
+	await _survey("dug and filled")
+
+	# walk the tunnel with the player's own body
+	var player: CharacterBody3D = lab.player
+	player.set_physics_process(false)
+	player.global_position = origin + Vector3(7.5, 2.35, 12.5)
+	var under := true
+	for i in 260:
+		player.velocity = Vector3(0, -3.0, -4.0)
+		player.move_and_slide()
+		await physics_frame
+		var now := player.global_position - origin
+		if now.z > 5.0 and now.z < 9.0: under = under and now.y < 3.2
+	var reached: float = player.global_position.z - origin.z
+	check(reached < 2.0 and under, "the player walks through a tunnel one cell wide and two high (stopped at z %.1f)" % reached)
+
+	# a sponge: a third of everything at random, the worst case for thin walls and lone cells
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var most := 0
+	for x in Port.SIZE.x:
+		for y in range(1, 6):
+			for z in Port.SIZE.z:
+				if rng.randf() < 0.33: lab.terrain.edit(Vector3i(x, y, z), not lab.terrain.is_solid(Vector3i(x, y, z)))
+	await _survey("a random sponge")
+	for chunk in view.shapes: most = maxi(most, view.shapes[chunk].shape.get_faces().size() / 3)
+	check(most <= CHUNK_TRIANGLES, "even a sponge stays under %d triangles a chunk (%d)" % [CHUNK_TRIANGLES, most])
+
+	# an edit builds only what it can change, and leaves the rest as a full build would make it
+	var margin: int = lab.look.site_margin()
+	var bounded := true
+	for x in Port.SIZE.x:
+		for z in Port.SIZE.z: bounded = bounded and ChunkView.affected_chunks(Vector3i(x, 2, z), margin).size() <= 4
+	check(bounded and ChunkView.affected_chunks(Vector3i(3, 2, 3), margin).size() == 1 and ChunkView.affected_chunks(Vector3i(6, 2, 3), margin).size() == 2, "an edit rebuilds the chunks it can reach, four at most")
+	var fresh := true
+	for chunk in view.meshes:
+		var solid := func(p: Vector3i) -> bool: return lab.terrain.is_solid(p)
+		var first := func(p: Vector3i) -> bool: return lab.terrain.baseline_solid(p)
+		var again: Dictionary = LookRegistry.create("station").site_chunk(solid, chunk.x * 8, chunk.x * 8 + 8, chunk.y * 8, chunk.y * 8 + 8, Port.SIZE.y, first)
+		fresh = fresh and again.mesh.get_faces() == view.meshes[chunk].mesh.get_faces()
+		again.dressing.free()
+	check(fresh, "after many edits the surface is exactly what a fresh build of the same cells gives")
+	var began := Time.get_ticks_usec()
+	for i in 10: lab.terrain.edit(Vector3i(7, 3, 7), i % 2 == 0)
+	var took := (Time.get_ticks_usec() - began) / 10000.0
+	check(took < 250.0, "an edit at the worst corner is not wildly slow here (%.0f ms, four chunks)" % took)
+	LookRegistry.forced = ""
+	lab.queue_free()
+	await process_frame
+	await process_frame
+	print("RESULT %d/%d checks passed" % [checks - failures, checks])
+	quit(0 if failures == 0 else 1)

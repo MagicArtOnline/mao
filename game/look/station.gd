@@ -12,13 +12,13 @@ const Earth = preload("res://look/station/earth.gd")
 const Stones = preload("res://look/station/stones.gd")
 const Daylight = preload("res://look/station/daylight.gd")
 ## Grass clumps tried over the 64 m square: the full picture, and the lighter Compatibility one.
-const GRASS_FULL := 90000
-const GRASS_LIGHT := 45000
+const GRASS_FULL := 120000
+const GRASS_LIGHT := 75000
 
 var paint := Paint.new()
-var earth := Earth.new(paint)
+var land := Land.new()
+var earth := Earth.new(paint, land)
 var daylight: Daylight
-var land: Land
 
 func id() -> String: return "station"
 func title() -> String: return "Measuring station (designed shapes, real light; procedural)"
@@ -32,7 +32,6 @@ func build_environment(host: Node3D, _camera_node: Node3D) -> Dictionary:
 	return {"sun": daylight.sun, "nodes": [daylight, daylight.sun, daylight.world_environment]}
 
 func build_ground(host: Node3D) -> Dictionary:
-	land = Land.new()
 	var built := land.build(host, paint)
 	var scenery := Node3D.new()
 	scenery.name = "scenery"
@@ -54,13 +53,16 @@ func site_chunk(solid: Callable, x0: int, x1: int, z0: int, z1: int, size_y: int
 func build_prop(body: Node3D, prop_id: String, size: Vector3) -> Object:
 	return Stones.build(paint, body, prop_id, size)
 
+func site_margin() -> int: return Earth.MARGIN
+func has_own_ground() -> bool: return true
+
 ## The number is ignored on purpose: the picture may not say more than the band does.
 func apply_heat(handle: Object, body: Node3D, _temperature: int, band: String) -> void:
 	(handle as Stones.Heat).show_band(body, band)
 
 ## The colour of loose ground, for whatever lifts it as dust: pale trodden earth, greener and darker where turf covers it.
 func ground_tint(at: Vector3) -> Color:
-	var bare := land.cover_at(at.x, at.z).a if land != null else 1.0
+	var bare := land.cover_at(at.x, at.z).a
 	return Color(0.45, 0.42, 0.31).lerp(Color(0.55, 0.47, 0.38), bare)
 
 func times_of_day() -> Array: return Daylight.TIMES.keys()
