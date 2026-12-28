@@ -109,13 +109,17 @@ internal sealed class Population(long seed, Surroundings world)
         return home + Dice.Disc(seed, c.Id.Key, (long)Dice.About.Spot) * Lab.HomeRadius;
     }
 
-    /// <summary>Where the creature's group is heading now, with the creature's own place in the group.</summary>
-    public Vec3 RoamSpot(Creature c, long step)
+    /// <summary>
+    /// Where a creature goes when it is awake. A day creature follows its group, which picks a new place every two hours of
+    /// world time; a night creature sits at a place of its own, another one each night.
+    /// </summary>
+    public Vec3 AwakeSpot(Creature c, long step)
     {
-        const int steps = Lab.StepsPerDay / 12;
         var home = _regions[c.Home].Homes[(int)c.Id.Species][c.Group];
-        var place = Dice.Hash(c.Home.X, c.Home.Z, (long)c.Id.Species, c.Group, (long)Dice.About.Roam);
-        return home + Dice.Disc(seed, (long)place, step / steps) * Lab.RoamRadius
+        if (!c.Species.DayActive)
+            return home + Dice.Disc(seed, c.Id.Key ^ (long)Dice.About.Roam, (step + Lab.StepsPerDay / 2) / Lab.StepsPerDay) * Lab.RoamRadius;
+        var group = (long)Dice.Hash(c.Home.X, c.Home.Z, (long)c.Id.Species, c.Group, (long)Dice.About.Roam);
+        return home + Dice.Disc(seed, group, step / (Lab.StepsPerDay / 12)) * Lab.RoamRadius
                     + Dice.Disc(seed, c.Id.Key, (long)Dice.About.Spot) * Lab.HomeRadius;
     }
 

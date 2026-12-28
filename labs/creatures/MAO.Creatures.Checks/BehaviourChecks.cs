@@ -78,6 +78,18 @@ static class BehaviourChecks
         }
         h.Check(HeightAfter(wet: 0) > 3 && HeightAfter(wet: 1) < 1.5, "a wet one hardly rises with the same heat");
 
+        // Where the cold cannot be borne it walks off to better ground, long before it freezes.
+        var valley = new FakeWorld(2);
+        var hills = Scene.At(Scene.Noon, valley, 2);
+        hills.Arrive(Scene.Quiet(new Vec3(350, 0, 350)));
+        var one = hills.Placed.Where(x => x.Id.Species == SpeciesKind.Swellhop).OrderBy(x => x.Position.FlatDistance(new Vec3(350, 0, 350))).First();
+        var spot = new ColdSpot(one.Position.X + 10, one.Position.Z, 60, hills.Days - 1, hills.Days + 1, Drain: 32, ManaGain: 0);
+        hills.StartColdSpot(spot);
+        var coldest = 99.0;
+        Scene.Run(hills, 400, after: _ => coldest = Math.Min(coldest, one.Temperature));
+        double WarmthAt(Vec3 at) => valley.Sample(at.X, at.Z, hills.Days).Warmth - spot.Drain * spot.Strength(at.X, at.Z, hills.Days);
+        h.Check(WarmthAt(new Vec3(spot.X, 0, spot.Z)) < -3 && WarmthAt(one.Position) > 0 && coldest > 5, "it leaves the middle of a cold spot long before it freezes");
+
         (world, land, c) = Scene.Meet(SpeciesKind.Swellhop, away: 30);
         world.Heat(c.Id, -60);
         Scene.Run(world, 10, Stay);

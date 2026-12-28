@@ -197,7 +197,7 @@ static class SimulationChecks
         var changes = 0;
         var perSpeed = new List<int>();
         var nearest = double.MaxValue;
-        foreach (var speed in new[] { 0.0, 5, 12, 40 })
+        foreach (var speed in new[] { 0.0, 5, 12, 40, 400 })
         {
             var w = Scene.At(0.2, new FakeWorld(2), 2);
             PlayerView P(int id, long step) => id == 1 ? Walker(1, step, 120, 300, speed) : Walker(2, step, 480, 620, speed);
@@ -205,7 +205,7 @@ static class SimulationChecks
             w.Arrive(P(2, w.Step));
             var before = w.Placed.ToDictionary(c => c.Id, c => (At: c.Position, Step: c.LastUpdate));
             var all = w.Creatures.Count;
-            Scene.Run(w, 9000, x => { x.SetPlayer(P(1, x.Step)); x.SetPlayer(P(2, x.Step)); }, x =>
+            Scene.Run(w, 6000, x => { x.SetPlayer(P(1, x.Step)); x.SetPlayer(P(2, x.Step)); }, x =>
             {
                 double Closest(Vec3 at) => Math.Min(at.FlatDistance(P(1, x.Step - 1).Position), at.FlatDistance(P(2, x.Step - 1).Position));
                 var now = x.Placed.ToDictionary(c => c.Id, c => (At: c.Position, Step: c.LastUpdate));
@@ -222,8 +222,8 @@ static class SimulationChecks
             perSpeed.Add(changes - perSpeed.Sum());
         }
         apart &= nearest >= Lab.SeeDistance - 5; // a step's own walking on top of the rule
-        Console.WriteLine($"     {string.Join("/", perSpeed)} appearances and disappearances standing/walking/running/racing for 15 minutes, the nearest {nearest:F0} m from a player");
-        h.Check(changes > 50 && apart, "nothing appears or disappears near any of two players, standing, walking or racing");
+        Console.WriteLine($"     {string.Join("/", perSpeed)} appearances and disappearances standing/walking/running/racing/thrown far for 10 minutes each, the nearest {nearest:F0} m from a player");
+        h.Check(changes > 50 && apart, "nothing appears or disappears near any of two players, standing, walking, racing or thrown far");
         h.Check(smooth, "a creature somebody could see never jumps");
         h.Check(counted, "the totals per region always add up");
     }

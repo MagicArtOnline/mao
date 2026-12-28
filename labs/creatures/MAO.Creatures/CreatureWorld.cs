@@ -219,15 +219,14 @@ public sealed class CreatureWorld
     private void TryPlace(Creature c, PlayerView? arriving)
     {
         var awake = c.Species.DayActive ? _world.Land.Light(Days) : 1 - _world.Land.Light(Days);
-        var spot = awake > 0.5 ? _population.RoamSpot(c, Step) : _population.HomeSpot(c);
-        var distance = NearestPlayer(spot);
+        var spot = awake > 0.5 ? _population.AwakeSpot(c, Step) : _population.HomeSpot(c);
         // Near a player nothing may appear, except around somebody who has not seen their first picture yet.
         var seen = _players.Values.Any(p => p.Id != arriving?.Id && p.Position.FlatDistance(spot) < Lab.SeeDistance);
-        if (distance > Lab.PlaceDistance || seen || (arriving is null && distance < Lab.SeeDistance)) return;
+        if (seen || NearestPlayer(spot) > Lab.PlaceDistance) return;
 
         var here = _world.Sample(spot.X, spot.Z, Days);
         Body.CatchUp(c, (Step - c.LastUpdate) * Lab.StepSeconds, here);
-        c.Position = c.SeenAt = c.Goal = _world.OnTop(spot.X, spot.Z);
+        c.Position = c.SeenAt = c.Goal = OnTopOf(spot);
         c.Velocity = default;
         c.Airborne = c.Floating = c.Climbing = false;
         c.Progress = new Progress();
@@ -309,9 +308,11 @@ public sealed class CreatureWorld
         ReleaseThings(c);
     }
 
+    private Vec3 OnTopOf(Vec3 spot) => _world.OnTop(spot.X, spot.Z);
+
     private void ReleaseThings(Creature c)
     {
-        var at = c.Placed ? c.Position : _population.HomeSpot(c) is var home ? _world.OnTop(home.X, home.Z) : default;
+        var at = c.Placed ? c.Position : OnTopOf(_population.HomeSpot(c));
         foreach (var id in c.Swallowed) _things[id] = _things[id] with { HeldBy = null, Position = at };
         c.Swallowed.Clear();
     }

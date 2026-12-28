@@ -46,7 +46,7 @@ internal static class Brain
             Want.Feed => awake * (0.2 + c.Hunger),
             Want.Roam => 0.45 * awake,
             Want.Avoid => c.Alarm * (1.6 - 0.8 * c.Traits.Boldness),
-            Want.Comfort => 1.5 * (1 - c.Species.Warmth.Score(here.Warmth)) * (1 - here.Mana * (c.Species.DayActive ? 0 : 0.5)),
+            Want.Comfort => Math.Min(1.5, c.Species.Unbearable(here.Warmth) / 3),
             Want.Lure => awake * (0.4 + 0.6 * c.Hunger),
             _ => 0
         };
@@ -57,8 +57,7 @@ internal static class Brain
         Want.Rest => m.Population.HomeSpot(c),
         Want.Avoid => c.Position + AwayFrom(c, c.AlarmFrom) * RefugeDistance,
         Want.Comfort => BestNearby(c, m),
-        Want.Lure => m.Population.HomeSpot(c),
-        _ => m.Population.RoamSpot(c, m.Step)
+        _ => m.Population.AwakeSpot(c, m.Step)
     };
 
     /// <summary>Straight away from a point; when standing exactly on it, the way it faces.</summary>
@@ -104,8 +103,7 @@ internal static class Brain
         {
             var at = c.Position + new Vec3(i % 3 - 1, 0, i / 3 - 1) * ComfortProbe;
             var s = m.World.Sample(at.X, at.Z, m.Days);
-            var band = c.Species.Warmth;
-            var score = -Math.Max(0, Math.Max(band.Low - s.Warmth, s.Warmth - band.High)) + (c.Species.DayActive ? 0 : 4 * s.Mana);
+            var score = -c.Species.Unbearable(s.Warmth) + (c.Species.DayActive ? 0 : s.Mana);
             if (score > bestScore) { bestScore = score; best = at; }
         }
         return best;
