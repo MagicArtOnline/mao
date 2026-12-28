@@ -617,6 +617,44 @@ checks project; legacy `Cast` bypasses the active-instance bound; `Snapshot()` w
 a version 2 snapshot must carry its instance list; a delivery pending in a snapshot must be due after the snapshot beat; an
 advance to a beat that is not later than the current one changes nothing; retained done instances are capped at 64.
 
+Tunables. Every prototype number of the core (limits, caps, costs, band edges, beat ranges) is declared once in `core/MAO.Core/Tunables.cs`,
+each with a comment naming the section it comes from; `MagicModel` and `GraphLimits` keep their public names as aliases. All of them are
+temporary lab values, none a balance or product decision. The table below is generated from that file and the `TUNABLES` section of
+`MAO.Core.Checks` fails when the two differ, so a changed number cannot go unnoticed in review:
+
+<!-- tunables:begin (generated: dotnet run --project core/MAO.Core.Checks -- --emit-tunables) -->
+| Constant | Value | DESIGN |
+|---|---|---|
+| `MaxMana` | `100` | 3.3 |
+| `HeatCost` | `2` | 3.3 |
+| `PushCost` | `1` | 3.3 |
+| `HeatEnergy` | `20` | 3.3 |
+| `MaxTemperature` | `200` | 3.3 |
+| `PushImpulse` | `3` | 3.3 |
+| `InitialTemperature` | `20` | 3.3 |
+| `AmberHeatCapacity` | `2` | 3.3 |
+| `SlateHeatCapacity` | `4` | 3.3 |
+| `BenchHeatCapacity` | `10` | 3.3 |
+| `MaxCastCount` | `1000000000` | 7.4 |
+| `MaxBeat` | `1000000000` | 7.4 |
+| `BandWarmFrom` | `50` | 4.3 |
+| `BandHotFrom` | `100` | 4.3 |
+| `MaxNodes` | `24` | 6 |
+| `MaxEdges` | `48` | 6 |
+| `MaxDepth` | `12` | 6 |
+| `MinWaitBeats` | `1` | 6 |
+| `MaxWaitBeats` | `10` | 6 |
+| `MaxActiveInstances` | `4` | 7.4 |
+| `MaxIdLength` | `16` | 6 |
+| `MaxRetainedDone` | `64` | 7.4 |
+| `MaxRepeat` | `16` | 3.5 |
+| `MaxCells` | `4` | 3.5 |
+| `MaxPendingPerInstance` | `64` | 10.2 |
+| `MaxParamsPerNode` | `8` | 6 |
+| `MaxTextLength` | `64` | 6 |
+| `MaxWhereLength` | `80` | 6 |
+<!-- tunables:end -->
+
 Step 9 (2026-12-27, repeat and memory). Real results: 27/27 scenarios (GS21-GS27 new, GS01-GS20 unchanged), 58/58 repeat/memory checks, the
 24, 4480, 57 and 45 of the earlier sections unchanged. Temporary prototype choices recorded while implementing (none is a product
 decision): new node versions instead of changing old ones (`wait@2`, `remember@2`; `remember@1` stays reserved; `wait@1` refuses a

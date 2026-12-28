@@ -8,7 +8,7 @@
 # and GODOT_MONO or godot-mono on PATH. Every test gets a throwaway XDG_DATA_HOME, so no save is touched.
 #
 # A suite passes only when it exits 0, prints no FAIL line, prints no "SCRIPT ERROR", and its final line
-# is exactly "RESULT N/N checks passed" with the N below. test_terrain_backends.gd runs 146 checks with
+# is exactly "RESULT N/N checks passed" with the N below. test_terrain_backends.gd runs 149 checks with
 # the addon and 81 without; the difference is announced as SKIPPED, never hidden behind a green run.
 # EXPECTED holds the numbers: change them here together with CLAUDE.md when a suite gains checks.
 set -uo pipefail
@@ -20,7 +20,7 @@ G="${GODOT_MONO:-godot-mono}"
 command -v "$G" >/dev/null 2>&1 || [[ -x "$G" ]] || { echo "godot binary not found: $G (set GODOT_MONO)" >&2; exit 2; }
 
 EXPECTED_WORLD=24 EXPECTED_BRIDGE=41 EXPECTED_PERSIST=48 EXPECTED_WORKBENCH=85
-EXPECTED_TERRAIN_NO_ADDON=81 EXPECTED_TERRAIN_ADDON=146
+EXPECTED_TERRAIN_NO_ADDON=84 EXPECTED_TERRAIN_ADDON=149
 
 if [[ -d game/addons/zylann.voxel ]]; then
   mode="addon present"; terrain=$EXPECTED_TERRAIN_ADDON; skipped=0

@@ -45,41 +45,54 @@ public partial class TerrainBridge : RefCounted
         return list;
     }
 
-    /// <summary>All-or-nothing. Returns accepted, reason, detail and the cells whose solidity changed.</summary>
+    /// <summary>
+    /// All-or-nothing. Returns accepted, reason, detail and the cells whose solidity changed (MAO.Terrain computes
+    /// the set; this only converts it).
+    /// </summary>
     public GDictionary ImportJson(string json)
     {
-        var before = Edits();
         var result = _terrain.ImportJson(json);
-        var changed = new Godot.Collections.Array<Vector3I>();
-        if (result.Accepted)
-        {
-            var after = Edits();
-            var seen = new HashSet<Cell>(before.Keys);
-            seen.UnionWith(after.Keys);
-            var ordered = new List<Cell>(seen);
-            ordered.Sort();
-            foreach (var c in ordered)
-                if (SolidIn(before, c) != SolidIn(after, c)) changed.Add(new Vector3I(c.X, c.Y, c.Z));
-        }
-        return new GDictionary { ["accepted"] = result.Accepted, ["reason"] = Name(result.Status), ["detail"] = result.Detail, ["changed"] = changed };
+        return new GDictionary { ["accepted"] = result.Accepted, ["reason"] = Name(result.Status), ["detail"] = result.Detail, ["changed"] = ToArray(result.Changed) };
     }
 
-    private Dictionary<Cell, bool> Edits()
+    /// <summary>The chunk (floor(cell / size) per axis) a cell falls in, as a Vector3I.</summary>
+    public Vector3I ChunkOf(Vector3I c, int size) => ToVec(ChunkKey.Of(ToCell(c), size));
+
+    /// <summary>Distinct chunks that hold any of the cells, ascending: what a view refreshes after a change.</summary>
+    public Godot.Collections.Array<Vector3I> ChunksOf(Godot.Collections.Array<Vector3I> cells, int size)
     {
-        var map = new Dictionary<Cell, bool>();
-        foreach (var e in _terrain.Export().Edits) map[e.Cell] = e.Solid;
-        return map;
+        var list = new List<Cell>();
+        foreach (var c in cells) list.Add(ToCell(c));
+        var keys = new Godot.Collections.Array<Vector3I>();
+        foreach (var k in DeltaTerrain.ChunksOf(list, size)) keys.Add(ToVec(k));
+        return keys;
     }
 
-    private bool SolidIn(Dictionary<Cell, bool> edits, Cell c) => edits.TryGetValue(c, out var v) ? v : _baseline.IsSolid(c);
+    /// <summary>Chunks that hold at least one saved edit, ascending.</summary>
+    public Godot.Collections.Array<Vector3I> EditedChunks(int size)
+    {
+        var keys = new Godot.Collections.Array<Vector3I>();
+        foreach (var k in _terrain.EditedChunks(size)) keys.Add(ToVec(k));
+        return keys;
+    }
+
+    /// <summary>The saved edits inside one chunk, in the same text format as <see cref="ExportJson"/>.</summary>
+    public string ExportChunkJson(Vector3I key, int size) => _terrain.ExportChunkJson(new ChunkKey(key.X, key.Y, key.Z), size);
+
+    private static Vector3I ToVec(ChunkKey k) => new((int)k.X, (int)k.Y, (int)k.Z);
+
+    private static Godot.Collections.Array<Vector3I> ToArray(IReadOnlyList<Cell> cells)
+    {
+        var changed = new Godot.Collections.Array<Vector3I>();
+        foreach (var c in cells) changed.Add(new Vector3I(c.X, c.Y, c.Z));
+        return changed;
+    }
 
     private static Cell ToCell(Vector3I c) => new(c.X, c.Y, c.Z);
 
     private static GDictionary Result(EditResult r)
     {
-        var changed = new Godot.Collections.Array<Vector3I>();
-        foreach (var c in r.Changed) changed.Add(new Vector3I(c.X, c.Y, c.Z));
-        return new GDictionary { ["status"] = Name(r.Status), ["changed"] = changed };
+        return new GDictionary { ["status"] = Name(r.Status), ["changed"] = ToArray(r.Changed) };
     }
 
     /// <summary>OutsideSite becomes "outside_site": the names used by the shared scenario.</summary>

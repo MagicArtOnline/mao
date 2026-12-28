@@ -4,14 +4,14 @@ using System.Collections.Generic;
 namespace MAO.Core;
 
 /// <summary>Outcome of one editing operation. Reasons are the validator's own <see cref="GraphReason"/> names.</summary>
-public readonly struct EditResult
+public readonly struct GraphEditResult
 {
     public bool Ok => Reason == GraphReason.None;
     public GraphReason Reason { get; }
     public string? Where { get; }
     /// <summary>Id of a node the operation created, when it did.</summary>
     public string? Id { get; }
-    public EditResult(GraphReason reason, string? where = null, string? id = null) { Reason = reason; Where = where; Id = id; }
+    public GraphEditResult(GraphReason reason, string? where = null, string? id = null) { Reason = reason; Where = where; Id = id; }
     /// <summary>The reason and the place, verbatim: "TypeMismatch at r.obs>h.target". "ok" when nothing failed.</summary>
     public string Text => Format(Reason, Where);
     public static string Format(GraphReason reason, string? where) =>
@@ -127,7 +127,7 @@ public sealed class GraphEditor
     }
 
     /// <summary>Adds a node of a palette kind with default parameters. <paramref name="id"/> null picks a free id from the kind name.</summary>
-    public EditResult AddNode(string kind, int x = 0, int y = 0, string? id = null)
+    public GraphEditResult AddNode(string kind, int x = 0, int y = 0, string? id = null)
     {
         if (!EditorCatalog.TryGet(kind, out var entry))
         {
@@ -148,7 +148,7 @@ public sealed class GraphEditor
         return new(GraphReason.None, null, id);
     }
 
-    public EditResult RemoveNode(string id)
+    public GraphEditResult RemoveNode(string id)
     {
         if (!TryNode(id, out var n)) return new(GraphReason.DanglingEdge, id);
         Push();
@@ -158,7 +158,7 @@ public sealed class GraphEditor
     }
 
     /// <summary>Layout only: not a structural edit, so it is not an undo step. Positions are kept for removed nodes (undo restores them).</summary>
-    public EditResult MoveNode(string id, int x, int y)
+    public GraphEditResult MoveNode(string id, int x, int y)
     {
         if (!TryNode(id, out _)) return new(GraphReason.DanglingEdge, id);
         _layout[id] = (x, y);
@@ -166,7 +166,7 @@ public sealed class GraphEditor
     }
 
     /// <summary>Sets one parameter; a null value removes it (find's optional id). Values: string, int, long or bool.</summary>
-    public EditResult SetParam(string id, string key, object? value)
+    public GraphEditResult SetParam(string id, string key, object? value)
     {
         if (!TryNode(id, out var n)) return new(GraphReason.DanglingEdge, id);
         if (!EditorCatalog.TryGet(n.Kind, out var entry) || !entry.Params.Any(key))
@@ -216,7 +216,7 @@ public sealed class GraphEditor
 
     private static string WhereOf(GraphReason r, string from, string to) => r == GraphReason.MultipleInputs ? to : from + ">" + to;
 
-    public EditResult Connect(string from, string to)
+    public GraphEditResult Connect(string from, string to)
     {
         var r = CheckEdge(from, to, null);
         if (r != GraphReason.None) return new(r, WhereOf(r, from, to));
@@ -225,7 +225,7 @@ public sealed class GraphEditor
         return new(GraphReason.None);
     }
 
-    public EditResult Disconnect(string from, string to)
+    public GraphEditResult Disconnect(string from, string to)
     {
         var i = _edges.IndexOf((from, to));
         if (i < 0) return new(GraphReason.DanglingEdge, from + ">" + to);
@@ -245,7 +245,7 @@ public sealed class GraphEditor
     /// Makes <paramref name="source"/> the one source of an input, replacing any current one, as a single undo step.
     /// A null source clears the input. A refused change leaves the document untouched.
     /// </summary>
-    public EditResult SetInput(string input, string? source)
+    public GraphEditResult SetInput(string input, string? source)
     {
         var current = SourceOf(input);
         if (source is null)
@@ -276,14 +276,14 @@ public sealed class GraphEditor
     /// <summary>The core validator's verdict on the document as it stands (first failing check, reason and place).</summary>
     public GraphValidation Validate() => GraphValidator.Validate(ToSpellGraph());
 
-    public static string Describe(GraphValidation v) => EditResult.Format(v.Reason, v.Where);
+    public static string Describe(GraphValidation v) => GraphEditResult.Format(v.Reason, v.Where);
 
     /// <summary>
     /// Replaces the document with a graph (atomic, undoable). Refuses, naming the reason, anything the editor cannot
     /// show: wrong schema, unknown or reserved kinds, parameter keys outside the palette, edges that break a local
     /// rule. A graph that merely fails a global rule (a draft) loads fine. Missing layout entries are laid out.
     /// </summary>
-    public EditResult Load(SpellGraph? graph, IReadOnlyDictionary<string, (int X, int Y)>? layout = null)
+    public GraphEditResult Load(SpellGraph? graph, IReadOnlyDictionary<string, (int X, int Y)>? layout = null)
     {
         if (graph is null) return new(GraphReason.Malformed);
         if (graph.Schema != SpellGraph.CurrentSchema) return new(GraphReason.UnknownSchema);

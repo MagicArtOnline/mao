@@ -14,13 +14,15 @@ void Check(bool ok, string label)
     if (!ok) failures++;
 }
 
-string? scenarioPath = null, tracePath = null;
+string? scenarioPath = null, tracePath = null, baselineOut = null;
 for (var i = 0; i < args.Length - 1; i++)
 {
     if (args[i] == "--scenario") scenarioPath = args[i + 1];
     if (args[i] == "--trace") tracePath = args[i + 1];
+    if (args[i] == "--write-baseline") baselineOut = args[i + 1];
 }
 scenarioPath ??= FindScenario();
+if (args.Contains("--bench")) { ChangedSetChecks.Bench(); return 0; }
 
 var baseline = new FieldLabBaseline();
 Cell C(int x, int y, int z) => new Cell(x, y, z);
@@ -149,6 +151,9 @@ Cell C(int x, int y, int z) => new Cell(x, y, z);
     var wide2 = new DeltaTerrain(new SyntheticBaseline("wide2", 70000, 40000, 3000, 0));
     Check(wide2.ImportJson("{\"version\":1,\"baseline\":\"wide2\",\"edits\":[[5,0,5,true]]}").Accepted, "a site of 8.4e12 cells (beyond int and uint) accepts a valid edit");
 }
+// ---- Baseline contract and the changed set (issues 42 and 38) ----
+BaselineChecks.Run(Check, BaselineChecks.Find(), baselineOut);
+ChangedSetChecks.Run(Check);
 // ---- Scenario file (language-neutral acceptance data) ----
 var trace = new List<string>();
 if (scenarioPath == null || !File.Exists(scenarioPath))

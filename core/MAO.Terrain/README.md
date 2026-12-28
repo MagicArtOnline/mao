@@ -7,7 +7,7 @@ saved edits, so any plugin cache (e.g. Voxel Tools' SQLite stream) is disposable
 
 Surface (`ITerrain`): `IsSolid`, `Edit` (one cell), `EditBox` (atomic bounded volume), `Raycast`
 (via `ITerrainRayProvider`, implemented by the engine adapter; a grid walker is built in), `Export`/`ExportJson`,
-`Import`/`ImportJson`, and `Validate` (the status `Edit` would give, nothing changed, so a caller can check its own preconditions in the terrain's order). The game lab reaches this through `game/adapters/TerrainBridge.cs`. Edits return explicit statuses (`ok`, `no_change`, `outside_site`, `foundation_locked`,
+`Import`/`ImportJson` (the result lists the `Changed` cells, the symmetric difference with the previous state, ascending), `ExportChunk`/`EditedChunks` (a per-chunk view of the same delta list; `ChunkKey.Of(cell, size)` is floor division in `long`, the size is always an argument and the terrain stores no chunks), and `Validate` (the status `Edit` would give, nothing changed, so a caller can check its own preconditions in the terrain's order). The game lab reaches this through `game/adapters/TerrainBridge.cs`. Edits return explicit statuses (`ok`, `no_change`, `outside_site`, `foundation_locked`,
 `invalid_volume`, `volume_too_large`); the bounds guard lives here because the plugin has none.
 Import validates everything into a scratch copy and replaces the model only on success (`version_mismatch`,
 `baseline_mismatch`, `malformed`, `too_many_edits`, `out_of_bounds`, `foundation_locked`, `redundant_edit`,

@@ -70,21 +70,32 @@ func edit_cells() -> Array: return bridge.EditCells()
 ## terrain's order without copying the terrain rules.
 func probe(cell: Vector3i, solid: bool) -> String: return bridge.Validate(cell, solid)
 func export_json() -> String: return bridge.ExportJson()
+## Chunk addresses (floor(cell / CHUNK_SIZE) per axis) are MAO.Terrain's; the terrain keeps no chunks, this port picks the size.
+func chunk_of(cell: Vector3i) -> Vector3i: return bridge.ChunkOf(cell, CHUNK_SIZE)
+## The distinct chunks that hold any of the cells, ascending: a view that caches per chunk refreshes just these.
+func chunks_of(cells: Array) -> Array: return bridge.ChunksOf(cells, CHUNK_SIZE)
+func edited_chunks() -> Array: return bridge.EditedChunks(CHUNK_SIZE)
+## The saved edits inside one chunk, same text format as export_json().
+func export_chunk_json(key: Vector3i) -> String: return bridge.ExportChunkJson(key, CHUNK_SIZE)
 
-## Returns {"status": String, "changed": Array[Vector3i]}; the view follows the changed cells.
+## Returns {"status": String, "changed": Array[Vector3i], "chunks": Array[Vector3i]}; the view follows the changed cells.
 func edit(cell: Vector3i, solid: bool) -> Dictionary:
 	var result: Dictionary = bridge.Edit(cell, solid)
+	result["chunks"] = chunks_of(result.changed)
 	_follow(result.changed)
 	return result
 
 func edit_box(mn: Vector3i, mx: Vector3i, solid: bool) -> Dictionary:
 	var result: Dictionary = bridge.EditBox(mn, mx, solid)
+	result["chunks"] = chunks_of(result.changed)
 	_follow(result.changed)
 	return result
 
-## All-or-nothing. {"accepted": bool, "reason": String, "detail": String, "changed": Array}.
+## All-or-nothing. {"accepted": bool, "reason": String, "detail": String, "changed": Array, "chunks": Array}.
+## "changed" is every cell that differs from the state before the import (not the whole site); "chunks" the chunks holding them.
 func import_json(text: String) -> Dictionary:
 	var result: Dictionary = bridge.ImportJson(text)
+	result["chunks"] = chunks_of(result.changed)
 	if result.accepted: _follow(result.changed)
 	return result
 

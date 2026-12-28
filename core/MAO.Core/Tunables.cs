@@ -1,0 +1,92 @@
+using System;
+
+namespace MAO.Core;
+
+/// <summary>
+/// Marks a prototype constant as a lab tunable and names the DESIGN section that calls it temporary. The tunables
+/// check lists every marked constant with its value and keeps the table in DESIGN section 14 equal to this file.
+/// </summary>
+[AttributeUsage(AttributeTargets.Field)]
+public sealed class TunableAttribute : Attribute
+{
+    public string Design { get; }
+    public TunableAttribute(string design) { Design = design; }
+}
+
+/// <summary>
+/// Every prototype number of the core in one place (#34). All of them are lab-only working assumptions of the
+/// prototype (AGENTS.md): none is a balance or product decision, and none may be presented as approved without a
+/// D-record in the plan repository. Other code refers to these constants (MagicModel, GraphLimits keep their old
+/// public names as aliases), so a value is written exactly once. Changing a value changes the tunables table in
+/// docs/magic-graph/DESIGN.md section 14, and the check refuses a build where the two differ.
+/// </summary>
+public static class Tunables
+{
+    // ---- Cost and effect constants (DESIGN 3.3) ----
+
+    /// <summary>Size of the single mana pool and the largest balance a snapshot may carry (DESIGN 3.3).</summary>
+    [Tunable("3.3")] public const int MaxMana = 100;
+    /// <summary>Mana debited by one applied heat action (DESIGN 3.3).</summary>
+    [Tunable("3.3")] public const int HeatCost = 2;
+    /// <summary>Mana debited by one applied push action (DESIGN 3.3).</summary>
+    [Tunable("3.3")] public const int PushCost = 1;
+    /// <summary>Heat energy of one heat action; the temperature delta is this divided by the target's capacity (DESIGN 3.3, OPEN-2).</summary>
+    [Tunable("3.3")] public const int HeatEnergy = 20;
+    /// <summary>Highest temperature a target may reach; heat beyond it is a ThermalLimit refusal and a snapshot above it is refused (DESIGN 3.3).</summary>
+    [Tunable("3.3")] public const int MaxTemperature = 200;
+    /// <summary>Impulse reported by one applied push action (DESIGN 3.3).</summary>
+    [Tunable("3.3")] public const float PushImpulse = 3.0f;
+    /// <summary>Starting temperature of every target and the lowest temperature a restore accepts (DESIGN 3.3, 10.2).</summary>
+    [Tunable("3.3")] public const int InitialTemperature = 20;
+    /// <summary>Heat capacity of the target "amber" (DESIGN 3.3).</summary>
+    [Tunable("3.3")] public const int AmberHeatCapacity = 2;
+    /// <summary>Heat capacity of the target "slate" (DESIGN 3.3).</summary>
+    [Tunable("3.3")] public const int SlateHeatCapacity = 4;
+    /// <summary>Heat capacity of the immovable target "bench" (DESIGN 3.3).</summary>
+    [Tunable("3.3")] public const int BenchHeatCapacity = 10;
+
+    // ---- Counters and the beat clock (DESIGN 7.4, 10.2) ----
+
+    /// <summary>Largest cast counter; a cast at the bound is refused with CounterLimit (DESIGN 7.4).</summary>
+    [Tunable("7.4")] public const int MaxCastCount = 1_000_000_000;
+    /// <summary>Largest beat the model accepts; keeps beat plus a wait inside int range (DESIGN 7.4, 10.2).</summary>
+    [Tunable("7.4")] public const int MaxBeat = 1_000_000_000;
+
+    // ---- Observation bands (DESIGN 4.3, OPEN-1) ----
+
+    /// <summary>First temperature of the "warm" band; "cold" is 0 up to one below this (DESIGN 4.3, OPEN-1).</summary>
+    [Tunable("4.3")] public const int BandWarmFrom = 50;
+    /// <summary>First temperature of the "hot" band; "hot" ends at <see cref="MaxTemperature"/> (DESIGN 4.3, OPEN-1).</summary>
+    [Tunable("4.3")] public const int BandHotFrom = 100;
+
+    // ---- Graph bounds (DESIGN 6, PT-6) ----
+
+    /// <summary>Most nodes in a graph (DESIGN 6 check 3).</summary>
+    [Tunable("6")] public const int MaxNodes = 24;
+    /// <summary>Most edges in a graph (DESIGN 6 check 4).</summary>
+    [Tunable("6")] public const int MaxEdges = 48;
+    /// <summary>Longest path in nodes (DESIGN 6 check 16).</summary>
+    [Tunable("6")] public const int MaxDepth = 12;
+    /// <summary>Shortest wait in beats (DESIGN 6 check 9).</summary>
+    [Tunable("6")] public const int MinWaitBeats = 1;
+    /// <summary>Longest wait in beats (DESIGN 6 check 9).</summary>
+    [Tunable("6")] public const int MaxWaitBeats = 10;
+    /// <summary>Instances that may be active at once (DESIGN 7.4).</summary>
+    [Tunable("7.4")] public const int MaxActiveInstances = 4;
+    /// <summary>Longest node id, port id or cell id (DESIGN 6 check 5).</summary>
+    [Tunable("6")] public const int MaxIdLength = 16;
+    /// <summary>Finished instances kept in memory for inspection only; never saved (DESIGN 7.4, 14).</summary>
+    [Tunable("7.4")] public const int MaxRetainedDone = 64;
+    /// <summary>Most times one wait@2 fires its out edge, and the largest product of repeats along any path (DESIGN 3.5, OPEN-5).</summary>
+    [Tunable("3.5")] public const int MaxRepeat = 16;
+    /// <summary>Distinct memory cells a graph may name, remember@2 and recall@1 together (DESIGN 3.5, OPEN-7).</summary>
+    [Tunable("3.5")] public const int MaxCells = 4;
+    /// <summary>Deliveries one instance may hold at once in a version 3 snapshot (DESIGN 10.2).</summary>
+    [Tunable("10.2")] public const int MaxPendingPerInstance = 64;
+    /// <summary>Most params on one node (DESIGN 6 check 4a).</summary>
+    [Tunable("6")] public const int MaxParamsPerNode = 8;
+    /// <summary>Longest schema, kind, param key, string param value or edge endpoint in UTF-16 units (DESIGN 6 check 4a).</summary>
+    [Tunable("6")] public const int MaxTextLength = 64;
+    /// <summary>Longest validation "where" text; a longer one is cut (DESIGN 6 check 4a).</summary>
+    [Tunable("6")] public const int MaxWhereLength = 80;
+}

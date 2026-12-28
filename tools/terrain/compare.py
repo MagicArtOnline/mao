@@ -7,6 +7,8 @@
                                         golden trace is stale.
   python3 compare.py --live --update-golden   rewrite golden/ after a reviewed change.
 
+It first runs check_baseline.py (the ridge's one contract file against every GDScript copy, plus its self-test).
+
 A "refused:?" step comes from a backend that cannot name a refusal reason (the hand-made sandbox); it matches any
 "refused:<reason>" but is reported as a limitation, not hidden.
 """
@@ -47,10 +49,20 @@ def diff(ref, other, scenario):
     if len(ref["steps"]) != len(other["steps"]): out.append((-1, "length", "", len(ref["steps"]), len(other["steps"])))
     return out, limits
 
+def baseline_drift():
+    """The ridge has one contract file; every GDScript copy must equal it (and the check must be able to fail)."""
+    here = os.path.join(HERE, "check_baseline.py")
+    bad = 0
+    for extra in ([], ["--selftest"]):
+        r = subprocess.run([sys.executable, here] + extra, capture_output=True, text=True)
+        print(r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr.strip())
+        if r.returncode != 0: print(r.stdout); bad += 1
+    return bad
+
 def main():
     live = "--live" in sys.argv
     scenario = json.load(open(os.path.join(CONTRACT, "terrain-contract.json")))["steps"]
-    bad = 0
+    bad = baseline_drift()
     with tempfile.TemporaryDirectory() as tmp:
         cs = run_csharp(tmp)
         for name in BACKENDS:

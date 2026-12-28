@@ -29,13 +29,13 @@ internal sealed class GraphInstance
     }
 }
 
-internal readonly struct Request
+internal readonly struct PlannedRequest
 {
     public readonly GraphInstance Instance;
     public readonly int Node;
     /// <summary>Remember only: the observation read in the plan phase, written in the apply phase.</summary>
     public readonly CellValue? Value;
-    public Request(GraphInstance instance, int node, CellValue? value = null) { Instance = instance; Node = node; Value = value; }
+    public PlannedRequest(GraphInstance instance, int node, CellValue? value = null) { Instance = instance; Node = node; Value = value; }
 }
 
 /// <summary>
@@ -56,9 +56,9 @@ internal static class GraphRuntime
     /// <summary>OPEN-1: fixed three-band table [PT-3]. A band edge never moves without a version bump of read.</summary>
     private static Obs Band(int temperature, int at)
     {
-        if (temperature < 50) return new(false, "cold", 0, 49, at);
-        if (temperature < 100) return new(false, "warm", 50, 99, at);
-        return new(false, "hot", 100, 200, at);
+        if (temperature < Tunables.BandWarmFrom) return new(false, "cold", 0, Tunables.BandWarmFrom - 1, at);
+        if (temperature < Tunables.BandHotFrom) return new(false, "warm", Tunables.BandWarmFrom, Tunables.BandHotFrom - 1, at);
+        return new(false, "hot", Tunables.BandHotFrom, Tunables.MaxTemperature, at);
     }
 
     /// <summary>The band table is the only source of valid (band, lo, hi) triples; a snapshot cell must match one of them.</summary>
@@ -67,9 +67,9 @@ internal static class GraphRuntime
         if (c.Absent) return c.Band == "absent" && c.Lo == 0 && c.Hi == 0;
         return c.Band switch
         {
-            "cold" => c.Lo == 0 && c.Hi == 49,
-            "warm" => c.Lo == 50 && c.Hi == 99,
-            "hot" => c.Lo == 100 && c.Hi == 200,
+            "cold" => c.Lo == 0 && c.Hi == Tunables.BandWarmFrom - 1,
+            "warm" => c.Lo == Tunables.BandWarmFrom && c.Hi == Tunables.BandHotFrom - 1,
+            "hot" => c.Lo == Tunables.BandHotFrom && c.Hi == Tunables.MaxTemperature,
             _ => false
         };
     }
@@ -86,24 +86,24 @@ internal static class GraphRuntime
     /// OPEN-3: order of requests inside one beat. Temporary choice (a): (instance id, node declaration index),
     /// each checked against the state left by the previously accepted request. Isolated so (b)/(c) can replace it.
     /// </summary>
-    internal static void OrderRequests(List<Request> requests)
+    internal static void OrderRequests(List<PlannedRequest> requests)
     {
         // (instance id, node index) is unique today (a node is active once per beat per instance), but nothing enforces it, and
         // List.Sort is not stable: ties keep their arrival order so the beat is deterministic whatever happens (OPEN-3).
-        var keyed = new (Request Request, int Arrival)[requests.Count];
+        var keyed = new (PlannedRequest PlannedRequest, int Arrival)[requests.Count];
         for (var i = 0; i < keyed.Length; i++) keyed[i] = (requests[i], i);
         Array.Sort(keyed, (a, b) =>
         {
-            var c = a.Request.Instance.Id.CompareTo(b.Request.Instance.Id);
-            if (c == 0) c = a.Request.Node.CompareTo(b.Request.Node);
+            var c = a.PlannedRequest.Instance.Id.CompareTo(b.PlannedRequest.Instance.Id);
+            if (c == 0) c = a.PlannedRequest.Node.CompareTo(b.PlannedRequest.Node);
             return c != 0 ? c : a.Arrival.CompareTo(b.Arrival);
         });
-        for (var i = 0; i < keyed.Length; i++) requests[i] = keyed[i].Request;
+        for (var i = 0; i < keyed.Length; i++) requests[i] = keyed[i].PlannedRequest;
     }
 
     /// <summary>Read phase for one instance at <paramref name="beat"/>. Mutates only the instance's pending list.</summary>
     public static void Plan(GraphInstance inst, int beat, Env env, bool fireStart, IGraphWorld world,
-        GraphTrace trace, List<Request> requests)
+        GraphTrace trace, List<PlannedRequest> requests)
     {
         var c = inst.Compiled!;
         var active = new bool[c.Nodes.Length];
@@ -165,13 +165,13 @@ internal static class GraphRuntime
                 }
                 case "heat":
                 case "push":
-                    requests.Add(new Request(inst, i));
+                    requests.Add(new PlannedRequest(inst, i));
                     break;
                 case "remember":
                 {
                     // Read phase: the value is measured against the committed state S_n; the write lands in Apply.
                     var obs = PullObsAny(inst, c, c.Source[(i, "value")].Node, env, world, trace, obsCache, beat);
-                    requests.Add(new Request(inst, i, new CellValue(obs.Absent, obs.Band, obs.Lo, obs.Hi, obs.At)));
+                    requests.Add(new PlannedRequest(inst, i, new CellValue(obs.Absent, obs.Band, obs.Lo, obs.Hi, obs.At)));
                     break;
                 }
             }
@@ -179,7 +179,7 @@ internal static class GraphRuntime
     }
 
     /// <summary>Write phase: process requests in order; an applied action schedules its done edge at beat+1 [D49].</summary>
-    public static void Apply(IGraphWorld world, List<Request> requests, int beat, Env env, GraphTrace trace)
+    public static void Apply(IGraphWorld world, List<PlannedRequest> requests, int beat, Env env, GraphTrace trace)
     {
         OrderRequests(requests);
         // OPEN-7 / SA-T10: two writers to one cell of one instance in one beat are both refused; no "last one wins".
