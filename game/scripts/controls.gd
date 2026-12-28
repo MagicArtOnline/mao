@@ -14,6 +14,10 @@ const MOVE_FORWARD := "mao_move_forward"
 const MOVE_BACK := "mao_move_back"
 const MOVE_LEFT := "mao_move_left"
 const MOVE_RIGHT := "mao_move_right"
+const RUN := "mao_run"
+const JUMP := "mao_jump"
+const FLY_DOWN := "mao_fly_down"
+const TOGGLE_FLY := "mao_toggle_fly"
 const RECIPE_HEAT := "mao_recipe_heat"
 const RECIPE_PUSH := "mao_recipe_push"
 const RECIPE_BOTH := "mao_recipe_both"
@@ -43,6 +47,10 @@ const BINDINGS := {
 	MOVE_BACK: {"scope": "lab", "what": "Move back", "keys": [{"key": KEY_S}]},
 	MOVE_LEFT: {"scope": "lab", "what": "Move left", "keys": [{"key": KEY_A}]},
 	MOVE_RIGHT: {"scope": "lab", "what": "Move right", "keys": [{"key": KEY_D}]},
+	RUN: {"scope": "lab", "what": "Run (hold); faster flight", "keys": [{"key": KEY_SHIFT}]},
+	JUMP: {"scope": "lab", "what": "Jump; rise while flying", "keys": [{"key": KEY_SPACE}]},
+	FLY_DOWN: {"scope": "lab", "what": "Sink while flying", "keys": [{"key": KEY_CTRL}]},
+	TOGGLE_FLY: {"scope": "lab", "what": "Lab flight on or off (a lab tool, not a spell)", "keys": [{"key": KEY_F}]},
 	RECIPE_HEAT: {"scope": "lab", "what": "Select heat", "keys": [{"key": KEY_1}]},
 	RECIPE_PUSH: {"scope": "lab", "what": "Select push", "keys": [{"key": KEY_2}]},
 	RECIPE_BOTH: {"scope": "lab", "what": "Select heat then push", "keys": [{"key": KEY_3}]},
@@ -91,12 +99,13 @@ static func _key_event(row: Dictionary) -> InputEventKey:
 	return ev
 
 ## True when event is a fresh press (not a key repeat) of the action. Works for real key events and for
-## InputEventAction, so a test can drive an action without naming a key. Modifiers must match exactly.
+## InputEventAction, so a test can drive an action without naming a key. In the workbench modifiers must match exactly; in the
+## world they are ignored, because Shift and Ctrl are held to run and sink.
 static func pressed(event: InputEvent, action: String) -> bool:
 	if not (event is InputEventKey or event is InputEventAction): return false
 	if not event.is_pressed() or event.is_echo(): return false
 	install()
-	return event.is_action(action, true)
+	return event.is_action(action, BINDINGS.get(action, {}).get("scope") == "workbench")
 
 ## Is the action held right now (movement).
 static func held(action: String) -> bool:

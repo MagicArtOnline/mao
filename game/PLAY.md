@@ -26,7 +26,9 @@ instead of falling back.
 
 | Key | Action |
 |---|---|
-| WASD / mouse | Move, look (click the window first to capture the mouse) |
+| WASD / mouse | Walk, look (click the window first to capture the mouse); looking up or down does not change where W walks |
+| Space / Shift | Jump / run |
+| F | Lab flight on or off: W goes where you look, Space rises, Ctrl sinks (a lab tool, not a spell) |
 | 1 / 2 / 3 | Heat / push / heat then push |
 | Q / E | Toggle heat / push in the recipe; insertion order is execution order |
 | 4 / 5 | Experimental excavate / fill tools |
@@ -65,6 +67,10 @@ wins. There is no rebinding screen. Mouse buttons are not actions.
 | `mao_move_back` | S | lab | Move back |
 | `mao_move_left` | A | lab | Move left |
 | `mao_move_right` | D | lab | Move right |
+| `mao_run` | Shift | lab | Run (hold); faster flight |
+| `mao_jump` | Space | lab | Jump; rise while flying |
+| `mao_fly_down` | Ctrl | lab | Sink while flying |
+| `mao_toggle_fly` | F | lab | Lab flight on or off (a lab tool, not a spell) |
 | `mao_recipe_heat` | 1 | lab | Select heat |
 | `mao_recipe_push` | 2 | lab | Select push |
 | `mao_recipe_both` | 3 | lab | Select heat then push |
