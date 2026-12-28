@@ -56,5 +56,5 @@ state directly.
 This is software rendering (Mesa llvmpipe or lavapipe), not a real GPU. Colours, shadow filtering, antialiasing, text hinting and
 performance can differ on real hardware and on Windows. "Wall time" in the driver is frames on a slow software
 renderer, so physics may settle slightly differently from a real run. The PNGs are for looking at, not for pixel
-comparison, and are never committed. The CI job `screenshots.yml` runs the tool and uploads them as an artifact; it is
+comparison, and are never committed. The CI job `screenshots.yml` runs the tool and uploads one artifact for each renderer and look; it is
 not a required check.
