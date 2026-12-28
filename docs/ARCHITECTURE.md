@@ -5,7 +5,7 @@ the proposal this layout comes from is `plan/REPO-AND-ARCHITECTURE-PROPOSAL.md` 
 working assumption of the experiments, not an approved decision.
 
 ```
-core/       MAO.Core, MAO.Terrain (+ their *.Checks): rules, engine-free, .NET Standard 2.1
+core/       MAO.Core, MAO.Terrain, MAO.SourceLedger (+ their *.Checks): rules, engine-free, .NET Standard 2.1
 contracts/  language-neutral data: scenarios, golden files (each folder has a README)
 game/       the Godot .NET project; adapters/ implement core's ports
 tools/      parity runner, terrain comparator, run_all
@@ -38,12 +38,16 @@ and exits 1.
 | Rule | Fails when |
 |---|---|
 | R1 | any `.cs` under `core/` (including the checks) uses `Godot`, `UnityEngine` or another engine namespace |
-| R2 | `core/MAO.Core` or `core/MAO.Terrain` uses `System.IO`, `DateTime(Offset).Now/UtcNow/Today`, `Stopwatch`, `Environment.TickCount`, `new Random()` without a seed, `Random.Shared` or `Guid.NewGuid` (the `*.Checks` test hosts may read files) |
+| R2 | `core/MAO.Core`, `core/MAO.Terrain` or `core/MAO.SourceLedger` uses `System.IO`, `DateTime(Offset).Now/UtcNow/Today`, `Stopwatch`, `Environment.TickCount`, `new Random()` without a seed, `Random.Shared` or `Guid.NewGuid` (the `*.Checks` test hosts may read files) |
 | R3 | any `core/**/*.csproj` has a `<PackageReference>`, or a `<ProjectReference>` that leaves `core/` |
 | R4 | a code, project, script, data or workflow file outside `labs/` and `tools/` mentions `labs/` (Markdown may link to it) |
+| R5 | `core/MAO.SourceLedger` has any `<ProjectReference>` (it depends on nothing, not even another core project) |
 
 C# comments are ignored. The check is textual, so it is a tripwire, not a proof: review still decides
-whether an adapter holds rules. `scripts/checks/links.py` is the companion check for Markdown links.
+whether an adapter holds rules. `python3 scripts/checks/architecture.py --selftest` (CI runs it too) proves the rules
+fire: it copies `core/`, plants one violation of each rule in each of `MAO.Core`, `MAO.Terrain` and `MAO.SourceLedger`
+(an engine `using`, `System.IO`, the clock, an unseeded `Random`, a `PackageReference`, a `ProjectReference` that leaves
+`core/`, a `labs/` mention) and fails unless every one is reported. `scripts/checks/links.py` is the companion check for Markdown links.
 
 ## Checks at a glance
 

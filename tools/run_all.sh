@@ -24,6 +24,7 @@ step() {
 }
 
 step architecture last "$PY" scripts/checks/architecture.py
+step architecture-selftest last "$PY" scripts/checks/architecture.py --selftest
 step links last "$PY" scripts/checks/links.py
 step core-checks '^(RESULT|LEGACY|GRAPH|SCENARIOS)' dotnet run --project core/MAO.Core.Checks/MAO.Core.Checks.csproj -c Release
 step terrain-checks last dotnet run --project core/MAO.Terrain.Checks/MAO.Terrain.Checks.csproj -c Release

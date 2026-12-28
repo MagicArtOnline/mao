@@ -47,6 +47,8 @@ jobs:
       # Dependency rule of docs/ARCHITECTURE.md (core stays engine-free, nothing depends on labs/) and Markdown links.
       - name: Architecture check
         run: python scripts/checks/architecture.py
+      - name: Architecture check catches planted violations (all core projects)
+        run: python scripts/checks/architecture.py --selftest
       - name: Markdown links
         run: python scripts/checks/links.py
       - name: Build and execute acceptance checks

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Architecture check: the dependency rule of docs/ARCHITECTURE.md, as code.
 
-  python3 scripts/checks/architecture.py        # exit 1 and one line per violation
+  python3 scripts/checks/architecture.py            # exit 1 and one line per violation
+  python3 scripts/checks/architecture.py --selftest # prove each rule fires on each core project (CI runs it)
 
 Rules (comments are ignored in C#; paths are relative to the repo root):
   R1  core/ (libraries AND their checks) must not reference Godot or another engine namespace.
-  R2  core/MAO.Core and core/MAO.Terrain (the libraries) must not use System.IO, the wall clock
+  R2  core/MAO.Core, core/MAO.Terrain and core/MAO.SourceLedger (the libraries) must not use System.IO, the wall clock
       (DateTime/DateTimeOffset Now/UtcNow/Today, Stopwatch, Environment.TickCount) or an unseeded Random.
       The *.Checks projects are test hosts and may read files.
   R3  No <PackageReference> in any core/**/*.csproj (core stays dependency-free), and no
@@ -13,13 +14,15 @@ Rules (comments are ignored in C#; paths are relative to the repo root):
   R4  Nothing outside labs/ and tools/ may depend on labs/: csproj/cs/gd/py/sh/yml/json/godot/tscn
       files there must not reach into labs/ (Markdown may link to it; a workflow's path filter
       `- 'labs/**'` and YAML comments do not count).
+  R5  core/MAO.SourceLedger depends on nothing: no <ProjectReference> at all (not even to another core project).
 """
-import pathlib, re, sys
+import pathlib, re, shutil, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SELF = pathlib.Path(__file__).resolve()
 SKIP_DIRS = {'bin', 'obj', '.git', '.godot', '.mono', '__pycache__', 'addons', '.vs'}
-LIBRARIES = ('core/MAO.Core/', 'core/MAO.Terrain/')
+LIBRARIES = ('core/MAO.Core/', 'core/MAO.Terrain/', 'core/MAO.SourceLedger/')
+NO_DEPENDENCY = ('core/MAO.SourceLedger/',)
 
 ENGINE = re.compile(r'\busing\s+(?:static\s+)?(?:Godot|GodotSharp|UnityEngine|Unity\.|Stride|FlaxEngine)\b'
                     r'|\b(?:Godot|UnityEngine)\.[A-Z]')
@@ -44,11 +47,14 @@ def strip_cs_comments(text):
     return re.sub(r'//[^\n]*', '', text)
 
 
-def main():
+def scan(root):
+    """All violations under root (a repository root, or a copy of its core/)."""
+    global ROOT
+    ROOT = root
     bad = []
 
     def fail(path, line, rule, msg):
-        bad.append(f'{path.relative_to(ROOT)}:{line}: {rule} {msg}')
+        bad.append(f'{path.relative_to(ROOT).as_posix()}:{line}: {rule} {msg}')
 
     for p in files('core', {'.cs'}):
         rel = p.relative_to(ROOT).as_posix()
@@ -67,7 +73,10 @@ def main():
         text = p.read_text(encoding='utf-8')
         for m in PACKAGE.finditer(text):
             fail(p, text[:m.start()].count('\n') + 1, 'R3', 'PackageReference in core')
+        rel = p.relative_to(ROOT).as_posix()
         for m in PROJREF.finditer(text):
+            if rel.startswith(NO_DEPENDENCY):
+                fail(p, text[:m.start()].count('\n') + 1, 'R5', f'ProjectReference in a project that depends on nothing: {m.group(1)}')
             target = (p.parent / m.group(1).replace('\\', '/')).resolve()
             if not target.is_relative_to(ROOT / 'core'):
                 fail(p, text[:m.start()].count('\n') + 1, 'R3', f'ProjectReference leaves core/: {m.group(1)}')
@@ -88,6 +97,68 @@ def main():
                 if LABS.search(line) and not FILTER_OR_COMMENT.match(line):
                     fail(p, n, 'R4', 'depends on labs/: ' + line.strip()[:100])
 
+    return bad
+
+
+# One violating file per rule, written into each core project of a throw-away copy; every one must be reported.
+SELFTEST_CASES = (
+    ('R1', 'Selftest.cs', 'using Godot;\nclass Selftest {}\n'),
+    ('R2', 'Selftest.cs', 'class Selftest { string Read() => System.IO.File.ReadAllText("x"); }\n'),
+    ('R2', 'Selftest.cs', 'class Selftest { long Now() => System.DateTime.UtcNow.Ticks; }\n'),
+    ('R2', 'Selftest.cs', 'class Selftest { int R() => new System.Random().Next(); }\n'),
+    ('R3', 'Selftest.csproj', '<Project><ItemGroup><PackageReference Include="Foo" Version="1" /></ItemGroup></Project>\n'),
+    ('R3', 'Selftest.csproj', '<Project><ItemGroup><ProjectReference Include="../../../elsewhere/Foo.csproj" /></ItemGroup></Project>\n'),
+    ('R4', 'selftest.json', '{"path": "labs/anything"}\n'),
+)
+SELFTEST_PROJECTS = ('MAO.Core', 'MAO.Terrain', 'MAO.SourceLedger')
+
+
+def selftest():
+    """Rules must fire for every library, not only for the one they were written for."""
+    real = ROOT
+    problems = []
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix='mao-arch-selftest-'))
+    try:
+        shutil.copytree(real / 'core', tmp / 'core', ignore=shutil.ignore_patterns(*SKIP_DIRS))
+        clean = scan(tmp)
+        if clean:
+            problems.append('the unmodified copy of core/ already reports violations: ' + clean[0])
+        for project in SELFTEST_PROJECTS:
+            for rule, name, content in SELFTEST_CASES:
+                target = tmp / 'core' / project / name
+                target.write_text(content, encoding='utf-8')
+                try:
+                    hit = [b for b in scan(tmp) if b.startswith(f'core/{project}/{name}:') and f': {rule} ' in b]
+                finally:
+                    target.unlink()
+                if not hit:
+                    problems.append(f'{rule} did not fire for core/{project}/{name}: {content.strip()[:60]}')
+        # MAO.SourceLedger depends on nothing: a reference to a sibling core project is a violation (R5).
+        target = tmp / 'core' / 'MAO.SourceLedger' / 'Selftest.csproj'
+        target.write_text('<Project><ItemGroup><ProjectReference Include="../MAO.Core/MAO.Core.csproj" /></ItemGroup></Project>\n')
+        try:
+            if not [b for b in scan(tmp) if ': R5 ' in b]:
+                problems.append('R5 did not fire for a ProjectReference from core/MAO.SourceLedger to core/MAO.Core')
+        finally:
+            target.unlink()
+        if scan(tmp):
+            problems.append('the copy is not clean again after the selftest cleaned up')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    for q in problems:
+        print('selftest: ' + q)
+    total = len(SELFTEST_PROJECTS) * len(SELFTEST_CASES) + 1
+    print(f'architecture selftest: {total - len(problems)}/{total} planted violations caught' if not problems
+          else f'architecture selftest: {len(problems)} problem(s)')
+    return 1 if problems else 0
+
+
+def main():
+    global ROOT
+    ROOT = pathlib.Path(__file__).resolve().parents[2]
+    if '--selftest' in sys.argv[1:]:
+        return selftest()
+    bad = scan(ROOT)
     for b in bad:
         print(b)
     print(f'architecture: {len(bad)} violation(s)')
