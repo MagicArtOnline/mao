@@ -1,0 +1,29 @@
+name: Bug report
+description: Something in the code, a check or a script does not do what it says
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For a security problem do **not** use this form: see SECURITY.md.
+        Do not paste private design text from `mao-plan`, secrets, personal data or machine paths.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: The exact command, for example `python3 tools/run_all.py`, and the printed lines.
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: OS, `dotnet --version`, Python version, Godot version if relevant.
+    validations:
+      required: true
