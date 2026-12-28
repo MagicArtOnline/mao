@@ -32,7 +32,10 @@ A look extends `look.gd` and implements:
 | `id()`, `title()` | its registry name and a one-line description |
 | `build_environment(host, camera_node)` | add sky, sun light, fog and environment; return `{"sun", "nodes"}` |
 | `build_ground(host)` | add the floor look and the decorative landscape (never editable, never saved); return `{"nodes", "stats"}` |
-| `site_chunk(solid, x0, x1, z0, z1, size_y, original)` | turn the cells of one chunk of the editable site into `{"mesh", "faces"}`; the mesh follows the exposed cell faces because it is also the collision shape. Optional: `"drawn"`, a mesh shown instead of it, and `"dressing"`, a node of loose things without colliders. `original`, when valid, tells whether a cell was solid before any edit |
+| `site_chunk(solid, x0, x1, z0, z1, size_y, original)` | turn the cells of one chunk of the editable site into `{"mesh", "faces"}`. What is seen is what is touched: the mesh is also the collision. It may follow the cell faces or round them, but every solid cell stays visible and solid, every empty cell stays open, and the surface stays within `CellPick.REACH` of the cells. Optional: `"shapes"`, the same surface as ready collision shapes, and `"dressing"`, a node of loose things without colliders. `original`, when valid, tells whether a cell was solid before any edit |
+| `site_margin()` | optional: how many cells away an edit can still change the surface (default 1); chunks that near are built again |
+| `prepare_site(solid, chunks, size_y, original)` | optional: told which chunks are about to be built, so a look can work on them side by side |
+| `has_own_ground()` | optional: true when the look brings its own site surface; the lab then picks the terrain view that shows it |
 | `build_prop(body, id, size)` | add the visuals of one lab body (`game/scripts/lab_objects.gd`) under its physics body, which already has its shapes and the meta `material`; return a handle. For an id it has no drawing for, a look can use `plain_props.gd`, smooth stand-ins made from the shapes |
 | `apply_heat(handle, body, temperature, band)` | show heat; `band` is `cool`, `warm` or `hot`; called every physics frame |
 | `push_burst(host, at, direction, strength)` | optional: the look's own extra answer to a push (grass that bends); the shared effect is drawn anyway. An override takes all four parameters |
@@ -51,9 +54,9 @@ use `MultiMesh` for repeated scenery, never one node per block or blade.
 
 | File | What it is |
 |---|---|
-| `land.gd` | heights, ground cover, stream and ridge. The lab floor and the site stay exactly flat and clear |
+| `land.gd` | heights, ground cover, stream and ridge, in square patches. The lab floor stays exactly flat |
 | `buildings.gd`, `camp.gd`, `plants.gd` | hut and mast; fire, rocks and five clusters of props; trees and grass. `piece.gd` is what they share |
-| `earth.gd` | the editable site: the exact cell faces for collision, a finer worn mesh to look at, and grass, clods and stones on it |
+| `earth.gd`, `SmoothEarth.cs` | the editable site: one smooth surface over the solid cells, and the grass, clods, stones and roots on it |
 | `stones.gd` | the amber and slate stones, the bench, and heat |
 | `objects.gd` | the other things a spell can act on: crate, cask, log, sack, jar, loose stones, lantern and its post. The hut's timber, the split rock and the pot stay where `buildings.gd` and `camp.gd` draw them; only their heat is added here |
 | `daylight.gd` | sky, sun, air and the times of day, for both renderers |
@@ -65,10 +68,22 @@ use `MultiMesh` for repeated scenery, never one node per block or blade.
 
 **Wind.** One constant, `WIND` in `paint.gd`, drives grass, leaves, streamers, flames and smoke.
 
-**Digging.** Turf, brown earth with a pale clay band, and stone follow the depth under the original surface. A fresh cut is darker
-and marked by the tool, put-back fill is loose and crumbly. The drawn surface leaves the cell faces by a few centimetres, up to about 25 at a sharp corner
-(edges are worn back), so what you see is close to, but not exactly, what you touch. At the edge of the site the
-surrounding ground is drawn as earth; it cannot be dug and has no wall to collide with below the surface.
+**Digging.** The cells are the only truth; saves, rules and the Terrain port know nothing of the surface. `SmoothEarth.cs` makes it
+(surface nets, four points to a cell edge). Ground nobody has touched is an eased height map of the columns, so the site reads as a
+grown bank. Near an edit it gives way to averages of the cells themselves: hollows are scooped, roofs are rounded, fill is a heap.
+A small lump or gap is guaranteed at the middle of every cell, so a lone cell or a thin wall never vanishes and a hole never closes.
+The surface is the same for the eye and for the hand. Because it no longer follows the cell faces, `scripts/cell_pick.gd` finds the cell
+a touch means, and the target is marked by a soft ring on the ground. Chunks that an edit reaches (up to two cells away, four chunks at most) are
+worked out side by side, and only the pieces of collision that moved are made again. Turf, brown earth with a pale clay band, and
+stone follow the depth under the original surface; a fresh cut is darker, put-back fill is loose and crumbly.
+At the edge of the site the surrounding ground cannot be dug.
+
+**Land in patches.** Height, cover, meadow and forest at a place come from the place and fixed seeds alone (`land.gd`: `cover`, `heights`,
+`patch`; `plants.gd`: `meadow_rows`, `forest_rows`), so any square can be built at any time, in any order, with the same result.
+
+**Budget.** At most 2.5 million primitives and about 400 draw calls in the start view, shadow passes included. Grass comes in a near and a far
+layer whose blades shrink into the ground before their tile is left out; conifers have three levels of detail; small and flat things
+throw no shadow; timber and iron of the camp are one mesh each. `tests/test_looks.gd` holds a bound on what the nodes ask for.
 
 **Heat.** Only the band (`cool`, `warm`, `hot`) reaches the picture, never the number: warm shows dull cracks and a little steam,
 hot shows bright cracks, a patch on the side the heat came from, sparks and light on the ground. On the bodies of `objects.gd` it is a second skin over the same mesh (`heat_skin.gdshader`), present only while
