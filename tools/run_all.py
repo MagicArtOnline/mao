@@ -53,6 +53,7 @@ def _steps() -> list[Step]:
     core = "core/MAO.Core.Checks/MAO.Core.Checks.csproj"
     terrain = "core/MAO.Terrain.Checks/MAO.Terrain.Checks.csproj"
     ledger = "core/MAO.SourceLedger.Checks/MAO.SourceLedger.Checks.csproj"
+    creatures = "labs/creatures/MAO.Creatures.Checks/MAO.Creatures.Checks.csproj"
     steps = [
         Step("architecture", "python3 scripts/checks/architecture.py", [PY, "scripts/checks/architecture.py"]),
         Step("architecture-selftest", "python3 scripts/checks/architecture.py --selftest",
@@ -69,6 +70,8 @@ def _steps() -> list[Step]:
              [PY, "tools/source-queue/check_fixtures.py"]),
         Step("parity", "python3 tools/parity/run.py", [PY, "tools/parity/run.py"]),
         Step("terrain-contract", "python3 tools/terrain/compare.py", [PY, "tools/terrain/compare.py"]),
+        Step("creature-lab", f"dotnet run --project {creatures} -c Release",
+             [DOTNET, "run", "--project", creatures, "-c", "Release"]),
         # --- Godot-dependent ---
         Step("parity-live", "python3 tools/parity/run.py --live --bridge",
              [PY, "tools/parity/run.py", "--live", "--bridge"], godot=True),
