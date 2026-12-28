@@ -87,7 +87,7 @@ func site_chunk(solid: Callable, x0: int, x1: int, z0: int, z1: int, size_y: int
 	return {"mesh": mesh, "faces": faces}
 
 func build_prop(body: Node3D, prop_id: String, size: Vector3) -> Object:
-	var material := Props.attach(body, prop_id, size)
+	var material := Props.attach(body, prop_id, size) if prop_id in ["amber", "slate", "bench"] else Props.attach_plain(body, size)
 	if prop_id != "bench":
 		body.add_child(Props.make_rising("ember"))
 		body.add_child(Props.make_rising("steam"))

@@ -4,6 +4,7 @@ extends RefCounted
 ## Presentation only: the physics bodies and their box shapes are the lab's own and are not touched here.
 const Tex = preload("res://look/voxel/block_textures.gd")
 const Mesher = preload("res://look/voxel/voxel_mesher.gd")
+const PlainProps = preload("res://look/plain_props.gd")
 const STONE_CELLS := 5
 
 static func _hash(x: int, y: int, z: int, salt: int) -> float:
@@ -66,6 +67,26 @@ static func attach(body: Node3D, id: String, size: Vector3) -> StandardMaterial3
 	instance.name = "voxels"
 	instance.mesh = mesh
 	body.add_child(instance)
+	return material
+
+## A thing without a voxel drawing: its own shapes in the colour of its material, glowing orange when hot.
+static func attach_plain(body: Node3D, size: Vector3) -> StandardMaterial3D:
+	var glow := GradientTexture1D.new()
+	glow.gradient = Gradient.new()
+	glow.gradient.colors = PackedColorArray([Color(1.0, 0.42, 0.12), Color(1.0, 0.42, 0.12)])
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.vertex_color_is_srgb = true
+	material.roughness = 0.9
+	material.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	material.emission_texture = glow
+	for part in PlainProps.meshes(body, size):
+		var instance := MeshInstance3D.new()
+		instance.name = "plain"
+		instance.mesh = part[0]
+		instance.position = part[1]
+		instance.material_override = material
+		body.add_child(instance)
 	return material
 
 ## A pot: a ring of dark slate blocks around a floor of dirt, standing on the bench top.

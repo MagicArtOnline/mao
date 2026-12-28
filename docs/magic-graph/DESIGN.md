@@ -210,6 +210,26 @@ hidden exact number. This section is the lab's smallest version of that. Every n
   `generation` field of the semantic observation (the lab has no replaced bodies, so it is not modelled); the conversion from mana to H
   (the lab still debits a fixed cost and hands over a fixed H); the loss target. Cooling by a negative H is not available (D145).
 
+### 3.7 Lab bodies (temporary prototype choices)
+
+What a spell can act on besides the zones is one table, `LabBodies.cs`: id, heat capacity, movable. The rules know nothing else about a body;
+its mass, shape, material and place belong to the scene (`game/scripts/lab_objects.gd`), and a test holds the two tables together.
+
+| Bodies | Movable | Why they exist |
+|---|---|---|
+| `amber`, `slate`, `bench` | yes, yes, no | the original three; ids and numbers unchanged, in every snapshot version |
+| `crate`, `barrel`, `log`, `sack`, `jar`, `lantern` | yes | things a player aims at first, of different material and mass |
+| `pebble`, `cobble`, `boulder` | yes | one material in three sizes |
+| `wall`, `rock`, `post` | no | fixed things: a heat works, a push is `InvalidMovementOrReaction` without debit |
+
+- **One lump.** A body has one temperature. That is honest for an empty, closed or solid thing; a vessel whose side, base and content must
+  differ is a set of zones (3.6), so the lab's `jar` and `barrel` are empty and stoppered and are **not** the pot of 3.6.
+- **Numbers.** Every capacity is a temporary lab value in `Tunables.cs`, chosen only so that small things warm faster than big ones and one
+  heat changes every body by at least one degree. None is balance, and none is approved.
+- **Impulse.** A push hands every body the same impulse; that a light one flies further is ordinary physics in the scene, not a rule here.
+- **Snapshot.** `targets` stays exactly the first three. A changed newer body is saved in `bodies`, which exists in **version 5 only** (10.1).
+  To add a body: a row in the table, its capacity, a row in the scene table. No new snapshot version, because an absent body is an untouched one.
+
 ---
 
 ## 4. Port type system
@@ -541,7 +561,15 @@ before, so older consumers and the parity suite see no change). It is version 2 
 they differ in `(to, due, left)`. A version 2 snapshot keeps its meaning: ticks, cells and duplicate inputs in it are refused. Restore
 refuses (whole snapshot, live model unchanged): a `left` on anything but a `wait@2` `in` or above `repeat - 1`; a cell band/range not
 in the band table, taken after the snapshot beat, with a bad name, more than 4, or naming a cell the graph never uses; more than 64
-pending deliveries in one instance; version >= 4. Dormant instances keep their cells verbatim.
+pending deliveries in one instance; a version it does not know. Dormant instances keep their cells verbatim.
+
+**Version 4** is version 3 plus the `source` block of a ledger-backed model ([SOURCE-SEAM](SOURCE-SEAM.md)).
+
+**Version 5** (written only when a lab body beyond `amber`, `slate` and `bench` differs from untouched, 3.7; otherwise versions 1 to 4 are
+written exactly as before) is version 3, or version 4 when a ledger writes it, plus
+`"bodies": {"crate": {"temperature": 25, "heat_capacity": 4, "movable": true}}`. Versions 1 to 4 still load, with those bodies untouched.
+Restore refuses a `bodies` section in an older version, a version 5 without one, an unknown body, one of the first three in it, and a
+capacity, mobility or temperature the body cannot have. Version 6 and above are refused.
 
 ### 10.2 Rules
 
@@ -551,8 +579,8 @@ pending deliveries in one instance; version >= 4. Dormant instances keep their c
    completes time that passed while off `[D76][SA-T12][SA-T27]` (scenario GS18).
 3. **Validate everything before replacing anything**; failure leaves the live model unchanged
    `[code: TryRestore]` (GS17).
-4. **Version 1 snapshots load** into the new model as "no instances, beat 0" `[PT-8]`. Version ≥ 3 or unknown
-   is refused as today `[code: version mismatch]`.
+4. **Version 1 snapshots load** into the new model as "no instances, beat 0" `[PT-8]`. A version this build does not
+   know is refused as today `[code: version mismatch]`.
 5. **Unsupported node version inside a saved instance** (`UnknownNodeVersion`, `UnknownNodeKind`, `ReservedNodeKind`,
    `UnknownSchema`): world state restores; the instance becomes **`dormant`** with its `reason`, its pending
    deliveries are kept verbatim (shape-checked only: at most 64, well-formed `node.port`, due within the beat bound, `left` at least -1;
@@ -743,6 +771,18 @@ temporary lab values, none a balance or product decision. The table below is gen
 | `AmberHeatCapacity` | `2` | 3.3 |
 | `SlateHeatCapacity` | `4` | 3.3 |
 | `BenchHeatCapacity` | `10` | 3.3 |
+| `CrateHeatCapacity` | `4` | 3.7 |
+| `BarrelHeatCapacity` | `5` | 3.7 |
+| `LogHeatCapacity` | `5` | 3.7 |
+| `SackHeatCapacity` | `2` | 3.7 |
+| `JarHeatCapacity` | `2` | 3.7 |
+| `PebbleHeatCapacity` | `1` | 3.7 |
+| `CobbleHeatCapacity` | `2` | 3.7 |
+| `BoulderHeatCapacity` | `8` | 3.7 |
+| `LanternHeatCapacity` | `2` | 3.7 |
+| `WallHeatCapacity` | `10` | 3.7 |
+| `RockHeatCapacity` | `10` | 3.7 |
+| `PostHeatCapacity` | `5` | 3.7 |
 | `PotSideHeatCapacity` | `3` | 3.6 |
 | `PotBaseHeatCapacity` | `6` | 3.6 |
 | `WaterHeatCapacity` | `12` | 3.6 |

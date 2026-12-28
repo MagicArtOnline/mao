@@ -466,6 +466,78 @@
     "class": "refused",
     "reason": "Restore"
    }
+  },
+  {
+   "id": "S49",
+   "what": "control: a valid version 5 snapshot with one changed lab body",
+   "text": "{\"version\":5,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"beat\":0,\"next_instance_id\":1,\"instances\":[],\"bodies\":{\"crate\":{\"temperature\":25,\"heat_capacity\":4,\"movable\":true}}}",
+   "expect": {
+    "class": "accepted-bounded",
+    "reason": "Ok"
+   }
+  },
+  {
+   "id": "S50",
+   "what": "a bodies section in a version 3 snapshot (it needs version 5)",
+   "text": "{\"version\":3,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"beat\":0,\"next_instance_id\":1,\"instances\":[],\"bodies\":{\"crate\":{\"temperature\":25,\"heat_capacity\":4,\"movable\":true}}}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S51",
+   "what": "version 5 without a bodies section",
+   "text": "{\"version\":5,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"beat\":0,\"next_instance_id\":1,\"instances\":[]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S52",
+   "what": "an unknown body",
+   "text": "{\"version\":5,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"beat\":0,\"next_instance_id\":1,\"instances\":[],\"bodies\":{\"ghost\":{\"temperature\":25,\"heat_capacity\":4,\"movable\":true}}}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S53",
+   "what": "one of the three original bodies in the bodies section",
+   "text": "{\"version\":5,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"beat\":0,\"next_instance_id\":1,\"instances\":[],\"bodies\":{\"amber\":{\"temperature\":30,\"heat_capacity\":2,\"movable\":true}}}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S54",
+   "what": "a new body with a rewritten heat capacity",
+   "text": "{\"version\":5,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"beat\":0,\"next_instance_id\":1,\"instances\":[],\"bodies\":{\"crate\":{\"temperature\":25,\"heat_capacity\":1,\"movable\":true}}}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
+  },
+  {
+   "id": "S55",
+   "what": "the bodies section is an array",
+   "text": "{\"version\":5,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"beat\":0,\"next_instance_id\":1,\"instances\":[],\"bodies\":[{\"temperature\":25,\"heat_capacity\":4,\"movable\":true}]}",
+   "expect": {
+    "class": "refused",
+    "reason": "Shape"
+   }
+  },
+  {
+   "id": "S56",
+   "what": "version 6 (not written by any build)",
+   "text": "{\"version\":6,\"mana\":100,\"cast_count\":0,\"targets\":{\"amber\":{\"temperature\":20,\"heat_capacity\":2,\"movable\":true},\"slate\":{\"temperature\":20,\"heat_capacity\":4,\"movable\":true},\"bench\":{\"temperature\":20,\"heat_capacity\":10,\"movable\":false}},\"beat\":0,\"next_instance_id\":1,\"instances\":[],\"bodies\":{\"crate\":{\"temperature\":25,\"heat_capacity\":4,\"movable\":true}}}",
+   "expect": {
+    "class": "refused",
+    "reason": "Restore"
+   }
   }
  ]
 }

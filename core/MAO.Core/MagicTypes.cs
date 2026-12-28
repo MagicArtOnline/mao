@@ -71,6 +71,7 @@ public sealed class MagicSnapshot
     public int Version { get; }
     public int Mana { get; }
     public int CastCount { get; }
+    /// <summary>Exactly the three bodies every version has (amber, slate, bench); the other bodies are in <see cref="Bodies"/>.</summary>
     public IReadOnlyDictionary<string, TargetState> Targets { get; }
     /// <summary>Version 2 only: the logical beat. 0 for version 1.</summary>
     public int Beat { get; }
@@ -78,10 +79,12 @@ public sealed class MagicSnapshot
     public int NextInstanceId { get; }
     /// <summary>Version 2 only: saved (active or dormant) instances; null for version 1. Done instances are never saved.</summary>
     public IReadOnlyList<InstanceInfo>? Instances { get; }
-    /// <summary>Version 4 only: the committed state of the ledger-backed source (SOURCE-SEAM). Null for every other version.</summary>
+    /// <summary>Version 4, and version 5 of a ledger-backed model: the committed state of its source (SOURCE-SEAM). Null otherwise.</summary>
     public SourceSnapshot? Source { get; }
-    /// <summary>Versions 3 and 4: thermal zones a heat has changed (DESIGN 3.6); empty when no zone was ever touched, which is every older save.</summary>
+    /// <summary>Version 3 and later: thermal zones a heat has changed (DESIGN 3.6); empty when no zone was ever touched, which is every older save.</summary>
     public IReadOnlyDictionary<string, TargetState> Zones { get; }
+    /// <summary>Version 5: the bodies beyond the first three that differ from untouched (DESIGN 3.7); empty in every other version.</summary>
+    public IReadOnlyDictionary<string, TargetState> Bodies { get; }
 
     public MagicSnapshot(int version, int mana, int castCount, IReadOnlyDictionary<string, TargetState> targets)
         : this(version, mana, castCount, targets, 0, 1, null)
@@ -102,6 +105,13 @@ public sealed class MagicSnapshot
 
     public MagicSnapshot(int version, int mana, int castCount, IReadOnlyDictionary<string, TargetState> targets,
         int beat, int nextInstanceId, IEnumerable<InstanceInfo>? instances, IReadOnlyDictionary<string, TargetState>? zones, SourceSnapshot? source)
+        : this(version, mana, castCount, targets, beat, nextInstanceId, instances, zones, source, null)
+    {
+    }
+
+    public MagicSnapshot(int version, int mana, int castCount, IReadOnlyDictionary<string, TargetState> targets,
+        int beat, int nextInstanceId, IEnumerable<InstanceInfo>? instances, IReadOnlyDictionary<string, TargetState>? zones, SourceSnapshot? source,
+        IReadOnlyDictionary<string, TargetState>? bodies)
     {
         Source = source;
         if (targets is null) throw new ArgumentNullException(nameof(targets));
@@ -114,6 +124,9 @@ public sealed class MagicSnapshot
         var zoneCopy = new Dictionary<string, TargetState>(StringComparer.Ordinal);
         if (zones is not null) foreach (var pair in zones) zoneCopy.Add(pair.Key, pair.Value);
         Zones = new ReadOnlyDictionary<string, TargetState>(zoneCopy);
+        var bodyCopy = new Dictionary<string, TargetState>(StringComparer.Ordinal);
+        if (bodies is not null) foreach (var pair in bodies) bodyCopy.Add(pair.Key, pair.Value);
+        Bodies = new ReadOnlyDictionary<string, TargetState>(bodyCopy);
         Beat = beat;
         NextInstanceId = nextInstanceId;
         Instances = instances is null ? null : new List<InstanceInfo>(instances).AsReadOnly();

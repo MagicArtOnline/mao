@@ -1,9 +1,9 @@
 extends "res://look/look.gd"
 ## Look #3 and the default: the measuring station. Simplified, designed shapes under believable light (D151): quiet world
 ## colours, no drawn outlines, strong colour only for fire, heat and magic. All procedural and original; no asset files.
-## The parts are in look/station/: land, buildings, camp, plants (scenery), earth (the editable site), stones (the objects and
-## their heat), daylight (sky, sun, air, times of day), sky_light (how much sky
-## reaches a dug or closed place), paint (materials and the one wind), mesh_kit (geometry).
+## The parts are in look/station/: land, buildings, camp, plants (scenery), earth (the editable site), stones (the test stones, the
+## bench and their heat), objects (the other things a spell can act on), daylight (sky, sun, air, times of day), sky_light (how much
+## sky reaches a dug or closed place), paint (materials and the one wind), mesh_kit (geometry).
 const Paint = preload("res://look/station/paint.gd")
 const Land = preload("res://look/station/land.gd")
 const Buildings = preload("res://look/station/buildings.gd")
@@ -12,6 +12,7 @@ const Plants = preload("res://look/station/plants.gd")
 const Earth = preload("res://look/station/earth.gd")
 const Stones = preload("res://look/station/stones.gd")
 const SkyLight = preload("res://look/station/sky_light.gd")
+const Objects = preload("res://look/station/objects.gd")
 const Daylight = preload("res://look/station/daylight.gd")
 ## Grass clumps tried over the 64 m square: the full picture, and the lighter Compatibility one.
 const GRASS_FULL := 90000
@@ -23,6 +24,8 @@ var earth := Earth.new(paint)
 var daylight: Daylight
 var land: Land
 var _solid := Callable()
+## Scenery that is also a target, by id: the mesh its heat shows on.
+var drawn := {}
 
 func id() -> String: return "station"
 func title() -> String: return "Measuring station (designed shapes, real light; procedural)"
@@ -46,6 +49,7 @@ func build_ground(host: Node3D) -> Dictionary:
 	buildings.mast()
 	var camp := Camp.new(scenery, paint, land)
 	camp.build()
+	drawn = {"wall": buildings.timber_work, "rock": camp.split_rock, "potside": camp.pot}
 	var plants := Plants.new(scenery, paint, land)
 	plants.trees()
 	var grass := plants.grass(GRASS_FULL if Daylight.full_quality() else GRASS_LIGHT)
@@ -66,7 +70,8 @@ func site_changed(cells: Array) -> void:
 func cell_material() -> Material: return paint.shared("cells")
 
 func build_prop(body: Node3D, prop_id: String, size: Vector3) -> Object:
-	return Stones.build(paint, body, prop_id, size)
+	if prop_id in ["amber", "slate", "bench"]: return Stones.build(paint, body, prop_id, size)
+	return Objects.build(paint, body, prop_id, size, drawn.get(prop_id))
 
 ## The number is ignored on purpose: the picture may not say more than the band does.
 func apply_heat(handle: Object, body: Node3D, _temperature: int, band: String) -> void:
