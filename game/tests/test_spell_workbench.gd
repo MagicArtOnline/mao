@@ -108,10 +108,17 @@ func _model_section() -> void:
 	check(warm.example("keep-warm").ok and warm.state().validation.ok, "keep-warm example built by editor operations validates")
 	var slate = MagicModel.new()
 	var cold: Dictionary = slate.cast_graph(warm.to_graph(), "slate", true)
+	# D141: each of the 12 ticks reads the stone and requests a heat that lands one beat later, so the first tick heats nothing
+	# and the twelfth tick's heat lands at beat 13. Boundaries are passed one by one (D147).
 	var heats := 0
-	for b in range(1, 13):
+	var first_beat_rows: int = slate.advance(1, true).rows.size()
+	for b in range(2, 13):
 		heats += slate.advance(b, true).rows.size()
-	check(cold.accepted and heats == 12 and slate.mana == 76 and slate.targets.slate.temperature == 80, "keep-warm heats a cold stone on each of 12 beats (%d heats, mana %d)" % [heats, slate.mana])
+	check(cold.accepted and first_beat_rows == 0 and heats == 11 and slate.mana == 78 and slate.targets.slate.temperature == 75,
+		"keep-warm: no heat at beat 1, then one heat per beat to beat 12 (%d heats, mana %d)" % [heats, slate.mana])
+	heats += slate.advance(13, true).rows.size()
+	check(heats == 12 and slate.mana == 76 and slate.targets.slate.temperature == 80 and slate.active_instances() == 0,
+		"keep-warm: the twelfth tick's heat lands at beat 13 and the loop is done: 12 heats, mana 76")
 	var refused: Dictionary = twin.load_graph({"schema": "mao.spellgraph/9", "nodes": [], "edges": []})
 	check(not refused.ok and refused.reason == "UnknownSchema", "load of a newer schema is refused: " + refused.text)
 

@@ -6,7 +6,7 @@ any code, and it is the only place these files live (the runners find them here;
 
 | Folder | Contract | Format / version | Consumed by |
 |---|---|---|---|
-| [`spell-graph/`](spell-graph/README.md) | 60 executable spell-graph scenarios, plus the legacy-`Cast` golden table | `mao.graph-scenarios/3`; `legacy-golden.txt` | `core/MAO.Core.Checks` |
+| [`spell-graph/`](spell-graph/README.md) | 68 executable spell-graph scenarios, plus the legacy-`Cast` golden table | `mao.graph-scenarios/4`; `legacy-golden.txt` | `core/MAO.Core.Checks` |
 | [`terrain/`](terrain/README.md) | the 74-step terrain contract and the golden traces of the three Godot backends | `schema 1`, baseline `field-lab-v1` | `core/MAO.Terrain.Checks`, `tools/terrain/compare.py`, `labs/terrain-voxeltools/contract/` |
 | [`parity/`](parity/README.md) | 28 magic-model scenarios and the GDScript reference model's output | `format 1` | `tools/parity/run.py` (C# runner and GDScript runner) |
 

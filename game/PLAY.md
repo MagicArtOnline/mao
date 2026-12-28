@@ -97,6 +97,11 @@ beat-by-beat trace. The mouse is released while it is open and the lab ignores 1
 | Save / Load | The graph goes to its own file (`user://spell-workbench-v1.json`), not the world save |
 | Step beat | Advance the beat clock by one; "Run beats automatically" does it once a second |
 
+**A reaction takes one beat.** A branch that is decided from a fresh reading (a `when` fed by a `read` and a `compare`) acts on
+the next beat, not in the beat of the reading, and the new reading it would need is taken then, not earlier. So the
+"keep-warm" example shows nothing on its first beat and each heat lands a beat after the tick that asked for it. The
+direct 1 / 2 / 3 recipes have no reading and still act at once. The clock only moves one beat at a time.
+
 Every refusal carries a stable code (for example `MissingInput` and its place `h.target`); the sentence you read comes from
 one text table (`scripts/workbench_text.gd`), and a code the table does not know is shown as "Refused (code X)". A refused cast
 (invalid graph, too many instances) debits no mana. Casting needs the target within reach of the camera; the lab
@@ -122,7 +127,7 @@ slot (F5/F9) stored under `%APPDATA%\Godot\app_userdata\` in a folder named afte
 Loading returns you to the safe platform.
 
 **What F5 / F9 keep.** Mana, the cast counter, stone temperatures and positions, the recipe, terrain edits and retained
-material, and now a **spell that is still running**: its pending ticks (for example the next beat of a repeating wait),
+material, and now a **spell that is still running**: its pending ticks and requested reactions (for example the next beat of a repeating wait, or the heat a reading asked for),
 what it remembered, and the beat counter. After F9 the workbench says in one line that the spell resumes at that beat and
 carries on from the next beat: nothing already cast is cast again, nothing is debited twice, and time that passed
 while saved is not played back. The workbench's trace text and your open graph are not part of the world save (the graph

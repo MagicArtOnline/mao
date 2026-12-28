@@ -346,6 +346,8 @@ Env is not part of a snapshot (it is a world fact, not spell state `[D76]`).
 
 ### 7.3 One beat, for one instance
 
+> 7.3 and 7.4 describe the legacy same-boundary profile. The default profile since 2026-12-28 differs from it exactly as 7.5 says.
+
 For beat *n* the evaluator does, in this order:
 
 1. **Collect activations** of flow inputs: `start.out` targets (only at creation), plus all `pending`
@@ -382,8 +384,16 @@ of `[D78]` "shared opening state"; across several instances it is a placeholder 
 ### 7.5 Boundary scheduler and execution units (issue 46; D141, D144, D147)
 
 The core can run under one of two named lab profiles, chosen when the model is built (`SchedulerProfile`; a snapshot does not carry it).
-`LegacySameBoundary` is the behaviour described in 7.3 and 7.4 above and stays the default of `new MagicModel()`: it is what the legacy
-golden and GS01-GS30 were written against. `Boundary1` follows the approved records:
+`Boundary1` follows the approved records and is the **default** of `new MagicModel()` and of every path built on it (the game bridge, the
+editor, the workbench, the lab) since the owner's decision of 2026-12-28. `LegacySameBoundary` is the behaviour described in 7.3 and 7.4
+above (a decision from a reading acts in the same boundary; `Advance` may jump); it is reached only by asking for it,
+`new MagicModel(SchedulerProfile.LegacySameBoundary)`, and used for exactly three things: the legacy golden (4480 rows, equal under both
+profiles because a direct cast senses nothing), the GDScript parity runner (the frozen reference model has the old semantics, so its C#
+side is pinned explicitly), and the scenarios GS01-GS30, which keep their same-boundary expectations. Eight of those contradict the
+approved records (GS03, 04, 08, 21, 22, 25, 26, 28: a same-boundary reaction, or a jump of one hundred boundaries); they were not edited.
+Each is superseded by a boundary/1 successor with an `R` suffix (GS03R and so on) whose expectations are derived from D141 and D147, and the
+checks assert both halves: exactly those eight fail when GS01-GS30 run under `Boundary1`, and every successor fails when forced back to the
+legacy profile. `Boundary1` follows the approved records:
 
 - **Decision timing (D141).** A `when` whose condition is a fresh `read` makes its decision at boundary *n* and requests the action it
   selects for *n*+1, as a pending delivery. Nothing is reserved while it waits (D83), nothing is measured again, and the action's own
@@ -399,6 +409,11 @@ golden and GS01-GS30 were written against. `Boundary1` follows the approved reco
   unit that does anything is refused whole.
 - **Time (D147).** `Advance` accepts only the next boundary. A jump, a boundary already reached, or one past the limit returns a status
   (`NotConsecutive`, `NotForward`, `BeyondLimit` on `GraphTrace.Status`) and changes nothing, so a catch-up cannot burst or double-apply.
+
+Consequences worth knowing, all derived from the rules above and visible in GS21R: a reading made while an earlier reaction is still
+pending does not see it (the controller can ask twice from one stale reading); a `remember` fed by a read stores the reading of the
+boundary in which it executes; a looping controller finishes one boundary after its last tick. Whether a `remember` should keep the value
+read at the decision boundary instead is not settled by the records and stays open (section 14).
 
 ## 8. Mana, atomicity, ordering, rejection
 
@@ -698,6 +713,17 @@ legacy golden table equal. Temporary prototype choices recorded while implementi
 checks project; legacy `Cast` bypasses the active-instance bound; `Snapshot()` writes version 1 while there is no runtime state;
 a version 2 snapshot must carry its instance list; a delivery pending in a snapshot must be due after the snapshot beat; an
 advance to a beat that is not later than the current one changes nothing; retained done instances are capped at 64.
+
+Default scheduler flip (2026-12-28, owner decision after D141/D144/D147). `new MagicModel()` is `Boundary1`; the legacy profile is explicit
+(7.5). Temporary prototype choices recorded here, none a product decision: (1) **the profile is not saved in a snapshot** and a restore
+never refuses on account of it: the model that restores governs from then on. A save from a legacy run restores into a boundary model
+and a boundary save (with its deferred reactions as pending deliveries) restores into a legacy one, because a pending delivery means
+"due after the saved boundary" in both. What can change is only how later `Advance` calls are treated (a jump is refused by a boundary
+model). A refused restore changes nothing in either direction. Putting the profile into the snapshot is deferred until the save format is
+settled. (2) A scenario file of format 4 or newer without a `scheduler` field means `boundary/1`; format 3 and older keep meaning
+`legacy/0`. (3) Open, not decided: whether a `remember` keeps the reading of the decision boundary or re-reads at the executing boundary
+(GS21R shows the current behaviour); how a hold is expressed when contact changes between decision and execution beyond the re-check of
+D141.
 
 Tunables. Every prototype number of the core (limits, caps, costs, band edges, beat ranges) is declared once in `core/MAO.Core/Tunables.cs`,
 each with a comment naming the section it comes from; `MagicModel` and `GraphLimits` keep their public names as aliases. All of them are

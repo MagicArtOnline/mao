@@ -12,6 +12,8 @@ func check(ok: bool, description: String) -> void:
 		push_error("FAIL " + description)
 
 const GRAPH_WAIT_HEAT := '{"schema":"mao.spellgraph/1","nodes":[{"id":"start","kind":"start@1"},{"id":"f","kind":"find@1"},{"id":"w","kind":"wait@1","params":{"beats":2}},{"id":"h","kind":"heat@1"}],"edges":[{"from":"start.out","to":"w.in"},{"from":"w.out","to":"h.in"},{"from":"f.target","to":"h.target"}]}'
+# GS03's graph: a gate on a fresh read of the target, a push on yes, a heat on no.
+const GRAPH_SENSED := '{"schema":"mao.spellgraph/1","nodes":[{"id":"start","kind":"start@1"},{"id":"f","kind":"find@1"},{"id":"r","kind":"read@1","params":{"property":"temperature"}},{"id":"k","kind":"const@1","params":{"type":"temperature","value":50}},{"id":"c","kind":"compare@1","params":{"op":"lt"}},{"id":"g","kind":"when@1"},{"id":"push","kind":"push@1"},{"id":"heat","kind":"heat@1"}],"edges":[{"from":"f.target","to":"r.target"},{"from":"r.obs","to":"c.lhs"},{"from":"k.value","to":"c.rhs"},{"from":"c.result","to":"g.cond"},{"from":"start.out","to":"g.in"},{"from":"g.yes","to":"push.in"},{"from":"f.target","to":"push.target"},{"from":"g.no","to":"heat.in"},{"from":"f.target","to":"heat.target"}]}'
 const GRAPH_BAD := '{"schema":"mao.spellgraph/1","nodes":[{"id":"start","kind":"start@1"},{"id":"h","kind":"heat@1"}],"edges":[{"from":"start.out","to":"h.in"}]}'
 
 const GRAPH_REPEAT := '{"schema":"mao.spellgraph/1","nodes":[{"id":"start","kind":"start@1"},{"id":"f","kind":"find@1"},{"id":"w","kind":"wait@2","params":{"beats":1,"repeat":3}},{"id":"h","kind":"heat@1"}],"edges":[{"from":"start.out","to":"w.in"},{"from":"w.out","to":"h.in"},{"from":"f.target","to":"h.target"}]}'
@@ -41,6 +43,29 @@ func _run() -> void:
 		and model.cast_count == 1 and model.mana == 98, "invalid graph is refused with its reason, nothing counted")
 	var junk: Dictionary = model.cast_graph({"nodes": 5}, "amber", true)
 	check(not junk.accepted and junk.reason == "UnknownSchema" and model.cast_count == 1, "junk dictionary is refused, not a crash")
+	# The bridge follows the approved boundary clock (D141, D147): a decision made from a fresh reading is requested for the next
+	# boundary, and time cannot be jumped.
+	var sensed = load("res://adapters/magic_model.gd").new()
+	var gate: Dictionary = sensed.cast_graph(JSON.parse_string(GRAPH_SENSED), "amber", true)
+	check(gate.accepted and gate.rows.is_empty() and gate.decisions.size() == 1 and gate.decisions[0].decision == "yes" and sensed.mana == 100,
+		"a push decided from a fresh read is not executed in the boundary of the reading (D141)")
+	var jump: Dictionary = sensed.advance(3, true)
+	check(jump.advance == "NotConsecutive" and jump.rows.is_empty() and sensed.beat() == 0 and sensed.mana == 100 and sensed.active_instances() == 1,
+		"a jump of three boundaries is refused and changes nothing (D147)")
+	var landed: Dictionary = sensed.advance(1, true)
+	check(landed.advance == "Advanced" and landed.rows.size() == 1 and landed.rows[0].action == "push" and sensed.mana == 99 and sensed.active_instances() == 0,
+		"the next boundary executes the push once, without a new decision")
+	check(sensed.advance(1, true).advance == "NotForward" and sensed.mana == 99, "the boundary just passed is never replayed")
+	# A save taken while a reaction is requested carries it; the loaded model executes it once at its boundary (D141, DESIGN 14).
+	var saved_gate = load("res://adapters/magic_model.gd").new()
+	saved_gate.cast_graph(JSON.parse_string(GRAPH_SENSED), "amber", true)
+	var gate_save: Dictionary = bytes_to_var(var_to_bytes(saved_gate.snapshot()))
+	var loaded_gate = load("res://adapters/magic_model.gd").new()
+	check(loaded_gate.restore(gate_save) and loaded_gate.snapshot() == gate_save and loaded_gate.mana == 100 and loaded_gate.active_instances() == 1,
+		"a save with a requested reaction restores exactly: nothing executed, nothing debited by the load")
+	var after_load: Dictionary = loaded_gate.advance(1, true)
+	check(after_load.rows.size() == 1 and after_load.rows[0].action == "push" and loaded_gate.mana == 99 and loaded_gate.advance(2, true).rows.is_empty(),
+		"the loaded model executes the requested push exactly once at its boundary")
 	var legacy: Array = model.cast(["heat", "push"], "slate", true, true)
 	check(legacy[0].status == "ok" and legacy[1].status == "ok" and model.mana == 95, "legacy cast still works next to graph casts")
 	var late: Dictionary = model.advance(4, false)
@@ -182,7 +207,7 @@ func _persistence() -> void:
 	check(dormant.restore(old) and dormant.active_instances() == 0 and dormant.mana == 100 and dormant.snapshot().instances[0].status == "dormant"
 		and dormant.snapshot().instances[0].reason == "UnknownNodeVersion" and dormant.snapshot().instances[0].cells.has("seen"),
 		"an unsupported node version restores the world and keeps the instance dormant with its cell")
-	check(_rows(dormant.advance(1, true)) == "" and _rows(dormant.advance(3, true)) == "" and dormant.mana == 100,
+	check(_rows(dormant.advance(1, true)) == "" and _rows(dormant.advance(2, true)) == "" and dormant.mana == 100,
 		"a dormant instance never acts")
 	# Refusals: the whole snapshot, the live model untouched.
 	var live = _fresh()

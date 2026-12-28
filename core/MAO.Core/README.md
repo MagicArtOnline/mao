@@ -28,6 +28,7 @@ The same scenarios also run against the GDScript model; see
   per-action atomic apply in node declaration order, `read`/`when` trace, snapshot version 2 (beat, pending deliveries,
   dormant instances for node versions this build cannot run). No JSON or NuGet in the core: graph and snapshot JSON live in the
   checks project. Repeating `wait@2` (OPEN-5), `remember@2` / `recall@1` (OPEN-7) and snapshot version 3 are temporary prototype choices; multi-source scheduling is not implemented.
+  `new MagicModel()` follows the approved boundary scheduler (`SchedulerProfile.Boundary1`: a reaction to a fresh reading lands one beat later, `Advance` moves one beat at a time; DESIGN 7.5); the old same-boundary profile is only used when asked for, by the legacy golden, the GDScript parity runner and GS01-GS30.
 - **Spell editor model** (`MAO.Core/Graph/GraphEditor.cs`, `EditorCatalog.cs`, `EditorExamples.cs`; added 2026-12-27, a lab tool, not a design): the
   workbench document as a plain C# object: add, remove and move nodes, set parameters, connect and disconnect ports with the local rules
   (known port, matching type, one source per input), bounded undo and redo, load and serialise to `SpellGraph`, and the core validator's

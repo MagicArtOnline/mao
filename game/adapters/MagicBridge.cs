@@ -416,7 +416,7 @@ public partial class MagicBridge : RefCounted
         return d;
     }
 
-    /// <summary>The world reaches this beat; the adapter supplies contact and anchor validity for it.</summary>
+    /// <summary>The world reaches this beat; the adapter supplies contact and anchor validity for it. Boundaries are passed one at a time: a jump is refused and changes nothing.</summary>
     public GDictionary Advance(int beat, bool contact, bool reactionValid)
     {
         // Rows carry no instance yet, so the safe projection is attributed to the one running instance, or to none when
@@ -427,6 +427,8 @@ public partial class MagicBridge : RefCounted
         var recipe = only > 0 ? ProjectionContext(only) : null;
         var trace = _model.Advance(beat, new Env(contact, reactionValid));
         var d = TraceToDictionary(trace);
+        // The core's verdict on the call (D147): Advanced, NotForward, NotConsecutive or BeyondLimit. Anything but Advanced changed nothing.
+        d["advance"] = trace.Status.ToString();
         d["entries"] = Entries(trace, only > 0 ? only : 0, recipe, beat);
         return d;
     }
