@@ -31,8 +31,24 @@ float outside(vec2 p) {
 	return deepest < 0.0 ? -nearest : nearest;
 }
 
+// 1 on a soft oval around the outline, so that the clear patch has no corners; nothing for a thing that fills much of the screen.
+float oval(vec2 p) {
+	if (count < 3) return 0.0;
+	vec2 low = corners[0];
+	vec2 high = corners[0];
+	for (int i = 1; i < count; i++) {
+		low = min(low, corners[i]);
+		high = max(high, corners[i]);
+	}
+	vec2 half_size = max((high - low) * 0.5, vec2(1.0));
+	if (half_size.y > view.y * 0.4 || half_size.x > view.x * 0.4) return 0.0;
+	vec2 q = abs(p - (low + high) * 0.5) / half_size;
+	return pow(pow(q.x, 2.4) + pow(q.y, 2.4), 1.0 / 2.4);
+}
+
 void fragment() {
-	float far = smoothstep(-3.0, 34.0, outside(SCREEN_UV * view)) * amount;
+	vec2 at = SCREEN_UV * view;
+	float far = max(smoothstep(-3.0, 56.0, outside(at)), smoothstep(1.02, 1.5, oval(at))) * amount;
 	vec3 sharp = textureLod(screen_tex, SCREEN_UV, 0.0).rgb;
 	vec3 soft = sharp;
 	if (far > 0.004) {

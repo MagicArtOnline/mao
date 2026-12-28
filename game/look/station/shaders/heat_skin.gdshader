@@ -46,7 +46,7 @@ void fragment() {
 		skin = mix(lin(vec3(0.25, 0.15, 0.09)), lin(vec3(0.075, 0.068, 0.066)) * (0.55 + 0.45 * scale), black);
 		skin = mix(skin, lin(vec3(0.42, 0.40, 0.38)), black * smoothstep(0.62, 0.78, grit) * 0.35);
 		cover = max(brown * mix(0.35, 0.75, smoothstep(0.0, 0.5, heat)) * smoothstep(0.0, 0.3, heat), black * 0.96);
-		q = rim(front, 0.40, 0.045, fine * 0.6 + grit * 0.4) * hot * 0.95 + (1.0 - scale) * black * smoothstep(0.55, 0.95, near) * 0.45;
+		q = rim(front, 0.40, 0.045, fine * 0.6 + grit * 0.4) * hot * 0.95 + (1.0 - scale) * black * smoothstep(0.55, 0.95, near) * 0.20;
 	} else if (kind == 2) {
 		float whole = exp(-pow(d / 1.9, 2.0));
 		// scale on the metal shows as darker flecks; the side that took the heat is the brighter one
@@ -57,12 +57,12 @@ void fragment() {
 	} else if (kind == 3) {
 		skin = mix(lin(vec3(0.27, 0.15, 0.11)), lin(vec3(0.13, 0.085, 0.075)), front * hot);
 		cover = smoothstep(0.05, 0.75, front) * mix(0.45, 0.82, hot) * smoothstep(0.0, 0.35, heat);
-		q = smoothstep(0.50, 1.0, near) * hot * (0.24 + 0.16 * fine);
+		q = smoothstep(0.72, 1.0, near) * hot * (0.10 + 0.14 * fine);
 	} else if (kind == 4) {
 		float brown = smoothstep(0.08, 0.42, front);
 		float black = smoothstep(0.52, 0.60, front) * hot;
-		skin = mix(mix(lin(vec3(0.40, 0.26, 0.13)), lin(vec3(0.17, 0.10, 0.065)), smoothstep(0.25, 0.55, front)), lin(vec3(0.05, 0.047, 0.047)), black);
-		cover = max(brown * 0.85 * smoothstep(0.0, 0.4, heat), black);
+		skin = mix(mix(lin(vec3(0.40, 0.26, 0.13)), lin(vec3(0.17, 0.10, 0.065)), smoothstep(0.25, 0.55, front) * mix(0.25, 1.0, hot)), lin(vec3(0.05, 0.047, 0.047)), black);
+		cover = max(brown * mix(0.55, 0.85, hot) * smoothstep(0.0, 0.4, heat), black);
 		q = rim(front, 0.55, 0.022, grit * 0.6 + fine * 0.4) * hot * 0.8;
 	} else {
 		float bend = tri_noise(op, n, 0.8) - 0.5;

@@ -67,8 +67,10 @@ and marked by the tool, put-back fill is loose and crumbly. The drawn surface le
 (edges are worn back), so what you see is close to, but not exactly, what you touch. At the edge of the site the
 surrounding ground is drawn as earth; it cannot be dug and has no wall to collide with below the surface.
 
-**Heat.** Only the band (`cool`, `warm`, `hot`) reaches the picture, never the number: warm shows dull cracks and a little steam,
-hot shows bright cracks, a patch on the side the heat came from, sparks and light on the ground. On the bodies of `objects.gd` it is a second skin over the same mesh (`heat_skin.gdshader`), present only while
+**Heat.** Only the band (`cool`, `warm`, `hot`) reaches the picture, never the number. The surface answers as its material does: stone glows in
+cracks, wood chars from the touch outwards with embers along the edge, iron goes deep red and orange on the heated side, clay darkens with a faint
+glow, cloth scorches brown and black with a thin smouldering line. The two test stones do it in their own shader; the bench and the bodies of
+`objects.gd` wear a second skin over the same mesh (`heat_skin.gdshader`), present only while
 the thing is warm, so all of them can share a few materials. Look-alikes further off (the crates by the hut, the firewood) are scenery and take no spell.
 
 **Renderers.** The look asks which renderer is really running (`daylight.gd`, `full_quality()`), because Godot can fall back without
@@ -109,7 +111,8 @@ read. Pending waits are state, read through `MagicBridge.Waits()`: after a load 
 **Heat has three levels**, chosen by the coarse band the target has *after* the commit (the one the glow and RMB already show) and scaled
 by the committed energy: cool is a warm glow and a few sparks; warm a larger burst, more glow and steam; hot a fireball, many sparks and
 smoke, after which the thing burns. `materials.gd` says how a material answers (body meta `"material"`: stone, wood, metal, clay, cloth;
-anything else counts as stone): stone cracks and sparks, wood chars and flames, metal glows cleanly without flames, clay steams.
+anything else counts as stone): stone cracks and sparks, wood chars and flames, metal glows cleanly without flames, clay steams, cloth smoulders. The
+fire of a small thing is small; a long or fixed thing burns only where it was touched. A look that draws the char itself sets `char_amount` to 0.
 
 **Flames are only a picture of the band "hot".** There is no burning rule: nothing is used up, nothing catches fire from it, and the fire
 dies down when the band does. After a load a hot thing burns again without a burst.
