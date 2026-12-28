@@ -1,7 +1,7 @@
 # Magic Graph scenarios (paper, executable)
 
 Status: **PROPOSED acceptance data**, not approved decisions. [SCENARIOS.json](SCENARIOS.json) holds
-30 scenarios (GS01-GS30) in a language-neutral format; this file explains the format and lists them. They are meant to
+39 scenarios (GS01-GS39) in a language-neutral format; this file explains the format and lists them. They are meant to
 become the shared acceptance data of the C# implementation ([IMPLEMENTATION-PLAN.md](../../docs/magic-graph/IMPLEMENTATION-PLAN.md) step 4).
 Rules come from [DESIGN.md](../../docs/magic-graph/DESIGN.md); numbers are the lab constants of the current `MagicModel`.
 
@@ -11,7 +11,11 @@ this task is documents only) and cross-checked by hand against `MagicModel.cs` a
 The C# runner (2026-12-27) is the first independent confirmation: 20/20 scenarios agreed with the implementation, no expectation was edited. GS21-GS27 (step 9) were written before the implementation from a separate hand model of the rules; 7/7 agreed, after one of them (GS25, the restore step must carry no rows) was corrected because the expectation, not the runtime, was wrong; a mismatch means DESIGN.md or the file is wrong, and
 it must be settled there, not by editing a number to pass.
 
-## Format (`mao.graph-scenarios/1`)
+## Format (`mao.graph-scenarios/2`)
+
+Version 2 adds three optional things to version 1 and changes no existing expectation: a scenario field `scheduler` (`legacy/0` when absent,
+or `boundary/1`: see DESIGN 7.5), an `advance` op expectation `{"advance": "<status>"}` (`Advanced`, `NotForward`, `NotConsecutive`,
+`BeyondLimit`), and a `cast` op expectation `rejected_branches` (node ids of refused isolated branches). Everything below is unchanged.
 
 - `constants`: every lab constant a runner needs (pool, costs, band table, bounds, default targets).
 - A scenario: `id`, `title`, `cites` (decisions/contracts/code), optional `initial`
@@ -64,6 +68,20 @@ it must be settled there, not by editing a number to pass.
 | GS28 | Load into the same running model (F9) after the loop ran two beats on: rolled back to the saved beat, one instance, each row once | D76, D77, SA-T12, SA-T27, OPEN-5, OPEN-7 |
 | GS29 | A refused load mid-loop changes nothing: seven corrupt snapshots refused whole, the loop runs on, the uncorrupted one restores | D76, D77, SA-T12, OPEN-5, OPEN-6 |
 | GS30 | A dormant instance with a remembered cell survives a second save and load without effects; a new cast next to it gets the next id | D76, D77, OPEN-6, OPEN-8 |
+
+| GS31 | Boundary scheduler: heat from `start` runs at boundary 0; a push decided by a fresh read at boundary 0 is requested for boundary 1 and does not measure again | D141, D49, D78 |
+| GS32 | The GS08 graph under the boundary scheduler: heat at 0, new measurement at 1, push at 2 | D141, D49, D50 |
+| GS33 | A request made at boundary 0 is re-checked at boundary 1: contact lost, refused, no debit, no re-measurement, not kept | D141, D83, D72 |
+| GS34 | A decision on a recalled (committed) fact is not new sensing: heat in the same boundary | D141, D50 |
+| GS35 | Dependency failure: the refused heat blocks only its dependent push; the independent push runs | D144, D82 |
+| GS36 | Rejected transfer: push on the immovable bench, no debit, dependent heat never runs, independent heat does | D144, D135 |
+| GS37 | Invalid isolated branch (missing input, bad parameter): refused and reported, dependents dropped, the valid branch runs | D144, D16 |
+| GS38 | Invalid envelope (duplicate id, cycle, unknown schema) next to a valid branch: refused whole, nothing counted | D144, D47 |
+| GS39 | Consecutive time: jump and repeat refused with no change; each repeat tick fires once, also across save and load | D147, D141, D76 |
+
+GS01-GS30 run under `legacy/0`. Against the approved records GS03, GS04, GS08, GS21, GS25, GS26 and GS28 conflict with D141 (the action moves
+one boundary later under `boundary/1`) and GS22 with D147 (an arbitrary jump is refused); their expectations are kept as the compatibility
+profile, GS31-GS39 hold the approved timing. GS01, GS02, GS05-GS07, GS11, GS15 and GS16 are unchanged under both profiles.
 
 ## Coverage against the request
 

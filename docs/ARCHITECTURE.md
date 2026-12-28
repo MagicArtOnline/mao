@@ -26,7 +26,7 @@ contracts            are data: read by runners on both sides, depend on no code
 - **Core is engine-independent**: no Godot or other engine namespace, no filesystem, no wall clock, no
   unseeded randomness, no NuGet package. Time and randomness come in through the API (beats, seeds).
 - **Versioned formats**: every persisted or shared format carries an explicit version (`mao.spellgraph/1`,
-  `mao.graph-scenarios/1`, snapshot versions, delta baselines); a change is a new version plus a migration.
+  `mao.graph-scenarios/2`, snapshot versions, delta baselines); a change is a new version plus a migration.
 - **Contracts as data**: a behaviour with two implementations has a scenario file in `contracts/` and a
   runner per side, compared automatically (`tools/`).
 

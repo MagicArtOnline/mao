@@ -345,6 +345,27 @@ of `[D78]` "shared opening state"; across several instances it is a placeholder 
 
 ---
 
+### 7.5 Boundary scheduler and execution units (issue 46; D141, D144, D147)
+
+The core can run under one of two named lab profiles, chosen when the model is built (`SchedulerProfile`; a snapshot does not carry it).
+`LegacySameBoundary` is the behaviour described in 7.3 and 7.4 above and stays the default of `new MagicModel()`: it is what the legacy
+golden and GS01-GS30 were written against. `Boundary1` follows the approved records:
+
+- **Decision timing (D141).** A `when` whose condition is a fresh `read` makes its decision at boundary *n* and requests the action it
+  selects for *n*+1, as a pending delivery. Nothing is reserved while it waits (D83), nothing is measured again, and the action's own
+  source, contact and path are checked when it executes. An initiated press (`start` reaching an action directly, or after a `wait`)
+  keeps the first eligible boundary. A `when` that only recalls a cell committed at an earlier boundary is not new sensing and acts in
+  the same boundary.
+- **Execution units (D144).** The unit is one action node with its own input, source, target and time (`heat`, `push`, a `remember` write);
+  its dependents are the nodes reachable from its outputs, and a unit that did not apply (refused, not requested) gives its
+  `done` dependents nothing. A defect that stays inside one node (`BadParam`, `TypeMismatch` on its input, `MissingInput`) refuses that
+  node and everything downstream of it and is reported as a `GraphInvalid` row with the node's id and as `RejectedBranches`; the remaining
+  closure is cast and is what a snapshot saves. A defect of the envelope (schema, shape, bounds, ids, kinds and versions, edges, cycle,
+  depth, repeats) refuses the whole graph with the same reason as before, with no count and no debit. A graph whose eligible part has no
+  unit that does anything is refused whole.
+- **Time (D147).** `Advance` accepts only the next boundary. A jump, a boundary already reached, or one past the limit returns a status
+  (`NotConsecutive`, `NotForward`, `BeyondLimit` on `GraphTrace.Status`) and changes nothing, so a catch-up cannot burst or double-apply.
+
 ## 8. Mana, atomicity, ordering, rejection
 
 ### 8.1 Rejection reasons (carry-over)
@@ -690,6 +711,8 @@ temporary prototype choices and none a product decision: a dormant instance keep
 (rule 5 of 10.2); every retained graph, dormant ones included, passes the content bounds of section 6 (check 4a, two new reasons at the end of
 `GraphReason`), and a dormant graph is judged again on restore (it must still fail for a dormant cause, or validate); `KindNames` returns a copy and
 beat ordering is stable for equal keys. Unverified: Windows, performance, and whether the bounds 8 params / 64 characters suit the real node set.
+
+Boundary scheduler (2026-12-28, issue 46). New scenarios GS31-GS39 carry `"scheduler": "boundary/1"` (file format `mao.graph-scenarios/2`; a scenario without the field is `legacy/0`, so GS01-GS30 keep their expectations untouched). Temporary prototype choices, none a product decision and all inside what D141/D144/D147 leave open: the two profiles above, the legacy one remaining the default so the legacy golden and GS01-GS30 stay green; a `when` counts as new sensing exactly when its compare reads a `read` node (a `recall` does not, and how old a recalled fact may be is not decided); an isolated defect is `BadParam`, `TypeMismatch` or `MissingInput` and everything else is envelope; a dropped branch takes every node reachable from the defective one with it and only the defective node is reported; a graph left with no `heat`, `push` or `remember` after pruning is refused whole; multi-node atomic units declared by a component do not exist in the lab registry yet, so every unit is one node; partial flop (D144) and a paid-but-unapplied part have no lab effect and are not modelled. Not changed: no engine, balance, beat length or save-format change (a deferred request is an ordinary pending delivery). Conflicts with existing expectations, left as they are and answered by the profile: GS03, GS04, GS08, GS21, GS25, GS26, GS28 (D141: the decided action moves one boundary later) and GS22 (D147: the jump from 0 to 100 is refused).
 
 The design is accepted for implementation when (a) every scenario in `SCENARIOS.json` is reproduced by a C#
 runner (IMPLEMENTATION-PLAN step 4) and (b) the 24 existing checks still pass on the compatibility path. Neither
