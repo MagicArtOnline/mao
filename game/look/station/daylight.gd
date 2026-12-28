@@ -1,6 +1,6 @@
 extends Node3D
 ## Sky, sun and air of the station at each time of day, and the slow life of the scene (firelight, cups, vane).
-## Purely visual: nothing here is saved or read by a rule. Forward+ gets volumetric fog, ambient occlusion, indirect light and
+## Purely visual: nothing here is saved or read by a rule. Forward+ gets volumetric fog, ambient occlusion and
 ## contact shadows; the Compatibility renderer has none of those, so it gets denser distance fog and a stronger sky fill.
 const Paint = preload("res://look/station/paint.gd")
 const SkyLight = preload("res://look/station/sky_light.gd")
@@ -89,9 +89,6 @@ func _enrich() -> void:
 	environment.ssao_enabled = true
 	environment.ssao_radius = 1.1
 	environment.ssao_intensity = 2.0
-	environment.ssil_enabled = true
-	environment.ssil_radius = 4.0
-	environment.ssil_intensity = 0.9
 	environment.ssr_enabled = true
 	environment.ssr_max_steps = 48
 	environment.volumetric_fog_enabled = true
@@ -101,7 +98,7 @@ func _enrich() -> void:
 	environment.volumetric_fog_sky_affect = 0.0
 	environment.volumetric_fog_albedo = Color(0.90, 0.92, 1.0)
 	environment.volumetric_fog_ambient_inject = 0.12
-	sun.light_angular_distance = 0.7
+	# The sun keeps its hard-edged shadow filter: a sun with a size (light_angular_distance) cost 5 ms on an RTX 3050 (issue 55).
 	_mist = FogVolume.new()
 	_mist.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
 	_mist.size = Vector3(9, 2.0, 62)

@@ -73,7 +73,7 @@ surrounding ground is drawn as earth; it cannot be dug and has no wall to collid
 hot shows bright cracks, a patch on the side the heat came from, sparks and light on the ground.
 
 **Renderers.** The look asks which renderer is really running (`daylight.gd`, `full_quality()`), because Godot can fall back without
-failing. Forward+ gets volumetric fog, mist over the stream, ambient occlusion, indirect light, contact shadows, reflections,
+failing. Forward+ gets volumetric fog, mist over the stream, ambient occlusion, contact shadows, reflections,
 temporal anti-aliasing and more grass; Compatibility gets the same scene with plain fog. Compatibility lights colours as they are stored, so
 shaders write colours through `lin()` (`shaders/color.gdshaderinc`). Neither uses
 SDFGI, see below.
