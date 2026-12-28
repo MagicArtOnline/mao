@@ -111,7 +111,7 @@ func _far_height(x: float, z: float) -> float:
 	if r > 60.0:
 		var m := maxf(0.0, (_ridge.get_noise_2d(x, z) * 0.5 + 0.5) - 0.28)
 		var a := smoothstep(110.0, 760.0, r)
-		y = lerpf(y, y * 0.6 + m * 235.0 * a, smoothstep(60.0, 150.0, r))
+		y = lerpf(y, y * 0.6 + m * 200.0 * a, smoothstep(60.0, 150.0, r))
 	return y
 
 
@@ -718,9 +718,9 @@ func _make_camp() -> void:
 	var fl := _add(quad, _mat("flame"), Transform3D(Basis(), c + Vector3(0, 0.08, 0)), false)
 	fl.custom_aabb = AABB(Vector3(-1, 0, -1), Vector3(2, 2, 2))
 	_particles(c + Vector3(0, 0.4, 0), 46, 2.6, 0.16, 1.3, Vector2(0.015, 0.035), "spark", {"energy": 7.0}, Color(1.0, 0.30, 0.05), 0.9)
-	_smoke.append(_particles(c + Vector3(0, 1.25, 0), 34, 6.5, 0.12, 0.85, Vector2(0.5, 0.9), "smoke", {"density": 0.17}, Color.WHITE, 3.2))
+	_smoke.append(_particles(c + Vector3(0, 1.25, 0), 34, 6.5, 0.12, 0.85, Vector2(0.5, 0.9), "smoke", {"density": 0.34}, Color.WHITE, 3.2))
 	_smoke.append(_particles(c + Vector3(0, 1.30, 0), 14, 1.8, 0.12, 0.45, Vector2(0.16, 0.26), "smoke", {"density": 0.20, "base": Color(0.86, 0.88, 0.9)}, Color.WHITE, 2.0))
-	_smoke.append(_particles(_hut_t * Vector3(2.55, 4.85, -0.75), 26, 7.0, 0.10, 0.7, Vector2(0.4, 0.7), "smoke", {"density": 0.20}, Color.WHITE, 3.6))
+	_smoke.append(_particles(_hut_t * Vector3(2.55, 4.85, -0.75), 26, 7.0, 0.10, 0.7, Vector2(0.4, 0.7), "smoke", {"density": 0.32}, Color.WHITE, 3.6))
 
 
 func _particles(at: Vector3, amount: int, life: float, spread_r: float, speed: float, size: Vector2, shader: String, params: Dictionary, col: Color, grow: float) -> ShaderMaterial:
@@ -998,7 +998,7 @@ func _make_lights() -> void:
 	fire_light.omni_attenuation = 1.25
 	fire_light.shadow_enabled = true
 	fire_light.shadow_bias = 0.06
-	fire_light.position = Vector3(FIRE.x, height(FIRE.x, FIRE.y) + 0.72, FIRE.y)
+	fire_light.position = Vector3(FIRE.x, height(FIRE.x, FIRE.y) + 0.80, FIRE.y)
 	add_child(fire_light)
 	lamp = OmniLight3D.new()
 	lamp.light_color = Color(1.0, 0.62, 0.30)
@@ -1065,9 +1065,9 @@ func set_time(tod: String) -> void:
 	var dir := Vector3(-0.62, 0.17, -0.76) if dusk else Vector3(-0.80, 0.46, -0.38)
 	sun.look_at_from_position(dir.normalized() * 40.0, Vector3.ZERO)
 	sun.light_color = Color(1.0, 0.63, 0.44) if dusk else Color(1.0, 0.90, 0.75)
-	sun.light_energy = 0.75 if dusk else 3.0
+	sun.light_energy = 0.55 if dusk else 3.0
 	sun.light_volumetric_fog_energy = 1.0 if dusk else 0.9
-	fire_light.light_energy = 6.5 if dusk else 2.4
+	fire_light.light_energy = 4.6 if dusk else 2.4
 	fire_light.light_volumetric_fog_energy = 0.55 if dusk else 0.3
 	lamp.light_energy = 3.6 if dusk else 1.0
 	lamp.light_volumetric_fog_energy = 0.3
@@ -1075,9 +1075,9 @@ func set_time(tod: String) -> void:
 	porch.light_volumetric_fog_energy = 0.4
 	_window_mat.emission_energy_multiplier = 2.6 if dusk else 0.35
 	var p := {
-		"zenith": Color(0.155, 0.205, 0.335), "horizon": Color(0.50, 0.455, 0.505), "band": Color(0.93, 0.60, 0.40),
-		"cloud_lit": Color(0.82, 0.55, 0.47), "cloud_dark": Color(0.295, 0.295, 0.395), "low": Color(0.24, 0.24, 0.29),
-		"sun_dir": dir, "sun_tint": Color(1.0, 0.62, 0.38), "sun_glow": 0.75, "energy": 0.62, "stars": 0.7, "cover": 0.50,
+		"zenith": Color(0.15, 0.215, 0.36), "horizon": Color(0.405, 0.435, 0.545), "band": Color(0.93, 0.62, 0.44),
+		"cloud_lit": Color(0.70, 0.525, 0.525), "cloud_dark": Color(0.255, 0.285, 0.40), "low": Color(0.24, 0.24, 0.29),
+		"sun_dir": dir, "sun_tint": Color(1.0, 0.62, 0.38), "sun_glow": 0.75, "energy": 0.70, "stars": 0.8, "cover": 0.44,
 	} if dusk else {
 		"zenith": Color(0.355, 0.51, 0.665), "horizon": Color(0.735, 0.80, 0.82), "band": Color(0.93, 0.87, 0.76),
 		"cloud_lit": Color(0.95, 0.935, 0.90), "cloud_dark": Color(0.63, 0.685, 0.75), "low": Color(0.52, 0.55, 0.53),
@@ -1085,14 +1085,14 @@ func set_time(tod: String) -> void:
 	}
 	for k in p:
 		_sky_mat.set_shader_parameter(k, p[k])
-	env.ambient_light_energy = 0.95 if dusk else 0.85
+	env.ambient_light_energy = 1.45 if dusk else 0.85
 	env.background_energy_multiplier = 1.0
 	env.tonemap_exposure = 1.35 if dusk else 1.0
 	env.adjustment_contrast = 1.06
 	env.adjustment_saturation = 1.06
-	env.fog_light_color = Color(0.46, 0.43, 0.50) if dusk else Color(0.70, 0.77, 0.80)
+	env.fog_light_color = Color(0.38, 0.42, 0.54) if dusk else Color(0.70, 0.77, 0.80)
 	env.fog_light_energy = 0.55 if dusk else 0.9
-	env.fog_sun_scatter = 0.12
+	env.fog_sun_scatter = 0.03
 	env.volumetric_fog_albedo = Color(0.90, 0.92, 1.0)
 	env.volumetric_fog_ambient_inject = 0.25
 	for m in _smoke:
@@ -1160,7 +1160,7 @@ func _process(dt: float) -> void:
 		_spinner.rotation.y += dt * 4.2
 		_vane.rotation.y = -atan2(WIND.y, WIND.x) + sin(_t * 0.9) * 0.14
 	if fire_light and time_of_day != "":
-		var base := 6.5 if time_of_day == "dusk" else 2.4
+		var base := 4.6 if time_of_day == "dusk" else 2.4
 		fire_light.light_energy = base * (1.0 + 0.10 * sin(_t * 9.0) + 0.07 * sin(_t * 23.0 + 1.0))
 	if _magic and _magic.visible:
 		for i in _magic_lights.size():

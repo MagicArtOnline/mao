@@ -52,7 +52,8 @@ timeout 600 "$GODOT" --headless --path "$HERE" --export-release "Windows Desktop
 if grep -q 'SCRIPT ERROR\|SHADER ERROR' "$LOG"; then echo "export log has errors" >&2; exit 1; fi
 [[ -s "$DIST/$NAME/MAO-Render-Bench.exe" && -s "$DIST/$NAME/MAO-Render-Bench.pck" ]] || { echo "export produced no exe/pck" >&2; exit 1; }
 [[ "$(head -c2 "$DIST/$NAME/MAO-Render-Bench.exe")" == MZ ]] || { echo "not a Windows program" >&2; exit 1; }
-cp "$HERE"/launch/*.bat "$HERE/launch/READ-ME-FIRST.txt" "$DIST/$NAME/"
+# Windows line endings, whatever git checked out
+for f in "$HERE"/launch/*; do sed 's/\r$//; s/$/\r/' "$f" > "$DIST/$NAME/$(basename "$f")"; done
 
 ( cd "$DIST" && zip -qr -X "$NAME.zip" "$NAME" && sha256sum "$NAME.zip" > "$NAME.zip.sha256" )
 ( cd "$DIST/$NAME" && command ls -l )

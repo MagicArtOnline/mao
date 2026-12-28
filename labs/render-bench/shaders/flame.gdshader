@@ -9,16 +9,17 @@ void vertex() {
 	vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), CAMERA_POSITION_WORLD - c));
 	vec3 p = c + right * VERTEX.x + vec3(0.0, VERTEX.y, 0.0);
 	float t = 1.0 - UV.y;
-	p.xz += wind.xy * t * t * 0.32 * (0.4 + gust(c.xz, TIME));
+	p.xz += wind.xy * t * t * 0.15 * (0.4 + gust(c.xz, TIME));
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(p, 1.0)).xyz;
 }
 float tongue(vec2 p, float x, float w, float h, float s) {
 	float n = texture(noise_tex, vec2(p.x * 0.28 + s, p.y * 0.30 - TIME * 0.62 + s * 3.0)).r - 0.5;
 	float n2 = texture(noise_tex, vec2(p.x * 0.7 - s, p.y * 0.65 - TIME * 1.1)).r - 0.5;
 	float y = p.y / h;
-	float cx = x * (1.0 - y * 0.6) + n * 0.85 * y;
+	float cx = x * (1.0 - y * 0.6) + n * 0.65 * y;
 	float width = w * sqrt(max(y, 0.0) + 0.12) * pow(max(1.0 - y - n2 * 0.5, 0.0), 0.8) * 1.6;
-	return smoothstep(width, width * 0.25, abs(p.x - cx)) * step(0.0, 1.0 - y);
+	width = max(width, 0.002);
+	return (1.0 - smoothstep(width * 0.25, width, abs(p.x - cx))) * (1.0 - smoothstep(0.78, 1.0, y));
 }
 void fragment() {
 	vec2 p = vec2(UV.x * 2.0 - 1.0, 1.0 - UV.y);
