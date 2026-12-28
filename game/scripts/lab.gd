@@ -219,6 +219,13 @@ func _build_workbench() -> void:
 	workbench = Workbench.new()
 	layer.add_child(workbench)
 	workbench.setup(self)
+	workbench.opened.connect(func() -> void: _set_hud_visible(false))
+	workbench.closed.connect(func() -> void: _set_hud_visible(true))
+
+## The overlay is opaque; hiding the lab's HUD as well keeps its text from being drawn over (or under) the overlay.
+func _set_hud_visible(shown: bool) -> void:
+	if hud != null: hud.get_parent().get_parent().visible = shown
+	for id in indicators: indicators[id].visible = shown
 
 ## Tab opens the spell workbench. While it is open the lab ignores every key and mouse event (the workbench's own
 ## controls handle them), so typing in a field cannot cast, save or reset. Returns true when the lab must stop.
