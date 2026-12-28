@@ -1,0 +1,74 @@
+{
+  "format": "mao.source-queue-scenarios/1",
+  "cases": [
+    {
+      "name": "oversized request skipped; saved-order rotation",
+      "initial": {"balance":24,"rate":10,"connections":["A","B","C"],"cursor":0,"lastWindow":-1,"alive":true},
+      "windows": [
+        {"id":1,"requests":[["A",12],["B",6],["C",6]],"order":["A","B","C"],"results":["ExceedsRate","Allocated","InsufficientRate"],"reserved":6,"accept":["B"],"fate":"Survives","spent":6,"remainderToWorld":0,"balance":18,"cursor":2},
+        {"id":2,"requests":[["A",12],["B",6],["C",6]],"order":["C","A","B"],"results":["Allocated","ExceedsRate","InsufficientRate"],"reserved":6,"accept":["C"],"fate":"Survives","spent":6,"remainderToWorld":0,"balance":12,"cursor":0},
+        {"id":3,"requests":[["A",12],["B",6],["C",6]],"order":["A","B","C"],"results":["ExceedsRate","Allocated","InsufficientRate"],"reserved":6,"accept":["B"],"fate":"Survives","spent":6,"remainderToWorld":0,"balance":6,"cursor":2},
+        {"id":4,"requests":[["A",12],["B",6],["C",6]],"order":["C","A","B"],"results":["Allocated","ExceedsRate","InsufficientRate"],"reserved":6,"accept":["C"],"fate":"Survives","spent":6,"remainderToWorld":0,"balance":0,"cursor":0}
+      ]
+    },
+    {
+      "name":"insufficient energy does not move cursor or reserve future energy",
+      "initial":{"balance":5,"rate":10,"connections":["A","B"],"cursor":1,"lastWindow":0,"alive":true},
+      "windows":[
+        {"id":1,"requests":[["A",6],["B",6]],"order":["B","A"],"results":["InsufficientEnergy","InsufficientEnergy"],"reserved":0,"accept":[],"fate":"Survives","spent":0,"remainderToWorld":0,"balance":5,"cursor":1}
+      ]
+    },
+    {
+      "name":"canceled reservation advances cursor; no redistribution or rate rollover",
+      "initial":{"balance":24,"rate":10,"connections":["A","B","C"],"cursor":0,"lastWindow":0,"alive":true},
+      "windows":[
+        {"id":1,"requests":[["A",12],["B",6],["C",6]],"order":["A","B","C"],"results":["ExceedsRate","Allocated","InsufficientRate"],"reserved":6,"accept":[],"fate":"Survives","spent":0,"remainderToWorld":0,"balance":24,"cursor":2},
+        {"id":8,"requests":[["A",11],["C",10]],"order":["C","A","B"],"results":["Allocated","ExceedsRate","NoRequest"],"reserved":10,"accept":["C"],"fate":"Survives","spent":10,"remainderToWorld":0,"balance":14,"cursor":0}
+      ]
+    },
+    {
+      "name":"source lost before application",
+      "initial":{"balance":24,"rate":10,"connections":["A","B"],"cursor":0,"lastWindow":0,"alive":true},
+      "windows":[
+        {"id":1,"requests":[["A",6]],"order":["A","B"],"results":["Allocated","NoRequest"],"reserved":6,"accept":[],"fate":"LostBeforeApply","spent":0,"remainderToWorld":24,"balance":0,"cursor":1}
+      ]
+    },
+    {
+      "name":"source lost in same committed batch",
+      "initial":{"balance":24,"rate":10,"connections":["A","B"],"cursor":0,"lastWindow":0,"alive":true},
+      "windows":[
+        {"id":1,"requests":[["A",6]],"order":["A","B"],"results":["Allocated","NoRequest"],"reserved":6,"accept":["A"],"fate":"LostInCommittedBatch","spent":6,"remainderToWorld":18,"balance":0,"cursor":1}
+      ]
+    },
+    {
+      "name":"restore committed boundary and append connection without reset",
+      "initial":{"balance":20,"rate":6,"connections":["A","B","C"],"cursor":1,"lastWindow":20,"alive":true},
+      "windows":[
+        {"id":21,"requests":[["B",6],["C",6],["A",6]],"order":["B","C","A"],"results":["Allocated","InsufficientRate","InsufficientRate"],"reserved":6,"accept":["B"],"fate":"Survives","spent":6,"remainderToWorld":0,"balance":14,"cursor":2},
+        {"id":22,"restore":true,"append":["D"],"requests":[["D",6],["A",6],["B",6],["C",6]],"order":["C","D","A","B"],"results":["Allocated","InsufficientRate","InsufficientRate","InsufficientRate"],"reserved":6,"accept":["C"],"fate":"Survives","spent":6,"remainderToWorld":0,"balance":8,"cursor":3}
+      ]
+    },
+    {
+      "name":"Multiple allocations and partial cancellation of batch (not partial action)",
+      "initial":{"balance":15,"rate":10,"connections":["A","B","C"],"cursor":0,"lastWindow":0,"alive":true},
+      "windows":[
+        {"id":1,"requests":[["C",5],["B",4],["A",6]],"order":["A","B","C"],"results":["Allocated","Allocated","InsufficientRate"],"reserved":10,"accept":["B"],"fate":"Survives","spent":4,"remainderToWorld":0,"balance":11,"cursor":2},
+        {"id":2,"requests":[["A",6],["C",5]],"order":["C","A","B"],"results":["Allocated","InsufficientRate","NoRequest"],"reserved":5,"accept":["C"],"fate":"Survives","spent":5,"remainderToWorld":0,"balance":6,"cursor":0}
+      ]
+    },
+    {
+      "name":"No connections, no requests, stable empty cursor",
+      "initial":{"balance":5,"rate":10,"connections":[],"cursor":0,"lastWindow":0,"alive":true},
+      "windows":[
+        {"id":1,"requests":[],"order":[],"results":[],"reserved":0,"accept":[],"fate":"Survives","spent":0,"remainderToWorld":0,"balance":5,"cursor":0}
+      ]
+    },
+    {
+      "name":"Integer limit: no overflow in cumulative reservations",
+      "initial":{"balance":9223372036854775807,"rate":9223372036854775807,"connections":["A","B"],"cursor":0,"lastWindow":0,"alive":true},
+      "windows":[
+        {"id":1,"requests":[["A",9223372036854775806],["B",1]],"order":["A","B"],"results":["Allocated","Allocated"],"reserved":9223372036854775807,"accept":["A","B"],"fate":"Survives","spent":9223372036854775807,"remainderToWorld":0,"balance":0,"cursor":0}
+      ]
+    }
+  ]
+}
