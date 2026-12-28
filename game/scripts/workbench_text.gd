@@ -25,7 +25,6 @@ const S := {
 	"refused_plain": "%s: %s",
 	"action_heat": "Heat", "action_push": "Push", "action_both": "Heat + Push", "action_cut": "Dig", "action_fill": "Fill",
 	"action_done": "%s applied (-%d mana)",
-	"object_amber": "Amber stone", "object_slate": "Slate stone", "object_bench": "Bench",
 	"in_reach": "in reach", "out_of_reach": "out of reach, move closer",
 	"band_cool": "cool", "band_warm": "warm", "band_hot": "hot",
 	"read_out": "%s: %s", "read_out_of_reach": "%s: move closer to read",

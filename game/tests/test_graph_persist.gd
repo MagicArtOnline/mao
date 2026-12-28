@@ -1,6 +1,6 @@
 extends SceneTree
 ## F5/F9 with a spell that is still running: the lab save carries the graph instances (pending ticks, remembered
-## cells, beat) in lab save version 2; the workbench resumes the spell after a load and shows it; a refused load
+## cells, beat) in the lab save; the workbench resumes the spell after a load and shows it; a refused load
 ## changes nothing (terrain, mana, material, the running spell and the overlay) and says why in the overlay.
 ## Headless: nothing here says how the overlay looks.
 const World = preload("res://scenes/world.tscn")
@@ -42,6 +42,10 @@ func read_save(scene) -> Dictionary:
 	var data: Dictionary = file.get_var(false)
 	file.close()
 	return data
+
+## What lab save versions 1 and 2 hold: a place for these two stones and nothing else.
+func old_bodies(bodies: Dictionary) -> Dictionary:
+	return {"amber": bodies.amber, "slate": bodies.slate}
 
 func write_save(scene, data: Dictionary) -> void:
 	var file := FileAccess.open(scene.WORLD_SAVE, FileAccess.WRITE)
@@ -169,11 +173,12 @@ func _refusal_section() -> void:
 	d = good.duplicate(true); var many_instances := []
 	for i in 5000: many_instances.append(good.lab.model.instances[0].duplicate(true))
 	d.lab.model.instances = many_instances; broken["5000 instances"] = d
-	d = good.duplicate(true); d.lab.model.version = 4; broken["a magic snapshot of a newer version"] = d
+	d = good.duplicate(true); d.lab.model.version = 6; broken["a magic snapshot of a newer version"] = d
+	d = good.duplicate(true); d.lab.model.version = 4; broken["a magic snapshot with a source block it does not have"] = d
 	d = good.duplicate(true); d.lab.workbench = {"direction": "left"}; broken["a run record with a bad direction"] = d
 	d = good.duplicate(true); d.lab.workbench = {"direction": Vector3(INF, 0, 0)}; broken["a run record with a non-finite direction"] = d
-	d = good.duplicate(true); d.lab.erase("workbench"); broken["a version 2 lab without its run record"] = d
-	d = good.duplicate(true); d.lab.version = 3; broken["a lab save of a newer version"] = d
+	d = good.duplicate(true); d.lab.erase("workbench"); broken["a lab save without its run record"] = d
+	d = good.duplicate(true); d.lab.version = 4; broken["a lab save of a newer version"] = d
 	d = good.duplicate(true); d.lab.version = 0; broken["a lab save of version 0"] = d
 	d = good.duplicate(true); d.lab.player = 5; broken["a player pose that is not a transform"] = d
 	for label in broken:
@@ -203,11 +208,12 @@ func _version_section() -> void:
 	var scene = make_scene()
 	await physics_frame
 	var wb = scene.workbench
-	check(scene.LAB_SAVE_VERSION == 2 and scene._capture_state().version == 2 and scene._capture_state().has("workbench"), "the lab writes lab save version 2 with a run record")
+	check(scene.LAB_SAVE_VERSION == 3 and scene._capture_state().version == 3 and scene._capture_state().has("workbench"), "the lab writes lab save version 3 with a run record")
 	# An old save: lab version 1 (no run record, version 1 magic snapshot), exactly what the previous build wrote.
 	scene.model.try_spend(9)
 	var old: Dictionary = scene._capture_world()
 	old.lab.version = 1
+	old.lab.bodies = old_bodies(old.lab.bodies)
 	old.lab.erase("workbench")
 	check(old.lab.model.version == 1 and old.lab.model.keys() == ["version", "mana", "cast_count", "targets"], "an idle model still writes the old magic snapshot shape")
 	scene.model.try_spend(5)
@@ -222,6 +228,7 @@ func _version_section() -> void:
 	var running: Dictionary = scene._capture_world()
 	var smuggled: Dictionary = running.duplicate(true)
 	smuggled.lab.version = 1
+	smuggled.lab.bodies = old_bodies(smuggled.lab.bodies)
 	smuggled.lab.erase("workbench")
 	var live := fingerprint(scene)
 	write_save(scene, smuggled)
@@ -235,10 +242,10 @@ func _version_section() -> void:
 	scene._load()
 	check(fingerprint(scene) == live and scene.last_load_error == "save_version_unsupported" and scene.last_load_detail == "3" and wb.message_text.contains(Text.reason("save_version_unsupported")), "a newer world save is refused by name: " + scene.last_load_error)
 	var lab_newer: Dictionary = running.duplicate(true)
-	lab_newer.lab.version = 3
+	lab_newer.lab.version = 4
 	write_save(scene, lab_newer)
 	scene._load()
-	check(fingerprint(scene) == live and scene.last_load_error == "save_version_unsupported" and scene.last_load_detail == "3", "a newer lab save is refused by name: " + scene.last_load_error)
+	check(fingerprint(scene) == live and scene.last_load_error == "save_version_unsupported" and scene.last_load_detail == "4", "a newer lab save is refused by name: " + scene.last_load_error)
 	# a save of the old world format (world version 1, terrain dictionary) with an old lab still migrates
 	check(scene.WORLD_SAVE != "", "world save file is the same one as before")
 	# size: the biggest legal save (four running instances) fits the load limit

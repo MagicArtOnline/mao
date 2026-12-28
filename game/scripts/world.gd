@@ -43,10 +43,7 @@ func _build_room() -> void:
 	terrain_view.position = TERRAIN_ORIGIN
 	terrain_view.rebuild_all()
 	ground_info = look.build_ground(self)
-	spawn_positions = {"amber": Vector3(-0.8, 0.45, -0.5), "slate": Vector3(0.8, 0.45, -0.5), "bench": Vector3(2.8, 0.5, 2)}
-	_make_target("amber", Vector3(0.7, 0.7, 0.7), Color("#b4906a"), 2.0)
-	_make_target("slate", Vector3(0.7, 0.7, 0.7), Color("#7297b3"), 4.0)
-	_make_target("bench", Vector3(2.0, 1.0, 0.9), Color("#576e63"), 0.0)
+	_build_targets()
 	target_marker = MeshInstance3D.new()
 	var cube := BoxMesh.new()
 	cube.size = Vector3.ONE * 1.015
