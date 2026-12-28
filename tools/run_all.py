@@ -62,6 +62,8 @@ def _steps() -> list[Step]:
              [DOTNET, "run", "--project", core, "-c", "Release"], keep=r"^(RESULT|LEGACY|GRAPH|SCENARIOS)"),
         Step("terrain-checks", f"dotnet run --project {terrain} -c Release",
              [DOTNET, "run", "--project", terrain, "-c", "Release"]),
+        Step("character-checks", "dotnet run --project labs/character/checks/CharacterModel.Checks.csproj -c Release",
+             [DOTNET, "run", "--project", "labs/character/checks/CharacterModel.Checks.csproj", "-c", "Release"]),
         Step("source-ledger-checks",
              f"dotnet run --project {ledger} -c Release -- contracts/source-queue/source-queue.json",
              [DOTNET, "run", "--project", ledger, "-c", "Release", "--", "contracts/source-queue/source-queue.json"]),

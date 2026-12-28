@@ -180,6 +180,9 @@ internal static class Limits
 {
     /// <summary>One character close up, all surfaces, without simpler versions for distance.</summary>
     public const int Triangles = 80_000;
-    /// <summary>Allowed in all eight views together, at 8 mm a pixel.</summary>
-    public const int SkinPixels = 24, HolePixels = 14, LayerPixels = 36;
+    /// <summary>
+    /// Allowed in all eight views together, at 8 mm a pixel. Chosen after measuring: the worst case today is 24, 14 and 25;
+    /// the rest is room for rounding on other systems. They catch faults that appear, they do not prove a perfect fit.
+    /// </summary>
+    public const int SkinPixels = 28, HolePixels = 18, LayerPixels = 36;
 }
