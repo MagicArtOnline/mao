@@ -271,7 +271,7 @@ func _make_far() -> void:
 	var n := PackedVector3Array()
 	var idx := PackedInt32Array()
 	var rings := 110
-	var seg := 400
+	var seg := 300
 	for i in rings + 1:
 		var r := 29.0 * pow(1700.0 / 29.0, float(i) / rings)
 		for k in seg + 1:
@@ -805,9 +805,9 @@ func _tree_meshes(seed_value: int, tall: float, lean: float) -> Array:
 	return [b.mesh(), l.mesh()]
 
 
-func _conifer_mesh(seed_value: int) -> ArrayMesh:
+func _conifer_mesh(seed_value: int, layers := 19) -> ArrayMesh:
 	var b := Builder.new(seed_value)
-	var layers := 19
+	var widen := 1.0 if layers > 12 else 1.35
 	for i in layers:
 		var t := i / float(layers - 1)
 		var y := lerpf(0.9, 5.7, pow(t, 0.9))
@@ -821,7 +821,7 @@ func _conifer_mesh(seed_value: int) -> ArrayMesh:
 			var p0 := Vector3(0, y + 0.10, 0)
 			var p1 := p0 + out * r * 0.55 + Vector3(0, -r * 0.13, 0)
 			var p2 := p0 + out * r + Vector3(0, -r * 0.42, 0)
-			var w := r * 0.36
+			var w := r * 0.36 * widen
 			var nn := (out * 0.75 + Vector3.UP * 0.62).normalized()
 			var lit := clampf(0.22 + 0.5 * t + b.rng.randf() * 0.12, 0, 1)
 			var ids := []
@@ -879,7 +879,7 @@ func _make_trees() -> void:
 		var cm := _conifer_mesh(70 + i)
 		_multi(cm, needle, near_ts[i])
 		_multi(tm, bark, near_ts[i])
-		_multi(cm, needle, far_ts[i], false)
+		_multi(_conifer_mesh(80 + i, 11), needle, far_ts[i], false)
 
 
 func _blade_clump() -> ArrayMesh:
