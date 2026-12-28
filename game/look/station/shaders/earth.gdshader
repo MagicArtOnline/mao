@@ -4,6 +4,7 @@ shader_type spatial;
 // original surface (about metres, negative in put-back earth).
 // COLOR = r turf that feet have not worn, g freshly cut, b loose fill, a openness (low in corners).
 #include "surface.gdshaderinc"
+#include "sky_lit.gdshaderinc"
 varying vec3 wp;
 varying vec3 wn;
 
@@ -71,7 +72,8 @@ void fragment() {
 	col = mix(col, turf_color(big, mid, mix(fine, fine_top, level)) * mix(0.84, 1.0, smoothstep(0.1, 0.8, n.y)), turf);
 
 	ALBEDO = col * mix(0.55, 1.0, open);
-	AO = open;
+	float sky = sky_on(wp, n);
+	AO = open * sky_ambient(sky);
 	ROUGHNESS = mix(0.95, 0.66, fresh * (1.0 - turf));
 	SPECULAR = mix(0.2, 0.42, fresh);
 
@@ -83,4 +85,6 @@ void fragment() {
 	// blades catch the light like the meadow does, not like the bank under them
 	nn = normalize(mix(nn, vec3(0.0, 1.0, 0.0), turf * 0.45));
 	NORMAL = normalize((VIEW_MATRIX * vec4(nn, 0.0)).xyz);
+	lit_sky = sky;
+	lit_specular = SPECULAR;
 }

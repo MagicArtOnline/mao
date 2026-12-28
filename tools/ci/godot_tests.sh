@@ -9,7 +9,7 @@
 #
 # A suite passes only when it exits 0, prints no FAIL line, prints no "SCRIPT ERROR", and its final line
 # is exactly "RESULT N/N checks passed" with the N below. test_terrain_backends.gd runs 149 checks with
-# the addon and 84 without; the difference is announced as SKIPPED, never hidden behind a green run.
+# the addon and 84 without, test_sky_light.gd 41 and 27; the difference is announced as SKIPPED, never hidden behind a green run.
 # EXPECTED holds the numbers: change them here together with CLAUDE.md when a suite gains checks.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 2
@@ -19,17 +19,19 @@ require_addon=0
 G="${GODOT_MONO:-godot-mono}"
 command -v "$G" >/dev/null 2>&1 || [[ -x "$G" ]] || { echo "godot binary not found: $G (set GODOT_MONO)" >&2; exit 2; }
 
-EXPECTED_WORLD=24 EXPECTED_BRIDGE=61 EXPECTED_PERSIST=48 EXPECTED_WORKBENCH=115 EXPECTED_LOOKS=70 EXPECTED_HUD=27 EXPECTED_FX=62 EXPECTED_GROUND=19
+EXPECTED_WORLD=24 EXPECTED_MOVEMENT=16 EXPECTED_BRIDGE=61 EXPECTED_PERSIST=48 EXPECTED_WORKBENCH=115 EXPECTED_LOOKS=70 EXPECTED_HUD=27 EXPECTED_FX=62 EXPECTED_GROUND=19
+EXPECTED_SKY_NO_ADDON=27 EXPECTED_SKY_ADDON=41
 EXPECTED_TERRAIN_NO_ADDON=84 EXPECTED_TERRAIN_ADDON=149
 
 if [[ -d game/addons/zylann.voxel ]]; then
-  mode="addon present"; terrain=$EXPECTED_TERRAIN_ADDON; skipped=0
+  mode="addon present"; terrain=$EXPECTED_TERRAIN_ADDON; sky=$EXPECTED_SKY_ADDON; skipped=0
 else
-  mode="addon missing"; terrain=$EXPECTED_TERRAIN_NO_ADDON; skipped=$((EXPECTED_TERRAIN_ADDON - EXPECTED_TERRAIN_NO_ADDON))
+  mode="addon missing"; terrain=$EXPECTED_TERRAIN_NO_ADDON; sky=$EXPECTED_SKY_NO_ADDON
+  skipped=$((EXPECTED_TERRAIN_ADDON - EXPECTED_TERRAIN_NO_ADDON + EXPECTED_SKY_ADDON - EXPECTED_SKY_NO_ADDON))
 fi
 echo "voxel-tools: $mode"
 if [[ $skipped -gt 0 ]]; then
-  echo "SKIPPED $skipped checks of test_terrain_backends (addon missing: voxeltools and hybrid backends not run)"
+  echo "SKIPPED $skipped checks of test_terrain_backends and test_sky_light (addon missing: voxeltools and hybrid backends not run)"
   if [[ $require_addon -eq 1 ]]; then echo "FAILED: --require-addon given but game/addons/zylann.voxel is absent" >&2; exit 1; fi
 fi
 
@@ -48,6 +50,7 @@ run() { # name expected_count
   fi
 }
 run test_world "$EXPECTED_WORLD"
+run test_movement "$EXPECTED_MOVEMENT"
 run test_graph_bridge "$EXPECTED_BRIDGE"
 run test_graph_persist "$EXPECTED_PERSIST"
 run test_spell_workbench "$EXPECTED_WORKBENCH"
@@ -55,6 +58,7 @@ run test_looks "$EXPECTED_LOOKS"
 run test_smooth_ground "$EXPECTED_GROUND"
 run test_hud "$EXPECTED_HUD"
 run test_fx "$EXPECTED_FX"
+run test_sky_light "$sky"
 run test_terrain_backends "$terrain"
 
 if [[ $failed -ne 0 ]]; then echo "godot_tests: $failed suite(s) FAILED"; exit 1; fi

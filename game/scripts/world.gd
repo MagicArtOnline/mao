@@ -48,6 +48,8 @@ func _build_room() -> void:
 	add_child(terrain_view)
 	terrain_view.position = TERRAIN_ORIGIN
 	terrain_view.rebuild_all()
+	look.watch_site(terrain.is_solid, TerrainPort.SIZE, TERRAIN_ORIGIN)
+	terrain.changed.connect(look.site_changed)
 	ground_info = look.build_ground(self)
 	spawn_positions = {"amber": Vector3(-0.8, 0.45, -0.5), "slate": Vector3(0.8, 0.45, -0.5), "bench": Vector3(2.8, 0.5, 2)}
 	_make_target("amber", Vector3(0.7, 0.7, 0.7), Color("#b4906a"), 2.0)
