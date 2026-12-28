@@ -2,11 +2,10 @@ extends "res://look/look.gd"
 ## Look #2: a soft, stylised, pastel look, the direction the owner wants in the long run, as far as procedural code goes.
 ## Smooth rolling ground with colour gradients, a banded (cel) shader with a soft rim light and inverted-hull outlines,
 ## rounded props, puffy trees, little flowers and grass tufts that sway, a gradient sky with a glowing sun and puffy
-## clouds, soft glowing motes for magic, a light HUD. No downloaded asset, no texture file: everything is drawn in code.
+## clouds, soft glowing motes for magic, plum-tinted interface tokens. No downloaded asset, no texture file: everything is drawn in code.
 ## It is NOT finished art: real painted textures, authored characters and animation are beyond what code can make.
 const Mesher = preload("res://look/voxel/voxel_mesher.gd")
 const Scenery = preload("res://look/voxel/scenery.gd")
-const HudToon = preload("res://look/toon/hud_toon.gd")
 const Rig = preload("res://look/toon/toon_rig.gd")
 const TOON_SHADER = preload("res://look/toon/toon.gdshader")
 const OUTLINE_SHADER = preload("res://look/toon/outline.gdshader")
@@ -616,13 +615,11 @@ func push_burst(host: Node, at: Vector3) -> void:
 	p.global_position = at
 	host.get_tree().create_timer(1.3).timeout.connect(p.queue_free)
 
-func style_label(label: Label3D) -> void:
-	label.no_depth_test = true
-	label.font_size = 38
-	label.outline_size = 12
-	label.outline_modulate = Color(1, 1, 1, 0.9)
-	label.modulate = Color("#3b3f66")
-	label.pixel_size = 0.0032
-
-func make_hud() -> Control:
-	return HudToon.new()
+## The shared journal interface, a little rounder and with a plum tint to its ink, to sit with the lavender shadows.
+func ui_tokens() -> UiTokens:
+	var tokens := UiTokens.new()
+	tokens.radius = 6
+	tokens.ink = Color(0.086, 0.078, 0.110, 0.84)
+	tokens.desk = Color("#1a1821")
+	tokens.raised = Color("#2c2935")
+	return tokens

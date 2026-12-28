@@ -7,6 +7,8 @@ extends RefCounted
 ## Methods return nothing or empty by default so a minimal look still runs; test_looks.gd checks that every registered look
 ## returns non-empty visuals for each of them.
 
+const UiTokens = preload("res://ui/ui_tokens.gd")
+
 ## Registry name, e.g. "voxel_placeholder".
 func id() -> String: return "base"
 
@@ -37,8 +39,6 @@ func apply_heat(_handle: Object, _body: Node3D, _temperature: int, _band: String
 ## A short burst where a push happened (at is a world position).
 func push_burst(_host: Node, _at: Vector3) -> void: pass
 
-## Style for the small in-world name labels (always facing the camera).
-func style_label(_label: Label3D) -> void: pass
-
-## The HUD skin: a Control with set_labels(PackedStringArray of 5 slot names) and set_state(mana, max, selected_slot, mana_text).
-func make_hud() -> Control: return null
+## How the interface is dressed over this look: the tokens (ui/ui_tokens.gd) the shared HUD and workbench are drawn from. A look
+## changes colours, radius, line weight or grain on its own copy; it never builds its own HUD.
+func ui_tokens() -> UiTokens: return UiTokens.new()

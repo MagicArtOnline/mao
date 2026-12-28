@@ -1,7 +1,7 @@
 extends SceneTree
 ## The spell workbench, headless: the editor model through its bridge, the view tree driven by the signals the
-## controls emit, and the lab wiring (Tab, mouse/key swallowing, old recipes, saves). No screenshot was taken or
-## could be: nothing here says how it looks.
+## controls emit, and the lab wiring (Tab, mouse/key swallowing, old recipes, saves). How it looks
+## is for tools/screenshot; nothing here says so.
 const World = preload("res://scenes/world.tscn")
 const Workbench = preload("res://scripts/spell_workbench.gd")
 const Controls = preload("res://scripts/controls.gd")
