@@ -120,7 +120,7 @@ func _report(main: Node) -> void:
 	r.terrain_edit = {"median_frame_ms": 1.0, "method": "test", "edit_only": e, "edit_and_toggle": e}
 	ok(Report.validate(r).is_empty(), "a full report is valid " + str(Report.validate(r)))
 	var dir := OS.get_user_data_dir().path_join("selftest")
-	var res := Report.save(r, PackedStringArray(["res://no/such\u0000/", dir]))
+	var res := Report.save(r, PackedStringArray(["res://project.godot/results", dir]))
 	ok(res.ok, "report is saved to the first writable folder " + str(res.error))
 	if res.ok:
 		var back = JSON.parse_string(FileAccess.get_file_as_string(res.json))
