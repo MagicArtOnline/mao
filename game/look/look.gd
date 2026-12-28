@@ -25,6 +25,16 @@ func build_environment(_host: Node3D, _camera_node: Node3D) -> Dictionary: retur
 ## Returns {"nodes": Array, "stats": Dictionary}. The lab floor collision is the world's, not the look's.
 func build_ground(_host: Node3D) -> Dictionary: return {}
 
+## Dresses the generated land around the lab: an object that implements ILandDress (land/ILandDress.cs). Null for a look that cannot;
+## the world then keeps the look's own closed scenery. around(x, z) is the height of that land in the scene. Called before build_ground.
+func dress_land(_around: Callable) -> Object: return null
+
+## The rectangle seen from above (x, z) that build_ground covers itself when there is generated land around it.
+func own_ground() -> Rect2: return Rect2()
+
+## Whether the lab is where the scene shows it. It is not while the player is so far away that the scene's origin has moved.
+func show_site(_here: bool) -> void: pass
+
 ## Turns one chunk of the editable site into a mesh. solid(Vector3i) -> bool answers from the Terrain port; the chunk covers
 ## columns x0..x1-1, z0..z1-1 and layers 0..size_y-1. Returns {"mesh": ArrayMesh or null, "faces": int}. What is seen is what is
 ## touched: the mesh is the collision too, whether it follows the cell faces or rounds them. A look that rounds them must keep

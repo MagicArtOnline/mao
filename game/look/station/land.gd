@@ -5,6 +5,7 @@ extends RefCounted
 ## any order and on any thread.
 const Kit = preload("res://look/station/mesh_kit.gd")
 const Paint = preload("res://look/station/paint.gd")
+const Regions = preload("res://look/station/regions.gd")
 ## The lab floor and the editable site, as the world places them: x -8..8, z -18..6, and the site alone.
 const PLAY := Rect2(-8, -18, 16, 24)
 const SITE := Rect2(-8, -18, 16, 16)
@@ -14,6 +15,11 @@ const SIZE := 64.0
 const STEP := 0.5
 const CHUNK := 16.0
 const WATER_Y := -0.50
+const WATER_TINT: Color = Regions.REGIONS[0].water
+## Metres the stream runs on beyond the finely drawn square.
+const STREAM_END := 12.0
+## Metres by which the fine square and generated land overlap.
+const OVERLAP := 1.0
 ## How far the walkable land reaches from the centre (as far as the earlier looks).
 const REACH := 64.0
 ## Where feet have worn the turf away, as lines with a half width in metres; the last ones run over the site itself.
@@ -36,6 +42,8 @@ const ROCK := Vector2(-11.2, -11.4)
 var _hills := FastNoiseLite.new()
 var _ridge := FastNoiseLite.new()
 var _mask: Image
+## Height of the generated land around the station at (x, z), when there is some. Then the station's own ground ends with the fine square.
+var around := Callable()
 
 func _init() -> void:
 	_hills.seed = 11
@@ -55,6 +63,10 @@ static func away(x: float, z: float) -> float:
 
 static func stream_x(z: float) -> float:
 	return -13.6 + 1.5 * sin(z * 0.17 + 0.9) + 0.5 * sin(z * 0.41) + maxf(0.0, z - 8.0) * 0.12
+
+## 1 where the stream runs, falling to 0 a little beyond the finely drawn square: it rises from one pool and ends in another.
+static func stream_run(z: float) -> float:
+	return smoothstep(SIZE * 0.5 + STREAM_END, SIZE * 0.5 + 2.0, absf(z - CENTER.y))
 
 ## The view opens to the ridge a little left of straight ahead: 1 along that line, 0 away from it.
 static func opening(x: float, z: float) -> float:
@@ -87,9 +99,10 @@ func height(x: float, z: float) -> float:
 	var far := p.distance_to(CENTER)
 	y += maxf(smoothstep(19.0, 48.0, far) * (3.6 + 5.0 * noise(x * 0.35 + 70.0, z * 0.35)), 0.0) * (1.0 - 0.85 * opening(x, z))
 	var s := absf(x - stream_x(z))
-	y = lerpf(y, minf(y, 0.05), smoothstep(6.0, 2.0, s))
+	var run := stream_run(z)
+	y = lerpf(y, minf(y, 0.05), smoothstep(6.0, 2.0, s) * run)
 	y += _rise(p) * smoothstep(1.4, 4.4, s)
-	y -= smoothstep(2.4, 0.35, s) * 1.02
+	y -= smoothstep(2.4, 0.35, s) * 1.02 * run
 	return y
 
 func far_height(x: float, z: float) -> float:
@@ -168,9 +181,10 @@ func build(host: Node3D, paint: Paint) -> Dictionary:
 		triangles += mesh.surface_get_array_index_len(0) / 3
 		# the world owns the lab floor's collision, so the walkable land leaves the whole play space out
 		_collide(host, patch(square, grid, PLAY) if square.intersects(PLAY) else mesh)
-	_outer_collision(host)
-	nodes.append(Paint.add(host, _far_mesh(), paint.mat("far"), Transform3D.IDENTITY, false))
-	nodes.append(Paint.add(host, _water_mesh(), paint.mat("water"), Transform3D.IDENTITY, false))
+	if not around.is_valid():
+		_outer_collision(host)
+		nodes.append(Paint.add(host, _far_mesh(), paint.mat("far"), Transform3D.IDENTITY, false))
+	nodes.append(Paint.add(host, _water_mesh(), paint.shared("water"), Transform3D.IDENTITY, false))
 	return {"nodes": nodes, "triangles": triangles}
 
 static func _collide(host: Node3D, mesh: ArrayMesh) -> void:
@@ -197,8 +211,16 @@ func heights(square: Rect2) -> PackedFloat32Array:
 	var grid := PackedFloat32Array()
 	grid.resize(row * row)
 	for j in row:
-		for i in row: grid[j * row + i] = height(square.position.x + (i - 1) * STEP, square.position.y + (j - 1) * STEP)
+		for i in row: grid[j * row + i] = _surface(square.position.x + (i - 1) * STEP, square.position.y + (j - 1) * STEP)
 	return grid
+
+## The fine ground, brought to the height of the generated land where the two overlap; its last metre dips under it.
+func _surface(x: float, z: float) -> float:
+	var y := height(x, z)
+	if not around.is_valid(): return y
+	var rim := SIZE * 0.5 - maxf(absf(x - CENTER.x), absf(z - CENTER.y))
+	if rim < 4.0: y = lerpf(around.call(x, z), y, smoothstep(OVERLAP, 4.0, rim)) - 0.12 * smoothstep(OVERLAP, 0.0, rim)
+	return y
 
 ## One square of land from its heights, leaving out the cells inside hole.
 static func patch(square: Rect2, grid: PackedFloat32Array, hole: Rect2) -> ArrayMesh:
@@ -265,15 +287,16 @@ func _far_mesh() -> ArrayMesh:
 ## The stream surface; COLOR.r holds the depth under it, which the shader turns into shallows, deeps and foam.
 func _water_mesh() -> ArrayMesh:
 	var kit := Kit.new()
-	var rows := 160
+	var rows := 220
 	var columns := 14
-	var from := CENTER.y + SIZE * 0.5
+	var length := SIZE + STREAM_END * 2.0
+	var from := CENTER.y + length * 0.5
 	for j in rows + 1:
-		var z := from - SIZE * j / rows
+		var z := from - length * j / rows
 		for i in columns + 1:
 			var off := (float(i) / columns - 0.5) * 4.8
 			var x := stream_x(z) + off
-			kit.vert(Vector3(x, WATER_Y, z), Vector3.UP, Vector2(off, -z), Color(maxf(0.0, WATER_Y - height(x, z)), 0, 0))
+			kit.vert(Vector3(x, WATER_Y, z), Vector3.UP, Vector2(off, -z), Color(maxf(0.0, WATER_Y - height(x, z)), WATER_TINT.r, WATER_TINT.g, WATER_TINT.b))
 	for j in rows:
 		for i in columns:
 			var a := j * (columns + 1) + i

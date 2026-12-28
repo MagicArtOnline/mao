@@ -8,10 +8,10 @@ using TerrainCell = MAO.Terrain.Cell;
 using Cell = MAO.WorldGen.Cell;
 
 // Dependency-free executable checks; exits non-zero when one fails.
-//   dotnet run --project labs/worldgen/MAO.WorldGen.Checks -c Release               the checks
-//   dotnet run --project labs/worldgen/MAO.WorldGen.Checks -c Release -- --rivers N the river survey over N seeds, near and far
-//   dotnet run --project labs/worldgen/MAO.WorldGen.Checks -c Release -- --walk N   what can be reached on foot, over N seeds
-//   dotnet run --project labs/worldgen/MAO.WorldGen.Checks -c Release -- --cost     processor time per chunk on this machine
+//   dotnet run --project core/MAO.WorldGen.Checks -c Release               the checks
+//   dotnet run --project core/MAO.WorldGen.Checks -c Release -- --rivers N the river survey over N seeds, near and far
+//   dotnet run --project core/MAO.WorldGen.Checks -c Release -- --walk N   what can be reached on foot, over N seeds
+//   dotnet run --project core/MAO.WorldGen.Checks -c Release -- --cost     processor time per chunk on this machine
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // Each group of checks runs on a thread of its own and writes here; the groups are printed in their written order.
 var output = new ThreadLocal<List<string>>(() => []);
@@ -285,14 +285,14 @@ void HandMade()
     {
         var world = Make(seed);
         var site = Station.Site;
-        var level = world.Height(0, 0) - site.Relief[site.Relief.Length / 2];
+        var level = world.LevelOf(site);
         for (var x = -20; x <= 20; x += 5)
             for (var z = -20; z <= 20; z += 5)
             {
                 var place = world.At(x, z);
                 good &= Math.Abs(place.Height - level - site.ReliefAt(x, z)) < 1e-9 && place.Water is null && world.Density(x, place.Height - 3, z) > 2.9;
             }
-        good &= world.Scatter(0, 0).All(t => Noise.Length(t.X, t.Z) > site.Radius);
+        good &= world.Scatter(0, 0).All(t => Noise.Length(t.X - site.X, t.Z - site.Z) > site.Radius);
     }
     Check(good, "the hand-made place is exact, dry and solid in 12 worlds");
 }

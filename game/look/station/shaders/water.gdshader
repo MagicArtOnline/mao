@@ -1,6 +1,6 @@
 shader_type spatial;
 // Opaque on purpose: transparent surfaces do not receive screen-space reflections.
-// COLOR.r = water depth in metres (baked), UV = metres across and along the stream.
+// COLOR.r = water depth in metres (baked), COLOR.gba = the colour of deep water, UV = metres across and along the stream.
 #include "surface.gdshaderinc"
 varying vec3 wp;
 float waves(vec2 p, float t) {
@@ -19,8 +19,8 @@ void fragment() {
 	float calm = 1.0 - smoothstep(10.0, 45.0, length(VERTEX));
 	vec3 n = normalize(vec3(-hx * 0.9 * calm, 1.0, -hy * 0.9 * calm));
 	float bed = texture(noise_tex, wp.xz * 0.6 + n.xz * 0.1).r;
+	vec3 deep = lin(COLOR.gba);
 	vec3 shallow = lin(vec3(0.40, 0.385, 0.31)) * (0.75 + 0.45 * bed);
-	vec3 deep = lin(vec3(0.17, 0.29, 0.30));
 	vec3 c = mix(shallow, deep, 1.0 - exp(-d * 5.5));
 	float lace = texture(noise_tex, vec2(UV.x * 0.9, UV.y * 0.55 - TIME * 0.10)).r;
 	float foam = smoothstep(0.10, 0.0, d + (lace - 0.5) * 0.16) * smoothstep(0.48, 0.60, lace);

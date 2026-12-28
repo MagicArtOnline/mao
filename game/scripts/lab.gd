@@ -344,10 +344,13 @@ func _wish() -> Vector3:
 		float(Controls.held(Controls.JUMP)) - float(Controls.held(Controls.FLY_DOWN)),
 		float(Controls.held(Controls.MOVE_BACK)) - float(Controls.held(Controls.MOVE_FORWARD)))
 
+## False while the ground around the player is not there yet: they wait in place.
+func _may_move() -> bool: return true
+
 func _physics_process(delta: float) -> void:
 	_place_bodies()
 	if workbench != null: workbench.tick(delta)
-	mover.step(player, camera.global_basis, _wish(), Controls.held(Controls.RUN), recoil, delta)
+	if _may_move(): mover.step(player, camera.global_basis, _wish(), Controls.held(Controls.RUN), recoil, delta)
 	recoil = recoil.move_toward(Vector3.ZERO, 8.0 * delta)
 	_aim()
 	hud.set_aim(_reticle(), _prompts())

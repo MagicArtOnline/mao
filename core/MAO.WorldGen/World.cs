@@ -24,7 +24,13 @@ public readonly record struct Cover(double Grass, double Trees, double Shrubs, d
 public sealed partial class World
 {
     /// <summary>Changes with every change of the output. A saved world keeps the version it was made with.</summary>
-    public const int GeneratorVersion = 1;
+    public const int GeneratorVersion = 2;
+
+    /// <summary>
+    /// Feeds the random numbers. It stays when GeneratorVersion rises for a better shape of the same land, so that a chosen seed
+    /// keeps its rivers, regions and hills; it rises only when every seed should give a new world.
+    /// </summary>
+    private const int Plan = 1;
 
     /// <summary>No cave lies deeper than this below the surface; deeper ground is solid until someone digs.</summary>
     public const double DeepestCave = 90;
@@ -42,7 +48,7 @@ public sealed partial class World
             throw new ArgumentOutOfRangeException(nameof(spec), "the half size must be above 0 and at most WorldSpec.LargestHalfSize");
         Spec = spec;
         var sites = spec.Sites;
-        var root = Hash.Channel(spec.Seed, GeneratorVersion);
+        var root = Hash.Channel(spec.Seed, Plan);
         _regions = new Regions(root);
         _rivers = new Rivers(root, _regions, sites);
         _land = new Landforms(root, _regions, _rivers, sites);
@@ -83,6 +89,12 @@ public sealed partial class World
 
     /// <summary>The highest solid point, before overhangs and caves take ground away. The cheapest query.</summary>
     public double Height(double x, double z) => ColumnAt(x, z).Height;
+
+    /// <summary>The world height of a hand-made place's own zero.</summary>
+    public double LevelOf(Site site) => _land.LevelOf(site);
+
+    /// <summary>How much each region shapes a place.</summary>
+    public RegionWeights RegionsAt(double x, double z) => ColumnAt(x, z).Regions;
 
     /// <summary>Metres into the ground, roughly: positive is solid, zero is the surface.</summary>
     public double Density(double x, double y, double z) => Density(ColumnAt(x, z), x, y, z);

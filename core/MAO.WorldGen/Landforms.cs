@@ -91,6 +91,8 @@ internal sealed class Landforms
         return new Column(height, water, carve, mouths, shore, 0, w, macro.CraterDistance);
     }
 
+    public double LevelOf(Site site) => _sites.First(s => s.Site == site).Level;
+
     /// <summary>0 inside a hand-made place, 1 a few metres outside it.</summary>
     public double Movable(double x, double z)
     {

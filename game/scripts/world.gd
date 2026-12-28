@@ -2,6 +2,7 @@ extends "res://scripts/lab.gd"
 
 const TerrainPort = preload("res://adapters/terrain_port.gd")
 const SiteWork = preload("res://scripts/site_work.gd")
+const OpenLand = preload("res://scripts/open_land.gd")
 const CellPick = preload("res://scripts/cell_pick.gd")
 const WORLD_SAVE := "user://world-lab-v1.save"
 ## Save versions. 1: the lab's private GDScript terrain snapshot (Vector3i-keyed dictionary). 2: our delta list as text.
@@ -9,6 +10,9 @@ const WORLD_SAVE := "user://world-lab-v1.save"
 ## inside has its own version (lab.gd LAB_SAVE_VERSION): version 2 world saves written before it carry lab version 1.
 const SAVE_VERSION := 2
 const TERRAIN_ORIGIN := Vector3(-8, -2, -18)
+const START := Transform3D(Basis.IDENTITY, Vector3(0, 0.95, 1))
+## Below this the player has left a world without open land.
+const LOST_PLAYER := -8.0
 ## Set before the node enters the tree to force a backend ("handmade", "voxeltools", "hybrid", "auto"); else
 ## env MAO_TERRAIN_BACKEND, else project setting mao/terrain/backend, else "auto" (Voxel Tools if the addon loads).
 var requested_backend := ""
@@ -20,6 +24,8 @@ var tool := "spell"
 var target_marker: MeshInstance3D
 var environment_nodes: Dictionary = {}
 var ground_info: Dictionary = {}
+## The generated world around the lab (scripts/open_land.gd), or null with the closed scenery.
+var open_land: RefCounted
 
 func _ready() -> void:
 	terrain = TerrainPort.create(_backend_to_ask_for())
@@ -50,6 +56,7 @@ func _build_room() -> void:
 	terrain_view.rebuild_all()
 	look.watch_site(terrain.is_solid, TerrainPort.SIZE, TERRAIN_ORIGIN)
 	terrain.changed.connect(look.site_changed)
+	open_land = OpenLand.create(self, look)
 	ground_info = look.build_ground(self)
 	_build_targets()
 	target_marker = MeshInstance3D.new()
@@ -134,10 +141,18 @@ func _work(cell: Vector3i, fill: bool, contact: bool) -> Dictionary:
 	# The port keeps the view in step with whatever the terrain rules changed.
 	return site_work.apply(model, terrain, cell, fill, contact, player_box.intersects(cell_box))
 
+func _may_move() -> bool: return open_land == null or not open_land.hold(player, camera)
+
+## Out of reach of everything in the lab while the scene is somewhere else.
+func workbench_env(id: String) -> Dictionary:
+	var env := super.workbench_env(id)
+	if open_land != null and not open_land.at_lab: env.contact = false
+	return env
+
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
-	if player.position.y < -8:
-		player.transform = Transform3D(Basis.IDENTITY, Vector3(0, 0.95, 1))
+	if open_land == null and player.position.y < LOST_PLAYER:
+		player.transform = START
 		player.velocity = Vector3.ZERO
 		recoil = Vector3.ZERO
 
@@ -168,7 +183,9 @@ func _slot() -> int:
 
 func _capture_world() -> Dictionary:
 	# Terrain is our delta list as canonical text, whatever backend shows it. The view is never saved.
-	return {"version": SAVE_VERSION, "lab": super._capture_state(), "terrain": terrain.export_json(), "material": site_work.material}
+	var lab := super._capture_state()
+	if open_land != null: lab.player = open_land.place_to_save(player, START)
+	return {"version": SAVE_VERSION, "lab": lab, "terrain": terrain.export_json(), "material": site_work.material}
 
 ## Version 1 stored {"version","site","edits": {Vector3i: bool}}; the same edits as a delta list.
 func _delta_from_v1(snapshot: Dictionary) -> String:
@@ -211,9 +228,10 @@ func _restore_world(data: Dictionary) -> bool:
 		terrain.import_json(previous)
 		return false
 	site_work.material = data.material
+	if open_land != null: open_land.return_to_lab()
 	# A saved player could be inside restored terrain after a corrupt physics pose;
 	# take the safe deterministic approach for this lab.
-	player.transform = Transform3D(Basis.IDENTITY, Vector3(0, 0.95, 1))
+	player.transform = START
 	player.velocity = Vector3.ZERO
 	recoil = Vector3.ZERO
 	camera.rotation = Vector3.ZERO
@@ -249,6 +267,7 @@ func _load() -> void:
 		_note_refused()
 
 func _reset() -> void:
+	if open_land != null: open_land.return_to_lab()
 	terrain.reset()
 	site_work = SiteWork.new()
 	tool = "spell"

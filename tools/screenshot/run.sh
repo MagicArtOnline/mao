@@ -4,6 +4,7 @@
 #   tools/screenshot/run.sh [OUT_DIR]        # default OUT_DIR: tools/screenshot/out (git-ignored)
 #   SHOT_ONLY=lab_idle,wb_empty tools/screenshot/run.sh
 #   SHOT_SIZE=1920x1080 tools/screenshot/run.sh
+#   SHOT_DRIVER=land tools/screenshot/run.sh              # the open land instead (land.gd says which places)
 #   SHOT_RENDERER=forward_plus tools/screenshot/run.sh     # or compatibility (default)
 #
 # Fails when Godot ends up on another renderer than the one asked for (it falls back without an error of its own).
@@ -32,4 +33,4 @@ mkdir -p "$OUT"
 # A throwaway user dir keeps every save untouched; LIBGL_ALWAYS_SOFTWARE forces llvmpipe.
 SHOT_OUT="$OUT" SHOT_SIZE="$SIZE" SHOT_RENDERER="$RENDERER" LIBGL_ALWAYS_SOFTWARE=1 XDG_DATA_HOME="$(mktemp -d)" \
   xvfb-run -a -s "-screen 0 ${SIZE}x24" \
-  "$G" --path "$ROOT/game" "${flags[@]}" --fixed-fps 60 --resolution "$SIZE" -s "$ROOT/tools/screenshot/driver.gd"
+  "$G" --path "$ROOT/game" "${flags[@]}" --fixed-fps 60 --resolution "$SIZE" -s "$ROOT/tools/screenshot/${SHOT_DRIVER:-driver}.gd"

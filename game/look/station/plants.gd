@@ -139,12 +139,16 @@ func forest_rows(square: Rect2, seed_value: int = 7) -> Array:
 		var s := rng.randf_range(0.85, 1.7)
 		var tall := rng.randf_range(0.95, 1.35)
 		var r := p.distance_to(Land.CENTER)
-		if r < 27.0 or r > FOREST_REACH or keep > nearest * nearest / (r * r): continue
+		if r < 27.0 or r > FOREST_REACH or not _own(p) or keep > nearest * nearest / (r * r): continue
 		if land.noise(p.x * 0.45 + 300.0, p.y * 0.45) < 0.02 + 0.12 * Land.opening(p.x, p.y): continue
 		if absf(p.x - Land.stream_x(p.y)) < 5.0 and r < 60.0: continue
 		if r > 90.0: s *= 1.25
 		trees.append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3(s, s * tall, s)), Vector3(p.x, land.far_height(p.x, p.y) - 0.3, p.y)))
 	return trees
+
+## Generated land brings its own trees; the station then plants only its own square.
+func _own(p: Vector2) -> bool:
+	return not land.around.is_valid() or maxf(absf(p.x - Land.CENTER.x), absf(p.y - Land.CENTER.y)) < Land.SIZE * 0.5
 
 static func _dice(square: Rect2, seed_value: int) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
@@ -159,7 +163,7 @@ func _forest(bark: ShaderMaterial) -> void:
 	var full := [conifer_mesh(70, 19, 11.0, 6.0, 2), conifer_mesh(71, 19, 11.0, 6.0, 2)]
 	var plain := [conifer_mesh(70, 12, 8.0, 5.0, 1), conifer_mesh(71, 12, 8.0, 5.0, 1)]
 	var simple := conifer_mesh(72, 8, 7.0, 5.0, 1)
-	var reach := int(ceil(FOREST_REACH / FOREST))
+	var reach := 1 if land.around.is_valid() else int(ceil(FOREST_REACH / FOREST))
 	for j in range(-reach, reach + 1):
 		for i in range(-reach, reach + 1):
 			var square := Rect2(Land.CENTER + (Vector2(i, j) - Vector2.ONE * 0.5) * FOREST, Vector2.ONE * FOREST)
