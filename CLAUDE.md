@@ -57,7 +57,7 @@ What CI runs (no Godot):
 | architecture | `python3 scripts/checks/architecture.py` | architecture: 0 violation(s) |
 | architecture-selftest | `python3 scripts/checks/architecture.py --selftest` | architecture selftest: 22/22 planted violations caught |
 | links | `python3 scripts/checks/links.py` | 0 broken |
-| core-checks | `dotnet run --project core/MAO.Core.Checks/MAO.Core.Checks.csproj -c Release` | RESULT 24/24 checks passed<br>LEGACY-GOLDEN 4480/4480 rows equal<br>GRAPH-VALIDATOR 75/75 checks passed<br>GRAPH-RUNTIME 47/47 checks passed<br>GRAPH-REPEAT-MEMORY 58/58 checks passed<br>GRAPH-EDITOR 103/103 checks passed<br>GRAPH-PERSIST 74/74 checks passed<br>SCENARIOS 39/39 passed |
+| core-checks | `dotnet run --project core/MAO.Core.Checks/MAO.Core.Checks.csproj -c Release` | RESULT 24/24 checks passed<br>LEGACY-GOLDEN 4480/4480 rows equal<br>GRAPH-VALIDATOR 75/75 checks passed<br>GRAPH-RUNTIME 47/47 checks passed<br>GRAPH-REPEAT-MEMORY 58/58 checks passed<br>GRAPH-EDITOR 103/103 checks passed<br>GRAPH-PERSIST 74/74 checks passed<br>SCENARIOS 51/51 passed |
 | terrain-checks | `dotnet run --project core/MAO.Terrain.Checks/MAO.Terrain.Checks.csproj -c Release` | RESULT 115/115 checks passed |
 | source-ledger-checks | `dotnet run --project core/MAO.SourceLedger.Checks/MAO.SourceLedger.Checks.csproj -c Release -- contracts/source-queue/source-queue.json` | PASS 9 scenarios, 15 windows, 26 rejection checks |
 | source-queue-fixtures | `python3 tools/source-queue/check_fixtures.py` | PASS 9 scenarios, 15 windows; 6 invalid fixture mutations rejected (Python oracle only) |

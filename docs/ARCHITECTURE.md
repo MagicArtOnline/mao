@@ -5,7 +5,8 @@ the proposal this layout comes from is `plan/REPO-AND-ARCHITECTURE-PROPOSAL.md` 
 working assumption of the experiments, not an approved decision.
 
 ```
-core/       MAO.Core, MAO.Terrain, MAO.SourceLedger (+ their *.Checks): rules, engine-free, .NET Standard 2.1
+core/       MAO.Core, MAO.Terrain, MAO.SourceLedger (+ their *.Checks): rules, engine-free, .NET Standard 2.1. One allowed edge inside core/: MAO.Core uses MAO.SourceLedger
+            (the opt-in source adapter, [SOURCE-SEAM](magic-graph/SOURCE-SEAM.md)); the ledger itself depends on nothing (R5)
 contracts/  language-neutral data: scenarios, golden files (each folder has a README)
 game/       the Godot .NET project; adapters/ implement core's ports
 tools/      parity runner, terrain comparator, source-queue fixture oracle, run_all.py
@@ -26,7 +27,7 @@ contracts            are data: read by runners on both sides, depend on no code
 - **Core is engine-independent**: no Godot or other engine namespace, no filesystem, no wall clock, no
   unseeded randomness, no NuGet package. Time and randomness come in through the API (beats, seeds).
 - **Versioned formats**: every persisted or shared format carries an explicit version (`mao.spellgraph/1`,
-  `mao.graph-scenarios/2`, snapshot versions, delta baselines); a change is a new version plus a migration.
+  `mao.graph-scenarios/3`, snapshot versions, delta baselines); a change is a new version plus a migration.
 - **Contracts as data**: a behaviour with two implementations has a scenario file in `contracts/` and a
   runner per side, compared automatically (`tools/`).
 

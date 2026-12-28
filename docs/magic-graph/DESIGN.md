@@ -426,6 +426,14 @@ Rows already used by the scenarios: one row per action (`node`, `status`, `cost`
 entry per `when` (`yes|no|unknown`). `read` observations are part of the trace in a later step (the plan
 requires measurement, condition, request, cost and result be shown `[K06]`); the exact UI is out of scope.
 
+### 8.7 The source ledger behind the mana (issues 36 and 47; D143, D144, D147; opt-in)
+
+`MagicModel` can be constructed with a ledger `SourceProfile`; the default is the pool and nothing in 8.1-8.6 changes for it. With a ledger,
+one boundary application makes one reservation for all its heat and push requests in the ledger's visible allocation order (the cursor rotates),
+validates each against the target's remaining capacity in that order, and commits exactly the accepted subset; a refused request debits nothing and
+its reservation is not given to another request. The rate is shared by all applications of a boundary. Snapshots of such a model are version 4.
+All numbers are lab profiles in `Tunables.cs`. Details, equivalence conditions, units and prototype choices: [SOURCE-SEAM.md](SOURCE-SEAM.md).
+
 ---
 
 ## 9. Serialization (versioned JSON)
@@ -550,7 +558,7 @@ because it is registry data or a constant.
 |---|---|---|---|---|
 | OPEN-1 (G01) | band mapping, uncertainty, calibration of `read` | numbers open `[OPEN-CONTRACTS G01]` | (a) fixed 3-band table; (b) numeric range with per-method error; (c) table per target material | (a): `cold/warm/hot` at 50 and 100 `[PT-3]` |
 | OPEN-2 (G02) | what is the thermal target (body, segment, volume) and Θ/U/capacity relation | open, M01–M04 deferred `[D84]` | keep integer `HeatEnergy / capacity` | keep the current formula; "surface temperature of one body" only |
-| OPEN-3 (G03/G04) | order and allocation among several instances/consumers; shared opening state vs sequential debit for two actions on one target | `[D81–D83]` principle approved, numbers/permissions/partial contracts open | (a) sequential in `(instance, declaration)` order; (b) strict shared opening state per boundary; (c) D81 cyclic queue | (a). Results equal today's for single-instance casts. A same-target double heat in one beat is checked against the state after the earlier accepted action `[code]`, not the opening state |
+| OPEN-3 (G03/G04) | order and allocation among several instances/consumers; shared opening state vs sequential debit for two actions on one target | `[D81–D83]` principle approved, numbers/permissions/partial contracts open | (a) sequential in `(instance, declaration)` order; (b) strict shared opening state per boundary; (c) D81 cyclic queue | (a). Results equal today's for single-instance casts. A same-target double heat in one beat is checked against the state after the earlier accepted action `[code]`, not the opening state. The opt-in ledger source (section 8.7, [SOURCE-SEAM](SOURCE-SEAM.md)) implements (b) and (c) for the mana of one source |
 | OPEN-4 (G04) | beat length, fine-physics refinement, tolerance | open `[D80]` | – | the core counts beats only; real duration is the adapter's, never read by the core |
 | OPEN-5 | repetition/loops (`wait` with `repeat`, re-entry) needed for hysteresis (Warmstone `[specs/WARMSTONE]`) | `[D47]` allows repetition spread over beats; `[SA04]` "repeat only with wait"; mechanism undefined | (a) `wait` param `repeat` n; (b) explicit bounded back-edge; (c) re-spawn by an outer owner | **(a) implemented as `wait@2`** (section 3.5, 2026-12-27 step 9) with `repeat` <= 16 and a path product <= 16. A Warmstone-style controller is now expressible as data (GS21); the numbers are lab constants. (b) and (c) not tried |
 | OPEN-6 (G06) | instance whose node version is unsupported after restore | `[D76/D77]` behaviour only; technology and migrations open | (a) dormant and kept; (b) refuse whole snapshot; (c) auto-upgrade | (a). (c) is forbidden by D77 without explicit mapping |
@@ -559,7 +567,7 @@ because it is registry data or a constant.
 | OPEN-9 | independent valid sub-graph of a *malformed* graph (`[EM05][FND04]`), and flop visuals `[D135]` | proposed only | (a) whole-graph rejection; (b) run the independent sub-graph | (a) for v1. Per-action sibling independence (valid-in-structure) is kept `[D135][code]` |
 | OPEN-10 | `find` with several candidates / criteria | `[SA01]` rule: no arbitrary pick | – | `find` accepts only an explicit `id` or the cast target |
 | OPEN-11 | `channel` beyond the personal pool, `anchor` strength, cost of `anchor` | `[D65]` "anchor strength undecided", `[SA07/10]` | – | `personal` only; anchor validity is an adapter fact |
-| OPEN-12 | rate budget and "all-or-nothing for a request larger than outlet capacity" `[D82]` | numbers open | – | no rate budget; only the pool |
+| OPEN-12 | rate budget and "all-or-nothing for a request larger than outlet capacity" `[D82]` | numbers open | – | no rate budget; only the pool by default. The opt-in ledger profiles add a lab rate per boundary (section 8.7, [SOURCE-SEAM](SOURCE-SEAM.md)) |
 | OPEN-13 | whether the kind registry and bounds (24/48/12/10/4) are balance-relevant | not decided | – | treat as engineering limits, not design |
 
 Prototype-temporary choices `[PT-n]` referenced above: PT-1 declaration order is the application order; PT-2
@@ -677,6 +685,11 @@ temporary lab values, none a balance or product decision. The table below is gen
 | `BenchHeatCapacity` | `10` | 3.3 |
 | `MaxCastCount` | `1000000000` | 7.4 |
 | `MaxBeat` | `1000000000` | 7.4 |
+| `LedgerRateUnbound` | `100` | 8.7 |
+| `LedgerRatePaced` | `3` | 8.7 |
+| `LedgerRateNarrow` | `1` | 8.7 |
+| `SourceWindowsPerBeat` | `1048576` | 8.7 |
+| `MaxSourceConnections` | `1024` | 8.7 |
 | `BandWarmFrom` | `50` | 4.3 |
 | `BandHotFrom` | `100` | 4.3 |
 | `MaxNodes` | `24` | 6 |
@@ -732,6 +745,8 @@ temporary prototype choices and none a product decision: a dormant instance keep
 beat ordering is stable for equal keys. Unverified: Windows, performance, and whether the bounds 8 params / 64 characters suit the real node set.
 
 Boundary scheduler (2026-12-28, issue 46). New scenarios GS31-GS39 carry `"scheduler": "boundary/1"` (file format `mao.graph-scenarios/2`; a scenario without the field is `legacy/0`, so GS01-GS30 keep their expectations untouched). Temporary prototype choices, none a product decision and all inside what D141/D144/D147 leave open: the two profiles above, the legacy one remaining the default so the legacy golden and GS01-GS30 stay green; a `when` counts as new sensing exactly when its compare reads a `read` node (a `recall` does not, and how old a recalled fact may be is not decided); an isolated defect is `BadParam`, `TypeMismatch` or `MissingInput` and everything else is envelope; a dropped branch takes every node reachable from the defective one with it and only the defective node is reported; a graph left with no `heat`, `push` or `remember` after pruning is refused whole; multi-node atomic units declared by a component do not exist in the lab registry yet, so every unit is one node; partial flop (D144) and a paid-but-unapplied part have no lab effect and are not modelled. Not changed: no engine, balance, beat length or save-format change (a deferred request is an ordinary pending delivery). Conflicts with existing expectations, left as they are and answered by the profile: GS03, GS04, GS08, GS21, GS25, GS26, GS28 (D141: the decided action moves one boundary later) and GS22 (D147: the jump from 0 to 100 is refused).
+
+Source ledger (2026-12-28, issues 36 and 47; [SOURCE-SEAM](SOURCE-SEAM.md)). New scenarios GS40-GS51 carry `"source"` (file format `mao.graph-scenarios/3`; a scenario without it is the pool, so GS01-GS39 keep their expectations untouched) and run on `boundary/1`. Real results: `SCENARIOS` 51/51, the new `LEDGER` section of the core checks, and the 39 earlier scenarios re-run on an unbound ledger meet their pool expectations. Temporary prototype choices, none a product decision and all inside what D143/D144/D147 leave open: the ledger is opt-in per model and the pool stays the default; requests that are invalid alone never claim energy, the cumulative target capacity is decided after the allocation in allocation order; the energy of a request refused after allocation is not re-granted in its window; a boundary with no claim opens no window and each cast is an application of its own with a window `beat * SourceWindowsPerBeat + sequence`, all sharing the boundary's rate by running on a rate-reduced ledger copy; consumer ids are `i<instance>:<node>` plus `world`, never retired (the ledger has no disconnection), bounded by `MaxSourceConnections`, a cast beyond a bound is refused whole (`SourceLimit`); one mana unit is one ledger unit; `Env.Loss` carries the world's verdict on the source; three new `CastStatus` values at the end; snapshot version 4 written only by a ledger model, versions 1-3 map onto a fresh ledger, a pool model refuses version 4. Not changed: the pool, the legacy golden, parity, the Godot adapter, the wire shape of versions 1-3. Open for the owner: disconnection and id reuse, source generations and refill, several sources for one target, the permission and rate profiles, and whether the pool's sequential check should ever give way to the batch rule.
 
 The design is accepted for implementation when (a) every scenario in `SCENARIOS.json` is reproduced by a C#
 runner (IMPLEMENTATION-PLAN step 4) and (b) the 24 existing checks still pass on the compatibility path. Neither
