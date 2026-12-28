@@ -70,24 +70,43 @@ func _button(label_key: String, node_name: String, parent: Node, handler: Callab
 func _build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	# An opaque backdrop: nothing of the lab (its HUD, hints or labels) may show through behind the overlay.
+	var backdrop := ColorRect.new()
+	backdrop.name = "backdrop"
+	backdrop.color = BACKDROP
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(backdrop)
 	var panel := PanelContainer.new()
 	panel.name = "panel"
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	panel.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), 0, 0))
 	add_child(panel)
+	var margin := MarginContainer.new()
+	margin.name = "margin"
+	for side_name in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side_name, 20)
+	panel.add_child(margin)
 	var page := VBoxContainer.new()
 	page.name = "page"
-	panel.add_child(page)
+	page.add_theme_constant_override("separation", 10)
+	margin.add_child(page)
 	var title := Label.new()
 	title.name = "title"
 	title.text = t("title")
+	title.add_theme_font_size_override("font_size", 26)
+	title.add_theme_color_override("font_color", ACCENT)
 	page.add_child(title)
 	var hint := Label.new()
 	hint.name = "hint"
 	hint.text = t("hint")
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.add_theme_font_size_override("font_size", 14)
+	hint.add_theme_color_override("font_color", DIM)
 	page.add_child(hint)
 	var bar := HBoxContainer.new()
 	bar.name = "bar"
+	bar.add_theme_constant_override("separation", 8)
 	page.add_child(bar)
 	_undo = _button("undo", "undo", bar, _on_undo)
 	_redo = _button("redo", "redo", bar, _on_redo)
@@ -104,17 +123,22 @@ func _build() -> void:
 	var body := HBoxContainer.new()
 	body.name = "body"
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 16)
 	page.add_child(body)
 	# palette
 	var palette_scroll := ScrollContainer.new()
 	palette_scroll.name = "palette_scroll"
-	palette_scroll.custom_minimum_size = Vector2(170, 0)
+	palette_scroll.custom_minimum_size = Vector2(190, 0)
+	palette_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(palette_scroll)
 	var palette := VBoxContainer.new()
 	palette.name = "palette"
+	palette.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	palette.add_theme_constant_override("separation", 4)
 	palette_scroll.add_child(palette)
 	var palette_title := Label.new()
 	palette_title.text = t("palette")
+	_heading(palette_title)
 	palette.add_child(palette_title)
 	for k in _kinds:
 		var b := _button("palette", "palette_" + _safe(k.kind), palette, _on_add.bind(k.kind))
@@ -125,25 +149,31 @@ func _build() -> void:
 	var cards_scroll := ScrollContainer.new()
 	cards_scroll.name = "cards_scroll"
 	cards_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cards_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(cards_scroll)
 	_cards = VBoxContainer.new()
 	_cards.name = "cards"
 	_cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_cards.add_theme_constant_override("separation", 10)
 	cards_scroll.add_child(_cards)
 	# side: validation, cast, trace
 	var side := VBoxContainer.new()
 	side.name = "side"
-	side.custom_minimum_size = Vector2(340, 0)
+	side.custom_minimum_size = Vector2(400, 0)
+	side.add_theme_constant_override("separation", 8)
 	body.add_child(side)
 	var vt := Label.new()
 	vt.text = t("validation_title")
+	_heading(vt)
 	side.add_child(vt)
 	_validation = Label.new()
 	_validation.name = "validation"
 	_validation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_validation.custom_minimum_size = Vector2(0, 44)
 	side.add_child(_validation)
 	var tl := Label.new()
 	tl.text = t("target")
+	_heading(tl)
 	side.add_child(tl)
 	_target = OptionButton.new()
 	_target.name = "target_option"
@@ -159,9 +189,11 @@ func _build() -> void:
 	_message = Label.new()
 	_message.name = "message"
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_message.add_theme_color_override("font_color", WARN)
 	side.add_child(_message)
 	var tt := Label.new()
 	tt.text = t("trace_title")
+	_heading(tt)
 	side.add_child(tt)
 	var trace_scroll := ScrollContainer.new()
 	trace_scroll.name = "trace_scroll"
@@ -171,9 +203,11 @@ func _build() -> void:
 	_trace.name = "trace"
 	_trace.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_trace.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_trace.add_theme_font_size_override("font_size", 14)
 	trace_scroll.add_child(_trace)
 	var st := Label.new()
 	st.text = t("safe_trace_title")
+	_heading(st)
 	side.add_child(st)
 	var safe_scroll := ScrollContainer.new()
 	safe_scroll.name = "safe_scroll"
@@ -183,8 +217,28 @@ func _build() -> void:
 	_safe_trace.name = "safe_trace"
 	_safe_trace.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_safe_trace.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_safe_trace.add_theme_font_size_override("font_size", 13)
+	_safe_trace.add_theme_color_override("font_color", DIM)
 	_safe_trace.text = t("trace_empty")
 	safe_scroll.add_child(_safe_trace)
+
+## Look constants of the overlay (placeholder look, presentation only).
+const BACKDROP := Color("#0d1820")
+const CARD := Color("#16252f")
+const ACCENT := Color("#9fe3c7")
+const DIM := Color("#8fa6b0")
+const WARN := Color("#ffd28a")
+
+func _box(fill: Color, radius: int, pad: int) -> StyleBoxFlat:
+	var b := StyleBoxFlat.new()
+	b.bg_color = fill
+	b.set_corner_radius_all(radius)
+	b.set_content_margin_all(pad)
+	return b
+
+func _heading(label: Label) -> void:
+	label.add_theme_font_size_override("font_size", 15)
+	label.add_theme_color_override("font_color", ACCENT)
 
 static func _safe(kind: String) -> String:
 	return kind.replace("@", "_")
@@ -319,12 +373,15 @@ func _kind_entry(kind: String) -> Dictionary:
 func _card(node: Dictionary, state: Dictionary) -> Control:
 	var card := PanelContainer.new()
 	card.name = "card_" + node.id
+	card.add_theme_stylebox_override("panel", _box(CARD, 6, 10))
 	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
 	card.add_child(box)
 	var head := HBoxContainer.new()
 	box.add_child(head)
 	var label := Label.new()
 	label.name = "head_" + node.id
+	label.add_theme_color_override("font_color", ACCENT)
 	label.text = "%s : %s" % [node.id, node.kind]
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(label)
@@ -345,6 +402,8 @@ func _card(node: Dictionary, state: Dictionary) -> Control:
 		var out_label := Label.new()
 		out_label.name = "outputs_" + node.id
 		out_label.text = "out: " + ", ".join(outs)
+		out_label.add_theme_font_size_override("font_size", 13)
+		out_label.add_theme_color_override("font_color", DIM)
 		box.add_child(out_label)
 	return card
 
@@ -385,7 +444,7 @@ func _param_row(node: Dictionary, spec: Dictionary) -> Control:
 	var row := HBoxContainer.new()
 	var label := Label.new()
 	label.text = spec.key
-	label.custom_minimum_size = Vector2(80, 0)
+	label.custom_minimum_size = Vector2(100, 0)
 	row.add_child(label)
 	var current: Variant = node.params.get(spec.key)
 	var control_name: String = "param_%s_%s" % [node.id, spec.key]
@@ -421,7 +480,7 @@ func _input_row(node: Dictionary, port: Dictionary, state: Dictionary) -> Contro
 	var row := HBoxContainer.new()
 	var label := Label.new()
 	label.text = "%s (%s)%s" % [port.name, port.type, "" if port.required else " optional"]
-	label.custom_minimum_size = Vector2(170, 0)
+	label.custom_minimum_size = Vector2(190, 0)
 	row.add_child(label)
 	var opt := OptionButton.new()
 	var input: String = "%s.%s" % [node.id, port.name]

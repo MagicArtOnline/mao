@@ -1,0 +1,58 @@
+name: Screenshots
+
+# Renders the lab's states under a virtual display with Mesa software OpenGL and uploads the PNGs as an artifact.
+# NEVER a required check: software rendering differs from a real GPU, so this is for looking, not for gating.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'game/**'
+      - 'tools/screenshot/**'
+      - '.github/workflows/screenshots.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    name: lab screenshots (software GL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.4xx'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/mao-build/dl
+          key: godot-4.8-stable-editor-${{ hashFiles('scripts/godot-pin.sh') }}
+      - name: Fetch Godot 4.8 .NET (pinned, SHA-512 verified before unzip)
+        run: tools/ci/fetch-godot.sh
+      - name: Install a virtual display and Mesa software OpenGL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libgl1-mesa-dri libglx-mesa0 libegl1
+      - name: Build the game assembly
+        run: dotnet build game/MAO.WorldLab.csproj -v q
+      - name: Import the project
+        run: XDG_DATA_HOME="$(mktemp -d)" timeout 300 "$GODOT_MONO" --headless --path game --import || true
+      - name: Render the states
+        run: tools/screenshot/run.sh "$RUNNER_TEMP/shots"
+      - name: Fail if a state is missing
+        run: |
+          test "$(find "$RUNNER_TEMP/shots" -name '*.png' -not -path '*/side_by_side/*' | wc -l)" -eq 18  # 9 states x 2 looks
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lab-screenshots
+          path: ${{ runner.temp }}/shots/**/*.png
+          retention-days: 14
