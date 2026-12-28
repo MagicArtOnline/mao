@@ -1,0 +1,114 @@
+extends RefCounted
+## The one table of what the player can press. Every key the lab, the world and the spell workbench react to is an
+## InputMap action named here; nothing else in game/scripts mentions a KEY_* constant. To rebind a key, edit its row in
+## BINDINGS (or define an action of the same name in project.godot: a name that is already in the InputMap is left
+## alone, so the project setting wins). There is no rebinding UI.
+##
+## Keys are PHYSICAL keys (the key's place on the keyboard, not the letter it prints), so WASD stays WASD on other
+## layouts. That also means "Ctrl+Z" is the key in Z's place. Rows with "ctrl"/"shift" are matched exactly: Ctrl+Z is
+## undo, Ctrl+Shift+Z is the second redo binding and never undo.
+##
+## "scope" says where an action is read: lab (the walking lab, ignored while the workbench is open), world (only the
+## terrain-lab scene), workbench (only while the overlay is open). It is documentation for PLAY.md, not enforcement.
+const MOVE_FORWARD := "mao_move_forward"
+const MOVE_BACK := "mao_move_back"
+const MOVE_LEFT := "mao_move_left"
+const MOVE_RIGHT := "mao_move_right"
+const RECIPE_HEAT := "mao_recipe_heat"
+const RECIPE_PUSH := "mao_recipe_push"
+const RECIPE_BOTH := "mao_recipe_both"
+const TOGGLE_HEAT := "mao_toggle_heat"
+const TOGGLE_PUSH := "mao_toggle_push"
+const TOOL_CUT := "mao_tool_cut"
+const TOOL_FILL := "mao_tool_fill"
+const SAVE := "mao_save"
+const LOAD := "mao_load"
+const RESET := "mao_reset"
+const RELEASE_CURSOR := "mao_release_cursor"
+const WORKBENCH_OPEN := "mao_workbench_open"
+const WORKBENCH_CLOSE := "mao_workbench_close"
+const WORKBENCH_UNDO := "mao_workbench_undo"
+const WORKBENCH_REDO := "mao_workbench_redo"
+const WORKBENCH_REDO_ALT := "mao_workbench_redo_alt"
+const WORKBENCH_CAST := "mao_workbench_cast"
+const WORKBENCH_CAST_PAD := "mao_workbench_cast_pad"
+
+## action -> {scope, what, keys: [{key, ctrl?, shift?}]}. Order is the order PLAY.md lists them in.
+const BINDINGS := {
+	MOVE_FORWARD: {"scope": "lab", "what": "Move forward", "keys": [{"key": KEY_W}]},
+	MOVE_BACK: {"scope": "lab", "what": "Move back", "keys": [{"key": KEY_S}]},
+	MOVE_LEFT: {"scope": "lab", "what": "Move left", "keys": [{"key": KEY_A}]},
+	MOVE_RIGHT: {"scope": "lab", "what": "Move right", "keys": [{"key": KEY_D}]},
+	RECIPE_HEAT: {"scope": "lab", "what": "Select heat", "keys": [{"key": KEY_1}]},
+	RECIPE_PUSH: {"scope": "lab", "what": "Select push", "keys": [{"key": KEY_2}]},
+	RECIPE_BOTH: {"scope": "lab", "what": "Select heat then push", "keys": [{"key": KEY_3}]},
+	TOGGLE_HEAT: {"scope": "world", "what": "Toggle heat in the recipe", "keys": [{"key": KEY_Q}]},
+	TOGGLE_PUSH: {"scope": "world", "what": "Toggle push in the recipe", "keys": [{"key": KEY_E}]},
+	TOOL_CUT: {"scope": "world", "what": "Excavate tool (experimental)", "keys": [{"key": KEY_4}]},
+	TOOL_FILL: {"scope": "world", "what": "Fill tool (experimental)", "keys": [{"key": KEY_5}]},
+	SAVE: {"scope": "lab", "what": "Save the world", "keys": [{"key": KEY_F5}]},
+	LOAD: {"scope": "lab", "what": "Load the saved world", "keys": [{"key": KEY_F9}]},
+	RESET: {"scope": "lab", "what": "Reset the world (the save is kept)", "keys": [{"key": KEY_R}]},
+	RELEASE_CURSOR: {"scope": "lab", "what": "Release the mouse cursor", "keys": [{"key": KEY_ESCAPE}]},
+	WORKBENCH_OPEN: {"scope": "lab", "what": "Open the spell workbench", "keys": [{"key": KEY_TAB}]},
+	WORKBENCH_CLOSE: {"scope": "workbench", "what": "Close the workbench", "keys": [{"key": KEY_ESCAPE}]},
+	WORKBENCH_UNDO: {"scope": "workbench", "what": "Undo a structural edit", "keys": [{"key": KEY_Z, "ctrl": true}]},
+	WORKBENCH_REDO: {"scope": "workbench", "what": "Redo", "keys": [{"key": KEY_Y, "ctrl": true}]},
+	WORKBENCH_REDO_ALT: {"scope": "workbench", "what": "Redo (second binding)", "keys": [{"key": KEY_Z, "ctrl": true, "shift": true}]},
+	WORKBENCH_CAST: {"scope": "workbench", "what": "Cast the open graph", "keys": [{"key": KEY_ENTER, "ctrl": true}]},
+	WORKBENCH_CAST_PAD: {"scope": "workbench", "what": "Cast (keypad Enter)", "keys": [{"key": KEY_KP_ENTER, "ctrl": true}]},
+}
+
+## Pairs that share a key on purpose because they are read in different places (Esc releases the cursor in the lab
+## and closes the overlay; the lab ignores everything while the overlay is open).
+const SHARED_KEYS := [[RELEASE_CURSOR, WORKBENCH_CLOSE]]
+
+## Register every action that the InputMap does not have yet. Safe to call any number of times.
+static func install() -> void:
+	for action in BINDINGS:
+		if InputMap.has_action(action): continue
+		InputMap.add_action(action)
+		for row in BINDINGS[action].keys:
+			InputMap.action_add_event(action, _key_event(row))
+
+static func _key_event(row: Dictionary) -> InputEventKey:
+	var ev := InputEventKey.new()
+	ev.physical_keycode = row.key
+	ev.ctrl_pressed = row.get("ctrl", false)
+	ev.shift_pressed = row.get("shift", false)
+	ev.pressed = true
+	return ev
+
+## True when event is a fresh press (not a key repeat) of the action. Works for real key events and for
+## InputEventAction, so a test can drive an action without naming a key. Modifiers must match exactly.
+static func pressed(event: InputEvent, action: String) -> bool:
+	if not (event is InputEventKey or event is InputEventAction): return false
+	if not event.is_pressed() or event.is_echo(): return false
+	install()
+	return event.is_action(action, true)
+
+## Is the action held right now (movement).
+static func held(action: String) -> bool:
+	install()
+	return Input.is_action_pressed(action)
+
+## An InputEventAction press, for tests and for any caller that has an action rather than a key.
+static func action_event(action: String) -> InputEventAction:
+	var ev := InputEventAction.new()
+	ev.action = action
+	ev.pressed = true
+	return ev
+
+## The first key event the action is bound to, as the keyboard would send it (used to prove the table reaches the
+## InputMap and the matching, not to drive tests).
+static func key_event_for(action: String) -> InputEventKey:
+	return _key_event(BINDINGS[action].keys[0])
+
+## "Ctrl+Shift+Z" style label of an action's first binding, for the documented list.
+static func label(action: String) -> String:
+	var row: Dictionary = BINDINGS[action].keys[0]
+	var parts := PackedStringArray()
+	if row.get("ctrl", false): parts.append("Ctrl")
+	if row.get("shift", false): parts.append("Shift")
+	parts.append(OS.get_keycode_string(row.key))
+	return "+".join(parts)

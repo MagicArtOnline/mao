@@ -7,6 +7,8 @@ extends Control
 ## Nothing here has been looked at on a screen (no display on the build box). Tests build this tree and drive it
 ## with the signals the controls emit (tests/test_spell_workbench.gd).
 const Text = preload("res://scripts/workbench_text.gd")
+const Controls = preload("res://scripts/controls.gd")
+const EventLog = preload("res://scripts/event_log.gd")
 const EditorModel = preload("res://adapters/magic_editor_model.gd")
 const FORMAT := "mao.workbench/1"
 const MAX_FILE := 65536
@@ -193,22 +195,18 @@ func toggle() -> void:
 	if is_open: close()
 	else: open()
 
-## Esc closes; Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) undo and redo; Ctrl+Enter casts. Tab is NOT bound while open:
-## it moves focus between controls. Returns true when the key was used.
+## Keys are the actions in scripts/controls.gd: close (Esc), undo (Ctrl+Z), redo (Ctrl+Y or Ctrl+Shift+Z) and cast
+## (Ctrl+Enter). Tab is NOT bound while open: it moves focus between controls. Returns true when the event was used.
 func handle_key(event: InputEvent) -> bool:
-	if not is_open or not event is InputEventKey or not event.pressed or event.echo: return false
-	if event.keycode == KEY_ESCAPE:
+	if not is_open: return false
+	if Controls.pressed(event, Controls.WORKBENCH_CLOSE):
 		close(); return true
-	if event.ctrl_pressed:
-		match event.keycode:
-			KEY_Z:
-				if event.shift_pressed: _on_redo()
-				else: _on_undo()
-				return true
-			KEY_Y:
-				_on_redo(); return true
-			KEY_ENTER, KEY_KP_ENTER:
-				cast(); return true
+	if Controls.pressed(event, Controls.WORKBENCH_UNDO):
+		_on_undo(); return true
+	if Controls.pressed(event, Controls.WORKBENCH_REDO) or Controls.pressed(event, Controls.WORKBENCH_REDO_ALT):
+		_on_redo(); return true
+	if Controls.pressed(event, Controls.WORKBENCH_CAST) or Controls.pressed(event, Controls.WORKBENCH_CAST_PAD):
+		cast(); return true
 	return false
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -221,7 +219,7 @@ func _say(text: String) -> void:
 	if _message != null: _message.text = text
 
 func _report(result: Dictionary) -> bool:
-	if not result.ok: _say(t("param_refused", [result.text]))
+	if not result.ok: _say(t("param_refused", [Text.reason(str(result.reason), str(result.get("where", "")))]))
 	return result.ok
 
 func _on_add(kind: String) -> void:
@@ -292,7 +290,7 @@ func refresh() -> void:
 func _refresh_validation(state: Dictionary = {}) -> void:
 	if state.is_empty(): state = editor.state()
 	var v: Dictionary = state.validation
-	_validation.text = t("validation_ok") if v.ok else t("validation_bad", [v.text])
+	_validation.text = t("validation_ok") if v.ok else t("validation_bad", [Text.reason(str(v.reason), str(v.get("where", "")))])
 
 func _kind_entry(kind: String) -> Dictionary:
 	for k in _kinds:
@@ -421,14 +419,20 @@ func format_trace(beat: int, trace: Dictionary) -> PackedStringArray:
 		if row.status == "ok":
 			lines.append(t("row_ok", [beat, node, action, row.cost, extra]))
 		else:
-			var why: String = row.status
-			if row.reason != "": why += ": " + row.reason
+			var why: String = Text.reason(str(row.get("code", row.status)))
+			if row.reason != "": why += ": " + Text.reason(str(row.reason))
 			lines.append(t("row_refused", [beat, node, action, why, extra]))
 	return lines
 
 func _log(lines: PackedStringArray) -> void:
 	trace_lines.append_array(lines)
 	if _trace != null: _trace.text = "\n".join(trace_lines) if not trace_lines.is_empty() else t("trace_empty")
+
+## One event per refused row of a trace, with its stable code (an accepted cast can still have refused rows).
+func _log_refused_rows(beat: int, trace: Dictionary) -> void:
+	for row in trace.get("rows", []):
+		if row.status != "ok":
+			EventLog.shared().record("row", {"outcome": "refused", "code": str(row.reason) if str(row.reason) != "" else str(row.get("code", "")), "beat": beat})
 
 func _apply(trace: Dictionary) -> void:
 	for row in trace.get("rows", []):
@@ -441,6 +445,7 @@ func cast() -> Dictionary:
 	var model = host.model
 	if model.active_instances() > 0:
 		_say(t("busy"))
+		EventLog.shared().record("cast", {"outcome": "refused", "code": "busy", "beat": model.beat()})
 		return {"accepted": false, "reason": "busy"}
 	var id := selected_target()
 	var env: Dictionary = host.workbench_env(id)
@@ -449,13 +454,17 @@ func cast() -> Dictionary:
 	var beat: int = model.beat()
 	if not result.accepted:
 		var reason: String = str(result.reason)
-		_log(PackedStringArray([t("cast_refused", [reason])]))
-		_say(t("cast_refused", [reason]))
+		var shown := Text.reason(reason)
+		_log(PackedStringArray([t("cast_refused", [shown])]))
+		_say(t("cast_refused", [shown]))
+		EventLog.shared().record("cast", {"outcome": "refused", "code": reason, "beat": beat, "source": "workbench"})
 		return result
+	EventLog.shared().record("cast", {"outcome": "ok", "beat": beat, "instance": int(result.instance), "nodes": editor.state().nodes.size(), "source": "workbench"})
 	run = {"active": true, "target": id, "direction": env.get("direction", Vector3.FORWARD)}
 	_beat_clock = 0.0
 	_log(PackedStringArray([t("cast_accepted", [result.instance, beat])]))
 	_log(format_trace(beat, result))
+	_log_refused_rows(beat, result)
 	_apply(result)
 	_finish_if_done()
 	return result
@@ -469,6 +478,7 @@ func step_beat() -> Dictionary:
 	var env: Dictionary = host.workbench_env(run.target)
 	var trace: Dictionary = model.advance(beat, env.contact, env.reaction_valid)
 	_log(format_trace(beat, trace))
+	_log_refused_rows(beat, trace)
 	_apply(trace)
 	_finish_if_done()
 	return trace
@@ -495,9 +505,9 @@ func export_run() -> Dictionary:
 
 ## Empty when the record is usable, else the reason (checked by the lab BEFORE it replaces anything).
 static func run_record_problem(record: Variant) -> String:
-	if not record is Dictionary: return Text.t("run_record_missing")
+	if not record is Dictionary: return "run_record_missing"
 	var direction: Variant = record.get("direction")
-	if not direction is Vector3 or not direction.is_finite() or direction.length_squared() > 1.5: return Text.t("run_record_bad")
+	if not direction is Vector3 or not direction.is_finite() or direction.length_squared() > 1.5: return "run_record_bad"
 	return ""
 
 ## The magic model was replaced (load or reset): follow it. A running instance becomes the run (the same
@@ -519,15 +529,15 @@ func sync_to_model(direction: Vector3, announce: bool) -> void:
 	if not active.is_empty(): lines.append(t("restored_running", [active[0].id, run.target, host.model.beat()]))
 	if not dormant.is_empty():
 		var reasons := PackedStringArray()
-		for item in dormant: reasons.append(str(item.reason))
+		for item in dormant: reasons.append(Text.reason(str(item.reason)))
 		lines.append(t("restored_dormant", [dormant.size(), ", ".join(reasons)]))
 	if lines.is_empty(): lines.append(t("restored_idle"))
 	_log(lines)
 	_say(" ".join(lines))
 
 ## A refused load: the state is as it was; say why, once, from the one text table.
-func note_load_refused(reason: String) -> void:
-	_say(t("state_refused", [reason]))
+func note_load_refused(reason: String, detail: String = "") -> void:
+	_say(t("state_refused", [Text.reason_with(reason, detail)]))
 
 # ------------------------------------------------------------------ save / load (its own file; the world save is untouched)
 
@@ -535,29 +545,33 @@ func save_graph() -> bool:
 	var data := {"format": FORMAT, "graph": editor.to_graph(), "layout": editor.layout()}
 	var file := FileAccess.open(save_path + ".tmp", FileAccess.WRITE)
 	if file == null:
-		_say(t("save_failed")); return false
+		_say(t("save_failed")); EventLog.shared().record("graph_save", {"outcome": "refused", "code": "save_open_failed"}); return false
 	file.store_string(JSON.stringify(data, "\t"))
 	file.flush()
 	var error := file.get_error()
 	file.close()
 	if error != OK or DirAccess.rename_absolute(ProjectSettings.globalize_path(save_path + ".tmp"), ProjectSettings.globalize_path(save_path)) != OK:
-		_say(t("save_failed")); return false
+		_say(t("save_failed")); EventLog.shared().record("graph_save", {"outcome": "refused", "code": "save_write_failed"}); return false
 	_say(t("saved", [save_path]))
+	EventLog.shared().record("graph_save", {"outcome": "ok"})
 	return true
 
 func load_graph_file() -> bool:
 	var file := FileAccess.open(save_path, FileAccess.READ)
 	if file == null or file.get_length() > MAX_FILE:
-		_say(t("no_save")); return false
+		_say(t("no_save")); EventLog.shared().record("graph_load", {"outcome": "refused", "code": "no_valid_save"}); return false
 	var parser := JSON.new()
 	var data: Variant = parser.data if parser.parse(file.get_as_text()) == OK else null
 	file.close()
 	if not data is Dictionary or str(data.get("format", "")) != FORMAT or not data.get("graph") is Dictionary:
-		_say(t("bad_file", [str(data.get("format", "?")) if data is Dictionary else "not JSON"])); return false
+		_say(t("bad_file", [str(data.get("format", "?")) if data is Dictionary else "not JSON"]))
+		EventLog.shared().record("graph_load", {"outcome": "refused", "code": "save_malformed"}); return false
 	var layout: Variant = data.get("layout", {})
 	var result: Dictionary = editor.load_graph(data.graph, layout if layout is Dictionary else {})
 	if not result.ok:
-		_say(t("load_refused", [result.text])); return false
+		_say(t("load_refused", [Text.reason(str(result.reason), str(result.get("where", "")))]))
+		EventLog.shared().record("graph_load", {"outcome": "refused", "code": str(result.reason)}); return false
 	_say(t("loaded"))
+	EventLog.shared().record("graph_load", {"outcome": "ok"})
 	refresh()
 	return true

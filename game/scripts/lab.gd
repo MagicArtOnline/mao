@@ -2,6 +2,9 @@ extends Node3D
 ## Experimental Godot adapter. The model owns mana and temperature.
 const Model = preload("res://adapters/magic_model.gd")
 const Workbench = preload("res://scripts/spell_workbench.gd")
+const Controls = preload("res://scripts/controls.gd")
+const Text = preload("res://scripts/workbench_text.gd")
+const EventLog = preload("res://scripts/event_log.gd")
 const SAVE_FILE := "user://magic-sandbox-v1.save"
 ## Lab save versions. 1: model (magic snapshot version 1), bodies, player, pitch, recoil, recipe. 2: adds "workbench"
 ## (the run record) and lets "model" be a magic snapshot with running graph instances (version 2 or 3). Version 1 is
@@ -12,8 +15,10 @@ const MOVE_SPEED := 4.0
 const BODY_MASS := 70.0
 var model: RefCounted
 var workbench: Control
-## Why the last load was refused ("" when it was not).
+## Why the last load was refused: a stable code from scripts/workbench_text.gd ("" when it was not), plus an optional
+## detail (a place or a nested code) that is shown after it.
 var last_load_error := ""
+var last_load_detail := ""
 var player: CharacterBody3D
 var camera: Camera3D
 var objects: Dictionary = {}
@@ -34,6 +39,7 @@ func _new_model() -> RefCounted:
 	return Model.new()
 
 func _ready() -> void:
+	Controls.install()
 	model = _new_model()
 	_build_room()
 	_build_player()
@@ -219,7 +225,7 @@ func _build_workbench() -> void:
 func _workbench_swallows(event: InputEvent) -> bool:
 	if workbench == null: return false
 	if workbench.is_open: return true
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_TAB:
+	if Controls.pressed(event, Controls.WORKBENCH_OPEN):
 		workbench.open()
 		get_viewport().set_input_as_handled()
 		return true
@@ -249,25 +255,28 @@ func _input(event: InputEvent) -> void:
 			cast_requested = true
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			read_requested = true
-	elif event is InputEventKey and event.pressed and not event.echo:
-		match event.physical_keycode:
-			KEY_1: recipe = ["heat"]
-			KEY_2: recipe = ["push"]
-			KEY_3: recipe = ["heat", "push"]
-			KEY_F5: _save()
-			KEY_F9: _load()
-			KEY_R: _reset()
-			KEY_ESCAPE: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		_update_hud()
+	elif (event is InputEventKey or event is InputEventAction) and event.is_pressed() and not event.is_echo():
+		_on_action(event)
+
+## Every key the lab reads, by action (scripts/controls.gd). Subclasses read their own actions first, then call this.
+func _on_action(event: InputEvent) -> void:
+	if Controls.pressed(event, Controls.RECIPE_HEAT): recipe = ["heat"]
+	elif Controls.pressed(event, Controls.RECIPE_PUSH): recipe = ["push"]
+	elif Controls.pressed(event, Controls.RECIPE_BOTH): recipe = ["heat", "push"]
+	elif Controls.pressed(event, Controls.SAVE): _save()
+	elif Controls.pressed(event, Controls.LOAD): _load()
+	elif Controls.pressed(event, Controls.RESET): _reset()
+	elif Controls.pressed(event, Controls.RELEASE_CURSOR): Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_update_hud()
 
 func _physics_process(delta: float) -> void:
 	if workbench != null: workbench.tick(delta)
 	var move := Vector3.ZERO
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		if Input.is_physical_key_pressed(KEY_W): move.z -= 1
-		if Input.is_physical_key_pressed(KEY_S): move.z += 1
-		if Input.is_physical_key_pressed(KEY_A): move.x -= 1
-		if Input.is_physical_key_pressed(KEY_D): move.x += 1
+		if Controls.held(Controls.MOVE_FORWARD): move.z -= 1
+		if Controls.held(Controls.MOVE_BACK): move.z += 1
+		if Controls.held(Controls.MOVE_LEFT): move.x -= 1
+		if Controls.held(Controls.MOVE_RIGHT): move.x += 1
 	move = player.transform.basis * move.normalized() * MOVE_SPEED
 	player.velocity.x = move.x + recoil.x
 	player.velocity.z = move.z + recoil.z
@@ -287,7 +296,7 @@ func _physics_process(delta: float) -> void:
 		if last_contact:
 			_report("%s: %s" % [last_target.capitalize(), _heat_category(model.targets[last_target].temperature)])
 		else:
-			_report("Move into contact range to read.")
+			_report(Text.reason("OutOfContact") + ": move into contact range to read.")
 	for id in objects:
 		indicators[id].global_position = objects[id].global_position + Vector3(0, 0.8, 0)
 		# Coarse category only; the exact internal temperature is not exposed to the player.
@@ -323,7 +332,9 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 				recoil -= direction.normalized() * row.impulse / BODY_MASS
 			messages.append("%s: applied (-%d mana)" % [row.action, row.cost])
 		else:
-			messages.append("%s: %s" % [row.action, row.status])
+			messages.append(Text.t("refused_plain", [row.action, Text.reason(str(row.get("code", row.status)))]))
+			EventLog.shared().record("row", {"outcome": "refused", "code": str(row.get("code", "")), "beat": model.beat(), "source": "lab"})
+	EventLog.shared().record("cast", {"outcome": "ok" if rows.all(func(r): return r.status == "ok") else "refused", "rows": rows.size(), "beat": model.beat(), "source": "lab"})
 	_report("  |  ".join(messages))
 	_update_hud()
 	return rows
@@ -343,40 +354,42 @@ func _capture_state() -> Dictionary:
 	return {"version": LAB_SAVE_VERSION, "model": model.snapshot(), "bodies": body_states, "player": player.transform, "pitch": camera.rotation.x, "recoil": recoil, "recipe": recipe.duplicate(),
 		"workbench": workbench.export_run() if workbench != null else {"direction": Vector3.FORWARD}}
 
-func _refuse(reason: String) -> bool:
-	last_load_error = reason
+func _refuse(code: String, detail: String = "") -> bool:
+	last_load_error = code
+	last_load_detail = detail
 	return false
 
 func _restore_state(data: Dictionary) -> bool:
 	last_load_error = ""
+	last_load_detail = ""
 	var version: Variant = data.get("version")
 	if not version is int or version < 1 or version > LAB_SAVE_VERSION:
-		return _refuse("lab save version %s is not supported (this build reads 1 to %d)" % [version, LAB_SAVE_VERSION])
+		return _refuse("save_version_unsupported", str(version) if version is int else "")
 	if not data.get("model") is Dictionary or not data.get("bodies") is Dictionary:
-		return _refuse("malformed lab state")
+		return _refuse("save_malformed")
 	if version == 1 and data.model.get("version") != 1:
-		return _refuse("lab save version 1 cannot carry a running spell (magic snapshot version %s)" % str(data.model.get("version")))
+		return _refuse("save_v1_running_spell")
 	var run_direction := Vector3.FORWARD
 	if version >= 2:
 		var problem: String = Workbench.run_record_problem(data.get("workbench"))
 		if problem != "": return _refuse(problem)
 		run_direction = data.workbench.direction
 	var candidate = _new_model()
-	if not candidate.restore(data.model): return _refuse("magic state refused (inconsistent or unsupported running spell)")
+	if not candidate.restore(data.model): return _refuse("magic_state_refused")
 	if not _valid_transform(data.get("player")) or not data.get("recoil") is Vector3 or not data.recoil.is_finite():
-		return false
+		return _refuse("lab_state_invalid", "player")
 	var pitch: Variant = data.get("pitch")
 	if not (pitch is float or pitch is int) or not is_finite(float(pitch)) or absf(float(pitch)) > 1.45:
-		return false
+		return _refuse("lab_state_invalid", "pitch")
 	var selected: Variant = data.get("recipe")
 	if not selected in [[], ["heat"], ["push"], ["heat", "push"], ["push", "heat"]]:
-		return false
-	if data.bodies.size() != 2: return false
+		return _refuse("lab_state_invalid", "recipe")
+	if data.bodies.size() != 2: return _refuse("lab_state_invalid", "bodies")
 	for id in ["amber", "slate"]:
 		var row: Variant = data.bodies.get(id)
-		if not row is Dictionary or not _valid_transform(row.get("transform")): return false
+		if not row is Dictionary or not _valid_transform(row.get("transform")): return _refuse("lab_state_invalid", id)
 		for key in ["linear", "angular"]:
-			if not row.get(key) is Vector3 or not row[key].is_finite() or row[key].length() > 100: return false
+			if not row.get(key) is Vector3 or not row[key].is_finite() or row[key].length() > 100: return _refuse("lab_state_invalid", id)
 	model = candidate
 	recipe = selected.duplicate()
 	player.transform = data.player
@@ -396,7 +409,7 @@ func _restore_state(data: Dictionary) -> bool:
 
 ## Tell the overlay what a refused load did (nothing), from the one reason both lab and world set.
 func _note_refused() -> void:
-	if workbench != null: workbench.note_load_refused(last_load_error if last_load_error != "" else "not a save")
+	if workbench != null: workbench.note_load_refused(last_load_error if last_load_error != "" else "not_a_save", last_load_detail)
 
 func _valid_transform(value: Variant) -> bool:
 	return value is Transform3D and value.is_finite() and value.origin.length() < 50 and absf(value.basis.determinant() - 1.0) < 0.05
@@ -404,25 +417,33 @@ func _valid_transform(value: Variant) -> bool:
 func _save() -> void:
 	var file := FileAccess.open(SAVE_FILE + ".tmp", FileAccess.WRITE)
 	if file == null:
-		_report("Could not open save."); return
+		_report(Text.reason("save_open_failed")); _log_io("save", "save_open_failed"); return
 	file.store_var(_capture_state(), false)
 	file.flush()
 	var error := file.get_error()
 	file.close()
 	if error != OK or DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE_FILE + ".tmp"), ProjectSettings.globalize_path(SAVE_FILE)) != OK:
-		_report("Save failed."); return
-	_report("Saved committed lab state.")
+		_report(Text.reason("save_write_failed")); _log_io("save", "save_write_failed"); return
+	_report(Text.t("lab_saved"))
+	_log_io("save", "")
 
 func _load() -> void:
 	var file := FileAccess.open(SAVE_FILE, FileAccess.READ)
 	if file == null or file.get_length() > MAX_SAVE_BYTES:
-		_report("No valid save."); return
+		_report(Text.reason("no_valid_save")); _log_io("load", "no_valid_save"); return
 	var data: Variant = file.get_var(false)
 	if data is Dictionary and _restore_state(data):
-		_report("Loaded saved state.")
+		_report(Text.t("lab_loaded"))
+		_log_io("load", "")
 	else:
-		_report("Invalid or incompatible save; state unchanged.")
+		var code: String = last_load_error if last_load_error != "" else "not_a_save"
+		_report(Text.t("lab_load_refused", [Text.reason_with(code, last_load_detail)]))
+		_log_io("load", code)
 		_note_refused()
+
+## One save/load event: no code means it worked.
+func _log_io(kind: String, code: String) -> void:
+	EventLog.shared().record(kind, {"outcome": "refused", "code": code} if code != "" else {"outcome": "ok"})
 
 func _reset() -> void:
 	model = _new_model()

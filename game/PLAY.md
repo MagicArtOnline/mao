@@ -35,10 +35,47 @@ instead of falling back.
 | Esc | Release the cursor (closes the workbench when it is open) |
 | Tab | Open the spell workbench (see below) |
 
+The keys are actions defined in one table, `scripts/controls.gd` (see **Input actions** below).
+
 Walk toward the stones on the platform and aim within reach. Behind them is the editable
 ridge: approach its exposed side, press 4 and click to carve a block, press 5 to put
 retained material back into an empty cell. Heat, push, excavate and fill all draw from
 one mana pool. Costs and tools are temporary engineering placeholders.
+
+## Input actions
+
+Every key is an Input Map action with a stable name, defined in one place: the table in `scripts/controls.gd`
+(`BINDINGS`). Keys are physical positions (WASD stays WASD on other layouts). To rebind, edit that row, or define an action
+of the same name in `project.godot`: an action that already exists in the Input Map is left alone, so the project setting
+wins. There is no rebinding screen. Mouse buttons are not actions.
+
+| Action | Default key | Scope | What it does |
+|---|---|---|---|
+| `mao_move_forward` | W | lab | Move forward |
+| `mao_move_back` | S | lab | Move back |
+| `mao_move_left` | A | lab | Move left |
+| `mao_move_right` | D | lab | Move right |
+| `mao_recipe_heat` | 1 | lab | Select heat |
+| `mao_recipe_push` | 2 | lab | Select push |
+| `mao_recipe_both` | 3 | lab | Select heat then push |
+| `mao_toggle_heat` | Q | world | Toggle heat in the recipe |
+| `mao_toggle_push` | E | world | Toggle push in the recipe |
+| `mao_tool_cut` | 4 | world | Excavate tool (experimental) |
+| `mao_tool_fill` | 5 | world | Fill tool (experimental) |
+| `mao_save` | F5 | lab | Save the world |
+| `mao_load` | F9 | lab | Load the saved world |
+| `mao_reset` | R | lab | Reset the world (the save is kept) |
+| `mao_release_cursor` | Esc | lab | Release the mouse cursor |
+| `mao_workbench_open` | Tab | lab | Open the spell workbench |
+| `mao_workbench_close` | Esc | workbench | Close the workbench |
+| `mao_workbench_undo` | Ctrl+Z | workbench | Undo a structural edit |
+| `mao_workbench_redo` | Ctrl+Y | workbench | Redo |
+| `mao_workbench_redo_alt` | Ctrl+Shift+Z | workbench | Redo (second binding) |
+| `mao_workbench_cast` | Ctrl+Enter | workbench | Cast the open graph |
+| `mao_workbench_cast_pad` | Ctrl+Keypad Enter | workbench | Cast (keypad Enter) |
+
+Ctrl and Shift are matched exactly: Ctrl+Z is undo and never Ctrl+Shift+Z. Esc is shared by two actions on purpose: the lab
+reads it only while the workbench is closed. A test checks that this list names every action in the table.
 
 ## Spell workbench (Tab)
 
@@ -60,9 +97,23 @@ beat-by-beat trace. The mouse is released while it is open and the lab ignores 1
 | Save / Load | The graph goes to its own file (`user://spell-workbench-v1.json`), not the world save |
 | Step beat | Advance the beat clock by one; "Run beats automatically" does it once a second |
 
-Validation text is the core validator's own words and place (for example `MissingInput at h.target`). A refused cast
+Every refusal carries a stable code (for example `MissingInput` and its place `h.target`); the sentence you read comes from
+one text table (`scripts/workbench_text.gd`), and a code the table does not know is shown as "Refused (code X)". A refused cast
 (invalid graph, too many instances) debits no mana. Casting needs the target within reach of the camera; the lab
 uses a proxy for contact. The old 1/2/3 recipes work exactly as before and do not use the workbench.
+
+## Local event log (off by default)
+
+The lab can write a small log of what happened in your session, **only on your machine and only if you turn it on**.
+**Nothing is sent anywhere: the lab has no telemetry and no network code.** To enable it, start the game with the environment
+variable `MAO_LAB_LOG=1`, or with the command-line argument `-- --mao-log`. Without that, nothing is written.
+
+When on, it appends one JSON line per event to `mao-lab-events.jsonl` in the game's user data folder (next to the saves,
+`%APPDATA%\Godot\app_userdata\MAO _ World Lab\`). It records: a sequence number, the event name (cast, a refused row, save,
+load, terrain tool, graph save, graph load), `ok` or `refused`, the stable refusal code, the beat number and small counts. It
+does **not** record file paths, your user or machine name, anything you typed, graph contents or the time. The file is capped
+at 256 KiB; when it would pass that, it becomes `mao-lab-events.jsonl.1` (one older file is kept, replacing the previous one) and
+a new file starts. Delete both files at any time. The format (`mao.lablog/1`) is a lab experiment with no stability promise.
 
 ## What to expect
 

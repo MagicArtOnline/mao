@@ -4,6 +4,7 @@ extends SceneTree
 ## changes nothing (terrain, mana, material, the running spell and the overlay) and says why in the overlay.
 ## Headless: nothing here says how the overlay looks.
 const World = preload("res://scenes/world.tscn")
+const Text = preload("res://scripts/workbench_text.gd")
 var checks := 0
 var finished := 0
 var failures := 0
@@ -179,7 +180,7 @@ func _refusal_section() -> void:
 		write_save(scene, broken[label])
 		scene._load()
 		var same: bool = fingerprint(scene) == live and scene.terrain.edit_count() == edits and scene.model.mana == mana_before and wb.run == run_before
-		check(same and scene.last_load_error != "" and "refused" in wb.message_text and scene.last_load_error in wb.message_text,
+		check(same and scene.last_load_error != "" and wb.message_text == Text.t("state_refused", [Text.reason_with(scene.last_load_error, scene.last_load_detail)]) and Text.known(scene.last_load_error),
 			"refused, nothing changed, reason shown in the overlay (%s): %s" % [label, scene.last_load_error])
 	# the terrain was changed by the saved part and must have been rolled back when the magic part was refused
 	write_save(scene, broken["a tick that is already due"])
@@ -225,19 +226,19 @@ func _version_section() -> void:
 	var live := fingerprint(scene)
 	write_save(scene, smuggled)
 	scene._load()
-	check(fingerprint(scene) == live and scene.last_load_error != "" and "version 1" in scene.last_load_error,
+	check(fingerprint(scene) == live and scene.last_load_error == "save_v1_running_spell",
 		"a lab version 1 save that carries instances is refused: " + scene.last_load_error)
 	# A newer world save is refused by name (existing rule), and a newer lab inside an accepted world save too.
 	var newer: Dictionary = running.duplicate(true)
 	newer.version = 3
 	write_save(scene, newer)
 	scene._load()
-	check(fingerprint(scene) == live and "version 3" in scene.last_load_error and "refused" in wb.message_text, "a newer world save is refused by name: " + scene.last_load_error)
+	check(fingerprint(scene) == live and scene.last_load_error == "save_version_unsupported" and scene.last_load_detail == "3" and wb.message_text.contains(Text.reason("save_version_unsupported")), "a newer world save is refused by name: " + scene.last_load_error)
 	var lab_newer: Dictionary = running.duplicate(true)
 	lab_newer.lab.version = 3
 	write_save(scene, lab_newer)
 	scene._load()
-	check(fingerprint(scene) == live and "version 3" in scene.last_load_error, "a newer lab save is refused by name: " + scene.last_load_error)
+	check(fingerprint(scene) == live and scene.last_load_error == "save_version_unsupported" and scene.last_load_detail == "3", "a newer lab save is refused by name: " + scene.last_load_error)
 	# a save of the old world format (world version 1, terrain dictionary) with an old lab still migrates
 	check(scene.WORLD_SAVE != "", "world save file is the same one as before")
 	# size: the biggest legal save (four running instances) fits the load limit
@@ -271,7 +272,7 @@ func _dormant_section() -> void:
 	scene._load()
 	check(scene.last_load_error == "" and scene.model.active_instances() == 0 and scene.model.mana == mana and scene.model.beat() == 2,
 		"an instance this build cannot run: the world loads, nothing is running")
-	check(not wb.run.active and "cannot run" in wb.message_text and "UnknownNodeVersion" in wb.message_text, "the overlay says it is dormant, with the core's reason: " + wb.message_text)
+	check(not wb.run.active and "cannot run" in wb.message_text and Text.reason("UnknownNodeVersion") in wb.message_text, "the overlay says it is dormant, with the reason's text from the table: " + wb.message_text)
 	var row: Dictionary = scene.model.advance(3, true, true)
 	check(row.rows.is_empty() and scene.model.mana == mana, "the dormant spell does nothing on later beats")
 	scene._save()

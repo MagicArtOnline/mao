@@ -49,7 +49,7 @@ func _run() -> void:
 	var origin: Vector3 = scene.TERRAIN_ORIGIN
 	var before := ray(scene, origin + Vector3(7.5, 2.5, 12), origin + Vector3(7.5, 2.5, 5))
 	check(not before.is_empty() and is_equal_approx(before.position.z - origin.z, 11), "terrain initially collides")
-	check(scene._work(cell, false, false).status == "out of contact" and scene.model.mana == 97, "invalid terrain contact is free")
+	check(scene._work(cell, false, false).status == "out_of_contact" and scene.model.mana == 97, "invalid terrain contact is free")
 	var cut: Dictionary = scene._work(cell, false, true)
 	check(cut.status == "ok" and scene.model.mana == 94 and scene.site_work.material == 1 and not scene.terrain.is_solid(cell),
 		"excavation debits same source and retains material")
@@ -57,7 +57,7 @@ func _run() -> void:
 	await physics_frame
 	var after := ray(scene, origin + Vector3(7.5, 2.5, 12), origin + Vector3(7.5, 2.5, 5))
 	check(not after.is_empty() and is_equal_approx(after.position.z - origin.z, 10), "collider reflects carved cell")
-	check(scene._work(cell, false, true).status == "no change" and scene.model.mana == 94, "repeated excavation cannot generate free material")
+	check(scene._work(cell, false, true).status == "no_change" and scene.model.mana == 94, "repeated excavation cannot generate free material")
 	scene._work(Vector3i(7, 2, 9), false, true)
 	scene._work(Vector3i(7, 2, 8), false, true)
 	scene._work(Vector3i(7, 2, 7), false, true)
@@ -86,11 +86,11 @@ func _run() -> void:
 	data.mana = 0
 	check(scene.model.restore(data), "zero-mana test setup")
 	var blocked := Vector3i(7, 2, 6)
-	check(scene._work(blocked, false, true).status == "insufficient mana" and scene.terrain.is_solid(blocked), "unfunded carve cannot change terrain")
-	check(scene._work(cell, true, true).status == "insufficient mana" and not scene.terrain.is_solid(cell), "unfunded fill cannot consume material")
+	check(scene._work(blocked, false, true).status == "insufficient_mana" and scene.terrain.is_solid(blocked), "unfunded carve cannot change terrain")
+	check(scene._work(cell, true, true).status == "insufficient_mana" and not scene.terrain.is_solid(cell), "unfunded fill cannot consume material")
 	scene._reset()
 	check(scene.model.mana == 100 and scene.site_work.material == 0 and scene.terrain.edit_count() == 0, "reset restores integrated baseline")
-	check(scene._work(Vector3i(1, 2, 1), true, true).status == "no retained material" and scene.model.mana == 100, "cannot create terrain matter from nothing")
+	check(scene._work(Vector3i(1, 2, 1), true, true).status == "no_retained_material" and scene.model.mana == 100, "cannot create terrain matter from nothing")
 	scene.queue_free()
 	await process_frame
 	print("RESULT %d/%d checks passed" % [checks - failures, checks])

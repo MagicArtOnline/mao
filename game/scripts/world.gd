@@ -73,16 +73,14 @@ func _build_hud() -> void:
 
 func _input(event: InputEvent) -> void:
 	if _workbench_swallows(event): return
-	if event is InputEventKey and event.pressed and not event.echo:
-		match event.physical_keycode:
-			KEY_1, KEY_2, KEY_3: tool = "spell"
-			KEY_Q:
-				_toggle_action("heat")
-			KEY_E:
-				_toggle_action("push")
-			KEY_4: tool = "cut"
-			KEY_5: tool = "fill"
-			# Inherited input handles save/load/reset/recipe changes.
+	if (event is InputEventKey or event is InputEventAction) and event.is_pressed() and not event.is_echo():
+		if Controls.pressed(event, Controls.RECIPE_HEAT) or Controls.pressed(event, Controls.RECIPE_PUSH) or Controls.pressed(event, Controls.RECIPE_BOTH):
+			tool = "spell"
+		elif Controls.pressed(event, Controls.TOGGLE_HEAT): _toggle_action("heat")
+		elif Controls.pressed(event, Controls.TOGGLE_PUSH): _toggle_action("push")
+		elif Controls.pressed(event, Controls.TOOL_CUT): tool = "cut"
+		elif Controls.pressed(event, Controls.TOOL_FILL): tool = "fill"
+		# Inherited input handles save/load/reset/recipe changes.
 	super._input(event)
 
 func _toggle_action(action: String) -> void:
@@ -120,10 +118,12 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 	if tool == "spell":
 		return super._apply_cast(id, contact, direction)
 	if terrain_hit.is_empty():
-		_report("No terrain within reach.")
-		return [{"status": "out of contact", "cost": 0}]
+		_report(Text.reason("no_terrain"))
+		EventLog.shared().record("terrain", {"outcome": "refused", "code": "no_terrain", "tool": tool})
+		return [{"status": "out_of_contact", "cost": 0}]
 	var result := _work(_surface_cell(terrain_hit.position, terrain_hit.normal, tool == "fill"), tool == "fill", true)
-	_report("%s • %s • %d mana" % [tool, result.status, result.cost])
+	_report(Text.t("site_result", [tool, "ok" if result.status == "ok" else Text.reason(str(result.status)), result.cost]))
+	EventLog.shared().record("terrain", {"outcome": "ok", "tool": tool, "cost": int(result.cost)} if result.status == "ok" else {"outcome": "refused", "code": str(result.status), "tool": tool})
 	_update_hud()
 	return [result]
 
@@ -164,33 +164,30 @@ func _delta_from_v1(snapshot: Dictionary) -> String:
 ## the live terrain, mana and material are left exactly as they were on any refusal.
 func _restore_world(data: Dictionary) -> bool:
 	last_load_error = ""
+	last_load_detail = ""
 	var version: Variant = data.get("version")
 	if not version is int or version < 1 or version > SAVE_VERSION:
-		last_load_error = "save version %s is not supported (this build reads 1 and %d)" % [version, SAVE_VERSION]
-		return false
+		return _refuse("save_version_unsupported", str(version) if version is int else "")
 	if not data.get("lab") is Dictionary or not data.get("material") is int:
-		last_load_error = "malformed save"; return false
+		return _refuse("save_malformed")
 	var text: String = ""
 	if version == 1:
 		if not data.get("terrain") is Dictionary:
-			last_load_error = "malformed save"; return false
+			return _refuse("save_malformed")
 		text = _delta_from_v1(data.terrain)
 	else:
 		if not data.get("terrain") is String:
-			last_load_error = "malformed save"; return false
+			return _refuse("save_malformed")
 		text = data.terrain
 	var previous: String = terrain.export_json()
 	var imported: Dictionary = terrain.import_json(text)
 	if not imported.accepted:
-		last_load_error = "terrain refused: " + str(imported.reason)
-		return false
+		return _refuse("terrain_refused", str(imported.reason))
 	if data.material < 0 or data.material != terrain.material_balance():
-		last_load_error = "material does not match the terrain edits"
 		terrain.import_json(previous)
-		return false
+		return _refuse("material_mismatch")
 	# Parent restore validates the entire lab snapshot before mutation, via _new_model().
 	if not super._restore_state(data.lab):
-		last_load_error = "lab state refused: " + last_load_error
 		terrain.import_json(previous)
 		return false
 	site_work.material = data.material
@@ -207,24 +204,28 @@ func _restore_world(data: Dictionary) -> bool:
 func _save() -> void:
 	var file := FileAccess.open(WORLD_SAVE + ".tmp", FileAccess.WRITE)
 	if file == null:
-		_report("Save open failed."); return
+		_report(Text.reason("save_open_failed")); _log_io("save", "save_open_failed"); return
 	file.store_var(_capture_world(), false)
 	file.flush()
 	var error := file.get_error()
 	file.close()
 	if error != OK or DirAccess.rename_absolute(ProjectSettings.globalize_path(WORLD_SAVE + ".tmp"), ProjectSettings.globalize_path(WORLD_SAVE)) != OK:
-		_report("Save failed."); return
-	_report("World saved: mana, magic state, terrain, material.")
+		_report(Text.reason("save_write_failed")); _log_io("save", "save_write_failed"); return
+	_report(Text.t("world_saved"))
+	_log_io("save", "")
 
 func _load() -> void:
 	var file := FileAccess.open(WORLD_SAVE, FileAccess.READ)
 	if file == null or file.get_length() > MAX_SAVE_BYTES:
-		_report("No valid world save."); return
+		_report(Text.reason("no_valid_save")); _log_io("load", "no_valid_save"); return
 	var data: Variant = file.get_var(false)
 	if data is Dictionary and _restore_world(data):
-		_report("World loaded. Player returned to the lab.")
+		_report(Text.t("world_loaded"))
+		_log_io("load", "")
 	else:
-		_report("Invalid world save (%s); live state unchanged." % (last_load_error if last_load_error != "" else "not a world save"))
+		var code: String = last_load_error if last_load_error != "" else "not_a_save"
+		_report(Text.t("world_load_refused", [Text.reason_with(code, last_load_detail)]))
+		_log_io("load", code)
 		_note_refused()
 
 func _reset() -> void:

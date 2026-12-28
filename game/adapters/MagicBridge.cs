@@ -60,6 +60,7 @@ public partial class MagicBridge : RefCounted
             {
                 ["action"] = row.Status is CastStatus.InvalidRecipe or CastStatus.CounterLimit ? "recipe" : actions[i],
                 ["status"] = StatusText(row.Status),
+                ["code"] = row.Status.ToString(),
                 ["cost"] = row.ManaCost
             };
             if (row.HeatEnergy > 0) item["energy"] = row.HeatEnergy;
@@ -69,6 +70,8 @@ public partial class MagicBridge : RefCounted
         return result;
     }
 
+    // "status" is the long-standing readable word the parity contract compares, so it does not change. "code" is the stable
+    // machine code the game table (scripts/workbench_text.gd) turns into player text: the CastStatus name, never reworded.
     private static string StatusText(CastStatus status) => status switch
     {
         CastStatus.Applied => "ok",
@@ -374,6 +377,7 @@ public partial class MagicBridge : RefCounted
                 ["node"] = r.Node ?? "",
                 ["action"] = r.Action switch { SpellAction.Heat => "heat", SpellAction.Push => "push", SpellAction.Remember => "remember", _ => "" },
                 ["status"] = StatusText(r.Status),
+                ["code"] = r.Status.ToString(),
                 ["cost"] = r.ManaCost,
                 ["reason"] = r.Reason == GraphReason.None ? "" : r.Reason.ToString()
             };

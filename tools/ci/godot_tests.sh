@@ -19,7 +19,7 @@ require_addon=0
 G="${GODOT_MONO:-godot-mono}"
 command -v "$G" >/dev/null 2>&1 || [[ -x "$G" ]] || { echo "godot binary not found: $G (set GODOT_MONO)" >&2; exit 2; }
 
-EXPECTED_WORLD=24 EXPECTED_BRIDGE=41 EXPECTED_PERSIST=48 EXPECTED_WORKBENCH=60
+EXPECTED_WORLD=24 EXPECTED_BRIDGE=41 EXPECTED_PERSIST=48 EXPECTED_WORKBENCH=85
 EXPECTED_TERRAIN_NO_ADDON=81 EXPECTED_TERRAIN_ADDON=146
 
 if [[ -d game/addons/zylann.voxel ]]; then

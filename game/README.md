@@ -59,8 +59,20 @@ is a thin Control view (all text in `scripts/workbench_text.gd`). The view reach
 calls the same `cast_graph` / `advance` as any other cast on the lab's beat clock (one beat per second while it runs,
 or the Step button); a refused cast never debits. The bridge's graph rows gained an `action` name, `ActiveInstances()` and `Instances()`
 (read-only). The graph document is saved to its own file; a running spell is saved with the world (next section).
-`tests/test_spell_workbench.gd` builds the view and drives it by emitting the controls' signals: 60/60. **No screenshot was
+`tests/test_spell_workbench.gd` builds the view and drives it by emitting the controls' signals (counts: [CLAUDE.md](../CLAUDE.md)). **No screenshot was
 possible here**: nothing visual is claimed. Limits: one running workbench spell at a time, contact is a distance proxy.
+
+## Input actions, refusal codes, the local log
+
+- **Input**: every key is an Input Map action named in one table, `scripts/controls.gd` (the list with default keys is in
+  [PLAY.md](PLAY.md)). Scripts ask `Controls.pressed(event, Controls.X)`; none names a `KEY_*` constant, and the tests drive
+  actions, not key codes. Rebind by editing one row (or defining the action in `project.godot`); there is no rebinding UI.
+- **Codes**: a refusal is a stable code (core `GraphReason` / `CastStatus` names in PascalCase, adapter codes in snake_case such
+  as `busy`, `save_malformed`, `outside_site`). `MagicBridge` rows carry `code` beside the long-standing `status` word that the
+  parity contract compares. One table, `scripts/workbench_text.gd` (`REASONS`), maps code to English; an unknown code is shown as
+  "Refused (code X)". `last_load_error` is a code, `last_load_detail` its optional detail. Tests assert codes.
+- **Log**: `scripts/event_log.gd`, off unless `MAO_LAB_LOG=1` or `-- --mao-log`; JSON lines in `user://mao-lab-events.jsonl`,
+  256 KiB cap, one rotated file; codes and beats only, no paths or free text; no network. What it records is in PLAY.md.
 
 ## Saving a running spell (F5 / F9)
 

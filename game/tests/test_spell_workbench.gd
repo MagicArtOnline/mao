@@ -4,6 +4,9 @@ extends SceneTree
 ## could be: nothing here says how it looks.
 const World = preload("res://scenes/world.tscn")
 const Workbench = preload("res://scripts/spell_workbench.gd")
+const Controls = preload("res://scripts/controls.gd")
+const Text = preload("res://scripts/workbench_text.gd")
+const EventLog = preload("res://scripts/event_log.gd")
 const MagicModel = preload("res://adapters/magic_model.gd")
 const EditorModel = preload("res://adapters/magic_editor_model.gd")
 var checks := 0
@@ -59,19 +62,17 @@ func pick(view: Node, node_name: String, endpoint: String) -> void:
 			return
 	check(false, "option %s offers %s" % [node_name, endpoint])
 
-func ev_key(code: Key, ctrl := false, shift := false) -> InputEventKey:
-	var e := InputEventKey.new()
-	e.keycode = code
-	e.physical_keycode = code
-	e.pressed = true
-	e.ctrl_pressed = ctrl
-	e.shift_pressed = shift
-	return e
+## A press of an action by name: the tests drive the table in scripts/controls.gd, never a key code.
+func act(action: String) -> InputEventAction:
+	return Controls.action_event(action)
 
 func _run() -> void:
 	_model_section()
 	_view_section()
 	await _lab_section()
+	_controls_section()
+	_codes_section()
+	_log_section()
 	print("RESULT %d/%d checks passed" % [checks - failures, checks])
 	quit(0 if failures == 0 else 1)
 
@@ -124,11 +125,12 @@ func _view_section() -> void:
 	# Build: start -> wait(2) -> heat, find -> heat.target, only through UI signals.
 	for kind in ["find_1", "wait_1", "heat_1"]: press(view, "palette_" + kind)
 	check(find(view, "card_find") != null and find(view, "card_wait") != null and find(view, "card_heat") != null, "pressing the palette adds cards")
-	check(view._validation.text.begins_with("Invalid: MissingInput"), "validation shows the core's reason verbatim: " + view._validation.text)
+	var val: Dictionary = view.editor.state().validation
+	check(val.reason == "MissingInput" and view._validation.text == Text.t("validation_bad", [Text.reason("MissingInput", str(val.where))]), "validation shows the reason from the text table, with its place: " + view._validation.text)
 	# a wrong pick is refused and shown with its place; the input falls back to (none)
 	pick(view, "input_heat_target", "start.out")
-	check(view.message_text == "Refused: TypeMismatch at start.out>heat.target" and view.editor.state().edges.size() == 0,
-		"picking an incompatible source is refused, message verbatim: " + view.message_text)
+	check(view.message_text == Text.t("param_refused", [Text.reason("TypeMismatch", "start.out>heat.target")]) and view.editor.state().edges.size() == 0,
+		"picking an incompatible source is refused by its code and place: " + view.message_text)
 	pick(view, "input_heat_target", "find.target")
 	pick(view, "input_wait_in", "start.out")
 	pick(view, "input_heat_in", "wait.out")
@@ -136,12 +138,12 @@ func _view_section() -> void:
 	# parameters: beats 0 is the validator's BadParam, not the view's opinion
 	var beats: SpinBox = find(view, "param_wait_beats")
 	beats.value = 0
-	check(view._validation.text == "Invalid: BadParam at wait", "a bad parameter shows the validator's verdict: " + view._validation.text)
+	check(view.editor.state().validation.reason == "BadParam" and view._validation.text == Text.t("validation_bad", [Text.reason("BadParam", "wait")]), "a bad parameter shows the validator's verdict by code: " + view._validation.text)
 	var mana_before: int = host.model.mana
 	var counts_before: int = host.model.cast_count
 	var refused: Dictionary = view.cast()
 	check(not refused.accepted and refused.reason == "BadParam" and host.model.mana == mana_before and host.model.cast_count == counts_before
-		and "Cast refused: BadParam" in view.message_text and host.applied.is_empty(), "casting an invalid graph is refused, nothing debited or counted")
+		and Text.t("cast_refused", [Text.reason("BadParam")]) in view.message_text and host.applied.is_empty(), "casting an invalid graph is refused, nothing debited or counted")
 	beats.value = 2
 	check(view._validation.text == "Graph is valid.", "fixing the parameter validates again")
 	# cast on the beat clock
@@ -169,7 +171,7 @@ func _view_section() -> void:
 	view.refresh()
 	view.cast(); view.step_beat(); view.step_beat()
 	var t2: String = "\n".join(view.trace_lines)
-	check("refused (out of contact)" in t2 and host.model.mana == 98, "a rejected action shows in the trace as refused and costs nothing")
+	check("refused (%s)" % Text.reason("OutOfContact") in t2 and host.model.mana == 98, "a rejected action shows in the trace as refused and costs nothing")
 	view.host.contact = true
 	# undo / redo by button and by key
 	view.editor.new_document()
@@ -178,9 +180,9 @@ func _view_section() -> void:
 	check(find(view, "card_anchor") != null and not find(view, "undo").disabled, "undo is enabled after an edit")
 	press(view, "undo")
 	check(find(view, "card_anchor") == null and find(view, "redo") != null and not find(view, "redo").disabled, "undo button removes the node; redo enables")
-	check(view.handle_key(ev_key(KEY_Y, true)) and find(view, "card_anchor") != null, "Ctrl+Y redoes")
-	check(view.handle_key(ev_key(KEY_Z, true)) and find(view, "card_anchor") == null, "Ctrl+Z undoes")
-	check(view.handle_key(ev_key(KEY_Z, true, true)) and find(view, "card_anchor") != null, "Ctrl+Shift+Z redoes")
+	check(view.handle_key(act(Controls.WORKBENCH_REDO)) and find(view, "card_anchor") != null, "Ctrl+Y redoes")
+	check(view.handle_key(act(Controls.WORKBENCH_UNDO)) and find(view, "card_anchor") == null, "Ctrl+Z undoes")
+	check(view.handle_key(act(Controls.WORKBENCH_REDO_ALT)) and find(view, "card_anchor") != null, "Ctrl+Shift+Z redoes")
 	# examples
 	view._examples.select(1)
 	press(view, "example_load")
@@ -197,7 +199,7 @@ func _view_section() -> void:
 		f.store_string(junk)
 		f.close()
 		check(not view.load_graph_file() and JSON.stringify(view.editor.to_graph()) == saved_graph, "refused file leaves the graph unchanged: " + view.message_text)
-	check(view.message_text == "Load refused: UnknownNodeKind at x. The graph is unchanged.", "an unloadable graph reports the core's reason verbatim")
+	check(view.message_text == Text.t("load_refused", [Text.reason("UnknownNodeKind", "x")]), "an unloadable graph reports the core's reason verbatim")
 	# keyboard: focus order and Esc
 	var order: Array = []
 	_collect_focusable(view, order)
@@ -214,8 +216,8 @@ func _view_section() -> void:
 	check(order.size() > 40 and all_focusable, "every button, option and field takes keyboard focus (%d controls)" % order.size())
 	var closed_signals := [0]
 	view.closed.connect(func() -> void: closed_signals[0] += 1)
-	check(view.handle_key(ev_key(KEY_ESCAPE)) and not view.visible and closed_signals[0] == 1, "Esc closes and signals")
-	check(not view.handle_key(ev_key(KEY_ESCAPE)), "keys are ignored while closed")
+	check(view.handle_key(act(Controls.WORKBENCH_CLOSE)) and not view.visible and closed_signals[0] == 1, "Esc closes and signals")
+	check(not view.handle_key(act(Controls.WORKBENCH_CLOSE)), "keys are ignored while closed")
 	view.toggle()
 	check(view.visible, "toggle reopens")
 	host.queue_free()
@@ -238,18 +240,18 @@ func _lab_section() -> void:
 	await physics_frame
 	var wb = scene.workbench
 	check(wb != null and not wb.is_open and not wb.visible, "the lab builds the workbench closed")
-	scene._input(ev_key(KEY_TAB))
+	scene._input(act(Controls.WORKBENCH_OPEN))
 	check(wb.is_open and wb.visible, "Tab opens it")
 	var recipe_before: Array = scene.recipe.duplicate()
-	scene._input(ev_key(KEY_2))
+	scene._input(act(Controls.RECIPE_PUSH))
 	check(scene.recipe == recipe_before, "while open the lab ignores the recipe keys")
 	scene.model.try_spend(7)
-	scene._input(ev_key(KEY_R))
+	scene._input(act(Controls.RESET))
 	check(scene.model.mana == 93, "while open the lab ignores R (typing in a field cannot reset the world)")
-	check(wb.handle_key(ev_key(KEY_ESCAPE)) and not wb.is_open, "Esc closes it")
-	scene._input(ev_key(KEY_2))
+	check(wb.handle_key(act(Controls.WORKBENCH_CLOSE)) and not wb.is_open, "Esc closes it")
+	scene._input(act(Controls.RECIPE_PUSH))
 	check(scene.recipe == ["push"], "the old recipe keys work again")
-	scene._input(ev_key(KEY_1))
+	scene._input(act(Controls.RECIPE_HEAT))
 	var rows: Array = scene._apply_cast("amber", true, Vector3.FORWARD)
 	check(rows[0].status == "ok" and scene.model.mana == 91, "the legacy recipe path still casts and debits")
 	# a workbench cast through the real lab: mana via the same account, impulse path on push
@@ -279,3 +281,163 @@ func _lab_section() -> void:
 	scene._reset()
 	check(wb.host.model == scene.model and scene.model.mana == 100, "reset: the workbench follows the lab's new model")
 	scene.queue_free()
+
+# ------------------------------------------------------------------ controls (issue 40)
+
+func _controls_section() -> void:
+	Controls.install()
+	var all_bound := true
+	var all_match := true
+	for action in Controls.BINDINGS:
+		if not InputMap.has_action(action): all_bound = false
+		elif not Controls.key_event_for(action).is_action(action, true): all_match = false
+	check(all_bound and all_match, "every action in the table is in the InputMap and its own key matches it (%d actions)" % Controls.BINDINGS.size())
+	# no two actions share a key unless the table says that is on purpose
+	var seen := {}
+	var clashes: Array = []
+	for action in Controls.BINDINGS:
+		for row in Controls.BINDINGS[action].keys:
+			var id := "%s/%s/%s" % [row.key, row.get("ctrl", false), row.get("shift", false)]
+			if seen.has(id) and not ([seen[id], action] in Controls.SHARED_KEYS or [action, seen[id]] in Controls.SHARED_KEYS):
+				clashes.append([seen[id], action])
+			seen[id] = action
+	check(clashes.is_empty(), "no key is bound to two actions except the declared shared pairs: " + str(clashes))
+	# real key events, as the keyboard sends them: Ctrl+Z is undo and only undo, Ctrl+Shift+Z the second redo and only that
+	var ctrl_z := InputEventKey.new(); ctrl_z.physical_keycode = KEY_Z; ctrl_z.pressed = true; ctrl_z.ctrl_pressed = true
+	var ctrl_shift_z := ctrl_z.duplicate(); ctrl_shift_z.shift_pressed = true
+	check(Controls.pressed(ctrl_z, Controls.WORKBENCH_UNDO) and not Controls.pressed(ctrl_z, Controls.WORKBENCH_REDO_ALT)
+		and Controls.pressed(ctrl_shift_z, Controls.WORKBENCH_REDO_ALT) and not Controls.pressed(ctrl_shift_z, Controls.WORKBENCH_UNDO),
+		"real key events resolve through the table, modifiers exactly")
+	var echo := ctrl_z.duplicate(); echo.echo = true
+	check(not Controls.pressed(echo, Controls.WORKBENCH_UNDO), "a key repeat is not a press")
+	# rebinding is one edit: move RESET to another key and the lab's check follows
+	var old_events := InputMap.action_get_events(Controls.RESET)
+	InputMap.action_erase_events(Controls.RESET)
+	var p_key := InputEventKey.new(); p_key.physical_keycode = KEY_P; p_key.pressed = true
+	InputMap.action_add_event(Controls.RESET, p_key)
+	check(Controls.pressed(p_key.duplicate(), Controls.RESET), "after rebinding, the new key does the action")
+	var r_key := InputEventKey.new(); r_key.physical_keycode = KEY_R; r_key.pressed = true
+	check(not Controls.pressed(r_key, Controls.RESET), "and the old key no longer does")
+	InputMap.action_erase_events(Controls.RESET)
+	for e in old_events: InputMap.action_add_event(Controls.RESET, e)
+	# no raw key constants outside the table
+	var offenders: Array = []
+	var dir := DirAccess.open("res://scripts")
+	for f in dir.get_files():
+		if f.ends_with(".gd") and f != "controls.gd" and FileAccess.get_file_as_string("res://scripts/" + f).contains("KEY_"):
+			offenders.append(f)
+	check(offenders.is_empty(), "no script outside controls.gd names a KEY_ constant: " + str(offenders))
+	# the list in PLAY.md names every action
+	var play := FileAccess.get_file_as_string("res://PLAY.md")
+	var missing: Array = []
+	for action in Controls.BINDINGS:
+		if not play.contains("`%s`" % action): missing.append(action)
+	check(not play.is_empty() and missing.is_empty(), "PLAY.md documents every action: missing " + str(missing))
+
+# ------------------------------------------------------------------ codes (issue 39)
+
+## The reason names declared by the core, read from its source so a new one cannot slip in without a text row.
+func _core_names(file: String, enum_name: String) -> Array:
+	var path := ProjectSettings.globalize_path("res://").path_join("../core/MAO.Core/" + file)
+	if not FileAccess.file_exists(path): return []
+	var src := FileAccess.get_file_as_string(path)
+	var start := src.find("enum " + enum_name)
+	if start < 0: return []
+	var body := src.substr(src.find("{", start) + 1, src.find("}", start) - src.find("{", start) - 1)
+	var names: Array = []
+	for line in body.split("\n"):
+		var name := line.strip_edges().trim_suffix(",").strip_edges()
+		if name != "" and not name.begins_with("//") and name != "None" and name != "Applied": names.append(name)
+	return names
+
+func _codes_section() -> void:
+	var graph_reasons := _core_names("Graph/GraphModel.cs", "GraphReason")
+	var missing: Array = []
+	for n in graph_reasons:
+		if not Text.known(n): missing.append(n)
+	check(graph_reasons.size() >= 20 and missing.is_empty(), "every core GraphReason has a text row (%d read from the core source): missing %s" % [graph_reasons.size(), str(missing)])
+	var cast_statuses := _core_names("MagicModel.cs", "CastStatus")
+	if cast_statuses.is_empty(): cast_statuses = ["InvalidRecipe", "UnknownAction", "NoTarget", "OutOfContact", "InvalidMovementOrReaction", "ThermalLimit", "InsufficientMana", "CounterLimit", "GraphInvalid", "TooManyInstances", "MemoryConflict"]
+	missing = []
+	for n in cast_statuses:
+		if not Text.known(n): missing.append(n)
+	check(missing.is_empty(), "every core CastStatus has a text row: missing " + str(missing))
+	var unknown := Text.reason("SomethingNew")
+	check(unknown != "" and "SomethingNew" in unknown and not Text.known("SomethingNew"), "an unknown code shows a visible generic text that contains the code: " + unknown)
+	check(Text.reason("MissingInput", "h.target") == Text.reason("MissingInput") + " at h.target", "a place is appended to the text, not baked into it")
+	# the codes a refused cast carries are the stable ones, not sentences
+	var host := Host.new()
+	host.model = MagicModel.new()
+	root.add_child(host)
+	var rows: Array = host.model.cast(["heat"], "amber", false)
+	check(rows[0].code == "OutOfContact" and rows[0].status == "out of contact", "a legacy cast row carries the stable code next to its readable status")
+	var bridged: Dictionary = host.model.cast_graph({"schema": "mao.spellgraph/1", "nodes": [], "edges": []}, "amber", true)
+	check(not bridged.accepted and not Text.reason(str(bridged.reason)).is_empty() and Text.known(str(bridged.reason)), "a refused graph cast carries a code with a text row: " + str(bridged.reason))
+	host.queue_free()
+
+# ------------------------------------------------------------------ the local event log (issue 41)
+
+func _read_lines(path: String) -> Array:
+	var out: Array = []
+	if not FileAccess.file_exists(path): return out
+	for line in FileAccess.get_file_as_string(path).split("\n", false):
+		out.append(JSON.parse_string(line))
+	return out
+
+func _log_section() -> void:
+	var path := "user://wb-test-events.jsonl"
+	for p in [path, path + ".1"]:
+		if FileAccess.file_exists(p): DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+	var log = EventLog.new()
+	log.path = path
+	check(not log.enabled, "a fresh log is off")
+	log.record("cast", {"outcome": "ok"})
+	check(not FileAccess.file_exists(path), "while off, nothing is written")
+	check(not EventLog.shared().enabled or OS.get_environment("MAO_LAB_LOG") != "", "the shared log is off unless the environment or command line turns it on")
+	log.enabled = true
+	log.record("cast", {"outcome": "refused", "code": "BadParam", "beat": 3, "note": "free text with spaces", "where": "user://secret/file.json", "obj": {"a": 1}, "nan": NAN})
+	var lines := _read_lines(path)
+	check(lines.size() == 1 and lines[0].event == "cast" and lines[0].code == "BadParam" and lines[0].beat == 3 and lines[0].v == EventLog.FORMAT and lines[0].seq == 0,
+		"an enabled log writes one JSON line with the fields given")
+	check(not lines[0].has("note") and not lines[0].has("where") and not lines[0].has("obj") and not lines[0].has("nan") and log.dropped == 4,
+		"free text, paths, containers and non-finite numbers are dropped and counted, never written")
+	# size cap and rotation
+	log.max_bytes = 1500
+	for i in 200: log.record("beat", {"n": i})
+	var size := FileAccess.open(path, FileAccess.READ).get_length()
+	check(size <= 1500 and FileAccess.file_exists(path + ".1"), "the file stays under its cap and the old one is kept once as .1 (%d bytes)" % size)
+	check(FileAccess.open(path + ".1", FileAccess.READ).get_length() <= 1500, "the rotated file is under the cap too")
+	# the events the lab and workbench write, with codes and beats and no paths
+	log = EventLog.new()
+	log.path = path
+	log.enabled = true
+	for p in [path, path + ".1"]:
+		if FileAccess.file_exists(p): DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+	EventLog.use(log)
+	var pair := make_view("log")
+	var host = pair[0]; var view = pair[1]
+	view.editor.new_document()
+	view.editor.add_node("heat@1")
+	view.refresh()
+	var refused: Dictionary = view.cast()
+	view.editor.example("heat-after-wait")
+	view.refresh()
+	var ok: Dictionary = view.cast()
+	view.save_graph()
+	view.load_graph_file()
+	var events := _read_lines(path)
+	var kinds: Array = []
+	for e in events: kinds.append("%s:%s" % [e.event, e.get("outcome", "")])
+	check("cast:refused" in kinds and "cast:ok" in kinds and "graph_save:ok" in kinds and "graph_load:ok" in kinds, "cast refused/ok and graph save/load are logged: " + str(kinds))
+	var coded := false
+	for e in events:
+		if e.event == "cast" and e.get("outcome") == "refused" and e.get("code") == str(refused.reason): coded = true
+	check(coded, "the refused cast is logged with its stable code (%s), not its English" % str(refused.reason))
+	var text := FileAccess.get_file_as_string(path)
+	check(not text.contains("user:") and not text.replace(EventLog.FORMAT, "").contains("/") and not text.contains("spell-workbench") and not text.contains("Cast refused"), "the log holds no path and no player-facing sentence")
+	check(ok.accepted and events.back().seq == events.size() - 1, "lines are numbered in order")
+	EventLog.use(null)
+	host.queue_free()
+	view.queue_free()
+	for p in [path, path + ".1"]:
+		if FileAccess.file_exists(p): DirAccess.remove_absolute(ProjectSettings.globalize_path(p))

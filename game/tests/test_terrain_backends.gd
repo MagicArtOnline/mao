@@ -127,14 +127,14 @@ func _backend(name: String) -> void:
 	check(scene.objects.size() == 3 and scene.model.mana == 100, tag + "magic targets and full mana alongside the terrain")
 	# refused edits: no debit, no change, plugin untouched
 	var base_export: String = scene.terrain.export_json()
-	for case in [[Vector3i(7, 0, 7), "foundation locked"], [Vector3i(16, 2, 5), "outside site"], [Vector3i(7, 6, 7), "no change"]]:
+	for case in [[Vector3i(7, 0, 7), "foundation_locked"], [Vector3i(16, 2, 5), "outside_site"], [Vector3i(7, 6, 7), "no_change"]]:
 		var res: Dictionary = scene._work(case[0], false, true)
 		check(res.status == case[1] and res.cost == 0 and scene.model.mana == 100 and scene.site_work.material == 0 and scene.terrain.export_json() == base_export,
 			tag + "%s refused: no mana debited, no material, no edit" % case[1])
 	var plugin_tool: Variant = scene.terrain.view.get("tool")
 	if plugin_tool != null:
 		check(plugin_tool.get_voxel(Vector3i(5, 2, 16 + 8)) == 0 and plugin_tool.get_voxel(Vector3i(7, 0, 7 + 8)) != 0, tag + "the plugin never saw the out-of-bounds or foundation edits")
-	check(scene._work(Vector3i(7, 2, 10), false, false).status == "out of contact" and scene.model.mana == 100, tag + "out of contact is free")
+	check(scene._work(Vector3i(7, 2, 10), false, false).status == "out_of_contact" and scene.model.mana == 100, tag + "out of contact is free")
 	check(scene.terrain.consistency() <= 0, tag + "view still agrees after refusals (nothing leaked past the guard)")
 	# dig across the chunk seam, rear to front
 	for z in [10, 9, 8, 7]:
@@ -154,9 +154,9 @@ func _backend(name: String) -> void:
 	snap.mana = 2
 	check(scene.model.restore(snap), tag + "setup: 2 mana left")
 	var list_now: String = scene.terrain.export_json()
-	check(scene._work(Vector3i(7, 2, 6), false, true).status == "insufficient mana" and scene.terrain.export_json() == list_now and scene.model.mana == 2, tag + "unfunded dig: terrain and mana unchanged")
+	check(scene._work(Vector3i(7, 2, 6), false, true).status == "insufficient_mana" and scene.terrain.export_json() == list_now and scene.model.mana == 2, tag + "unfunded dig: terrain and mana unchanged")
 	check(scene._work(Vector3i(7, 2, 10), true, true).status == "ok" and scene.model.mana == 0, tag + "exactly enough mana for a fill")
-	check(scene._work(Vector3i(7, 2, 9), true, true).status == "insufficient mana" and scene.site_work.material == 3, tag + "unfunded fill consumes no material")
+	check(scene._work(Vector3i(7, 2, 9), true, true).status == "insufficient_mana" and scene.site_work.material == 3, tag + "unfunded fill consumes no material")
 	snap.mana = 100
 	scene.model.restore(snap)
 	# save, change, load
@@ -193,7 +193,7 @@ func _saves() -> void:
 	var v1 := {"version": 1, "lab": lab, "material": 2,
 		"terrain": {"version": 1, "site": "field-lab-v1", "edits": {Vector3i(7, 2, 10): false, Vector3i(7, 2, 9): false, Vector3i(8, 2, 8): false}}}
 	scene._reset()
-	check(scene._restore_world(v1.duplicate(true)) == false and scene.terrain.edit_count() == 0 and scene.last_load_error.contains("material"), "v1 with a wrong material count is refused, nothing mutated")
+	check(scene._restore_world(v1.duplicate(true)) == false and scene.terrain.edit_count() == 0 and scene.last_load_error == "material_mismatch", "v1 with a wrong material count is refused, nothing mutated")
 	v1.material = 3
 	v1.lab = lab
 	check(scene._restore_world(v1.duplicate(true)) and scene.terrain.edit_count() == 3 and not scene.terrain.is_solid(Vector3i(8, 2, 8)) and scene.site_work.material == 3, "v1 save is migrated into the delta list")
@@ -220,7 +220,7 @@ func _saves() -> void:
 	for label in bads:
 		var ok: bool = scene._restore_world(bads[label])
 		check(not ok and scene.last_load_error != "" and scene.terrain.export_json() == before and scene.site_work.material == 3, "refused with a reason, nothing mutated: " + label)
-	check(bads["future version 3"] is Dictionary and (scene._restore_world(bads["future version 3"]) == false) and scene.last_load_error.contains("not supported"), "a newer save version is refused by name")
+	check(bads["future version 3"] is Dictionary and (scene._restore_world(bads["future version 3"]) == false) and scene.last_load_error == "save_version_unsupported" and scene.last_load_detail == "3", "a newer save version is refused by name")
 	# a lab snapshot that fails after the terrain was accepted rolls the terrain back
 	var broken_lab := lab.duplicate(true)
 	broken_lab.model = {"nonsense": true}
