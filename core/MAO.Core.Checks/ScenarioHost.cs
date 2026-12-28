@@ -32,17 +32,51 @@ sealed class ScenarioHost
         var mana = o["mana"]?.GetValue<int>() ?? snap.Mana;
         var count = o["cast_count"]?.GetValue<int>() ?? snap.CastCount;
         var beat = o["beat"]?.GetValue<int>() ?? 0;
-        var start = beat == 0
+        var zones = ZonesOf(o["zones"], snap.Zones);
+        var start = zones.Count > 0
+            ? new MagicSnapshot(MagicModel.SnapshotVersion3, mana, count, targets, beat, 1, Array.Empty<InstanceInfo>(), zones)
+            : beat == 0
             ? new MagicSnapshot(1, mana, count, targets)
             : new MagicSnapshot(MagicModel.SnapshotVersion, mana, count, targets, beat, 1, Array.Empty<InstanceInfo>());
         if (!_model.TryRestore(start))
             throw new InvalidOperationException("scenario initial state refused by TryRestore");
     }
 
-    public void BeginStep() { _results.Clear(); _decisions.Clear(); }
+    /// <summary>Zone temperatures a scenario sets (`zones.&lt;id&gt;.temperature`), on top of those already changed. A zone keeps its lab capacity.</summary>
+    static Dictionary<string, TargetState> ZonesOf(JsonNode? set, IReadOnlyDictionary<string, TargetState> current)
+    {
+        var zones = new Dictionary<string, TargetState>(StringComparer.Ordinal);
+        foreach (var kv in current) zones[kv.Key] = kv.Value;
+        if (set is JsonObject so)
+            foreach (var kv in so)
+            {
+                var cap = zones.TryGetValue(kv.Key, out var old) ? old.HeatCapacity : kv.Key switch
+                {
+                    "potside" => Tunables.PotSideHeatCapacity, "potbase" => Tunables.PotBaseHeatCapacity, _ => Tunables.WaterHeatCapacity
+                };
+                zones[kv.Key] = new TargetState(kv.Value!["temperature"]!.GetValue<int>(), cap, false);
+            }
+        return zones;
+    }
+
+    public void BeginStep() { _results.Clear(); _decisions.Clear(); _reads.Clear(); }
+
+    readonly JsonArray _reads = new();
 
     void Record(GraphTrace trace)
     {
+        foreach (var r in trace.Reads)
+        {
+            if (r.Typed is not { } t) continue; // legacy reads are not part of the scenario expectations
+            var o = new JsonObject { ["node"] = r.Node };
+            if (r.Target is not null) o["target"] = r.Target;
+            o["known"] = !r.Absent;
+            if (!r.Absent) { o["band"] = r.Band; o["lo"] = r.Lo; o["hi"] = r.Hi; }
+            if (t.Region is not null) o["region"] = t.Region;
+            o["method"] = t.Method; o["sampled_at"] = r.SampledAt; o["valid_for"] = t.ValidFor;
+            if (t.Reason != ObservationReason.None) o["reason"] = t.Reason.ToString();
+            _reads.Add(o);
+        }
         foreach (var d in trace.Decisions)
             _decisions.Add(new JsonObject { ["node"] = d.Node, ["decision"] = d.Decision.ToString().ToLowerInvariant() });
         foreach (var r in trace.Rows)
@@ -79,7 +113,17 @@ sealed class ScenarioHost
                 {
                     var cells = new JsonObject();
                     foreach (var c in i.Cells)
-                        cells[c.Key] = new JsonObject { ["band"] = c.Value.Band, ["lo"] = c.Value.Lo, ["hi"] = c.Value.Hi, ["beat"] = c.Value.Beat };
+                    {
+                        var cell = new JsonObject { ["band"] = c.Value.Band, ["lo"] = c.Value.Lo, ["hi"] = c.Value.Hi, ["beat"] = c.Value.Beat };
+                        if (c.Value.Meta is { } m)
+                        {
+                            if (m.Region is not null) cell["region"] = m.Region;
+                            cell["method"] = m.Method;
+                            cell["valid_for"] = m.ValidFor;
+                            if (m.Reason != ObservationReason.None) cell["reason"] = m.Reason.ToString();
+                        }
+                        cells[c.Key] = cell;
+                    }
                     o["cells"] = cells;
                 }
             }
@@ -96,6 +140,15 @@ sealed class ScenarioHost
         };
         // A step without `when` decisions leaves the key out of the expectation; an empty list must match that.
         if (_decisions.Count > 0) state["decisions"] = _decisions.DeepClone();
+        // Typed reads and changed thermal zones are in the expectation only when there are any (DESIGN 3.6); older scenarios omit both.
+        if (_reads.Count > 0) state["reads"] = _reads.DeepClone();
+        var zs = _model.Snapshot().Zones;
+        if (zs.Count > 0)
+        {
+            var zones = new JsonObject();
+            foreach (var kv in zs.OrderBy(k => k.Key, StringComparer.Ordinal)) zones[kv.Key] = kv.Value.Temperature;
+            state["zones"] = zones;
+        }
         return state;
     }
 
@@ -142,7 +195,9 @@ sealed class ScenarioHost
             targets[kv.Key] = new TargetState(temp, kv.Value.HeatCapacity, kv.Value.Movable);
         }
         var mana = op["mana"]?.GetValue<int>() ?? snap.Mana;
-        var next = new MagicSnapshot(snap.Version, mana, snap.CastCount, targets, snap.Beat, snap.NextInstanceId, snap.Instances);
+        var zones = ZonesOf(op["zones"], snap.Zones);
+        var next = new MagicSnapshot(zones.Count > 0 ? MagicModel.SnapshotVersion3 : snap.Version, mana, snap.CastCount, targets, snap.Beat,
+            snap.NextInstanceId, snap.Instances, zones);
         if (!_model.TryRestore(next)) throw new InvalidOperationException("world op refused by TryRestore");
         return new JsonObject();
     }

@@ -98,6 +98,8 @@ semantically meaningful** (section 8.3) `[D81][PT-1]`.
 | `wait@2` | delay, repeating | `beats` (1..10), `repeat` (1..16) | `in: flow` | `out: flow` | `[SA06][D47]` — OPEN-5, section 3.5 |
 | `remember@2` | store an observation in a named cell | `cell` | `in: flow`, `value: obs.temperature` | `done: flow` | `[SA05][SA-T09][SA-T10]` — OPEN-7, section 3.5 |
 | `recall@1` | read a committed cell | `cell` | – | `obs: obs.temperature` | `[SA05]` — data node, pulled; OPEN-7 |
+| `read@2` | measure, typed | `property` (`temperature`) | `target: target` | `obs: obs.temperature` | `[D145]` same touch read and band table as `read@1`; the observation also states its zone, method, sample boundary, validity and, when unknown, why. Section 3.6 |
+| `recall@2` | read a committed cell, typed | `cell` | – | `obs: obs.temperature` | `[D145][D141]` as `recall@1`, keeps the typed details and is unknown once older than its validity. Section 3.6 |
 
 `find`, `read`, `compare`, `const`, `channel`, `anchor` are **data nodes**: they have no `flow` ports and are
 **pulled** (evaluated lazily) by whichever flow node needs them, against the committed state of the beat
@@ -175,6 +177,38 @@ it was taken (`[SA05]`: "typed value including source and time of observation"; 
 
 Not done: remembering other value types, counters or arithmetic, a cell read by a graph other than its own, an explicit initial value
 other than "absent", memory limits derived from the plan (`[SA §6]` leaves them open).
+
+### 3.6 Thermal zones and typed observations (D145; temporary prototype choices)
+
+D145 approved a first thermal slice: a heat acts on **one supported thermal zone** of a body reachable by contact (never "the whole pot", and nothing
+is inferred from the temperature of a shell to the inside), the heater hands over an **energy dose H** (change of temperature is H / C for that
+zone's capacity C, in lab units: no calibration and no choice of unit), and a read returns **a typical range with its provenance**, never a
+hidden exact number. This section is the lab's smallest version of that. Every number is a lab profile in `Tunables.cs`.
+
+- **Zones.** `potside` (capacity 3), `potbase` (6) and `water` (12) are ordinary target ids next to the three bodies. They start at the
+  initial temperature and are recorded in the model only once a heat has changed them, so a model that never uses a zone is unchanged. A
+  heat on `potside` leaves `potbase` and `water` where they were (GS64). `water` is the interior of the vessel: it cannot be reached by
+  touch, so it cannot be heated (`ZoneNotAccessible`, no debit, GS65) and a read of it is unknown (GS62). Zones are not movable.
+  Capacity differs per target, so one dose gives a different change per target (GS60); a heat that would pass the cap is still
+  `ThermalLimit` and pays nothing (D145: shortage of capacity is not a debit; GS65).
+- **`read@2`** takes the legacy touch read and its band table (`cold`, `warm`, `hot`) and adds: the zone (`region`), the method
+  (`touch.band3`), the sample boundary and the validity (`ObservationValidBeats`, 3 boundaries). It is unknown, with a named reason, when there is no
+  contact (`NoContact`), no such target (`NoSuchTarget`) or an interior zone (`NotAccessible`). A threshold inside the range makes `compare`
+  unknown, one outside it decides (GS61); a repeated look does not hide a shared error, because the table is the method. `read@1` is unchanged.
+- **`recall@2`** returns the stored typed observation with its **original** sample boundary. When more boundaries than its validity have passed
+  it is unknown (`Stale`), and a cell never written is unknown (`NeverObserved`): the old range is not offered as a current one (D141, GS63).
+  Applied to a cell a legacy `read@1` wrote, it states no method (`unspecified`) and uses the same lab validity.
+- **Same type for the graph and the screen.** The graph compares the observation; the trace holds the same observation; the safe trace
+  shows `observed.band`, `observed.range`, and for a typed one `observed.region`, `observed.method`, `observed.sampledAt`, `observed.validFor`
+  and, when unknown, `observed.unknownBecause` in plain words (`TraceProjection.UnknownBecause`, one table for every view). The bridge and
+  the workbench print those fields; they hold no rule of their own.
+- **Snapshot.** Changed zones are saved in a `zones` section of **snapshot version 3 only** (a build that reads version 1 or 2 never silently
+  drops one: a zone in an older version is refused). A typed cell adds the flat keys `region`, `method`, `valid_for`, `reason` to the cell
+  (the cell is version 3 already); a legacy cell has none. A graph that uses neither writes the same bytes as before.
+- **Prototype choices, not decided by D145** (it leaves them open): which zones exist and their capacities; the validity length; the method
+  name; that the interior of a vessel is a separate zone that touch cannot reach; whether a zone is a segment, a volume or a surface; the
+  `generation` field of the semantic observation (the lab has no replaced bodies, so it is not modelled); the conversion from mana to H
+  (the lab still debits a fixed cost and hands over a fixed H); the loss target. Cooling by a negative H is not available (D145).
 
 ---
 
@@ -549,7 +583,7 @@ because it is registry data or a constant.
 | ID | Question | Plan status | Options | Recommended temporary choice |
 |---|---|---|---|---|
 | OPEN-1 (G01) | band mapping, uncertainty, calibration of `read` | numbers open `[OPEN-CONTRACTS G01]` | (a) fixed 3-band table; (b) numeric range with per-method error; (c) table per target material | (a): `cold/warm/hot` at 50 and 100 `[PT-3]` |
-| OPEN-2 (G02) | what is the thermal target (body, segment, volume) and Θ/U/capacity relation | open, M01–M04 deferred `[D84]` | keep integer `HeatEnergy / capacity` | keep the current formula; "surface temperature of one body" only |
+| OPEN-2 (G02) | what is the thermal target (body, segment, volume) and Θ/U/capacity relation | D145 approved the first slice: one supported thermal zone on a body reachable by contact, dose H, ΔΘ = H/C; calibration open, M01–M04 deferred `[D84]` | keep integer `HeatEnergy / capacity` | keep the current formula, per zone (section 3.6); the lab zones are `potside`, `potbase`, `water` |
 | OPEN-3 (G03/G04) | order and allocation among several instances/consumers; shared opening state vs sequential debit for two actions on one target | `[D81–D83]` principle approved, numbers/permissions/partial contracts open | (a) sequential in `(instance, declaration)` order; (b) strict shared opening state per boundary; (c) D81 cyclic queue | (a). Results equal today's for single-instance casts. A same-target double heat in one beat is checked against the state after the earlier accepted action `[code]`, not the opening state |
 | OPEN-4 (G04) | beat length, fine-physics refinement, tolerance | open `[D80]` | – | the core counts beats only; real duration is the adapter's, never read by the core |
 | OPEN-5 | repetition/loops (`wait` with `repeat`, re-entry) needed for hysteresis (Warmstone `[specs/WARMSTONE]`) | `[D47]` allows repetition spread over beats; `[SA04]` "repeat only with wait"; mechanism undefined | (a) `wait` param `repeat` n; (b) explicit bounded back-edge; (c) re-spawn by an outer owner | **(a) implemented as `wait@2`** (section 3.5, 2026-12-27 step 9) with `repeat` <= 16 and a path product <= 16. A Warmstone-style controller is now expressible as data (GS21); the numbers are lab constants. (b) and (c) not tried |
@@ -675,10 +709,14 @@ temporary lab values, none a balance or product decision. The table below is gen
 | `AmberHeatCapacity` | `2` | 3.3 |
 | `SlateHeatCapacity` | `4` | 3.3 |
 | `BenchHeatCapacity` | `10` | 3.3 |
+| `PotSideHeatCapacity` | `3` | 3.6 |
+| `PotBaseHeatCapacity` | `6` | 3.6 |
+| `WaterHeatCapacity` | `12` | 3.6 |
 | `MaxCastCount` | `1000000000` | 7.4 |
 | `MaxBeat` | `1000000000` | 7.4 |
 | `BandWarmFrom` | `50` | 4.3 |
 | `BandHotFrom` | `100` | 4.3 |
+| `ObservationValidBeats` | `3` | 3.6 |
 | `MaxNodes` | `24` | 6 |
 | `MaxEdges` | `48` | 6 |
 | `MaxDepth` | `12` | 6 |

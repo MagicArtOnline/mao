@@ -21,7 +21,9 @@ public enum CastStatus
     GraphInvalid,
     TooManyInstances,
     /// <summary>Two writers to one memory cell in one beat: neither is committed (OPEN-7, SA-T10).</summary>
-    MemoryConflict
+    MemoryConflict,
+    /// <summary>A heat aimed at a thermal zone that cannot be reached by contact (D145): refused, nothing debited. Appended; earlier values keep their numbers.</summary>
+    ZoneNotAccessible
 }
 
 /// <summary>Pure logical result. The adapter must apply the accepted physical intent exactly once.</summary>
@@ -69,6 +71,8 @@ public sealed class MagicSnapshot
     public int NextInstanceId { get; }
     /// <summary>Version 2 only: saved (active or dormant) instances; null for version 1. Done instances are never saved.</summary>
     public IReadOnlyList<InstanceInfo>? Instances { get; }
+    /// <summary>Version 3 only: thermal zones a heat has changed (DESIGN 3.6); empty when no zone was ever touched, which is every older save.</summary>
+    public IReadOnlyDictionary<string, TargetState> Zones { get; }
 
     public MagicSnapshot(int version, int mana, int castCount, IReadOnlyDictionary<string, TargetState> targets)
         : this(version, mana, castCount, targets, 0, 1, null)
@@ -77,6 +81,12 @@ public sealed class MagicSnapshot
 
     public MagicSnapshot(int version, int mana, int castCount, IReadOnlyDictionary<string, TargetState> targets,
         int beat, int nextInstanceId, IEnumerable<InstanceInfo>? instances)
+        : this(version, mana, castCount, targets, beat, nextInstanceId, instances, null)
+    {
+    }
+
+    public MagicSnapshot(int version, int mana, int castCount, IReadOnlyDictionary<string, TargetState> targets,
+        int beat, int nextInstanceId, IEnumerable<InstanceInfo>? instances, IReadOnlyDictionary<string, TargetState>? zones)
     {
         if (targets is null) throw new ArgumentNullException(nameof(targets));
         Version = version;
@@ -85,6 +95,9 @@ public sealed class MagicSnapshot
         var copy = new Dictionary<string, TargetState>(StringComparer.Ordinal);
         foreach (var pair in targets) copy.Add(pair.Key, pair.Value);
         Targets = new ReadOnlyDictionary<string, TargetState>(copy);
+        var zoneCopy = new Dictionary<string, TargetState>(StringComparer.Ordinal);
+        if (zones is not null) foreach (var pair in zones) zoneCopy.Add(pair.Key, pair.Value);
+        Zones = new ReadOnlyDictionary<string, TargetState>(zoneCopy);
         Beat = beat;
         NextInstanceId = nextInstanceId;
         Instances = instances is null ? null : new List<InstanceInfo>(instances).AsReadOnly();

@@ -27,6 +27,39 @@ public sealed class Delivery
     public Delivery(string to, int due, int left = -1) { To = to; Due = due; Left = left; }
 }
 
+/// <summary>Why a typed observation (read@2, recall@2) carries no range: it is unknown, and this says why in plain terms (D145).</summary>
+public enum ObservationReason
+{
+    None,
+    /// <summary>No contact with the target at the sample boundary (touch sensing).</summary>
+    NoContact,
+    /// <summary>No target, or no such body or zone.</summary>
+    NoSuchTarget,
+    /// <summary>The zone is not reachable by touch (the interior of a vessel): nothing is inferred from a neighbouring zone.</summary>
+    NotAccessible,
+    /// <summary>A remembered observation older than its validity: the old range is not offered as a current one.</summary>
+    Stale,
+    /// <summary>A memory cell nothing has written to.</summary>
+    NeverObserved
+}
+
+/// <summary>
+/// What a typed observation (D145) says besides the range: the zone it describes, the method that produced it, how long it stays usable and,
+/// when it holds no range, why. The sample boundary is <see cref="CellValue.Beat"/> / <see cref="GraphRead.SampledAt"/>. Absent on a legacy
+/// observation (read@1, recall@1), which is what keeps every old trace and snapshot unchanged.
+/// </summary>
+public sealed class ObservationMeta
+{
+    public string? Region { get; }
+    public string Method { get; }
+    public int ValidFor { get; }
+    public ObservationReason Reason { get; }
+    public ObservationMeta(string? region, string method, int validFor, ObservationReason reason)
+    {
+        Region = region; Method = method; ValidFor = validFor; Reason = reason;
+    }
+}
+
 /// <summary>
 /// A remembered observation (OPEN-7): the coarse band and range of a reading, with the beat it was taken.
 /// Never the exact value, and never a number invented for a cell that was not written [SA05][D67].
@@ -38,9 +71,11 @@ public sealed class CellValue
     public int Lo { get; }
     public int Hi { get; }
     public int Beat { get; }
-    public CellValue(bool absent, string band, int lo, int hi, int beat)
+    /// <summary>Typed observation details (D145); null for a legacy cell.</summary>
+    public ObservationMeta? Meta { get; }
+    public CellValue(bool absent, string band, int lo, int hi, int beat, ObservationMeta? meta = null)
     {
-        Absent = absent; Band = band; Lo = lo; Hi = hi; Beat = beat;
+        Absent = absent; Band = band; Lo = lo; Hi = hi; Beat = beat; Meta = meta;
     }
 }
 
@@ -84,11 +119,15 @@ public sealed class GraphRead
     public string Band { get; }
     public int Lo { get; }
     public int Hi { get; }
+    /// <summary>Typed observation details (read@2, recall@2); null for a legacy read, which is what keeps old traces unchanged.</summary>
+    public ObservationMeta? Typed { get; }
+    /// <summary>The boundary the observation was sampled at. Meaningful only when <see cref="Typed"/> is set (a recall keeps its original time).</summary>
+    public int SampledAt { get; }
     /// <summary>The instance this entry belongs to; 0 when the runtime did not say (the trace projection then uses its context).</summary>
     public int Instance { get; internal set; }
-    internal GraphRead(string node, string? target, bool absent, string band, int lo, int hi)
+    internal GraphRead(string node, string? target, bool absent, string band, int lo, int hi, ObservationMeta? typed = null, int sampledAt = 0)
     {
-        Node = node; Target = target; Absent = absent; Band = band; Lo = lo; Hi = hi;
+        Node = node; Target = target; Absent = absent; Band = band; Lo = lo; Hi = hi; Typed = typed; SampledAt = sampledAt;
     }
 }
 

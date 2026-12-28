@@ -1,7 +1,7 @@
 # Magic Graph scenarios (paper, executable)
 
 Status: **PROPOSED acceptance data**, not approved decisions. [SCENARIOS.json](SCENARIOS.json) holds
-39 scenarios (GS01-GS39) in a language-neutral format; this file explains the format and lists them. They are meant to
+47 scenarios (GS01-GS39, GS60-GS67) in a language-neutral format; this file explains the format and lists them. They are meant to
 become the shared acceptance data of the C# implementation ([IMPLEMENTATION-PLAN.md](../../docs/magic-graph/IMPLEMENTATION-PLAN.md) step 4).
 Rules come from [DESIGN.md](../../docs/magic-graph/DESIGN.md); numbers are the lab constants of the current `MagicModel`.
 
@@ -32,6 +32,11 @@ or `boundary/1`: see DESIGN 7.5), an `advance` op expectation `{"advance": "<sta
   `instances` (`id`, `status`, `reason?`, `pending?` with `to`, `due` and, for a repeat tick, `left`; `cells?` as `name -> {band, lo, hi, beat}`; `done` instances are listed, saved snapshots omit them).
 - Result row: `node`, `status` (a `CastStatus` name or `GraphInvalid`), `cost`, `heat_energy` or `impulse` when
   applied, `reason` for `GraphInvalid`. Floating `impulse` is exactly 3.0.
+- **Thermal additions (GS60-GS67, still `mao.graph-scenarios/2`; nothing existing changes).** `initial.zones.<id>.temperature` and the `world` op's
+  `zones.<id>.temperature` set a thermal zone (`potside`, `potbase`, `water`; DESIGN 3.6). Step `expect` gains `zones` (id -> temperature, only zones a heat or the
+  scenario has set) and `reads` (every **typed** read of the step in order: `node`, `target?`, `known`, `band/lo/hi` when known, `region?`, `method`, `sampled_at`,
+  `valid_for`, `reason` when unknown); a step without typed reads or zones leaves both keys out. A cell in `instances.cells` adds `region`, `method`, `valid_for`,
+  `reason` when it holds a typed observation. A new status `ZoneNotAccessible` appears in result rows.
 - A runner must treat key order as irrelevant and array order as significant.
 
 ## Scenarios
@@ -105,3 +110,14 @@ profile, GS31-GS39 hold the approved timing. GS01, GS02, GS05-GS07, GS11, GS15 a
   (the second is a ring made reachable from `start`, which is already `MultipleInputs`).
 - GS18 sets `beat` back to 1 for the restored model: the snapshot carries the beat.
 - GS19: the dormant outcome is the recommended temporary choice for OPEN-6, not a decision.
+
+| GS60 | One energy dose, three bodies of different capacity: same cost and energy, a different change per target | D145, D144 |
+| GS61 | A typed read returns a band with its range and provenance; a threshold inside the range is unknown, one outside it is decided | D145, D141, D67 |
+| GS62 | Inaccessible and unreachable observations are unknown with a named reason: a warm surface says nothing about the water, no contact reads nothing | D145, D67, SA02 |
+| GS63 | A remembered typed observation expires: within its validity it is the old range, after it unknown (Stale) with its original sample boundary | D145, D141, D50, SA05 |
+| GS64 | Area identity: heating one zone changes that zone only; the other zone of the same pot keeps its own state and observation | D145, D84 |
+| GS65 | Failed transfer, no debit: a zone at its limit, an inaccessible zone and a lost contact each refuse the dose and pay nothing | D145, D144, D82 |
+| GS66 | A typed observation and a heated zone survive save and load; the observation expires at the same boundary | D145, D76, D77 |
+| GS67 | Reaction is visible one boundary later in the typed observation (the GS08 idea on a zone) | D145, D141, D49 |
+
+GS60-GS67 run on `boundary/1`. Their expectations come from D145 and D141, not from the earlier behaviour; GS01-GS39 are unchanged. The UI/runtime agreement (the screen shows exactly the observation the runtime produced) is not a scenario: it is checked in `MAO.Core.Checks` (THERMAL) and in the Godot tests `test_graph_bridge` and `test_spell_workbench`.

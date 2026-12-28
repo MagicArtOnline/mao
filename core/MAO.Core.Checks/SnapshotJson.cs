@@ -14,6 +14,19 @@ static class SnapshotJson
         return false;
     }
 
+    /// <summary>Typed observation details of a cell: flat optional keys region, method, valid_for and reason (DESIGN 3.6). Null when none is present; a partial set is malformed.</summary>
+    static bool TryMeta(JsonObject c, out ObservationMeta? meta)
+    {
+        meta = null;
+        if (c["method"] is null && c["valid_for"] is null && c["reason"] is null && c["region"] is null) return true;
+        if (Str(c["method"]) is not { } method || !TryInt(c["valid_for"], out var valid)) return false;
+        var reason = ObservationReason.None;
+        if (c["reason"] is not null && (Str(c["reason"]) is not { } rs || !Enum.TryParse(rs, out reason))) return false;
+        if (c["region"] is not null && Str(c["region"]) is null) return false;
+        meta = new ObservationMeta(Str(c["region"]), method, valid, reason);
+        return true;
+    }
+
     static string? Str(JsonNode? n) => n is JsonValue v && v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : null;
 
     /// <summary>Null when the shape is wrong (the caller reports "not restored").</summary>
@@ -30,7 +43,16 @@ static class SnapshotJson
                 t["movable"] is not JsonValue mv || mv.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False)) return null;
             targets[kv.Key] = new TargetState(temp, cap, mv.GetValue<bool>());
         }
-        if (version != 2 && version != 3) return new MagicSnapshot(version, mana, casts, targets);
+        var zones = new Dictionary<string, TargetState>(StringComparer.Ordinal);
+        if (o["zones"] is JsonObject zo)
+            foreach (var kv in zo)
+            {
+                if (kv.Value is not JsonObject t || !TryInt(t["temperature"], out var temp) || !TryInt(t["heat_capacity"], out var cap) ||
+                    t["movable"] is not JsonValue mv || mv.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False)) return null;
+                zones[kv.Key] = new TargetState(temp, cap, mv.GetValue<bool>());
+            }
+        else if (o["zones"] is not null) return null;
+        if (version != 2 && version != 3) return new MagicSnapshot(version, mana, casts, targets, 0, 1, null, zones);
         if (!TryInt(o["beat"], out var beat) || !TryInt(o["next_instance_id"], out var next)) return null;
         var instances = new List<InstanceInfo>();
         if (o["instances"] is JsonArray ia)
@@ -41,7 +63,7 @@ static class SnapshotJson
                 instances.Add(inst);
             }
         else if (o["instances"] is not null) return null;
-        return new MagicSnapshot(version, mana, casts, targets, beat, next, instances);
+        return new MagicSnapshot(version, mana, casts, targets, beat, next, instances, zones);
     }
 
     static InstanceInfo? ParseInstance(JsonNode? n)
@@ -75,7 +97,8 @@ static class SnapshotJson
             {
                 if (kv.Value is not JsonObject c || Str(c["band"]) is not { } band || !TryInt(c["lo"], out var lo) ||
                     !TryInt(c["hi"], out var hi) || !TryInt(c["beat"], out var at)) return null;
-                cells.Add(new(kv.Key, new CellValue(band == "absent", band, lo, hi, at)));
+                if (!TryMeta(c, out var meta)) return null;
+                cells.Add(new(kv.Key, new CellValue(band == "absent", band, lo, hi, at, meta)));
             }
         else if (o["cells"] is not null) return null;
         return new InstanceInfo(id, status, reason, Str((o["context"] as JsonObject)?["target"]), graph, pending, cells);
@@ -96,6 +119,13 @@ static class SnapshotJson
             o["next_instance_id"] = s.NextInstanceId;
         }
         o["targets"] = targets;
+        if (s.Zones.Count > 0)
+        {
+            var zj = new JsonObject();
+            foreach (var kv in s.Zones)
+                zj[kv.Key] = new JsonObject { ["temperature"] = kv.Value.Temperature, ["heat_capacity"] = kv.Value.HeatCapacity, ["movable"] = kv.Value.Movable };
+            o["zones"] = zj;
+        }
         if (s.Version >= 2)
         {
             var ia = new JsonArray();
@@ -117,7 +147,17 @@ static class SnapshotJson
                 {
                     var cj = new JsonObject();
                     foreach (var c in i.Cells)
-                        cj[c.Key] = new JsonObject { ["band"] = c.Value.Band, ["lo"] = c.Value.Lo, ["hi"] = c.Value.Hi, ["beat"] = c.Value.Beat };
+                    {
+                        var cell = new JsonObject { ["band"] = c.Value.Band, ["lo"] = c.Value.Lo, ["hi"] = c.Value.Hi, ["beat"] = c.Value.Beat };
+                        if (c.Value.Meta is { } m)
+                        {
+                            if (m.Region is not null) cell["region"] = m.Region;
+                            cell["method"] = m.Method;
+                            cell["valid_for"] = m.ValidFor;
+                            if (m.Reason != ObservationReason.None) cell["reason"] = m.Reason.ToString();
+                        }
+                        cj[c.Key] = cell;
+                    }
                     io["cells"] = cj;
                 }
                 ia.Add(io);

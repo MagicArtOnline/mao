@@ -44,6 +44,12 @@ public static class Tunables
     [Tunable("3.3")] public const int SlateHeatCapacity = 4;
     /// <summary>Heat capacity of the immovable target "bench" (DESIGN 3.3).</summary>
     [Tunable("3.3")] public const int BenchHeatCapacity = 10;
+    /// <summary>Heat capacity of the thermal zone "potside", the contact surface of the lab pot (DESIGN 3.6, D145). A lab profile, not a calibration.</summary>
+    [Tunable("3.6")] public const int PotSideHeatCapacity = 3;
+    /// <summary>Heat capacity of the thermal zone "potbase", the underside of the lab pot (DESIGN 3.6, D145).</summary>
+    [Tunable("3.6")] public const int PotBaseHeatCapacity = 6;
+    /// <summary>Heat capacity of the zone "water", the interior of the lab pot: not reachable by touch, so never read and never heated (DESIGN 3.6, D145).</summary>
+    [Tunable("3.6")] public const int WaterHeatCapacity = 12;
 
     // ---- Counters and the beat clock (DESIGN 7.4, 10.2) ----
 
@@ -58,6 +64,8 @@ public static class Tunables
     [Tunable("4.3")] public const int BandWarmFrom = 50;
     /// <summary>First temperature of the "hot" band; "hot" ends at <see cref="MaxTemperature"/> (DESIGN 4.3, OPEN-1).</summary>
     [Tunable("4.3")] public const int BandHotFrom = 100;
+    /// <summary>Boundaries a typed observation stays usable after the boundary it was sampled at; older, a recall of it is unknown (DESIGN 3.6, D141, D145).</summary>
+    [Tunable("3.6")] public const int ObservationValidBeats = 3;
 
     // ---- Graph bounds (DESIGN 6, PT-6) ----
 
