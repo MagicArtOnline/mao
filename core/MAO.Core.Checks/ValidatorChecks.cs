@@ -96,6 +96,64 @@ static class ValidatorChecks
             J(E("w1.out", "w2.in"), E("w2.out", "w1.in"))), "order: missing input before cycle");
         Expect(GraphReason.Cycle, G(J(start, string.Join(",", chain), N("r1", "wait@1", "{\"beats\":1}"), N("r2", "wait@1", "{\"beats\":1}")),
             string.Join(",", chainEdges.Append(E("r1.out", "r2.in")).Append(E("r2.out", "r1.in")))), "order: cycle before depth");
+        // Content bounds (issue 21, temporary prototype choices in DESIGN 6): each bound passes at the limit and fails one above, with its named reason.
+        string Params(int n) => "{" + string.Join(",", Enumerable.Range(0, n).Select(i => $"\"k{i}\":1")) + "}";
+        Expect(GraphReason.None, G(J(start, N("f", "find@1", Params(GraphLimits.MaxParamsPerNode)))), "8 params on a node is the limit");
+        Expect(GraphReason.TooManyParams, G(J(start, N("f", "find@1", Params(GraphLimits.MaxParamsPerNode + 1)))), "9 params on a node");
+        Expect(GraphReason.TooManyParams, G(J(start, N("f", "find@1", Params(200_000)))), "200000 stray params (audit probe)");
+        string Long(int n) => new string('a', n);
+        Expect(GraphReason.None, G(J(start, N("f", "find@1", "{\"id\":\"" + Long(64) + "\"}"))), "a 64-char string value is the limit");
+        Expect(GraphReason.TextTooLong, G(J(start, N("f", "find@1", "{\"id\":\"" + Long(65) + "\"}"))), "a 65-char string value");
+        Expect(GraphReason.TextTooLong, G(J(start, N("f", "find@1", "{\"id\":\"" + Long(10_000_000) + "\"}"))), "a 10-million-char find id (audit probe)");
+        Expect(GraphReason.None, G(J(start, N("f", "find@1", "{\"" + Long(64) + "\":1}"))), "a 64-char param key is the limit");
+        Expect(GraphReason.TextTooLong, G(J(start, N("f", "find@1", "{\"" + Long(65) + "\":1}"))), "a 65-char param key");
+        Expect(GraphReason.TextTooLong, G(J(start, N("x", Long(65) + "@1"))), "a 65-char kind (kind text is retained for unknown kinds)");
+        Expect(GraphReason.TextTooLong, G(J(start, find), E(Long(65) + ".x", "f.target")), "a 65-char edge endpoint");
+        Expect(GraphReason.BadParam, G(J(start, N("k", "const@1", "{\"type\":\"temperature\",\"value\":1,\"stray\":{\"a\":1}}"))), "const with a stray object param (audit probe)");
+        Expect(GraphReason.BadParam, G(J(start, N("k", "const@1", "{\"type\":\"temperature\",\"value\":1,\"stray\":[1]}"))), "const with a stray array param");
+        Expect(GraphReason.BadParam, G(J(start, N("f", "find@1", "{\"x\":1.5}"))), "a fractional param is not a scalar of this format");
+        Expect(GraphReason.BadParam, G(J(start, N("x", "frobnicate@1", "{\"x\":[1]}"))), "content bounds apply before the kind check (a dormant-bound graph is bounded too)");
+        var objParam = new SpellGraph(SpellGraph.CurrentSchema, new[] { new GraphNode("start", "start@1"),
+            new GraphNode("f", "find@1", new Dictionary<string, object?> { ["x"] = new object() }) }, Array.Empty<GraphEdge>());
+        Expect(GraphReason.BadParam, objParam, "an object built in code as a param value");
+        var lone = new SpellGraph(SpellGraph.CurrentSchema, new[] { new GraphNode("start", "start@1"),
+            new GraphNode("f", "find@1", new Dictionary<string, object?> { ["id"] = "a\ud800b" }) }, Array.Empty<GraphEdge>());
+        Expect(GraphReason.BadParam, lone, "a lone surrogate (cannot round trip through JSON)");
+        var far = GraphValidator.Validate(G(J(start, find), E(Long(61) + ".x", Long(61) + ".y")));
+        h.Check(far.Reason == GraphReason.DanglingEdge && far.Where is not null && far.Where.Length == GraphLimits.MaxWhereLength,
+            "Where is cut to the fixed length (attacker text is not echoed unbounded)");
+
+        // Round trip: every graph the validator accepts survives ToJson -> Parse -> Validate with the same verdict and the same text.
+        var accepted = new List<(string, SpellGraph)> { ("ok heat graph", okHeat),
+            ("8 params", G(J(start, N("f", "find@1", Params(8))))),
+            ("64-char text", G(J(start, N("f", "find@1", "{\"" + Long(64) + "\":\"" + Long(64) + "\"}")))),
+            ("escapes and unicode", G(J(start, N("f", "find@1", "{\"id\":\"q\\\"\\n\\u0001\\u00e9\\ud83d\\ude00\"}")))) };
+        var scen = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "SCENARIOS.json")))!;
+        void Walk(JsonNode? n)
+        {
+            if (n is JsonObject o)
+            {
+                foreach (var kv in o)
+                {
+                    if (kv.Key == "graph" && GraphJson.Parse(kv.Value) is { } g) accepted.Add(("scenario graph", g));
+                    Walk(kv.Value);
+                }
+            }
+            else if (n is JsonArray a) foreach (var x in a) Walk(x);
+        }
+        Walk(scen);
+        var checkedCount = 0;
+        var mismatch = new List<string>();
+        foreach (var (label, g) in accepted)
+        {
+            if (!GraphValidator.Validate(g).Ok) continue;
+            checkedCount++;
+            var text = GraphJson.ToJson(g).ToJsonString();
+            var back = GraphJson.Parse(JsonNode.Parse(text));
+            if (back is null || !GraphValidator.Validate(back).Ok || GraphJson.ToJson(back).ToJsonString() != text) mismatch.Add(label);
+        }
+        h.Check(checkedCount >= 20 && mismatch.Count == 0, $"round trip: {checkedCount} accepted graphs keep verdict and text through JSON ({string.Join(",", mismatch)})");
+
         // Validation is pure and repeatable.
         h.Check(GraphValidator.Validate(okHeat).Ok && GraphValidator.Validate(okHeat).Ok, "validate twice gives the same answer");
         var w = GraphValidator.Validate(G(J(start, N("h", "heat@1")), E("start.out", "h.in")));

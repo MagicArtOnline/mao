@@ -267,6 +267,12 @@ It returns the **first** failing check in this fixed order, so results are deter
 Checks 9a/9b sit directly after check 9 (so a malformed value stays `BadParam`): 9a a well-formed `repeat` above 16 is `TooManyRepeats`;
 9b more than 4 distinct cells is `TooManyCells`. Check 8 is per version: `remember@1` is reserved, `remember@2` is not.
 
+Check 4a sits between 4 and 5 (**content bounds**, temporary prototype choices, issue 21): at most 8 params per node (`TooManyParams`);
+a schema, node id, kind, param key, string param value or edge endpoint longer than 64 UTF-16 units (`TextTooLong`); a param value that
+is not null, string, integer or boolean, or a string with a lone surrogate (`BadParam`). It runs before the kind checks so a graph of a kind
+this build does not know is bounded like any other, and so every graph the validator accepts survives JSON save and load with the same
+verdict and text. `Where` is cut to 80 characters. The two new reasons sit at the end of `GraphReason`; existing numbers are unchanged.
+
 Bounds (`24/48/12`, wait ≤ 10, 4 active instances) are lab constants chosen to keep every evaluation
 trivially bounded `[D52]` ("no effect is silently dropped": a refused graph says why). They are **not**
 memory/branch limits from the plan, which are open (`[SA §6]`: "memory limits, branch counts, resolution").

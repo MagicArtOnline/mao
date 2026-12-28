@@ -24,6 +24,11 @@ public static class GraphValidator
         if (graph.Nodes.Count > GraphLimits.MaxNodes) return new(GraphReason.TooManyNodes);
         if (graph.Edges.Count > GraphLimits.MaxEdges) return new(GraphReason.TooManyEdges);
 
+        // 4a: content bounds (temporary choices, DESIGN 6). Before the kind checks, so a graph of a kind this build does not
+        // know (a dormant instance) is bounded exactly like one it knows.
+        var content = CheckContent(graph);
+        if (content.Reason != GraphReason.None) return content;
+
         var nodes = graph.Nodes;
         // 5
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -134,6 +139,57 @@ public static class GraphValidator
         // 17
         if (worst > GraphLimits.MaxRepeat) return new(GraphReason.TooManyRepeats);
         return new(GraphReason.None);
+    }
+
+    /// <summary>
+    /// Bounds on the size and type of everything a graph carries, independent of node kinds: text length, params per node,
+    /// scalar-only params. Also used on restore for graphs the build cannot run, which are retained and saved again.
+    /// Null lists or elements are not judged here (Malformed is reported by <see cref="Validate"/>).
+    /// </summary>
+    internal static GraphValidation CheckContent(SpellGraph graph)
+    {
+        if (graph.Schema is not null && graph.Schema.Length > GraphLimits.MaxTextLength) return new(GraphReason.TextTooLong);
+        if (graph.Nodes is null || graph.Edges is null) return new(GraphReason.Malformed);
+        if (graph.Nodes.Count > GraphLimits.MaxNodes) return new(GraphReason.TooManyNodes);
+        if (graph.Edges.Count > GraphLimits.MaxEdges) return new(GraphReason.TooManyEdges);
+        foreach (var n in graph.Nodes)
+        {
+            if (n is null) continue;
+            if (n.Id is not null && n.Id.Length > GraphLimits.MaxTextLength) return new(GraphReason.TextTooLong);
+            if (n.Kind is not null && n.Kind.Length > GraphLimits.MaxTextLength) return new(GraphReason.TextTooLong, n.Id);
+            if (n.Params.Count > GraphLimits.MaxParamsPerNode) return new(GraphReason.TooManyParams, n.Id);
+            foreach (var p in n.Params)
+            {
+                if (p.Key.Length > GraphLimits.MaxTextLength) return new(GraphReason.TextTooLong, n.Id);
+                switch (p.Value)
+                {
+                    case null: case int: case long: case bool: break;
+                    case string s:
+                        if (s.Length > GraphLimits.MaxTextLength) return new(GraphReason.TextTooLong, n.Id);
+                        if (!WellFormedUtf16(s)) return new(GraphReason.BadParam, n.Id);
+                        break;
+                    default: return new(GraphReason.BadParam, n.Id);
+                }
+            }
+        }
+        foreach (var e in graph.Edges)
+        {
+            if (e is null) continue;
+            if ((e.From?.Length ?? 0) > GraphLimits.MaxTextLength || (e.To?.Length ?? 0) > GraphLimits.MaxTextLength)
+                return new(GraphReason.TextTooLong);
+        }
+        return new(GraphReason.None);
+    }
+
+    /// <summary>No lone surrogate: such text cannot be written as JSON and read back unchanged.</summary>
+    private static bool WellFormedUtf16(string s)
+    {
+        for (var i = 0; i < s.Length; i++)
+        {
+            if (char.IsHighSurrogate(s[i]) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1])) { i++; continue; }
+            if (char.IsSurrogate(s[i])) return false;
+        }
+        return true;
     }
 
     private static bool Contains(IReadOnlyList<int> list, int v)

@@ -29,6 +29,12 @@ public static class GraphLimits
     public const int MaxCells = 4;
     /// <summary>Deliveries one instance may hold at once in a version 3 snapshot (a repeat product of 16 needs far fewer).</summary>
     public const int MaxPendingPerInstance = 64;
+    /// <summary>Temporary prototype choices (DESIGN 6 table, bounds on content): so a validated graph is small enough to keep, save and load.</summary>
+    public const int MaxParamsPerNode = 8;
+    /// <summary>Longest schema, kind, param key, param string value or edge endpoint (UTF-16 units).</summary>
+    public const int MaxTextLength = 64;
+    /// <summary>Longest <see cref="GraphValidation.Where"/>; a longer attacker-supplied text is cut.</summary>
+    public const int MaxWhereLength = 80;
 }
 
 public sealed class GraphNode
@@ -99,7 +105,10 @@ public enum GraphReason
     TooDeep,
     // Added with repeat and memory (OPEN-5, OPEN-7); existing values keep their numbers.
     TooManyRepeats,
-    TooManyCells
+    TooManyCells,
+    // Added with the content bounds (issue 21); existing values keep their numbers.
+    TooManyParams,
+    TextTooLong
 }
 
 public readonly struct GraphValidation
@@ -108,5 +117,9 @@ public readonly struct GraphValidation
     public GraphReason Reason { get; }
     /// <summary>Node id or "from>to" of the first failing item; null when Ok or not attributable.</summary>
     public string? Where { get; }
-    public GraphValidation(GraphReason reason, string? where = null) { Reason = reason; Where = where; }
+    public GraphValidation(GraphReason reason, string? where = null)
+    {
+        Reason = reason;
+        Where = where is not null && where.Length > GraphLimits.MaxWhereLength ? where.Substring(0, GraphLimits.MaxWhereLength) : where;
+    }
 }
