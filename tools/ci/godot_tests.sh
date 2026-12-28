@@ -19,7 +19,7 @@ require_addon=0
 G="${GODOT_MONO:-godot-mono}"
 command -v "$G" >/dev/null 2>&1 || [[ -x "$G" ]] || { echo "godot binary not found: $G (set GODOT_MONO)" >&2; exit 2; }
 
-EXPECTED_WORLD=24 EXPECTED_BRIDGE=61 EXPECTED_PERSIST=48 EXPECTED_WORKBENCH=115 EXPECTED_LOOKS=68 EXPECTED_HUD=27 EXPECTED_FX=62
+EXPECTED_WORLD=24 EXPECTED_MOVEMENT=16 EXPECTED_BRIDGE=61 EXPECTED_PERSIST=48 EXPECTED_WORKBENCH=115 EXPECTED_LOOKS=68 EXPECTED_HUD=27 EXPECTED_FX=62
 EXPECTED_TERRAIN_NO_ADDON=84 EXPECTED_TERRAIN_ADDON=149
 
 if [[ -d game/addons/zylann.voxel ]]; then
@@ -48,6 +48,7 @@ run() { # name expected_count
   fi
 }
 run test_world "$EXPECTED_WORLD"
+run test_movement "$EXPECTED_MOVEMENT"
 run test_graph_bridge "$EXPECTED_BRIDGE"
 run test_graph_persist "$EXPECTED_PERSIST"
 run test_spell_workbench "$EXPECTED_WORKBENCH"

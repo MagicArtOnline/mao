@@ -73,6 +73,7 @@ With Godot 4.8 (the .NET build), without the Voxel Tools addon (with the addon `
 |---|---|---|
 | parity-live | `python3 tools/parity/run.py --live --bridge` | PARITY OK: 0 unexpected difference(s), 3 known divergence(s) |
 | test_world | `godot-mono --headless --path game --script res://tests/test_world.gd` | RESULT 24/24 checks passed |
+| test_movement | `godot-mono --headless --path game --script res://tests/test_movement.gd` | RESULT 16/16 checks passed |
 | test_graph_bridge | `godot-mono --headless --path game --script res://tests/test_graph_bridge.gd` | RESULT 61/61 checks passed |
 | test_graph_persist | `godot-mono --headless --path game --script res://tests/test_graph_persist.gd` | RESULT 48/48 checks passed |
 | test_spell_workbench | `godot-mono --headless --path game --script res://tests/test_spell_workbench.gd` | RESULT 115/115 checks passed |
