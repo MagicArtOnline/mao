@@ -2,17 +2,20 @@
 
 @AGENTS.md
 
-## Toolchain on the dev box (WSL2, Ubuntu 24.04)
+## Toolchain
 
-- `dotnet` 10.0.405 and `godot` 4.8 (standard) via mise. **Godot 4.8 .NET** is unzipped from the official
-  release into `~/.local/share/godot-mono-4.8/`; use the wrappers **`godot-std`** (GDScript) and
-  **`godot-mono`** (.NET) from `~/.local/bin`.
+- .NET SDK 10 and Godot 4.8 (the standard build for GDScript, the **.NET** build for the game). Install them however
+  your machine prefers; no path is assumed here.
+- Two commands are expected on `PATH`: **`godot-std`** (standard build, GDScript) and **`godot-mono`** (.NET build).
+  A wrapper must run the real binary by absolute path and set whatever .NET needs (`DOTNET_ROOT`) itself. To use another
+  binary, set **`GODOT_MONO`** (the .NET build; `tools/run_all.sh` honours it) and **`GODOT`** (the standard build;
+  `tools/terrain/run_all.sh` honours it). The commands below use `"${GODOT_MONO:-godot-mono}"`.
 - **Always run Godot tests with a temp user dir**, so no save is touched:
   `XDG_DATA_HOME="$(mktemp -d)" godot-std --headless --path <project> --script res://tests/<file>.gd`.
-  With that variable set the mise shims (`godot`, `dotnet`) break ("not a valid shim"); the wrappers use
-  absolute paths and set `DOTNET_ROOT` themselves. Outside Godot, if `dotnet` complains:
-  `export DOTNET_ROOT=~/.local/share/mise/dotnet-root`.
+  Some version managers' shims break when that variable is set; call the real binaries (or wrappers) instead.
+  If `dotnet` cannot find its runtime, set `DOTNET_ROOT` to the SDK's root.
 - No GPU or display: everything is `--headless`. Do not claim anything visual or performance-related from it.
+- Where the toolchain lives on a given machine is not recorded in this public repo; keep that in your own notes.
 
 ## Commands
 
@@ -23,15 +26,15 @@ dotnet run --project core/MAO.Core.Checks/MAO.Core.Checks.csproj -c Release
 python3 tools/parity/run.py
 # game (Godot .NET project at game/, references core/ directly)
 dotnet build game/MAO.WorldLab.csproj
-XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_world.gd
-XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_graph_bridge.gd
+XDG_DATA_HOME="$(mktemp -d)" "${GODOT_MONO:-godot-mono}" --headless --path game --script res://tests/test_world.gd
+XDG_DATA_HOME="$(mktemp -d)" "${GODOT_MONO:-godot-mono}" --headless --path game --script res://tests/test_graph_bridge.gd
 # F5/F9 with a running spell (lab save version 2, workbench resume, refusals change nothing)
-XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_graph_persist.gd
+XDG_DATA_HOME="$(mktemp -d)" "${GODOT_MONO:-godot-mono}" --headless --path game --script res://tests/test_graph_persist.gd
 # the spell workbench (Tab in the lab): editor model via its bridge, the view tree driven by signals, lab wiring
-XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_spell_workbench.gd
+XDG_DATA_HOME="$(mktemp -d)" "${GODOT_MONO:-godot-mono}" --headless --path game --script res://tests/test_spell_workbench.gd
 # the lab on the Terrain port: backend choice, fallback, rules, saves; each Voxel Tools backend runs only if the addon is installed
 labs/terrain-voxeltools/setup.sh --game     # once; git-ignored addon, SHA-256 verified; the game works without it
-XDG_DATA_HOME="$(mktemp -d)" godot-mono --headless --path game --script res://tests/test_terrain_backends.gd
+XDG_DATA_HOME="$(mktemp -d)" "${GODOT_MONO:-godot-mono}" --headless --path game --script res://tests/test_terrain_backends.gd
 # terrain: C# checks + contract against golden; with the addon, all three Godot backends live
 tools/terrain/run_all.sh        # run labs/terrain-voxeltools/setup.sh once first
 # repo rules (also in CI)
