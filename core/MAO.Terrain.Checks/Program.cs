@@ -237,6 +237,13 @@ if (tracePath != null)
     for (var i = 0; i < trace.Count; i++) sb.Append(i == 0 ? "" : ",").Append(JsonSerializer.Serialize(trace[i]));
     File.WriteAllText(tracePath, sb.Append("]}\n").ToString());
 }
+// ---- Hostile-input corpus (issue 28) and seeded fuzz (issue 27) ----
+{
+    var (hostileTotal, hostileFailed) = HostileChecks.Run(Check);
+    Console.WriteLine($"HOSTILE-TERRAIN {hostileTotal - hostileFailed}/{hostileTotal} checks passed");
+    var (fuzzTotal, fuzzFailed) = FuzzChecks.Run(Check);
+    Console.WriteLine($"FUZZ-TERRAIN {fuzzTotal - fuzzFailed}/{fuzzTotal} checks passed");
+}
 Console.WriteLine($"RESULT {checks - failures}/{checks} checks passed");
 return failures == 0 ? 0 : 1;
 
