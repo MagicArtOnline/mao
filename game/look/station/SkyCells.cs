@@ -22,7 +22,7 @@ public partial class SkyCells : RefCounted
     /// <summary>A place that sees this share of the fan counts as open: a wall on one side alone does not make it a cave.</summary>
     private const float Open = 0.62f;
     /// <summary>What a cell passes on to the next one, and over how many cells.</summary>
-    private const float Spread = 0.55f;
+    private const float Spread = 0.6f;
     private const int Reach = 5;
     /// <summary>With more changed cells than this (a load, a reset) everything is worked out again, which bounds the cost.</summary>
     private const int Many = 32;
@@ -205,7 +205,18 @@ public partial class SkyCells : RefCounted
         return seen;
     }
 
-    private static float Opened(ulong seen) => MathF.Min(1f, BitOperations.PopCount(seen) / (Rays * Open));
+    /// <summary>High rays count for more than low ones (0.5 + sine of the height), so a hole in the roof tells more than one in a wall.</summary>
+    private static float Opened(ulong seen)
+    {
+        double sum = 0;
+        int first = 0;
+        foreach (var ring in Rings)
+        {
+            sum += BitOperations.PopCount((seen >> first) & ((1UL << ring.Count) - 1)) * (0.5 + ring.Up);
+            first += ring.Count;
+        }
+        return MathF.Min(1f, (float)(sum / (Rays * Open))); // the weights add up to Rays
+    }
 
     private float Passed(int index, int layer)
     {

@@ -4,7 +4,8 @@
 uniform sampler3D sky_cells : repeat_disable, filter_linear; // x, z, y; r = light * air, g = air
 uniform vec3 sky_corner = vec3(0.0);                         // world position of the texture's low corner
 const float SKY_FINE = 2.0;    // texels per metre
-const float SKY_LEAST = 0.10;  // what is left where no sky reaches, so that a dark place still has a shape
+const float SKY_CURVE = 0.7;   // eyes get used to the dark: a little sky counts for more than its share
+const float SKY_LEAST = 0.12;  // what is left where no sky reaches, so that a dark place still has a shape
 
 // 0 closed in .. 1 open sky. Smooth (quadratic, from eight filtered reads), so neither cells nor texels show.
 // Ask a little in front of a surface: at + normal * 0.4 keeps the far side of a thin wall out.
@@ -26,7 +27,7 @@ float sky_at(vec3 at) {
 		vec3 w = mix(low, high, vec3(up));
 		sum += textureLod(sky_cells, mix(a, b, vec3(up)).xzy, 0.0).rg * w.x * w.y * w.z;
 	}
-	float light = sum.g > 0.004 ? clamp(sum.r / sum.g, 0.0, 1.0) : 0.0;
+	float light = sum.g > 0.004 ? pow(clamp(sum.r / sum.g, 0.0, 1.0), SKY_CURVE) : 0.0;
 	return mix(1.0, light, clamp(min(rim.x, rim.z) / SKY_FINE, 0.0, 1.0));
 }
 
