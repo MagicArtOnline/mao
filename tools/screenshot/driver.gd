@@ -7,13 +7,15 @@ extends SceneTree
 ## Nothing here writes model, terrain or body state directly.
 ##
 ## Environment: SHOT_OUT (output directory, required), SHOT_ONLY (comma separated state names, default all),
+## SHOT_SIZE ("1920x1080", default 1280x720),
+## SHOT_RENDERER ("compatibility" or "forward_plus": quit with 3 when another renderer is running; unset = no check),
 ## SHOT_LOOKS (comma separated look names, default every registered look). Each look is rendered in a fresh world into
 ## OUT/<look>/<state>.png and, when there are two or more, side by side into OUT/side_by_side/<state>.png.
 const World = preload("res://scenes/world.tscn")
 const Controls = preload("res://scripts/controls.gd")
 const LookRegistry = preload("res://look/look_registry.gd")
-const SIZE := Vector2i(1280, 720)
-const NAMES := ["lab_idle", "lab_aimed", "lab_heat", "lab_push", "lab_carve", "wb_empty", "wb_keepwarm", "wb_cast_trace", "wb_refused"]
+const NAMES := ["lab_idle", "lab_aimed", "lab_heat", "lab_push", "lab_refused", "lab_carve", "lab_help", "lab_debug", "wb_empty", "wb_keepwarm", "wb_wires", "wb_dropdown", "wb_cast_trace", "wb_refused"]
+var size := Vector2i(1280, 720)
 var lab: Node
 var out_dir := ""
 var only: PackedStringArray = []
@@ -21,6 +23,8 @@ var made: Array = []
 var current_look := ""
 var images := {}
 var info := {}
+## Godot's name for each renderer the tool can ask for.
+const METHODS := {"compatibility": "gl_compatibility", "forward_plus": "forward_plus"}
 
 func _initialize() -> void:
 	out_dir = OS.get_environment("SHOT_OUT")
@@ -28,10 +32,25 @@ func _initialize() -> void:
 		push_error("SHOT_OUT is not set")
 		quit(2)
 		return
+	if not _renderer_as_asked():
+		quit(3)
+		return
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	var want := OS.get_environment("SHOT_ONLY")
 	if want != "": only = want.split(",")
+	var asked := OS.get_environment("SHOT_SIZE").split("x")
+	if asked.size() == 2: size = Vector2i(int(asked[0]), int(asked[1]))
 	call_deferred("_run")
+
+## Godot falls back to OpenGL without failing when Vulkan is missing; a picture from the wrong renderer is worse than none.
+func _renderer_as_asked() -> bool:
+	var asked := OS.get_environment("SHOT_RENDERER")
+	if asked == "": return true
+	var running := RenderingServer.get_current_rendering_method()
+	print("RENDERER ", running, " on ", RenderingServer.get_video_adapter_name())
+	if METHODS.get(asked, "") == running: return true
+	push_error("asked for %s but %s is running" % [asked, running])
+	return false
 
 func _frames(n: int) -> void:
 	for i in n: await process_frame
@@ -43,8 +62,8 @@ func _wait(seconds: float) -> void:
 func _wanted(name: String) -> bool:
 	return only.is_empty() or name in only
 
-func _snap(name: String) -> void:
-	await _frames(6)
+func _snap(name: String, settle: int = 6) -> void:
+	await _frames(settle)
 	if not _wanted(name): return
 	var image: Image = root.get_texture().get_image()
 	DirAccess.make_dir_recursive_absolute(out_dir.path_join(current_look))
@@ -60,12 +79,12 @@ func _press(action: String) -> void:
 	root.push_input(Controls.action_event(action))
 	await _frames(2)
 
-func _click() -> void:
+func _click(settle: float = 0.1) -> void:
 	var e := InputEventMouseButton.new()
 	e.button_index = MOUSE_BUTTON_LEFT
 	e.pressed = true
 	root.push_input(e)
-	await _wait(0.1)
+	await _wait(settle)
 
 ## Looks with mouse motion, the lab's own path: yaw and pitch are what the lab would apply for that motion.
 func _look_at_point(point: Vector3) -> void:
@@ -76,7 +95,7 @@ func _look_at_point(point: Vector3) -> void:
 	var current_yaw: float = lab.player.rotation.y
 	var motion := InputEventMouseMotion.new()
 	motion.relative = Vector2(-(yaw - current_yaw) / 0.0025, -(pitch - lab.camera.rotation.x) / 0.0025)
-	root.push_input(motion)
+	root.push_input(motion, true)  # in layout units, whatever the window size
 	await _frames(3)
 	if absf(lab.player.rotation.y - yaw) > 0.05 or absf(lab.camera.rotation.x - pitch) > 0.05:
 		push_warning("look did not take effect (mouse not captured?): yaw %f/%f pitch %f/%f" % [lab.player.rotation.y, yaw, lab.camera.rotation.x, pitch])
@@ -95,7 +114,7 @@ func _press_button(node_name: String) -> void:
 func _pick_example(example_name: String) -> void:
 	var option: OptionButton = _find("example_option")
 	for i in option.item_count:
-		if option.get_item_text(i) == example_name:
+		if option.get_item_metadata(i) == example_name:
 			option.select(i)
 			option.item_selected.emit(i)
 	await _press_button("example_load")
@@ -122,14 +141,14 @@ func _run() -> void:
 			for look_name in looks:
 				if images.has([look_name, state]): parts.append(images[[look_name, state]])
 			if parts.size() != looks.size(): continue
-			var both := Image.create(SIZE.x * parts.size(), SIZE.y, false, Image.FORMAT_RGBA8)
-			for i in parts.size(): both.blit_rect(parts[i], Rect2i(0, 0, SIZE.x, SIZE.y), Vector2i(i * SIZE.x, 0))
+			var both := Image.create(size.x * parts.size(), size.y, false, Image.FORMAT_RGBA8)
+			for i in parts.size(): both.blit_rect(parts[i], Rect2i(Vector2i.ZERO, size), Vector2i(i * size.x, 0))
 			both.save_png(out_dir.path_join("side_by_side").path_join(state + ".png"))
 	print("DONE ", made.size(), " screenshots")
 	quit(0)
 
 func _states() -> void:
-	root.size = SIZE
+	root.size = size
 	await _frames(30)
 	# The lab asks for a captured mouse unless headless; under a virtual display this may or may not hold.
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -151,6 +170,16 @@ func _states() -> void:
 	await _wait(0.12)
 	await _snap("lab_push")
 	await _wait(3.0)
+	# step back until the stone is out of reach: the same cast is refused
+	Input.action_press(Controls.MOVE_BACK)
+	for i in 200:
+		await _look_at_point(lab.objects.slate.global_position)
+		if not lab.last_contact: break
+	Input.action_release(Controls.MOVE_BACK)
+	await _wait(0.4)
+	await _look_at_point(lab.objects.slate.global_position)
+	await _click(0.0)
+	await _snap("lab_refused", 0)
 	# terrain: tool 4 against the first exposed terrain face in front of the player
 	await _press(Controls.RESET)
 	await _press(Controls.TOOL_CUT)
@@ -166,6 +195,12 @@ func _states() -> void:
 	await _click()
 	await _wait(0.5)
 	await _snap("lab_carve")
+	await _press(Controls.HELP)
+	await _snap("lab_help")
+	await _press(Controls.HELP)
+	await _press(Controls.DEBUG)
+	await _snap("lab_debug")
+	await _press(Controls.DEBUG)
 	await _press(Controls.RESET)
 	await _look_at_point(lab.objects.amber.global_position)
 	# the workbench
@@ -174,6 +209,12 @@ func _states() -> void:
 	await _snap("wb_empty")
 	await _pick_example("keep-warm")
 	await _snap("wb_keepwarm")
+	# keyboard focus on a step deep in the graph: the board follows and lifts its connections
+	_find("input_wlat_in").grab_focus()
+	await _snap("wb_wires")
+	_find("input_wlat_in").show_popup()
+	await _snap("wb_dropdown")
+	_find("input_wlat_in").get_popup().hide()
 	await _press_button("cast")
 	for i in 3:
 		await _press_button("step")

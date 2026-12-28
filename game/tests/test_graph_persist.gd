@@ -56,7 +56,7 @@ func start_spell(scene, target := "slate") -> void:
 	wb.refresh()
 	var opt: OptionButton = wb.find_child("target_option", true, false)
 	for i in opt.item_count:
-		if opt.get_item_text(i) == target: opt.select(i)
+		if opt.get_item_metadata(i) == target: opt.select(i)
 	press(wb, "cast")
 
 func beats(scene, n: int) -> void:
@@ -105,7 +105,7 @@ func _resume_section() -> void:
 	check(wb.run.active and wb.run.target == "slate" and scene.last_load_error == "", "the workbench resumes the running spell on its target")
 	var text: String = "\n".join(wb.trace_lines)
 	check(wb.trace_lines.size() == 1 and "resumes at beat 3" in text and wb.message_text == wb.trace_lines[0] and wb._message.text == wb.message_text
-		and wb._trace.text == text, "the overlay shows one consistent line about the resumed spell (message and trace agree): " + text)
+		and wb._trace.text() == text, "the overlay shows one consistent line about the resumed spell (message and trace agree): " + text)
 	check(trace_at_save > 1, "the old trace belonged to the old timeline and is gone")
 	beats(scene, 3)
 	check(fingerprint(scene) == want, "after the load the spell finishes exactly like the uninterrupted run (no replay, no double debit)")

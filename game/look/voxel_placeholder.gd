@@ -1,13 +1,12 @@
 extends "res://look/look.gd"
 ## Look #1: a blocky stand-in. PLACEHOLDER: procedural pixel-art textures drawn in code (no files, no downloads, nobody
 ## else's art), textured cubes with face shading and corner AO, a decorative blocky landscape, voxel props, a blocky sun and
-## clouds, and a pixel-style HUD. It is a temporary look the owner accepted for now, not an art direction.
+## clouds, and square-cornered interface tokens. It is a temporary look the owner accepted for now, not an art direction.
 const Tex = preload("res://look/voxel/block_textures.gd")
 const Mesher = preload("res://look/voxel/voxel_mesher.gd")
 const Scenery = preload("res://look/voxel/scenery.gd")
 const SkyRig = preload("res://look/voxel/sky.gd")
 const Props = preload("res://look/voxel/props.gd")
-const HudView = preload("res://look/voxel/hud_view.gd")
 
 func id() -> String: return "voxel_placeholder"
 func title() -> String: return "Voxel placeholder (blocky, procedural pixel textures)"
@@ -103,14 +102,15 @@ func apply_heat(handle: Object, body: Node3D, temperature: int, band: String) ->
 	if body.has_node("ember"): body.get_node("ember").emitting = band == "hot"
 	if body.has_node("steam"): body.get_node("steam").emitting = band == "warm"
 
-func push_burst(host: Node, at: Vector3) -> void:
-	Props.dust_burst(host, at)
+func fx_tokens() -> FxTokens:
+	var fx := FxTokens.new()
+	fx.dust = Color("#d8c79a")
+	return fx
 
-func style_label(label: Label3D) -> void:
-	label.no_depth_test = true
-	label.font_size = 40
-	label.outline_size = 8
-	label.pixel_size = 0.0032
-
-func make_hud() -> Control:
-	return HudView.new()
+## The shared journal interface with square corners, heavier lines and coarse grain, like the blocks.
+func ui_tokens() -> UiTokens:
+	var tokens := UiTokens.new()
+	tokens.radius = 0
+	tokens.line_width = 2.0
+	tokens.grain_size = 4
+	return tokens

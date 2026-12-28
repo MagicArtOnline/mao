@@ -111,30 +111,3 @@ static func make_rising(kind: String) -> CPUParticles3D:
 	p.scale_amount_min = 0.7
 	p.scale_amount_max = 1.3
 	return p
-
-## A one-shot dust burst at a point, removed when it has played.
-static func dust_burst(parent: Node, at: Vector3) -> void:
-	var p := CPUParticles3D.new()
-	p.one_shot = true
-	p.emitting = true
-	p.explosiveness = 0.95
-	p.amount = 18
-	p.lifetime = 0.7
-	p.direction = Vector3.UP
-	p.spread = 80.0
-	p.initial_velocity_min = 0.8
-	p.initial_velocity_max = 1.8
-	p.gravity = Vector3(0, -2.5, 0)
-	p.local_coords = false
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	p.emission_sphere_radius = 0.25
-	var cube := BoxMesh.new()
-	cube.size = Vector3(0.08, 0.08, 0.08)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = Color("#d8c79a")
-	cube.material = m
-	p.mesh = cube
-	parent.add_child(p)
-	p.global_position = at
-	parent.get_tree().create_timer(1.2).timeout.connect(p.queue_free)

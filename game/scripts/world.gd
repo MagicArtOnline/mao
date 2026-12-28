@@ -59,16 +59,8 @@ func _build_room() -> void:
 	add_child(target_marker)
 	target_marker.visible = false
 
-func _build_hud() -> void:
-	super._build_hud()
-	# Replace inherited guidance without duplicating the HUD implementation.
-	var help: Label = hud.get_parent().get_child(1)
-	help.text = "WASD / mouse  move & look     1  heat     2  push     3  heat+push     Q/E  toggle heat/push\n4  excavate*     5  fill*     LMB  execute     RMB  read     F5/F9  save/load     R  reset     Esc     Tab  workbench"
-	_report("* Terrain tools are experiment-only, not unlocked starter spells.")
-	_update_hud()
-
 func _input(event: InputEvent) -> void:
-	if _workbench_swallows(event): return
+	if _page_swallows(event): return
 	if (event is InputEventKey or event is InputEventAction) and event.is_pressed() and not event.is_echo():
 		if Controls.pressed(event, Controls.RECIPE_HEAT) or Controls.pressed(event, Controls.RECIPE_PUSH) or Controls.pressed(event, Controls.RECIPE_BOTH):
 			tool = "spell"
@@ -102,9 +94,6 @@ func _aim() -> void:
 		var cell := _surface_cell(found.position, found.normal, tool == "fill")
 		target_marker.global_position = TERRAIN_ORIGIN + Vector3(cell) + Vector3.ONE * 0.5
 		target_marker.visible = true
-		target_label.text = "%s • cell %s" % [tool.to_upper(), cell]
-	else:
-		target_label.text = "Approach an exposed terrain face"
 
 func _surface_cell(at: Vector3, normal: Vector3, fill: bool) -> Vector3i:
 	var point := at - TERRAIN_ORIGIN + normal * (0.01 if fill else -0.01)
@@ -114,11 +103,16 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 	if tool == "spell":
 		return super._apply_cast(id, contact, direction)
 	if terrain_hit.is_empty():
-		_report(Text.reason("no_terrain"))
+		_report(Text.reason("no_terrain"), "refused")
+		hud.refuse()
 		EventLog.shared().record("terrain", {"outcome": "refused", "code": "no_terrain", "tool": tool})
 		return [{"status": "out_of_contact", "cost": 0}]
 	var result := _work(_surface_cell(terrain_hit.position, terrain_hit.normal, tool == "fill"), tool == "fill", true)
-	_report(Text.t("site_result", [tool, "ok" if result.status == "ok" else Text.reason(str(result.status)), result.cost]))
+	var action := Text.t("action_" + tool)
+	if result.status == "ok": _report(Text.t("action_done", [action, result.cost]), "ok")
+	else:
+		_report(Text.t("refused_plain", [action, Text.reason(str(result.status))]), "refused")
+		hud.refuse()
 	EventLog.shared().record("terrain", {"outcome": "ok", "tool": tool, "cost": int(result.cost)} if result.status == "ok" else {"outcome": "refused", "code": str(result.status), "tool": tool})
 	_update_hud()
 	return [result]
@@ -136,12 +130,25 @@ func _physics_process(delta: float) -> void:
 		player.velocity = Vector3.ZERO
 		recoil = Vector3.ZERO
 
-func _update_hud() -> void:
-	if hud == null: return
-	var selected := " + ".join(PackedStringArray(recipe)).to_upper() if tool == "spell" else tool.to_upper() + "*"
-	if selected.is_empty(): selected = "EMPTY RECIPE"
-	hud.text = "MAO / WORLD LAB [%s / terrain: %s]   •   Mana %d/%d   •   Material %d   •   [%s]" % [model.backend_name(), terrain.backend_name(), model.mana, Model.MAX_MANA, site_work.material, selected]
-	_refresh_hud_view()
+## The prices are the lab's own (site_work.gd), so these two can be dimmed honestly.
+func _available() -> Array:
+	return [true, true, true, model.mana >= SiteWork.CUT_COST, site_work.material > 0 and model.mana >= SiteWork.FILL_COST]
+
+func _material_shown() -> int:
+	return -1 if tool == "spell" else site_work.material
+
+func _reticle() -> int:
+	if tool == "spell": return super._reticle()
+	return Reticle.IDLE if terrain_hit.is_empty() else Reticle.CELL
+
+func _prompts() -> Array:
+	if tool == "spell" or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: return super._prompts()
+	if terrain_hit.is_empty(): return [{"text": Text.t("prompt_approach")}]
+	return [{"icon": "mouse_left", "text": Text.t("action_" + tool)}]
+
+func _debug_rows() -> Array:
+	var cell := "-" if terrain_hit.is_empty() else str(_surface_cell(terrain_hit.position, terrain_hit.normal, tool == "fill"))
+	return super._debug_rows() + [["Terrain", terrain.backend_name()], ["Tool", tool], ["Cell", cell], ["Material", site_work.material]]
 
 func _slot() -> int:
 	if tool == "cut": return 3
@@ -206,27 +213,27 @@ func _restore_world(data: Dictionary) -> bool:
 func _save() -> void:
 	var file := FileAccess.open(WORLD_SAVE + ".tmp", FileAccess.WRITE)
 	if file == null:
-		_report(Text.reason("save_open_failed")); _log_io("save", "save_open_failed"); return
+		_report(Text.reason("save_open_failed"), "refused"); _log_io("save", "save_open_failed"); return
 	file.store_var(_capture_world(), false)
 	file.flush()
 	var error := file.get_error()
 	file.close()
 	if error != OK or DirAccess.rename_absolute(ProjectSettings.globalize_path(WORLD_SAVE + ".tmp"), ProjectSettings.globalize_path(WORLD_SAVE)) != OK:
-		_report(Text.reason("save_write_failed")); _log_io("save", "save_write_failed"); return
-	_report(Text.t("world_saved"))
+		_report(Text.reason("save_write_failed"), "refused"); _log_io("save", "save_write_failed"); return
+	_report(Text.t("world_saved"), "ok")
 	_log_io("save", "")
 
 func _load() -> void:
 	var file := FileAccess.open(WORLD_SAVE, FileAccess.READ)
 	if file == null or file.get_length() > MAX_SAVE_BYTES:
-		_report(Text.reason("no_valid_save")); _log_io("load", "no_valid_save"); return
+		_report(Text.reason("no_valid_save"), "refused"); _log_io("load", "no_valid_save"); return
 	var data: Variant = file.get_var(false)
 	if data is Dictionary and _restore_world(data):
-		_report(Text.t("world_loaded"))
+		_report(Text.t("world_loaded"), "ok")
 		_log_io("load", "")
 	else:
 		var code: String = last_load_error if last_load_error != "" else "not_a_save"
-		_report(Text.t("world_load_refused", [Text.reason_with(code, last_load_detail)]))
+		_report(Text.t("world_load_refused", [Text.reason_with(code, last_load_detail)]), "refused")
 		_log_io("load", code)
 		_note_refused()
 
