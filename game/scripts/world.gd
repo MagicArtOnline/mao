@@ -42,6 +42,8 @@ func _build_room() -> void:
 	add_child(terrain_view)
 	terrain_view.position = TERRAIN_ORIGIN
 	terrain_view.rebuild_all()
+	look.watch_site(terrain.is_solid, TerrainPort.SIZE, TERRAIN_ORIGIN)
+	terrain.changed.connect(look.site_changed)
 	ground_info = look.build_ground(self)
 	_build_targets()
 	target_marker = MeshInstance3D.new()

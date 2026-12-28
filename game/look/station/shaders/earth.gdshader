@@ -3,6 +3,7 @@ shader_type spatial;
 // UV = (metres under the original surface, height inside the site in metres).
 // COLOR = r turf still there, g freshly cut, b loose fill, a openness (low in corners).
 #include "surface.gdshaderinc"
+#include "sky_lit.gdshaderinc"
 varying vec3 wp;
 varying vec3 wn;
 
@@ -67,7 +68,8 @@ void fragment() {
 	col = mix(col, turf_color(big, mid, fine_top) * mix(0.72, 1.0, smoothstep(0.2, 0.8, n.y)), turf);
 
 	ALBEDO = col * mix(0.50, 1.0, open);
-	AO = open;
+	float sky = sky_at(wp + n * 0.4);
+	AO = open * sky_ambient(sky);
 	ROUGHNESS = mix(0.95, 0.66, fresh * (1.0 - turf));
 	SPECULAR = mix(0.2, 0.42, fresh);
 
@@ -77,4 +79,6 @@ void fragment() {
 	vec3 g = vec3(relief(wp + vec3(e, 0, 0), n, stone, fresh), relief(wp + vec3(0, e, 0), n, stone, fresh), relief(wp + vec3(0, 0, e), n, stone, fresh)) - h;
 	vec3 nn = normalize(n - (g - n * dot(g, n)) * 2.2 * amp);
 	NORMAL = normalize((VIEW_MATRIX * vec4(nn, 0.0)).xyz);
+	lit_sky = sky;
+	lit_specular = SPECULAR;
 }

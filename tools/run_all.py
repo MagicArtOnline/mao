@@ -3,7 +3,7 @@
 
     python tools/run_all.py            what CI runs: needs the .NET SDK 10 and Python 3.12+
     python tools/run_all.py --godot    also the Godot-dependent parts (parity --live, the game build, the
-                                       ten headless game tests, terrain backends live)
+                                       eleven headless game tests, terrain backends live)
 
 Every suite runs even when an earlier one fails. One verdict line per suite is printed, followed by the
 lines of its output that carry the counts. The exit status is 1 when any suite failed, 0 otherwise.
@@ -78,11 +78,11 @@ def _steps() -> list[Step]:
         Step("game-build", "dotnet build game/MAO.WorldLab.csproj",
              [DOTNET, "build", "game/MAO.WorldLab.csproj", "-v", "q"], godot=True, in_counts=False),
     ]
-    for t in ("test_world", "test_movement", "test_graph_bridge", "test_graph_persist", "test_spell_workbench", "test_looks", "test_hud", "test_fx", "test_lab_objects", "test_terrain_backends"):
+    for t in ("test_world", "test_movement", "test_graph_bridge", "test_graph_persist", "test_spell_workbench", "test_looks", "test_hud", "test_fx", "test_sky_light", "test_lab_objects", "test_terrain_backends"):
         steps.append(Step(
             t, f"godot-mono --headless --path game --script res://tests/{t}.gd",
             [godot_mono(), "--headless", "--path", "game", "--script", f"res://tests/{t}.gd"],
-            godot=True, temp_user_dir=True, needs_addon_free=(t == "test_terrain_backends")))
+            godot=True, temp_user_dir=True, needs_addon_free=(t in ("test_sky_light", "test_terrain_backends"))))
     steps.append(Step("terrain-backends", "tools/terrain/run_all.sh", ["__terrain_backends__"],
                       godot=True, in_counts=False))
     return steps

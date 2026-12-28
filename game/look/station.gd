@@ -2,7 +2,8 @@ extends "res://look/look.gd"
 ## Look #3 and the default: the measuring station. Simplified, designed shapes under believable light (D151): quiet world
 ## colours, no drawn outlines, strong colour only for fire, heat and magic. All procedural and original; no asset files.
 ## The parts are in look/station/: land, buildings, camp, plants (scenery), earth (the editable site), stones (the test stones, the
-## bench and their heat), objects (the other things a spell can act on), daylight (sky, sun, air, times of day), paint (materials and the one wind), mesh_kit (geometry).
+## bench and their heat), objects (the other things a spell can act on), daylight (sky, sun, air, times of day), sky_light (how much
+## sky reaches a dug or closed place), paint (materials and the one wind), mesh_kit (geometry).
 const Paint = preload("res://look/station/paint.gd")
 const Land = preload("res://look/station/land.gd")
 const Buildings = preload("res://look/station/buildings.gd")
@@ -10,16 +11,19 @@ const Camp = preload("res://look/station/camp.gd")
 const Plants = preload("res://look/station/plants.gd")
 const Earth = preload("res://look/station/earth.gd")
 const Stones = preload("res://look/station/stones.gd")
+const SkyLight = preload("res://look/station/sky_light.gd")
 const Objects = preload("res://look/station/objects.gd")
 const Daylight = preload("res://look/station/daylight.gd")
 ## Grass clumps tried over the 64 m square: the full picture, and the lighter Compatibility one.
 const GRASS_FULL := 90000
 const GRASS_LIGHT := 45000
 
-var paint := Paint.new()
+var sky_light := SkyLight.new(Earth.SIZE, Earth.GROUND)
+var paint := Paint.new({"sky_cells": sky_light.texture})
 var earth := Earth.new(paint)
 var daylight: Daylight
 var land: Land
+var _solid := Callable()
 ## Scenery that is also a target, by id: the mesh its heat shows on.
 var drawn := {}
 
@@ -29,7 +33,7 @@ func title() -> String: return "Measuring station (designed shapes, real light; 
 func build_environment(host: Node3D, _camera_node: Node3D) -> Dictionary:
 	daylight = Daylight.new()
 	daylight.name = "daylight"
-	daylight.build(paint)
+	daylight.build(paint, sky_light)
 	host.add_child(daylight)
 	set_time_of_day(wanted_time_of_day())
 	return {"sun": daylight.sun, "nodes": [daylight, daylight.sun, daylight.world_environment]}
@@ -54,6 +58,16 @@ func build_ground(host: Node3D) -> Dictionary:
 
 func site_chunk(solid: Callable, x0: int, x1: int, z0: int, z1: int, size_y: int, original: Callable = Callable()) -> Dictionary:
 	return earth.build(solid, original, x0, x1, z0, z1, size_y)
+
+func watch_site(solid: Callable, _size: Vector3i, corner: Vector3) -> void:
+	_solid = solid
+	paint.give("sky_corner", corner + sky_light.cells.Corner())
+	sky_light.read(solid)
+
+func site_changed(cells: Array) -> void:
+	if _solid.is_valid(): sky_light.change(_solid, cells)
+
+func cell_material() -> Material: return paint.shared("cells")
 
 func build_prop(body: Node3D, prop_id: String, size: Vector3) -> Object:
 	if prop_id in ["amber", "slate", "bench"]: return Stones.build(paint, body, prop_id, size)
