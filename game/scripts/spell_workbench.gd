@@ -10,7 +10,10 @@ const Text = preload("res://scripts/workbench_text.gd")
 const Controls = preload("res://scripts/controls.gd")
 const EventLog = preload("res://scripts/event_log.gd")
 const EditorModel = preload("res://adapters/magic_editor_model.gd")
-const FORMAT := "mao.workbench/1"
+## Version 2 also saves the configuration order (who is served first). Version 1, from before it, still loads: its node order
+## becomes the explicit order (the migration D148 allows), and the next save is version 2.
+const FORMAT := "mao.workbench/2"
+const FORMAT_V1 := "mao.workbench/1"
 const MAX_FILE := 65536
 ## Lab constant: wall-clock seconds per magic beat while "run beats automatically" is on.
 const BEAT_SECONDS := 1.0
@@ -26,6 +29,8 @@ var save_path := "user://spell-workbench-v1.json"
 var is_open := false
 var auto_beat := true
 var trace_lines: PackedStringArray = []
+## The safe trace (the core's projection): one line per request, result, observation and decision, with its instance and sequence.
+var safe_lines: PackedStringArray = []
 var run := {"active": false, "target": "", "direction": Vector3.FORWARD}
 var message_text := ""
 var _beat_clock := 0.0
@@ -34,6 +39,7 @@ var _cards: VBoxContainer
 var _validation: Label
 var _message: Label
 var _trace: Label
+var _safe_trace: Label
 var _target: OptionButton
 var _examples: OptionButton
 var _undo: Button
@@ -166,6 +172,19 @@ func _build() -> void:
 	_trace.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_trace.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	trace_scroll.add_child(_trace)
+	var st := Label.new()
+	st.text = t("safe_trace_title")
+	side.add_child(st)
+	var safe_scroll := ScrollContainer.new()
+	safe_scroll.name = "safe_scroll"
+	safe_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side.add_child(safe_scroll)
+	_safe_trace = Label.new()
+	_safe_trace.name = "safe_trace"
+	_safe_trace.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_safe_trace.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_safe_trace.text = t("trace_empty")
+	safe_scroll.add_child(_safe_trace)
 
 static func _safe(kind: String) -> String:
 	return kind.replace("@", "_")
@@ -314,6 +333,8 @@ func _card(node: Dictionary, state: Dictionary) -> Control:
 	remove.text = t("remove")
 	remove.pressed.connect(_on_remove.bind(node.id))
 	head.add_child(remove)
+	if str(node.get("consumer", "")) != "":
+		box.add_child(_order_row(node, state))
 	for spec in _kind_entry(node.kind).get("params", []):
 		box.add_child(_param_row(node, spec))
 	for port in node.inputs:
@@ -326,6 +347,39 @@ func _card(node: Dictionary, state: Dictionary) -> Control:
 		out_label.text = "out: " + ", ".join(outs)
 		box.add_child(out_label)
 	return card
+
+## A consumer's place in the configuration order, which decides who is served first when mana is short. Moving it is a real
+## edit of the spell (one undo step); moving a card on the canvas or sorting the cards never is.
+func _order_row(node: Dictionary, state: Dictionary) -> Control:
+	var row := HBoxContainer.new()
+	var position := 0
+	var total: int = state.order.size()
+	for i in total:
+		if state.order[i].consumer == node.consumer: position = i
+	var label := Label.new()
+	label.name = "order_" + node.id
+	label.text = t("order_label", [node.consumer, position + 1, total])
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	var up := Button.new()
+	up.name = "order_up_" + node.id
+	up.text = t("order_up")
+	up.disabled = position == 0
+	up.pressed.connect(_on_order_move.bind(str(node.consumer), position - 1))
+	row.add_child(up)
+	var down := Button.new()
+	down.name = "order_down_" + node.id
+	down.text = t("order_down")
+	down.disabled = position == total - 1
+	down.pressed.connect(_on_order_move.bind(str(node.consumer), position + 1))
+	row.add_child(down)
+	return row
+
+func _on_order_move(consumer: String, index: int) -> void:
+	if _report(editor.move_consumer(consumer, index)):
+		_say(t("order_moved", [consumer, index + 1]))
+		EventLog.shared().record("order_move", {"outcome": "ok"})
+	refresh()
 
 func _param_row(node: Dictionary, spec: Dictionary) -> Control:
 	var row := HBoxContainer.new()
@@ -424,6 +478,19 @@ func format_trace(beat: int, trace: Dictionary) -> PackedStringArray:
 			lines.append(t("row_refused", [beat, node, action, why, extra]))
 	return lines
 
+## The core's safe projection as text: instance, sequence, kind and state, then only the fields the viewer may see. Text from the one table.
+func format_entries(entries: Array) -> PackedStringArray:
+	var lines := PackedStringArray()
+	for e in entries:
+		var parts := PackedStringArray()
+		for key in e.fields.keys(): parts.append("%s=%s" % [key, e.fields[key]])
+		lines.append(t("entry_line", [e.beat, e.instance, e.sequence, e.node, e.kind, e.state, ", ".join(parts)]))
+	return lines
+
+func _log_entries(trace: Dictionary) -> void:
+	safe_lines.append_array(format_entries(trace.get("entries", [])))
+	if _safe_trace != null: _safe_trace.text = "\n".join(safe_lines) if not safe_lines.is_empty() else t("trace_empty")
+
 func _log(lines: PackedStringArray) -> void:
 	trace_lines.append_array(lines)
 	if _trace != null: _trace.text = "\n".join(trace_lines) if not trace_lines.is_empty() else t("trace_empty")
@@ -464,6 +531,7 @@ func cast() -> Dictionary:
 	_beat_clock = 0.0
 	_log(PackedStringArray([t("cast_accepted", [result.instance, beat])]))
 	_log(format_trace(beat, result))
+	_log_entries(result)
 	_log_refused_rows(beat, result)
 	_apply(result)
 	_finish_if_done()
@@ -478,6 +546,7 @@ func step_beat() -> Dictionary:
 	var env: Dictionary = host.workbench_env(run.target)
 	var trace: Dictionary = model.advance(beat, env.contact, env.reaction_valid)
 	_log(format_trace(beat, trace))
+	_log_entries(trace)
 	_log_refused_rows(beat, trace)
 	_apply(trace)
 	_finish_if_done()
@@ -522,7 +591,9 @@ func sync_to_model(direction: Vector3, announce: bool) -> void:
 	run = {"active": not active.is_empty(), "target": str(active[0].target) if not active.is_empty() else "", "direction": direction}
 	_beat_clock = 0.0
 	trace_lines = PackedStringArray()
+	safe_lines = PackedStringArray()
 	if _trace != null: _trace.text = t("trace_empty")
+	if _safe_trace != null: _safe_trace.text = t("trace_empty")
 	_say("")
 	if not announce: return
 	var lines := PackedStringArray()
@@ -542,7 +613,7 @@ func note_load_refused(reason: String, detail: String = "") -> void:
 # ------------------------------------------------------------------ save / load (its own file; the world save is untouched)
 
 func save_graph() -> bool:
-	var data := {"format": FORMAT, "graph": editor.to_graph(), "layout": editor.layout()}
+	var data := {"format": FORMAT, "graph": editor.to_graph(), "layout": editor.layout(), "order_version": editor.order_version(), "order": editor.order()}
 	var file := FileAccess.open(save_path + ".tmp", FileAccess.WRITE)
 	if file == null:
 		_say(t("save_failed")); EventLog.shared().record("graph_save", {"outcome": "refused", "code": "save_open_failed"}); return false
@@ -563,11 +634,22 @@ func load_graph_file() -> bool:
 	var parser := JSON.new()
 	var data: Variant = parser.data if parser.parse(file.get_as_text()) == OK else null
 	file.close()
-	if not data is Dictionary or str(data.get("format", "")) != FORMAT or not data.get("graph") is Dictionary:
+	var format := str(data.get("format", "")) if data is Dictionary else ""
+	if not data is Dictionary or (format != FORMAT and format != FORMAT_V1) or not data.get("graph") is Dictionary:
 		_say(t("bad_file", [str(data.get("format", "?")) if data is Dictionary else "not JSON"]))
 		EventLog.shared().record("graph_load", {"outcome": "refused", "code": "save_malformed"}); return false
 	var layout: Variant = data.get("layout", {})
-	var result: Dictionary = editor.load_graph(data.graph, layout if layout is Dictionary else {})
+	var layout_data: Dictionary = layout if layout is Dictionary else {}
+	var result: Dictionary
+	if format == FORMAT_V1:
+		result = editor.load_graph(data.graph, layout_data)
+	else:
+		# A version 2 file must carry a readable order of a version this build knows; anything else is refused, not guessed.
+		var order: Variant = data.get("order")
+		if not order is Array or int(data.get("order_version", -1)) != editor.order_version():
+			_say(t("load_refused", [Text.reason("BadOrder")]))
+			EventLog.shared().record("graph_load", {"outcome": "refused", "code": "BadOrder"}); return false
+		result = editor.load_graph_with_order(data.graph, layout_data, order)
 	if not result.ok:
 		_say(t("load_refused", [Text.reason(str(result.reason), str(result.get("where", "")))]))
 		EventLog.shared().record("graph_load", {"outcome": "refused", "code": str(result.reason)}); return false

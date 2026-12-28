@@ -83,7 +83,8 @@ public partial class EditorBridge : RefCounted
                     else outputs.Add(entry);
                 }
             var pos = _editor.PositionOf(n.Id);
-            nodes.Add(new GDictionary { ["id"] = n.Id, ["kind"] = n.Kind, ["params"] = ps, ["x"] = pos.X, ["y"] = pos.Y, ["inputs"] = inputs, ["outputs"] = outputs });
+            nodes.Add(new GDictionary { ["id"] = n.Id, ["kind"] = n.Kind, ["params"] = ps, ["x"] = pos.X, ["y"] = pos.Y, ["inputs"] = inputs, ["outputs"] = outputs,
+                ["consumer"] = n.ConsumerId ?? "" });
         }
         var edges = new GArray();
         foreach (var e in _editor.Edges) edges.Add(new GDictionary { ["from"] = e.From, ["to"] = e.To });
@@ -92,6 +93,8 @@ public partial class EditorBridge : RefCounted
         {
             ["nodes"] = nodes,
             ["edges"] = edges,
+            ["order"] = Order(),
+            ["fingerprint"] = _editor.SemanticFingerprint(),
             ["can_undo"] = _editor.CanUndo,
             ["can_redo"] = _editor.CanRedo,
             ["validation"] = new GDictionary
@@ -108,8 +111,10 @@ public partial class EditorBridge : RefCounted
     public GDictionary ToGraph()
     {
         var nodes = new GArray();
-        foreach (var n in _editor.Nodes)
+        // The runtime reads the array order, so the graph is written in the configuration order, not the card order.
+        foreach (var core in _editor.ToSpellGraph().Nodes!)
         {
+            var n = core!;
             var d = new GDictionary { ["id"] = n.Id, ["kind"] = n.Kind };
             if (n.Params.Count > 0)
             {
@@ -124,6 +129,19 @@ public partial class EditorBridge : RefCounted
         return new GDictionary { ["schema"] = SpellGraph.CurrentSchema, ["nodes"] = nodes, ["edges"] = edges };
     }
 
+    /// <summary>The configuration order, first served first: [{consumer, node}].</summary>
+    public GArray Order()
+    {
+        var a = new GArray();
+        foreach (var (consumer, node) in _editor.ConfigOrder) a.Add(new GDictionary { ["consumer"] = consumer, ["node"] = node });
+        return a;
+    }
+
+    /// <summary>Version of the saved order (GraphEditor.OrderVersion).</summary>
+    public int OrderVersion() => GraphEditor.OrderVersion;
+
+    public GDictionary MoveConsumer(string consumer, int index) => Result(_editor.MoveConsumer(consumer, index));
+
     /// <summary>id to [x, y].</summary>
     public GDictionary Layout()
     {
@@ -136,7 +154,10 @@ public partial class EditorBridge : RefCounted
         return d;
     }
 
-    public GDictionary Load(GDictionary graph, GDictionary layout)
+    public GDictionary Load(GDictionary graph, GDictionary layout) => LoadWithOrder(graph, layout, null);
+
+    /// <summary>order null: a save from before the order was saved (migrated from the array order); else [{consumer, node}], malformed entries are a BadOrder.</summary>
+    public GDictionary LoadWithOrder(GDictionary graph, GDictionary layout, GArray? order)
     {
         var map = new Dictionary<string, (int X, int Y)>();
         foreach (var key in layout.Keys)
@@ -147,7 +168,20 @@ public partial class EditorBridge : RefCounted
             if (a.Count == 2 && (a[0].VariantType is Variant.Type.Int or Variant.Type.Float) && (a[1].VariantType is Variant.Type.Int or Variant.Type.Float))
                 map[key.AsString()] = ((int)a[0].AsDouble(), (int)a[1].AsDouble());
         }
-        return Result(_editor.Load(MagicBridge.ToGraph(graph), map));
+        List<(string ConsumerId, string NodeId)>? list = null;
+        if (order != null)
+        {
+            list = new List<(string, string)>();
+            foreach (var item in order)
+            {
+                if (item.VariantType != Variant.Type.Dictionary) return Result(new GraphEditResult(GraphReason.BadOrder));
+                var d = item.AsGodotDictionary();
+                if (!d.ContainsKey("consumer") || !d.ContainsKey("node") || d["consumer"].VariantType != Variant.Type.String || d["node"].VariantType != Variant.Type.String)
+                    return Result(new GraphEditResult(GraphReason.BadOrder));
+                list.Add((d["consumer"].AsString(), d["node"].AsString()));
+            }
+        }
+        return Result(_editor.Load(MagicBridge.ToGraph(graph), map, list));
     }
 
     public GDictionary Add(string kind, int x, int y) => Result(_editor.AddNode(kind, x, y));
