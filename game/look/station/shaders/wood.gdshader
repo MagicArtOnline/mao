@@ -1,6 +1,7 @@
 shader_type spatial;
 // Hand-cut timber and other small solids. COLOR.rgb = tint, UV = metres (x along the grain).
 #include "color.gdshaderinc"
+#include "sky_lit.gdshaderinc"
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform float grain = 1.0;
 uniform float rough = 0.85;
@@ -8,9 +9,11 @@ uniform float metal = 0.0;
 uniform float ember = 0.0;
 varying vec3 wn;
 varying vec3 wp;
+varying float sky;
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	sky = sky_at(wp + normalize(wn) * 0.3);
 }
 void fragment() {
 	float g = texture(noise_tex, vec2(UV.x * 0.10, UV.y * 1.5)).r;
@@ -26,6 +29,9 @@ void fragment() {
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	SPECULAR = 0.35;
+	AO = sky_ambient(sky);
+	lit_sky = sky;
+	lit_specular = SPECULAR;
 	if (ember > 0.0) {
 		float crack = smoothstep(0.52, 0.66, texture(noise_tex, UV * vec2(1.4, 2.2)).r);
 		float hot = smoothstep(0.55, 0.1, length(wp.xz - NODE_POSITION_WORLD.xz)) * crack;

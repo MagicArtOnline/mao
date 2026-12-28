@@ -3,6 +3,7 @@ render_mode blend_mix, depth_draw_never;
 // Heat over any surface: the same mesh drawn once more on top of its own material, and only while it is warm. What the surface does
 // follows what the thing is made of. heat follows the coarse band only (0 cool, about 0.4 warm, 1 hot).
 #include "surface.gdshaderinc"
+#include "sky_lit.gdshaderinc"
 // 0 stone: glows in cracks. 1 wood: chars from the touch outwards, embers along the edge of the char. 2 metal: glows as a whole, dull
 // red to orange. 3 clay: darkens, and glows faintly where it is hottest. 4 cloth: scorches brown, black in the middle, a thin
 // smouldering line between
@@ -13,10 +14,12 @@ uniform vec3 touch = vec3(0.0);
 uniform float reach = 0.4;
 varying vec3 op;
 varying vec3 on;
+varying float sky;
 
 void vertex() {
 	op = VERTEX;
 	on = NORMAL;
+	sky = sky_at((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz) * 0.3);
 }
 
 // A line of light where a field crosses a level, broken up by noise.
@@ -43,10 +46,10 @@ void fragment() {
 		float black = smoothstep(0.34, 0.48, front) * hot;
 		// char breaks into small scales, with some pale ash on them
 		float scale = smoothstep(0.02, 0.09, abs(tri_noise(op + 2.7, n, 1.3) - 0.5));
-		skin = mix(lin(vec3(0.25, 0.15, 0.09)), lin(vec3(0.075, 0.068, 0.066)) * (0.55 + 0.45 * scale), black);
+		skin = mix(lin(vec3(0.25, 0.15, 0.09)), lin(vec3(0.17, 0.15, 0.14)) * (0.5 + 0.5 * scale), black);
 		skin = mix(skin, lin(vec3(0.42, 0.40, 0.38)), black * smoothstep(0.62, 0.78, grit) * 0.35);
 		cover = max(brown * mix(0.35, 0.75, smoothstep(0.0, 0.5, heat)) * smoothstep(0.0, 0.3, heat), black * 0.96);
-		q = rim(front, 0.40, 0.045, fine * 0.6 + grit * 0.4) * hot * 0.95 + (1.0 - scale) * black * smoothstep(0.55, 0.95, near) * 0.20;
+		q = rim(front, 0.40, 0.045, fine * 0.6 + grit * 0.4) * hot * 0.95 + (1.0 - scale) * black * smoothstep(0.55, 0.95, near) * 0.32;
 	} else if (kind == 2) {
 		float whole = exp(-pow(d / 1.9, 2.0));
 		// scale on the metal shows as darker flecks; the side that took the heat is the brighter one
@@ -85,5 +88,8 @@ void fragment() {
 #endif
 	ALBEDO = skin;
 	ROUGHNESS = rough;
+	AO = sky_ambient(sky);
+	lit_sky = sky;
+	lit_specular = SPECULAR;
 	ALPHA = clamp(cover + q * (kind == 2 ? 0.6 : 1.0), 0.0, 0.97);
 }

@@ -81,6 +81,7 @@ With Godot 4.8 (the .NET build), without the Voxel Tools addon (with the addon `
 | test_hud | `godot-mono --headless --path game --script res://tests/test_hud.gd` | RESULT 27/27 checks passed |
 | test_fx | `godot-mono --headless --path game --script res://tests/test_fx.gd` | RESULT 87/87 checks passed |
 | test_inspect | `godot-mono --headless --path game --script res://tests/test_inspect.gd` | RESULT 31/31 checks passed |
+| test_sky_light | `godot-mono --headless --path game --script res://tests/test_sky_light.gd` | RESULT 27/27 checks passed |
 | test_lab_objects | `godot-mono --headless --path game --script res://tests/test_lab_objects.gd` | RESULT 80/80 checks passed |
 | test_terrain_backends | `godot-mono --headless --path game --script res://tests/test_terrain_backends.gd` | RESULT 84/84 checks passed |
 <!-- counts:godot:end -->

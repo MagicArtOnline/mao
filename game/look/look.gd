@@ -33,6 +33,16 @@ func build_ground(_host: Node3D) -> Dictionary: return {}
 ## before anybody edited the site, so a look can tell a fresh cut or loose fill from old ground.
 func site_chunk(_solid: Callable, _x0: int, _x1: int, _z0: int, _z1: int, _size_y: int, _original: Callable = Callable()) -> Dictionary: return {"mesh": null, "faces": 0}
 
+## The editable site as the look may read it: solid(Vector3i) -> bool from the Terrain port, its size in cells and the world position
+## of its low corner. Called once, when the site stands; site_changed then follows every change, whatever terrain backend draws it.
+func watch_site(_solid: Callable, _size: Vector3i, _corner: Vector3) -> void: pass
+
+## These cells (Vector3i) may have changed. For what a look works out from the cells besides their mesh, such as light.
+func site_changed(_cells: Array) -> void: pass
+
+## What a terrain backend that draws plain cells itself should draw them with; null leaves the backend's own.
+func cell_material() -> Material: return null
+
 ## Builds a prop under body: a physics body that already has the lab's own shapes and the meta "material" (stone, wood, metal, clay
 ## or cloth). The ids are those of scripts/lab_objects.gd; for one it does not know a look can fall back on plain_props.gd. Returns a
 ## handle that apply_heat receives. size is the box around the body.

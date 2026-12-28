@@ -4,6 +4,7 @@ const Kit = preload("res://look/station/mesh_kit.gd")
 ## Direction (x, z) and strength. Shaders get it from mat(), particles from particle(); nothing else decides a wind.
 const WIND := Vector3(0.93, 0.37, 1.0)
 const SHADERS := {
+	"cells": preload("res://look/station/shaders/cells.gdshader"),
 	"cloth": preload("res://look/station/shaders/cloth.gdshader"),
 	"earth": preload("res://look/station/shaders/earth.gdshader"),
 	"far": preload("res://look/station/shaders/far.gdshader"),
@@ -23,15 +24,27 @@ const SHADERS := {
 }
 var noise := _noise_texture()
 var _shared := {}
+## What every material gets besides its own parameters, and the materials to tell when it changes.
+var _common := {}
+var _made: Array[ShaderMaterial] = []
 
-## A new material of that shader. The noise and the wind are filled in; params override or add the rest.
+func _init(common: Dictionary = {}) -> void:
+	_common = {"noise_tex": noise, "wind": WIND}
+	_common.merge(common)
+
+## A new material of that shader. What all share (noise, wind, light of the sky) is filled in; params override or add the rest.
 func mat(shader: String, params: Dictionary = {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = SHADERS[shader]
-	m.set_shader_parameter("noise_tex", noise)
-	m.set_shader_parameter("wind", WIND)
+	for key in _common: m.set_shader_parameter(key, _common[key])
 	for key in params: m.set_shader_parameter(key, params[key])
+	_made.append(m)
 	return m
+
+## Gives a parameter to every material, made already or later; a shader that does not have it ignores it.
+func give(key: String, value: Variant) -> void:
+	_common[key] = value
+	for m in _made: m.set_shader_parameter(key, value)
 
 ## The same material for every caller, for surfaces that are built again and again (the site's chunks).
 func shared(shader: String, params: Dictionary = {}, key: String = "") -> ShaderMaterial:
