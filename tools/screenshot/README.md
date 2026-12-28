@@ -1,0 +1,42 @@
+# Screenshot tool
+
+Renders the World Lab to PNG files so a change to how it looks can be seen and reviewed.
+
+```sh
+dotnet build game/MAO.WorldLab.csproj                       # Debug, once
+godot-mono --headless --path game --import                  # once
+tools/screenshot/run.sh [OUT_DIR]                           # default: tools/screenshot/out (git-ignored)
+SHOT_ONLY=lab_idle,wb_empty tools/screenshot/run.sh         # a subset
+```
+
+Needs `xvfb-run` and Mesa software OpenGL (Ubuntu: `apt-get install xvfb libgl1-mesa-dri libglx-mesa0`) plus the .NET
+Godot build (`godot-mono` on `PATH`, or `GODOT_MONO`). It uses no network and downloads nothing. It takes about 20 s.
+
+## States
+
+| File | What it shows |
+|---|---|
+| `lab_idle` | the lab at spawn |
+| `lab_aimed` | looking at the amber stone, in reach |
+| `lab_heat` | after a heat cast on amber, a few seconds later |
+| `lab_push` | just after a push on slate |
+| `lab_carve` | terrain carved with tool 4 |
+| `wb_empty` | the spell workbench open, empty document |
+| `wb_keepwarm` | the keep-warm example loaded and valid |
+| `wb_cast_trace` | after Cast and three beat steps, trace visible |
+| `wb_refused` | a cast refused (a heat node with unwired inputs), with its reason |
+
+## How states are reached
+
+`driver.gd` only uses the game's public paths: input events pushed into the viewport (mouse motion to look, left
+click to cast, actions by name from `scripts/controls.gd`), the workbench's own controls (the signals its buttons emit,
+as `tests/test_spell_workbench.gd` does) and public lab fields to read positions. It never writes model, terrain or body
+state directly.
+
+## What it does not prove
+
+This is software rendering (Mesa llvmpipe), not a real GPU. Colours, shadow filtering, antialiasing, text hinting and
+performance can differ on real hardware and on Windows. "Wall time" in the driver is frames on a slow software
+renderer, so physics may settle slightly differently from a real run. The PNGs are for looking at, not for pixel
+comparison, and are never committed. The CI job `screenshots.yml` runs the tool and uploads them as an artifact; it is
+not a required check.

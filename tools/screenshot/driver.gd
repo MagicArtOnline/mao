@@ -1,0 +1,152 @@
+extends SceneTree
+## Screenshot driver (see README.md). Renders a fixed list of lab states to PNG files.
+##
+## Run through tools/screenshot/run.sh, which sets the environment and a display. Every state is reached through the
+## game's own public paths: InputEvents sent through the viewport (look, cast, recipe and tool keys by action name),
+## the workbench's own controls (their signals, exactly as test_spell_workbench.gd drives them) and the lab's methods.
+## Nothing here writes model, terrain or body state directly.
+##
+## Environment: SHOT_OUT (output directory, required), SHOT_ONLY (comma separated state names, default all).
+const World = preload("res://scenes/world.tscn")
+const Controls = preload("res://scripts/controls.gd")
+const SIZE := Vector2i(1280, 720)
+const NAMES := ["lab_idle", "lab_aimed", "lab_heat", "lab_push", "lab_carve", "wb_empty", "wb_keepwarm", "wb_cast_trace", "wb_refused"]
+var lab: Node
+var out_dir := ""
+var only: PackedStringArray = []
+var made: Array = []
+
+func _initialize() -> void:
+	out_dir = OS.get_environment("SHOT_OUT")
+	if out_dir == "":
+		push_error("SHOT_OUT is not set")
+		quit(2)
+		return
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	var want := OS.get_environment("SHOT_ONLY")
+	if want != "": only = want.split(",")
+	lab = World.instantiate()
+	root.add_child(lab)
+	call_deferred("_run")
+
+func _frames(n: int) -> void:
+	for i in n: await process_frame
+
+## Seconds of game time, as physics frames.
+func _wait(seconds: float) -> void:
+	await _frames(int(seconds * 60.0) + 2)
+
+func _wanted(name: String) -> bool:
+	return only.is_empty() or name in only
+
+func _snap(name: String) -> void:
+	await _frames(6)
+	if not _wanted(name): return
+	var image: Image = root.get_texture().get_image()
+	var path := out_dir.path_join(name + ".png")
+	if image.save_png(path) == OK:
+		made.append(name)
+		print("SHOT ", name, " ", image.get_width(), "x", image.get_height())
+	else:
+		push_error("could not write " + path)
+
+func _press(action: String) -> void:
+	root.push_input(Controls.action_event(action))
+	await _frames(2)
+
+func _click() -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = true
+	root.push_input(e)
+	await _wait(0.1)
+
+## Looks with mouse motion, the lab's own path: yaw and pitch are what the lab would apply for that motion.
+func _look_at_point(point: Vector3) -> void:
+	var eye: Vector3 = lab.camera.global_position
+	var delta := point - eye
+	var yaw := atan2(-delta.x, -delta.z)
+	var pitch := atan2(delta.y, Vector2(delta.x, delta.z).length())
+	var current_yaw: float = lab.player.rotation.y
+	var motion := InputEventMouseMotion.new()
+	motion.relative = Vector2(-(yaw - current_yaw) / 0.0025, -(pitch - lab.camera.rotation.x) / 0.0025)
+	root.push_input(motion)
+	await _frames(3)
+	if absf(lab.player.rotation.y - yaw) > 0.05 or absf(lab.camera.rotation.x - pitch) > 0.05:
+		push_warning("look did not take effect (mouse not captured?): yaw %f/%f pitch %f/%f" % [lab.player.rotation.y, yaw, lab.camera.rotation.x, pitch])
+
+func _find(node_name: String) -> Node:
+	return lab.workbench.find_child(node_name, true, false)
+
+func _press_button(node_name: String) -> void:
+	var b = _find(node_name)
+	if b == null:
+		push_error("no control " + node_name)
+		return
+	b.pressed.emit()
+	await _frames(3)
+
+func _pick_example(example_name: String) -> void:
+	var option: OptionButton = _find("example_option")
+	for i in option.item_count:
+		if option.get_item_text(i) == example_name:
+			option.select(i)
+			option.item_selected.emit(i)
+	await _press_button("example_load")
+
+func _run() -> void:
+	root.size = SIZE
+	await _frames(30)
+	# The lab asks for a captured mouse unless headless; under a virtual display this may or may not hold.
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	await _snap("lab_idle")
+	var amber: Vector3 = lab.objects.amber.global_position
+	var slate: Vector3 = lab.objects.slate.global_position
+	await _look_at_point(amber)
+	await _snap("lab_aimed")
+	# heat on amber, then let several beats of wall time pass
+	await _press(Controls.RECIPE_HEAT)
+	await _click()
+	await _wait(3.0)
+	await _snap("lab_heat")
+	await _press(Controls.RECIPE_PUSH)
+	await _look_at_point(lab.objects.slate.global_position)
+	await _click()
+	await _wait(0.25)
+	await _snap("lab_push")
+	await _wait(3.0)
+	# terrain: tool 4 against the first exposed terrain face in front of the player
+	await _press(Controls.RESET)
+	await _press(Controls.TOOL_CUT)
+	# walk forward off the lab floor (held action, as a key would) and dig the ground ahead
+	Input.action_press(Controls.MOVE_FORWARD)
+	await _wait(1.0)
+	Input.action_release(Controls.MOVE_FORWARD)
+	await _wait(0.3)
+	var ahead: Vector3 = lab.player.global_position + Vector3(0, 0, -1.8)
+	await _look_at_point(Vector3(ahead.x, 0.0, ahead.z))
+	await _click()
+	await _wait(0.5)
+	await _snap("lab_carve")
+	await _press(Controls.RESET)
+	await _look_at_point(lab.objects.amber.global_position)
+	# the workbench
+	await _press(Controls.WORKBENCH_OPEN)
+	await _wait(0.3)
+	await _snap("wb_empty")
+	await _pick_example("keep-warm")
+	await _snap("wb_keepwarm")
+	await _press_button("cast")
+	for i in 3:
+		await _press_button("step")
+	await _snap("wb_cast_trace")
+	# a refusal with its reason: back to a fresh lab, a graph with a heat node whose inputs are not wired
+	await _press_button("close")
+	await _press(Controls.RESET)
+	await _press(Controls.WORKBENCH_OPEN)
+	await _press_button("new")
+	await _press_button("palette_heat_1")
+	await _press_button("cast")
+	await _snap("wb_refused")
+	print("DONE ", made.size(), " screenshots")
+	quit(0)
