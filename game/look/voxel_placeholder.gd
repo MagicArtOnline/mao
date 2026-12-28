@@ -102,8 +102,10 @@ func apply_heat(handle: Object, body: Node3D, temperature: int, band: String) ->
 	if body.has_node("ember"): body.get_node("ember").emitting = band == "hot"
 	if body.has_node("steam"): body.get_node("steam").emitting = band == "warm"
 
-func push_burst(host: Node, at: Vector3) -> void:
-	Props.dust_burst(host, at)
+func fx_tokens() -> FxTokens:
+	var fx := FxTokens.new()
+	fx.dust = Color("#d8c79a")
+	return fx
 
 ## The shared journal interface with square corners, heavier lines and coarse grain, like the blocks.
 func ui_tokens() -> UiTokens:

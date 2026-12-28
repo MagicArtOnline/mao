@@ -8,6 +8,7 @@ extends SceneTree
 ##
 ## Environment: SHOT_OUT (output directory, required), SHOT_ONLY (comma separated state names, default all),
 ## SHOT_SIZE ("1920x1080", default 1280x720),
+## SHOT_RENDERER ("compatibility" or "forward_plus": quit with 3 when another renderer is running; unset = no check),
 ## SHOT_LOOKS (comma separated look names, default every registered look). Each look is rendered in a fresh world into
 ## OUT/<look>/<state>.png and, when there are two or more, side by side into OUT/side_by_side/<state>.png.
 const World = preload("res://scenes/world.tscn")
@@ -22,6 +23,8 @@ var made: Array = []
 var current_look := ""
 var images := {}
 var info := {}
+## Godot's name for each renderer the tool can ask for.
+const METHODS := {"compatibility": "gl_compatibility", "forward_plus": "forward_plus"}
 
 func _initialize() -> void:
 	out_dir = OS.get_environment("SHOT_OUT")
@@ -29,12 +32,25 @@ func _initialize() -> void:
 		push_error("SHOT_OUT is not set")
 		quit(2)
 		return
+	if not _renderer_as_asked():
+		quit(3)
+		return
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	var want := OS.get_environment("SHOT_ONLY")
 	if want != "": only = want.split(",")
 	var asked := OS.get_environment("SHOT_SIZE").split("x")
 	if asked.size() == 2: size = Vector2i(int(asked[0]), int(asked[1]))
 	call_deferred("_run")
+
+## Godot falls back to OpenGL without failing when Vulkan is missing; a picture from the wrong renderer is worse than none.
+func _renderer_as_asked() -> bool:
+	var asked := OS.get_environment("SHOT_RENDERER")
+	if asked == "": return true
+	var running := RenderingServer.get_current_rendering_method()
+	print("RENDERER ", running, " on ", RenderingServer.get_video_adapter_name())
+	if METHODS.get(asked, "") == running: return true
+	push_error("asked for %s but %s is running" % [asked, running])
+	return false
 
 func _frames(n: int) -> void:
 	for i in n: await process_frame
@@ -47,8 +63,14 @@ func _wanted(name: String) -> bool:
 	return only.is_empty() or name in only
 
 func _snap(name: String, settle: int = 6) -> void:
-	await _frames(settle)
-	if not _wanted(name): return
+	if not _wanted(name):
+		await _frames(settle)
+		return
+	# Nothing is drawn between pictures: on a software renderer that is most of the time. The last frames are, so that
+	# effects that build up over frames (anti-aliasing, fog) have something to build on.
+	RenderingServer.render_loop_enabled = true
+	await _frames(maxi(settle, 2))
+	RenderingServer.render_loop_enabled = false
 	var image: Image = root.get_texture().get_image()
 	DirAccess.make_dir_recursive_absolute(out_dir.path_join(current_look))
 	var path := out_dir.path_join(current_look).path_join(name + ".png")
@@ -104,6 +126,7 @@ func _pick_example(example_name: String) -> void:
 	await _press_button("example_load")
 
 func _run() -> void:
+	RenderingServer.render_loop_enabled = false
 	var looks: Array = LookRegistry.names()
 	if OS.get_environment("SHOT_LOOKS") != "": looks = Array(OS.get_environment("SHOT_LOOKS").split(","))
 	for look_name in looks:

@@ -5,6 +5,8 @@ const Workbench = preload("res://scripts/spell_workbench.gd")
 const Controls = preload("res://scripts/controls.gd")
 const Text = preload("res://scripts/workbench_text.gd")
 const EventLog = preload("res://scripts/event_log.gd")
+const SpellEvents = preload("res://scripts/spell_events.gd")
+const FxSettings = preload("res://look/fx/fx_settings.gd")
 const LookRegistry = preload("res://look/look_registry.gd")
 const Hud = preload("res://ui/hud.gd")
 const Reticle = preload("res://ui/reticle.gd")
@@ -18,6 +20,8 @@ const MOVE_SPEED := 4.0
 const BODY_MASS := 70.0
 ## An object in plain view this close shows its name even when it is not aimed at.
 const NAME_RANGE := 3.6
+## Where the caster's mana leaves, in camera space: a hand held low and to the right, clear of the middle of the view.
+const HAND := Vector3(0.34, -0.4, -0.6)
 var model: RefCounted
 var workbench: Control
 ## Why the last load was refused: a stable code from scripts/workbench_text.gd ("" when it was not), plus an optional
@@ -34,6 +38,8 @@ var recoil := Vector3.ZERO
 var hud: Hud
 ## The active look (look/look_registry.gd): everything the player sees comes through it.
 var look
+## Draws committed spell results and pending waits (look/fx/spell_fx.gd). It only ever hears about what has happened.
+var fx: Node3D
 var cast_requested := false
 var read_requested := false
 var last_target: String = ""
@@ -49,6 +55,10 @@ func _ready() -> void:
 	model = _new_model()
 	_build_room()
 	_build_player()
+	fx = look.build_fx()
+	fx.bodies = objects
+	fx.limiter.reduce = FxSettings.reduce_flashes()
+	add_child(fx)
 	_build_hud()
 	_build_workbench()
 	if DisplayServer.get_name() != "headless":
@@ -209,8 +219,50 @@ func workbench_apply_row(row: Dictionary, id: String, direction: Vector3) -> voi
 	if row.get("action", "") == "push" and objects.has(id) and objects[id] is RigidBody3D and direction.length_squared() > 0.01:
 		objects[id].apply_central_impulse(direction.normalized() * row.impulse)
 		recoil -= direction.normalized() * row.impulse / BODY_MASS
-		_puff(id)
 	_update_hud()
+
+## Workbench host API: one beat of the running spell has been committed; show it. targets says which body each step names.
+func workbench_show(trace: Dictionary, id: String, direction: Vector3, targets: Dictionary) -> void:
+	_show_results(trace, id, direction, targets)
+
+## The one way a spell result reaches the eye: after the commit, as plain events (scripts/spell_events.gd).
+func _show_results(trace: Dictionary, id: String, direction: Vector3, targets: Dictionary = {}) -> void:
+	var eye := camera.global_position
+	var forward := direction.normalized() if direction.length_squared() > 0.01 else -camera.global_basis.z
+	var view := {"beat": model.beat(), "target_id": id, "source": camera.global_transform * HAND, "anchor": player.global_position - Vector3(0, 0.95, 0), "direction": forward,
+		"aim": eye - camera.global_basis.z * Model.TOUCH_RANGE}
+	var events: Array = SpellEvents.from_trace(trace, view, _contact_place, targets)
+	fx.play(events)
+	for event in events:
+		if event.kind == "push" and event.status == "applied": look.push_burst(self, event.base, event.direction, event.impulse)
+	_refresh_waits()
+
+## Where a spell meets a target as seen from the caster: the surface point, its normal and the ground under it. Empty for an id
+## that has no body here.
+func _contact_place(id: String) -> Dictionary:
+	if not objects.has(id): return {}
+	var center: Vector3 = objects[id].global_position
+	var eye := camera.global_position
+	var place := {"target": center, "normal": (eye - center).normalized(), "base": center - Vector3(0, 0.35, 0)}
+	# the aimed point first, else the side of the object that faces the caster
+	for toward in [eye - camera.global_basis.z * 12.0, center]:
+		var query := PhysicsRayQueryParameters3D.create(eye, toward)
+		query.exclude = [player.get_rid()]
+		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		if hit.get("collider") == objects[id]:
+			place.target = hit.position
+			place.normal = hit.normal
+			break
+	return place
+
+func _refresh_waits() -> void:
+	if fx != null: fx.set_waits(model.waits())
+
+## A load or a reset: whatever was on its way belongs to the old moment. Only state is drawn again, never a burst.
+func _restart_fx() -> void:
+	if fx == null: return
+	fx.clear()
+	_refresh_waits()
 
 func _input(event: InputEvent) -> void:
 	if _page_swallows(event): return
@@ -237,8 +289,15 @@ func _on_action(event: InputEvent) -> void:
 	elif Controls.pressed(event, Controls.RESET): _reset()
 	elif Controls.pressed(event, Controls.DEBUG): hud.toggle_debug()
 	elif Controls.pressed(event, Controls.TIME_OF_DAY): _report(Text.t("time_of_day_" + look.next_time_of_day()))
+	elif Controls.pressed(event, Controls.REDUCE_FLASHES): _toggle_reduce_flashes()
 	elif Controls.pressed(event, Controls.RELEASE_CURSOR): Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_update_hud()
+
+## Calmer spell effects, kept for the next start (look/fx/fx_settings.gd).
+func _toggle_reduce_flashes() -> void:
+	fx.limiter.reduce = not fx.limiter.reduce
+	FxSettings.set_reduce_flashes(fx.limiter.reduce)
+	_report(Text.t("reduce_flashes_on" if fx.limiter.reduce else "reduce_flashes_off"))
 
 func _physics_process(delta: float) -> void:
 	if workbench != null: workbench.tick(delta)
@@ -267,21 +326,19 @@ func _physics_process(delta: float) -> void:
 		_apply_cast(last_target, last_contact, -camera.global_basis.z)
 	if read_requested:
 		read_requested = false
+		_show_results({"reads": [{"node": "", "target": last_target, "absent": not last_contact}]}, last_target, -camera.global_basis.z)
 		if last_contact:
 			_report(Text.t("read_out", [_object_name(last_target), Text.t("band_" + _heat_category(model.targets[last_target].temperature))]))
 		else:
 			_report(Text.t("read_out_of_reach", [Text.reason("OutOfContact")]), "refused")
 	for id in objects:
 		# Coarse category only; the exact internal temperature is not exposed to the player.
-		_look_thermal(id, model.targets[id].temperature)
+		_look_thermal(id, fx.shown_temperature(id, model.targets[id].temperature))
 
 ## Shows a stone's heat: the glowing texture variant fades in with the temperature and warm stones steam, hot ones throw
 ## embers. The band is the lab's own coarse category (_heat_category), the same one RMB reads out; nothing here is a rule.
 func _look_thermal(id: String, temperature: int) -> void:
 	look.apply_heat(materials[id], objects[id], temperature, _heat_category(temperature))
-
-func _puff(id: String) -> void:
-	if objects.has(id): look.push_burst(self, objects[id].global_position - Vector3(0, 0.3, 0))
 
 func _aim() -> void:
 	last_target = ""
@@ -342,7 +399,6 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 			if row.action == "push":
 				objects[id].apply_central_impulse(direction.normalized() * row.impulse)
 				recoil -= direction.normalized() * row.impulse / BODY_MASS
-				_puff(id)
 			messages.append(Text.t("action_done", [Text.t("action_" + row.action), row.cost]))
 		else:
 			var why: String = Text.reason(str(row.get("code", row.status)))
@@ -352,6 +408,7 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 	EventLog.shared().record("cast", {"outcome": "ok" if all_ok else "refused", "rows": rows.size(), "beat": model.beat(), "source": "lab"})
 	_report("   ".join(messages), "ok" if all_ok else "refused")
 	if not all_ok: hud.refuse()
+	_show_results({"rows": rows}, id, direction)
 	_update_hud()
 	return rows
 
@@ -447,6 +504,7 @@ func _restore_state(data: Dictionary) -> bool:
 		body.angular_velocity = row.angular
 		body.sleeping = false
 	if workbench != null: workbench.sync_to_model(run_direction, true)
+	_restart_fx()
 	_update_hud()
 	return true
 
@@ -502,5 +560,6 @@ func _reset() -> void:
 	recoil = Vector3.ZERO
 	recipe = ["heat"]
 	if workbench != null: workbench.sync_to_model(Vector3.FORWARD, false)
+	_restart_fx()
 	_update_hud()
 	_report(Text.t("lab_reset"))

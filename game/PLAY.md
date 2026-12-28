@@ -14,8 +14,9 @@ you cast two test spells (heat, push) and try two temporary terrain tools. See
 
 ## Run
 
-Double-click `MAO-Lab.exe`. Windows 10/11 x64, an OpenGL 3.3-capable GPU (the project uses
-the Compatibility renderer). No .NET install is needed: the runtime is in the data folder.
+Double-click `MAO-Lab.exe`. Windows 10/11 x64, a graphics card with a Vulkan driver (the project uses
+Godot's Forward+ renderer). Without Vulkan it falls back to OpenGL 3.3 with a plainer picture; to ask for that yourself, start it
+with `MAO-Lab.exe --rendering-method gl_compatibility`. No .NET install is needed: the runtime is in the data folder.
 The exe is **unsigned**, so SmartScreen may warn ("Windows protected your PC"): choose
 *More info*, then *Run anyway* if you trust the source of the zip.
 Press F3: the debug overlay should name the magic core **CSharp**. If the magic model cannot load, the lab fails visibly
@@ -37,6 +38,7 @@ instead of falling back.
 | F1 | Show or hide the controls page (Esc closes it too) |
 | F3 | Show or hide the debug overlay (off by default) |
 | T | Change the time of day, dusk or clear morning (only the picture; not saved) |
+| F4 | Reduce flashes: calmer spell effects on or off (kept for the next start, not part of a save) |
 
 On screen: the mana gauge and the five action slots at the bottom (the open paper one is selected; a crossed-out one cannot
 work right now, for example Fill with no material), the material count beside them while a terrain tool is selected, and
@@ -77,6 +79,7 @@ wins. There is no rebinding screen. Mouse buttons are not actions.
 | `mao_help` | F1 | lab | Show or hide the controls page |
 | `mao_debug` | F3 | lab | Show or hide the debug overlay |
 | `mao_time_of_day` | T | lab | Change the time of day (visual only) |
+| `mao_reduce_flashes` | F4 | lab | Calmer spell effects (reduce flashes) on or off |
 | `mao_workbench_open` | Tab | lab | Open the spell workbench |
 | `mao_workbench_close` | Esc | workbench | Close the workbench |
 | `mao_workbench_undo` | Ctrl+Z | workbench | Undo a structural edit |

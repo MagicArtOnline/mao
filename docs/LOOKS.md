@@ -35,12 +35,14 @@ A look extends `look.gd` and implements:
 | `site_chunk(solid, x0, x1, z0, z1, size_y, original)` | turn the cells of one chunk of the editable site into `{"mesh", "faces"}`; the mesh follows the exposed cell faces because it is also the collision shape. Optional: `"drawn"`, a mesh shown instead of it, and `"dressing"`, a node of loose things without colliders. `original`, when valid, tells whether a cell was solid before any edit |
 | `build_prop(body, id, size)` | add the visuals of `amber`, `slate` or `bench` under a physics body; return a handle |
 | `apply_heat(handle, body, temperature, band)` | show heat; `band` is `cool`, `warm` or `hot`; called every physics frame |
-| `push_burst(host, at)` | a short effect where a push happened |
+| `push_burst(host, at, direction, strength)` | optional: the look's own extra answer to a push (grass that bends); the shared effect is drawn anyway. An override takes all four parameters |
+| `fx_tokens()`, `ground_tint(at)`, `build_fx()` | optional: the spell effects, see below |
 | `ui_tokens()` | the interface tokens for this look: a changed copy of `game/ui/ui_tokens.gd` (see below) |
 | `times_of_day()`, `time_of_day()`, `set_time_of_day(time)` | optional: the times this look can show, the first is its default |
 
 Rules for a look: no state changes, no game rules, no network, no file loads outside the project, no asset that has a
-licence. Keep draw calls low (the project uses the Compatibility renderer, OpenGL 3.3): batch into a few meshes per chunk,
+licence. A look must work in both renderers: the prototype starts in Forward+ and falls back to Compatibility (OpenGL 3.3)
+when Vulkan is missing. That is a prototype setting, not a decision about the final renderer. Keep draw calls low: batch into a few meshes per chunk,
 use `MultiMesh` for repeated scenery, never one node per block or blade.
 
 ## The station (`game/look/station.gd` and `game/look/station/`)
@@ -75,6 +77,37 @@ the hole as if the earth were still there. `mao/look/sdfgi` turns it on in Forwa
 
 **Colour rule.** Without fire, heat or magic in view, at most 1% of the pixels are above OKLCH chroma 0.13, the median is at most 0.09, and
 the darkest 5% stay at OKLab lightness 0.20 or more. `python3 tools/look/colour_rule.py SHOT.png` measures screenshots.
+
+## Spell effects (`game/look/fx/`)
+
+There is **one** set of spell effects, shared by every look. `build_fx()` returns `spell_fx.gd`; the lab adds it to the scene and
+hands it plain events. A look tunes it with two hooks and needs neither:
+
+| Hook | Default | What a look does with it |
+|---|---|---|
+| `fx_tokens()` | a new `fx_tokens.gd` | returns its own copy with other colours, strand width, halo, light energy or dust amount |
+| `ground_tint(at)` | the `dust` token | returns the colour of loose ground at a world position; a push lifts dust of that colour |
+| `build_fx()` | the shared node | replaces the effects as a whole; keep `play`, `set_waits`, `shown_temperature`, `clear` and `limiter` |
+
+**What is shown comes from results.** `game/scripts/spell_events.gd` turns committed result rows and readings into events
+(`kind`, `status`, places, `direction`, `energy`, `impulse`, `cost`, `beat`, `reason`). The lab calls it after the commit, so an
+effect may lag a result and never leads one: `shown_temperature` even holds a stone's old glow until the mana has reached it. A
+refusal carries only a reason the safe trace also tells (`mana`, `contact`, otherwise nothing), and a reading never carries what it
+read. Pending waits are state, read through `MagicBridge.Waits()`: after a load the rings are there and no burst is played.
+
+| Effect | Reads as |
+|---|---|
+| heat | 2 to 5 thin violet strands from the hand; they turn to heat at the contact, which opens into a patch, embers and warm air. The lasting glow of the material stays with the look's `apply_heat` |
+| push | a flat wedge along the force and dust of the ground; dust also slides back past the caster. No light of its own |
+| refused | the strand stops short, turns grey and drops: broken into pieces (not enough mana), split open at the end (out of contact), or cut off flat (anything else). The target is not touched |
+| reading | an open bracket that closes once, and a thread back to the hand; it stays open when nothing could be read |
+| waiting | a ring beside the target, one notch for each beat left, one dot for each repeat left |
+
+Limits, held by `tests/test_fx.gd`: every node is made once and reused; at most 4 lights, without shadows; 1500 particles in all; size
+grows with energy and impulse on a compressed curve; one bright pulse a second for all effects together (`flash_limiter.gd`), and none
+with "reduce flashes" (F4, `MAO_REDUCE_FLASHES=1`, or the project setting `mao/fx/reduce_flashes`). The same seed, events and steps
+give the same picture. The shaders use nothing that only one renderer has; outside Compatibility the strands are also a little
+brighter than white (`hdr_gain`), so that a look with glow picks them up.
 
 ## The interface (`game/ui/`)
 

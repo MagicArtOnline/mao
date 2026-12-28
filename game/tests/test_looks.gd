@@ -152,8 +152,8 @@ func _run() -> void:
 			for band in [["cool", 20], ["warm", 50], ["hot", 90]]:
 				look.apply_heat(handle, body, band[1], band[0])
 			check(true, tag + "shows heat on the " + prop + " in every band")
-		look.push_burst(host, Vector3(0, 0.5, 0))
-		check(true, tag + "plays a push burst")
+		look.push_burst(host, Vector3(0, 0.5, 0), Vector3.FORWARD, 3.0)
+		check(look.fx_tokens() != look.fx_tokens() and look.ground_tint(Vector3(1, 0, 1)).a == 1.0, tag + "answers a push and gives its own spell-effect tokens")
 		var tokens = look.ui_tokens()
 		check(tokens is UiTokens and look.ui_tokens() != tokens, tag + "gives its own copy of the interface tokens")
 		var ink: Theme = ThemeBuilder.build(tokens, ThemeBuilder.INK)
