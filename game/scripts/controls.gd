@@ -25,6 +25,8 @@ const SAVE := "mao_save"
 const LOAD := "mao_load"
 const RESET := "mao_reset"
 const RELEASE_CURSOR := "mao_release_cursor"
+const HELP := "mao_help"
+const DEBUG := "mao_debug"
 const WORKBENCH_OPEN := "mao_workbench_open"
 const WORKBENCH_CLOSE := "mao_workbench_close"
 const WORKBENCH_UNDO := "mao_workbench_undo"
@@ -50,6 +52,8 @@ const BINDINGS := {
 	LOAD: {"scope": "lab", "what": "Load the saved world", "keys": [{"key": KEY_F9}]},
 	RESET: {"scope": "lab", "what": "Reset the world (the save is kept)", "keys": [{"key": KEY_R}]},
 	RELEASE_CURSOR: {"scope": "lab", "what": "Release the mouse cursor", "keys": [{"key": KEY_ESCAPE}]},
+	HELP: {"scope": "lab", "what": "Show or hide the controls page", "keys": [{"key": KEY_F1}]},
+	DEBUG: {"scope": "lab", "what": "Show or hide the debug overlay", "keys": [{"key": KEY_F3}]},
 	WORKBENCH_OPEN: {"scope": "lab", "what": "Open the spell workbench", "keys": [{"key": KEY_TAB}]},
 	WORKBENCH_CLOSE: {"scope": "workbench", "what": "Close the workbench", "keys": [{"key": KEY_ESCAPE}]},
 	WORKBENCH_UNDO: {"scope": "workbench", "what": "Undo a structural edit", "keys": [{"key": KEY_Z, "ctrl": true}]},
@@ -62,6 +66,9 @@ const BINDINGS := {
 ## Pairs that share a key on purpose because they are read in different places (Esc releases the cursor in the lab
 ## and closes the overlay; the lab ignores everything while the overlay is open).
 const SHARED_KEYS := [[RELEASE_CURSOR, WORKBENCH_CLOSE]]
+
+## Names shorter than the engine's, for key caps.
+const SHORT_NAMES := {"Escape": "Esc"}
 
 ## Register every action that the InputMap does not have yet. Safe to call any number of times.
 static func install() -> void:
@@ -104,11 +111,14 @@ static func action_event(action: String) -> InputEventAction:
 static func key_event_for(action: String) -> InputEventKey:
 	return _key_event(BINDINGS[action].keys[0])
 
-## "Ctrl+Shift+Z" style label of an action's first binding, for the documented list.
+## "Ctrl+Shift+Z" style label of the key an action is bound to now (an action defined in project.godot wins over the table).
 static func label(action: String) -> String:
-	var row: Dictionary = BINDINGS[action].keys[0]
+	install()
+	var bound: Array = InputMap.action_get_events(action).filter(func(e: InputEvent) -> bool: return e is InputEventKey)
+	var ev: InputEventKey = bound[0] if not bound.is_empty() else key_event_for(action)
 	var parts := PackedStringArray()
-	if row.get("ctrl", false): parts.append("Ctrl")
-	if row.get("shift", false): parts.append("Shift")
-	parts.append(OS.get_keycode_string(row.key))
+	if ev.ctrl_pressed: parts.append("Ctrl")
+	if ev.shift_pressed: parts.append("Shift")
+	var key := OS.get_keycode_string(ev.physical_keycode if ev.physical_keycode != KEY_NONE else ev.keycode)
+	parts.append(SHORT_NAMES.get(key, key))
 	return "+".join(parts)

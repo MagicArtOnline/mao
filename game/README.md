@@ -37,7 +37,7 @@ Chosen at startup: `MAO_TERRAIN_BACKEND` (env), else project setting `mao/terrai
 without the addon falls back to `handmade` with a warning. The addon is **git-ignored and never
 required** (CI and a fresh checkout run without it): to use it,
 `labs/terrain-voxeltools/setup.sh --game` downloads the pinned release, checks its SHA-256 and
-copies it to `game/addons/` (then open or `--import` the project once). The HUD shows the backend.
+copies it to `game/addons/` (then open or `--import` the project once). The debug overlay (F3) names the backend.
 
 **Saves** are version 2: `{version, lab, terrain: <delta list text>, material}`. Version 1 (the
 old Vector3i-keyed terrain snapshot) is migrated into a delta list on load; a newer version, an
@@ -60,8 +60,8 @@ is a thin Control view (all text in `scripts/workbench_text.gd`). The view reach
 calls the same `cast_graph` / `advance` as any other cast on the lab's beat clock (one beat per second while it runs,
 or the Step button; it follows the approved boundary clock, so a reaction to a reading lands one beat later and time moves one beat at a time, D141 and D147); a refused cast never debits. The bridge's graph rows gained an `action` name, `ActiveInstances()` and `Instances()`
 (read-only). The graph document is saved to its own file; a running spell is saved with the world (next section).
-`tests/test_spell_workbench.gd` builds the view and drives it by emitting the controls' signals (counts: [CLAUDE.md](../CLAUDE.md)). **No screenshot was
-possible here**: nothing visual is claimed. Limits: one running workbench spell at a time, contact is a distance proxy.
+`tests/test_spell_workbench.gd` builds the view and drives it by emitting the controls' signals (counts: [CLAUDE.md](../CLAUDE.md)). How it looks is
+checked by eye with `tools/screenshot`. The HUD and the workbench share one theme and one set of parts in `ui/` ([docs/LOOKS.md](../docs/LOOKS.md)). Limits: one running workbench spell at a time, contact is a distance proxy.
 
 ## Input actions, refusal codes, the local log
 
@@ -107,8 +107,8 @@ GDScript mode existed; it was removed once the parity checks passed.)
    ```sh
    dotnet build game/MAO.WorldLab.csproj
    ```
-3. Open `game/project.godot` in Godot **.NET** and press F5. The HUD shows
-   **[CSharp]**.
+3. Open `game/project.godot` in Godot **.NET** and press F5. The debug overlay
+   (F3) shows the magic core **CSharp**.
 
 ## Controls
 
@@ -122,6 +122,7 @@ GDScript mode existed; it was removed once the parity checks passed.)
 | F5 / F9 | Save/load integrated world |
 | R | Reset world, keep existing save |
 | Esc | Release cursor |
+| F1 / F3 | Controls page / debug overlay |
 
 Walk toward stones on the platform and aim within reach. Behind them is the
 editable ridge. Approach its exposed side, select 4 and click to carve a block.

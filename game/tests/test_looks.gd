@@ -1,10 +1,13 @@
 extends SceneTree
 ## The Look contract, headless: every registered look builds the sky and light, the ground, a terrain chunk, the three props
-## (with heat and a push burst applied), the labels and the HUD from the same inputs, without an error, and returns non-empty
+## (with heat and a push burst applied), and the interface tokens from the same inputs, without an error, and returns non-empty
 ## visuals. A look that returns nothing for any of them fails here. It says nothing about how any look LOOKS: see
 ## tools/screenshot for that.
 const LookRegistry = preload("res://look/look_registry.gd")
 const Terrain = preload("res://adapters/terrain_port.gd")
+const UiTokens = preload("res://ui/ui_tokens.gd")
+const ThemeBuilder = preload("res://ui/theme_builder.gd")
+const Hud = preload("res://ui/hud.gd")
 var checks := 0
 var failures := 0
 
@@ -22,6 +25,12 @@ func _count(node: Node) -> int:
 	var n := 1
 	for c in node.get_children(): n += _count(c)
 	return n
+
+## WCAG contrast ratio of two opaque colours.
+func _contrast(a: Color, b: Color) -> float:
+	var la := a.srgb_to_linear().get_luminance()
+	var lb := b.srgb_to_linear().get_luminance()
+	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
 
 func _run() -> void:
 	var names: Array = LookRegistry.names()
@@ -59,17 +68,18 @@ func _run() -> void:
 			check(true, tag + "shows heat on the " + prop + " in every band")
 		look.push_burst(host, Vector3(0, 0.5, 0))
 		check(true, tag + "plays a push burst")
-		var label := Label3D.new()
-		look.style_label(label)
-		check(label.pixel_size > 0.0 and label.font_size > 0, tag + "styles the in-world labels")
-		label.free()
-		var hud: Control = look.make_hud()
-		check(hud != null and hud.has_method("set_labels") and hud.has_method("set_state"), tag + "makes a HUD with the common API")
-		hud.set_labels(PackedStringArray(["a", "b", "c", "d", "e"]))
-		hud.set_state(40, 100, 2, "Mana 40/100")
+		var tokens = look.ui_tokens()
+		check(tokens is UiTokens and look.ui_tokens() != tokens, tag + "gives its own copy of the interface tokens")
+		var ink: Theme = ThemeBuilder.build(tokens, ThemeBuilder.INK)
+		var paper: Theme = ThemeBuilder.build(tokens, ThemeBuilder.PAPER)
+		check(_contrast(ink.get_color("font_color", "Label"), tokens.desk) >= 4.5 and _contrast(ink.get_color("font_color", "DimLabel"), tokens.desk) >= 4.5
+			and _contrast(paper.get_color("font_color", "Label"), tokens.paper) >= 4.5 and _contrast(paper.get_color("font_color", "DimLabel"), tokens.paper) >= 4.5,
+			tag + "text on ink and on paper has a contrast of 4.5 or more")
+		var hud := Hud.new(tokens)
 		root.add_child(hud)
+		hud.set_state({"mana": 40, "max_mana": 100, "slot": 2, "available": [true, true, true, false, false], "material": 3})
 		await process_frame
-		check(hud.size.x >= 0.0, tag + "the HUD survives a frame")
+		check(hud.gauge.mana == 40 and hud.slots[2].selected and hud.material_chip.visible, tag + "the shared HUD draws from its tokens and takes a state")
 		hud.queue_free()
 		host.queue_free()
 		await process_frame

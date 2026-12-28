@@ -18,7 +18,7 @@ Double-click `MAO-Lab.exe`. Windows 10/11 x64, an OpenGL 3.3-capable GPU (the pr
 the Compatibility renderer). No .NET install is needed: the runtime is in the data folder.
 The exe is **unsigned**, so SmartScreen may warn ("Windows protected your PC"): choose
 *More info*, then *Run anyway* if you trust the source of the zip.
-The HUD should show **[CSharp]**; if the magic model cannot load, the lab fails visibly
+Press F3: the debug overlay should name the magic core **CSharp**. If the magic model cannot load, the lab fails visibly
 instead of falling back.
 
 ## Controls
@@ -34,6 +34,13 @@ instead of falling back.
 | R | Reset the world (the existing save is kept) |
 | Esc | Release the cursor (closes the workbench when it is open) |
 | Tab | Open the spell workbench (see below) |
+| F1 | Show or hide the controls page (Esc closes it too) |
+| F3 | Show or hide the debug overlay (off by default) |
+
+On screen: the mana gauge and the five action slots at the bottom (the open paper one is selected; a crossed-out one cannot
+work right now, for example Fill with no material), the material count beside them while a terrain tool is selected, and
+short messages above for what a cast did or why it was refused. The crosshair is a ring over a stone that is too far, and
+brackets over one in reach; names appear on what you aim at or stand next to.
 
 The keys are actions defined in one table, `scripts/controls.gd` (see **Input actions** below).
 
@@ -66,6 +73,8 @@ wins. There is no rebinding screen. Mouse buttons are not actions.
 | `mao_load` | F9 | lab | Load the saved world |
 | `mao_reset` | R | lab | Reset the world (the save is kept) |
 | `mao_release_cursor` | Esc | lab | Release the mouse cursor |
+| `mao_help` | F1 | lab | Show or hide the controls page |
+| `mao_debug` | F3 | lab | Show or hide the debug overlay |
 | `mao_workbench_open` | Tab | lab | Open the spell workbench |
 | `mao_workbench_close` | Esc | workbench | Close the workbench |
 | `mao_workbench_undo` | Ctrl+Z | workbench | Undo a structural edit |
@@ -81,7 +90,8 @@ reads it only while the workbench is closed. A test checks that this list names 
 
 Tab opens an overlay where you build a spell graph from the node kinds the core already has (heat, push, find, read,
 compare, when, wait, remember, recall, const, channel, anchor), see whether it is valid, cast it on a target and read the
-beat-by-beat trace. The mouse is released while it is open and the lab ignores 1/2/3, F5/F9 and R until you close it.
+beat-by-beat trace. Each step is a card; cards are laid out left to right by what feeds what, with lines for the connections
+(thick for order, thin for values). A step's id stays visible under its name, because the trace and the refusals use it. The mouse is released while it is open and the lab ignores 1/2/3, F5/F9 and R until you close it.
 
 | Control | Action |
 |---|---|
@@ -89,17 +99,19 @@ beat-by-beat trace. The mouse is released while it is open and the lab ignores 1
 | Esc | Close it |
 | Tab / Shift+Tab (open) | Move focus between controls (Tab does not close it) |
 | Enter / Space | Press the focused button; open a focused dropdown |
-| Palette buttons (left) | Add a node of that kind |
-| Dropdown under a card input | Choose the output that feeds it; a wrong type is refused and the reason is shown |
+| Palette buttons (left) | Add a step of that kind; the tooltip shows its id |
+| Dropdown beside a card input | Choose the step that feeds it; a wrong type is refused and the reason is shown |
+| Arrows on an action card | Serve it earlier or later when mana is short |
 | Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) | Undo / redo a structural edit |
 | Ctrl+Enter | Cast |
-| Example + Load example | Load "heat-after-wait" or the "keep-warm" controller |
+| Example list + Open example | Load "Heat after a wait" or "Keep it warm" |
 | Save / Load | The graph goes to its own file (`user://spell-workbench-v1.json`), not the world save |
-| Step beat | Advance the beat clock by one; "Run beats automatically" does it once a second |
+| Step one beat | Advance the beat clock by one; "Auto beats" does it once a second |
+| Trace / Safe view | What happened per beat; the safe view is what the core lets a viewer see |
 
 **A reaction takes one beat.** A branch that is decided from a fresh reading (a `when` fed by a `read` and a `compare`) acts on
 the next beat, not in the beat of the reading, and the new reading it would need is taken then, not earlier. So the
-"keep-warm" example shows nothing on its first beat and each heat lands a beat after the tick that asked for it. The
+"Keep it warm" example shows nothing on its first beat and each heat lands a beat after the tick that asked for it. The
 direct 1 / 2 / 3 recipes have no reading and still act at once. The clock only moves one beat at a time.
 
 Every refusal carries a stable code (for example `MissingInput` and its place `h.target`); the sentence you read comes from
@@ -138,12 +150,11 @@ world loads and that spell stays asleep (dormant) and is kept, not erased, when 
 
 ## Not verified
 
-**The workbench has never been looked at on a screen.** The box that built it has no display or GPU, so layout, text
-size and overlap, colours, focus rings, mouse feel and the cursor release/capture are all unchecked. Cards are a plain
-vertical list (the model stores positions, the view does not draw them), and you connect with dropdowns, not wires.
+**The interface has only been looked at in screenshots** from a software renderer (`tools/screenshot`), at 1280x720, 1920x1080
+and 2560x1440. Mouse feel, motion, the cursor release/capture and real GPUs are unchecked. You connect steps with dropdowns;
+the lines only show the result, and cards cannot be dragged (the model stores positions, the view works out its own).
 What is tested headless: the model, the control tree driven by the signals the controls emit (button pressed, option
 selected, key events), the lab wiring, and the saves.
-
 
 This build was produced on Linux in CI and **has never been run on Windows by the agent
 that made it**; no display or GPU was available. The Linux headless test suite (24/24

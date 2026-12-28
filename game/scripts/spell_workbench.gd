@@ -4,12 +4,21 @@ extends Control
 ## magic model answer. It holds no rules and never touches the world: the only way anything changes is Cast, which
 ## goes through magic_model.cast_graph / advance (MagicBridge -> MagicModel), exactly like any other cast.
 ##
-## Nothing here has been looked at on a screen (no display on the build box). Tests build this tree and drive it
-## with the signals the controls emit (tests/test_spell_workbench.gd).
+## The page is drawn with the shared interface parts of ui/ (one Theme, the step cards, the board, the timeline) from the
+## active look's tokens. Tests build this tree and drive it with the signals the controls emit
+## (tests/test_spell_workbench.gd); tools/screenshot renders it.
 const Text = preload("res://scripts/workbench_text.gd")
 const Controls = preload("res://scripts/controls.gd")
 const EventLog = preload("res://scripts/event_log.gd")
 const EditorModel = preload("res://adapters/magic_editor_model.gd")
+const UiTokens = preload("res://ui/ui_tokens.gd")
+const Icons = preload("res://ui/icons.gd")
+const KeyPrompts = preload("res://ui/key_prompts.gd")
+const SpellBoard = preload("res://ui/spell_board.gd")
+const SpellCard = preload("res://ui/spell_card.gd")
+const StepBook = preload("res://ui/step_book.gd")
+const ThemeBuilder = preload("res://ui/theme_builder.gd")
+const TraceTimeline = preload("res://ui/trace_timeline.gd")
 ## Version 2 also saves the configuration order (who is served first). Version 1, from before it, still loads: its node order
 ## becomes the explicit order (the migration D148 allows), and the next save is version 2.
 const FORMAT := "mao.workbench/2"
@@ -35,10 +44,13 @@ var run := {"active": false, "target": "", "direction": Vector3.FORWARD}
 var message_text := ""
 var _beat_clock := 0.0
 var _kinds: Array = []
-var _cards: VBoxContainer
+var tokens: UiTokens
+var _paper: Theme
+var _board: SpellBoard
 var _validation: Label
+var _verdict_icon: TextureRect
 var _message: Label
-var _trace: Label
+var _trace: TraceTimeline
 var _safe_trace: Label
 var _target: OptionButton
 var _examples: OptionButton
@@ -46,7 +58,8 @@ var _undo: Button
 var _redo: Button
 var _first_focus: Control
 
-func setup(owner_host: Object, editor_model: RefCounted = null) -> void:
+func setup(owner_host: Object, editor_model: RefCounted = null, ui_tokens: UiTokens = null) -> void:
+	tokens = ui_tokens if ui_tokens != null else UiTokens.new()
 	host = owner_host
 	editor = editor_model if editor_model != null else EditorModel.new()
 	_kinds = editor.kinds()
@@ -59,186 +72,196 @@ func t(key: String, args: Array = []) -> String:
 
 # ------------------------------------------------------------------ building the tree
 
-func _button(label_key: String, node_name: String, parent: Node, handler: Callable) -> Button:
+func _build() -> void:
+	theme = ThemeBuilder.build(tokens, ThemeBuilder.INK)
+	_paper = ThemeBuilder.build(tokens, ThemeBuilder.PAPER)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	# An opaque desk: nothing of the lab may show through behind the overlay.
+	var desk := Panel.new()
+	desk.name = "backdrop"
+	var surface := ThemeBuilder.plate(tokens, tokens.desk, Color(0, 0, 0, 0))
+	surface.radius = 0
+	desk.add_theme_stylebox_override("panel", surface)
+	desk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(desk)
+	desk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var margin := MarginContainer.new()
+	margin.name = "margin"
+	for side in ["left", "right", "top", "bottom"]: margin.add_theme_constant_override("margin_" + side, 16)
+	add_child(margin)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var page := _column(margin, 10)
+	page.name = "page"
+	_build_bar(page)
+	var body := HBoxContainer.new()
+	body.name = "body"
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 12)
+	page.add_child(body)
+	_build_palette(body)
+	_build_board(body)
+	_build_side(body)
+	var keys := KeyPrompts.new(tokens)
+	keys.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	page.add_child(keys)
+	keys.show_prompts([{"key": "Tab", "text": t("key_next")}, {"key": Controls.label(Controls.WORKBENCH_UNDO), "text": t("undo")}, {"key": Controls.label(Controls.WORKBENCH_REDO), "text": t("redo")},
+		{"key": Controls.label(Controls.WORKBENCH_CAST), "text": t("cast")}, {"key": Controls.label(Controls.WORKBENCH_CLOSE), "text": t("key_close")}])
+
+func _column(parent: Node, separation: int) -> VBoxContainer:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", separation)
+	parent.add_child(column)
+	return column
+
+func _label(parent: Node, text: String, role: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.theme_type_variation = role
+	parent.add_child(label)
+	return label
+
+func _button(label_key: String, node_name: String, parent: Node, handler: Callable, icon: String = "") -> Button:
 	var b := Button.new()
 	b.name = node_name
 	b.text = t(label_key)
+	if icon != "": b.icon = Icons.get_icon(icon, 17, 1.9)
 	b.pressed.connect(handler)
 	parent.add_child(b)
 	return b
 
-func _build() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	# An opaque backdrop: nothing of the lab (its HUD, hints or labels) may show through behind the overlay.
-	var backdrop := ColorRect.new()
-	backdrop.name = "backdrop"
-	backdrop.color = BACKDROP
-	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(backdrop)
-	var panel := PanelContainer.new()
-	panel.name = "panel"
-	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	panel.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), 0, 0))
-	add_child(panel)
-	var margin := MarginContainer.new()
-	margin.name = "margin"
-	for side_name in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side_name, 20)
-	panel.add_child(margin)
-	var page := VBoxContainer.new()
-	page.name = "page"
-	page.add_theme_constant_override("separation", 10)
-	margin.add_child(page)
-	var title := Label.new()
-	title.name = "title"
-	title.text = t("title")
-	title.add_theme_font_size_override("font_size", 26)
-	title.add_theme_color_override("font_color", ACCENT)
-	page.add_child(title)
-	var hint := Label.new()
-	hint.name = "hint"
-	hint.text = t("hint")
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.add_theme_font_size_override("font_size", 14)
-	hint.add_theme_color_override("font_color", DIM)
-	page.add_child(hint)
+func _scroll(parent: Node, node_name: String) -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = node_name
+	scroll.follow_focus = true
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	parent.add_child(scroll)
+	return scroll
+
+func _build_bar(page: Control) -> void:
 	var bar := HBoxContainer.new()
 	bar.name = "bar"
-	bar.add_theme_constant_override("separation", 8)
+	bar.add_theme_constant_override("separation", 7)
 	page.add_child(bar)
-	_undo = _button("undo", "undo", bar, _on_undo)
-	_redo = _button("redo", "redo", bar, _on_redo)
-	_button("new", "new", bar, _on_new)
+	var mark := TextureRect.new()
+	mark.texture = Icons.get_icon("journal", 28, tokens.icon_stroke)
+	mark.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	mark.modulate = tokens.accent
+	bar.add_child(mark)
+	var title := _label(bar, t("workbench"), "TitleLabel")
+	title.name = "title"
+	_gap(bar, 14)
+	_undo = _button("undo", "undo", bar, _on_undo, "undo")
+	_redo = _button("redo", "redo", bar, _on_redo, "redo")
+	_button("new", "new", bar, _on_new, "new")
+	_gap(bar, 14)
 	_examples = OptionButton.new()
 	_examples.name = "example_option"
 	for example_name in editor.example_names():
-		_examples.add_item(example_name)
+		_examples.add_item(Text.S.get("example_" + example_name, example_name))
+		_examples.set_item_metadata(_examples.item_count - 1, example_name)
 	bar.add_child(_examples)
 	_button("example_load", "example_load", bar, _on_example)
-	_button("save", "save", bar, save_graph)
-	_button("load", "load", bar, load_graph_file)
-	_button("close", "close", bar, close)
-	var body := HBoxContainer.new()
-	body.name = "body"
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 16)
-	page.add_child(body)
-	# palette
-	var palette_scroll := ScrollContainer.new()
-	palette_scroll.name = "palette_scroll"
-	palette_scroll.custom_minimum_size = Vector2(190, 0)
-	palette_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	body.add_child(palette_scroll)
-	var palette := VBoxContainer.new()
+	_gap(bar, 0).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_button("save", "save", bar, save_graph, "save")
+	_button("load", "load", bar, load_graph_file, "load")
+	_button("close", "close", bar, close, "close")
+
+func _gap(parent: Node, width: float) -> Control:
+	var gap := Control.new()
+	gap.custom_minimum_size.x = width
+	parent.add_child(gap)
+	return gap
+
+func _build_palette(body: Control) -> void:
+	var scroll := _scroll(body, "palette_scroll")
+	scroll.custom_minimum_size.x = 164
+	var palette := _column(scroll, 3)
 	palette.name = "palette"
 	palette.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	palette.add_theme_constant_override("separation", 4)
-	palette_scroll.add_child(palette)
-	var palette_title := Label.new()
-	palette_title.text = t("palette")
-	_heading(palette_title)
-	palette.add_child(palette_title)
-	for k in _kinds:
-		var b := _button("palette", "palette_" + _safe(k.kind), palette, _on_add.bind(k.kind))
-		b.text = k.kind
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		if _first_focus == null: _first_focus = b
-	# cards
-	var cards_scroll := ScrollContainer.new()
-	cards_scroll.name = "cards_scroll"
-	cards_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cards_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	body.add_child(cards_scroll)
-	_cards = VBoxContainer.new()
-	_cards.name = "cards"
-	_cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_cards.add_theme_constant_override("separation", 10)
-	cards_scroll.add_child(_cards)
-	# side: validation, cast, trace
-	var side := VBoxContainer.new()
+	for group in StepBook.groups(_kinds.map(func(k: Dictionary) -> String: return k.kind)):
+		if palette.get_child_count() > 0: _gap(palette, 0).custom_minimum_size.y = 5
+		_label(palette, t("category_" + group.category), "CapsLabel")
+		for kind in group.kinds:
+			var b := _button("", "palette_" + _safe(kind), palette, _on_add.bind(kind), StepBook.icon(kind))
+			b.text = StepBook.title(kind)
+			b.tooltip_text = t("palette_hint", [kind])
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.add_theme_stylebox_override("normal", _palette_plate(group.category, tokens.raised))
+			b.add_theme_stylebox_override("hover", _palette_plate(group.category, tokens.raised.lightened(0.1)))
+			if _first_focus == null: _first_focus = b
+
+## A palette button carries its category's colour as a spine on its left edge, like the band of the card it makes.
+func _palette_plate(category: String, fill: Color) -> StyleBox:
+	var plate := ThemeBuilder.plate(tokens, fill, Color(tokens.line, 0.45), 14, 4)
+	plate.spine = tokens.categories[category].lightened(0.2)
+	return plate
+
+func _build_board(body: Control) -> void:
+	var scroll := _scroll(body, "cards_scroll")
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_theme_stylebox_override("panel", ThemeBuilder.plate(tokens, Color(0, 0, 0, 0.28), Color(tokens.line, 0.35), 2, 2))
+	_board = SpellBoard.new(tokens)
+	_board.name = "cards"
+	scroll.add_child(_board)
+
+## Right side, top to bottom in the order of use: is it ready, on what, cast, then what happened.
+func _build_side(body: Control) -> void:
+	var side := _column(body, 8)
 	side.name = "side"
-	side.custom_minimum_size = Vector2(400, 0)
-	side.add_theme_constant_override("separation", 8)
-	body.add_child(side)
-	var vt := Label.new()
-	vt.text = t("validation_title")
-	_heading(vt)
-	side.add_child(vt)
-	_validation = Label.new()
+	side.custom_minimum_size.x = 304
+	var verdict := PanelContainer.new()
+	verdict.add_theme_stylebox_override("panel", ThemeBuilder.plate(tokens, tokens.raised, Color(tokens.line, 0.5), 10, 8))
+	side.add_child(verdict)
+	var verdict_row := HBoxContainer.new()
+	verdict_row.add_theme_constant_override("separation", 9)
+	verdict.add_child(verdict_row)
+	_verdict_icon = TextureRect.new()
+	_verdict_icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	verdict_row.add_child(_verdict_icon)
+	_validation = _label(verdict_row, "", "")
 	_validation.name = "validation"
 	_validation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_validation.custom_minimum_size = Vector2(0, 44)
-	side.add_child(_validation)
-	var tl := Label.new()
-	tl.text = t("target")
-	_heading(tl)
-	side.add_child(tl)
+	_validation.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var aim := HBoxContainer.new()
+	side.add_child(aim)
+	_label(aim, t("target"), "DimLabel").custom_minimum_size.x = 58
 	_target = OptionButton.new()
 	_target.name = "target_option"
-	side.add_child(_target)
-	_button("cast", "cast", side, cast)
-	_button("step", "step", side, step_beat)
+	_target.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	aim.add_child(_target)
+	_button("cast", "cast", side, cast).theme_type_variation = "PrimaryButton"
+	var clock := HBoxContainer.new()
+	side.add_child(clock)
 	var auto := CheckButton.new()
 	auto.name = "auto_beat"
 	auto.text = t("auto_beat")
+	auto.tooltip_text = t("auto_beat_hint")
 	auto.button_pressed = auto_beat
 	auto.toggled.connect(func(on: bool) -> void: auto_beat = on)
-	side.add_child(auto)
-	_message = Label.new()
+	auto.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	clock.add_child(auto)
+	_button("step", "step", clock, step_beat, "step")
+	_message = _label(side, "", "")
 	_message.name = "message"
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_message.add_theme_color_override("font_color", WARN)
-	side.add_child(_message)
-	var tt := Label.new()
-	tt.text = t("trace_title")
-	_heading(tt)
-	side.add_child(tt)
-	var trace_scroll := ScrollContainer.new()
-	trace_scroll.name = "trace_scroll"
-	trace_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	side.add_child(trace_scroll)
-	_trace = Label.new()
-	_trace.name = "trace"
-	_trace.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_trace.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_trace.add_theme_font_size_override("font_size", 14)
-	trace_scroll.add_child(_trace)
-	var st := Label.new()
-	st.text = t("safe_trace_title")
-	_heading(st)
-	side.add_child(st)
-	var safe_scroll := ScrollContainer.new()
-	safe_scroll.name = "safe_scroll"
-	safe_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	side.add_child(safe_scroll)
-	_safe_trace = Label.new()
+	_message.add_theme_color_override("font_color", tokens.accent)
+	_message.visible = false
+	var tabs := TabContainer.new()
+	tabs.name = "traces"
+	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side.add_child(tabs)
+	_trace = TraceTimeline.new(tokens)
+	_scroll(tabs, "trace_scroll").add_child(_trace)
+	_safe_trace = _label(_scroll(tabs, "safe_scroll"), t("trace_empty"), "")
 	_safe_trace.name = "safe_trace"
 	_safe_trace.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_safe_trace.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_safe_trace.add_theme_font_size_override("font_size", 13)
-	_safe_trace.add_theme_color_override("font_color", DIM)
-	_safe_trace.text = t("trace_empty")
-	safe_scroll.add_child(_safe_trace)
-
-## Look constants of the overlay (placeholder look, presentation only).
-const BACKDROP := Color("#0d1820")
-const CARD := Color("#16252f")
-const ACCENT := Color("#9fe3c7")
-const DIM := Color("#8fa6b0")
-const WARN := Color("#ffd28a")
-
-func _box(fill: Color, radius: int, pad: int) -> StyleBoxFlat:
-	var b := StyleBoxFlat.new()
-	b.bg_color = fill
-	b.set_corner_radius_all(radius)
-	b.set_content_margin_all(pad)
-	return b
-
-func _heading(label: Label) -> void:
-	label.add_theme_font_size_override("font_size", 15)
-	label.add_theme_color_override("font_color", ACCENT)
+	tabs.set_tab_title(0, t("trace_title"))
+	tabs.set_tab_title(1, t("safe_trace_title"))
+	tabs.set_tab_tooltip(1, t("safe_trace_hint"))
 
 static func _safe(kind: String) -> String:
 	return kind.replace("@", "_")
@@ -289,7 +312,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func _say(text: String) -> void:
 	message_text = text
-	if _message != null: _message.text = text
+	_message.text = text
+	_message.visible = text != ""
 
 func _report(result: Dictionary) -> bool:
 	if not result.ok: _say(t("param_refused", [Text.reason(str(result.reason), str(result.get("where", "")))]))
@@ -315,9 +339,9 @@ func _on_new() -> void:
 	refresh()
 
 func _on_example() -> void:
-	var example_name: String = _examples.get_item_text(_examples.selected) if _examples.selected >= 0 else ""
+	var example_name: String = _examples.get_item_metadata(_examples.selected) if _examples.selected >= 0 else ""
 	if _report(editor.example(example_name)):
-		_say(t("example_loaded", [example_name]))
+		_say(t("example_loaded", [_examples.get_item_text(_examples.selected)]))
 		refresh()
 
 func _on_remove(id: String) -> void:
@@ -333,7 +357,7 @@ func _on_int_changed(value: float, id: String, key: String) -> void:
 	if _report(editor.set_param(id, key, int(value))): _refresh_validation()
 
 func _on_choice_selected(index: int, option: OptionButton, id: String, key: String) -> void:
-	if _report(editor.set_param(id, key, option.get_item_text(index))): _refresh_validation()
+	if _report(editor.set_param(id, key, option.get_item_metadata(index))): _refresh_validation()
 
 func _on_text_committed(text: String, id: String, key: String, optional: bool) -> void:
 	var value: Variant = null if (optional and text == "") else text
@@ -342,97 +366,41 @@ func _on_text_committed(text: String, id: String, key: String, optional: bool) -
 # ------------------------------------------------------------------ drawing the document
 
 func refresh() -> void:
-	if _cards == null: return
+	if _board == null: return
 	var focused := ""
 	if is_inside_tree() and get_viewport() != null:
 		var owner_control := get_viewport().gui_get_focus_owner()
-		if owner_control != null and _cards.is_ancestor_of(owner_control): focused = str(owner_control.name)
-	for child in _cards.get_children():
-		_cards.remove_child(child)
+		if owner_control != null and _board.is_ancestor_of(owner_control): focused = str(owner_control.name)
+	for child in _board.get_children():
+		_board.remove_child(child)
 		child.queue_free()
 	var state: Dictionary = editor.state()
 	for node in state.nodes:
-		_cards.add_child(_card(node, state))
+		_board.add_child(SpellCard.new(self, _paper, node, _kind_params(node.kind), state))
+	_board.arrange(state)
 	_undo.disabled = not state.can_undo
 	_redo.disabled = not state.can_redo
 	_refresh_validation(state)
 	if focused != "":
-		var again := _cards.find_child(focused, true, false)
+		var again := _board.find_child(focused, true, false)
 		if again is Control: again.grab_focus()
 
+## The validator's verdict in words with an icon, and a mark on the card it points at.
 func _refresh_validation(state: Dictionary = {}) -> void:
 	if state.is_empty(): state = editor.state()
 	var v: Dictionary = state.validation
-	_validation.text = t("validation_ok") if v.ok else t("validation_bad", [Text.reason(str(v.reason), str(v.get("where", "")))])
+	var where := str(v.get("where", ""))
+	_validation.text = t("validation_ok") if v.ok else t("validation_bad", [Text.reason(str(v.reason), where)])
+	_verdict_icon.texture = Icons.get_icon("ok" if v.ok else "warning", 20, 2.4)
+	_verdict_icon.modulate = tokens.good if v.ok else tokens.refused
+	# "id", "id.port" or "from.port>to.port": the receiving end is the one that has the problem
+	var culprit := where.get_slice(">", where.get_slice_count(">") - 1).get_slice(".", 0)
+	for card in _board.get_children(): card.set_problem(_validation.text if not v.ok and card.node.id == culprit else "")
 
-func _kind_entry(kind: String) -> Dictionary:
+func _kind_params(kind: String) -> Array:
 	for k in _kinds:
-		if k.kind == kind: return k
-	return {}
-
-func _card(node: Dictionary, state: Dictionary) -> Control:
-	var card := PanelContainer.new()
-	card.name = "card_" + node.id
-	card.add_theme_stylebox_override("panel", _box(CARD, 6, 10))
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
-	card.add_child(box)
-	var head := HBoxContainer.new()
-	box.add_child(head)
-	var label := Label.new()
-	label.name = "head_" + node.id
-	label.add_theme_color_override("font_color", ACCENT)
-	label.text = "%s : %s" % [node.id, node.kind]
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(label)
-	var remove := Button.new()
-	remove.name = "remove_" + node.id
-	remove.text = t("remove")
-	remove.pressed.connect(_on_remove.bind(node.id))
-	head.add_child(remove)
-	if str(node.get("consumer", "")) != "":
-		box.add_child(_order_row(node, state))
-	for spec in _kind_entry(node.kind).get("params", []):
-		box.add_child(_param_row(node, spec))
-	for port in node.inputs:
-		box.add_child(_input_row(node, port, state))
-	if not node.outputs.is_empty():
-		var outs := PackedStringArray()
-		for port in node.outputs: outs.append("%s (%s)" % [port.name, port.type])
-		var out_label := Label.new()
-		out_label.name = "outputs_" + node.id
-		out_label.text = "out: " + ", ".join(outs)
-		out_label.add_theme_font_size_override("font_size", 13)
-		out_label.add_theme_color_override("font_color", DIM)
-		box.add_child(out_label)
-	return card
-
-## A consumer's place in the configuration order, which decides who is served first when mana is short. Moving it is a real
-## edit of the spell (one undo step); moving a card on the canvas or sorting the cards never is.
-func _order_row(node: Dictionary, state: Dictionary) -> Control:
-	var row := HBoxContainer.new()
-	var position := 0
-	var total: int = state.order.size()
-	for i in total:
-		if state.order[i].consumer == node.consumer: position = i
-	var label := Label.new()
-	label.name = "order_" + node.id
-	label.text = t("order_label", [node.consumer, position + 1, total])
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(label)
-	var up := Button.new()
-	up.name = "order_up_" + node.id
-	up.text = t("order_up")
-	up.disabled = position == 0
-	up.pressed.connect(_on_order_move.bind(str(node.consumer), position - 1))
-	row.add_child(up)
-	var down := Button.new()
-	down.name = "order_down_" + node.id
-	down.text = t("order_down")
-	down.disabled = position == total - 1
-	down.pressed.connect(_on_order_move.bind(str(node.consumer), position + 1))
-	row.add_child(down)
-	return row
+		if k.kind == kind: return k.params
+	return []
 
 func _on_order_move(consumer: String, index: int) -> void:
 	if _report(editor.move_consumer(consumer, index)):
@@ -440,94 +408,39 @@ func _on_order_move(consumer: String, index: int) -> void:
 		EventLog.shared().record("order_move", {"outcome": "ok"})
 	refresh()
 
-func _param_row(node: Dictionary, spec: Dictionary) -> Control:
-	var row := HBoxContainer.new()
-	var label := Label.new()
-	label.text = spec.key
-	label.custom_minimum_size = Vector2(100, 0)
-	row.add_child(label)
-	var current: Variant = node.params.get(spec.key)
-	var control_name: String = "param_%s_%s" % [node.id, spec.key]
-	match spec.type:
-		"int":
-			var spin := SpinBox.new()
-			spin.name = control_name
-			spin.min_value = -99
-			spin.max_value = 999
-			spin.step = 1
-			spin.set_value_no_signal(float(current) if current != null else 0.0)
-			spin.value_changed.connect(_on_int_changed.bind(node.id, spec.key))
-			row.add_child(spin)
-		"choice":
-			var opt := OptionButton.new()
-			opt.name = control_name
-			for c in spec.choices: opt.add_item(c)
-			var at: int = spec.choices.find(current)
-			if at >= 0: opt.select(at)
-			opt.item_selected.connect(_on_choice_selected.bind(opt, node.id, spec.key))
-			row.add_child(opt)
-		_:
-			var edit := LineEdit.new()
-			edit.name = control_name
-			edit.text = str(current) if current != null else ""
-			var optional: bool = spec.default == null
-			edit.text_submitted.connect(_on_text_committed.bind(node.id, spec.key, optional))
-			edit.focus_exited.connect(func() -> void: _on_text_committed(edit.text, node.id, spec.key, optional))
-			row.add_child(edit)
-	return row
-
-func _input_row(node: Dictionary, port: Dictionary, state: Dictionary) -> Control:
-	var row := HBoxContainer.new()
-	var label := Label.new()
-	label.text = "%s (%s)%s" % [port.name, port.type, "" if port.required else " optional"]
-	label.custom_minimum_size = Vector2(190, 0)
-	row.add_child(label)
-	var opt := OptionButton.new()
-	var input: String = "%s.%s" % [node.id, port.name]
-	opt.name = "input_%s_%s" % [node.id, port.name]
-	opt.add_item(t("none"))
-	opt.set_item_metadata(0, "")
-	var selected := 0
-	for other in state.nodes:
-		if other.id == node.id: continue
-		for out in other.outputs:
-			var endpoint: String = "%s.%s" % [other.id, out.name]
-			opt.add_item("%s (%s)" % [endpoint, out.type])
-			opt.set_item_metadata(opt.item_count - 1, endpoint)
-			if endpoint == port.source: selected = opt.item_count - 1
-	opt.select(selected)
-	opt.item_selected.connect(_on_input_selected.bind(opt, input))
-	row.add_child(opt)
-	return row
-
 func _fill_targets() -> void:
-	var keep := _target.get_item_text(_target.selected) if _target.selected >= 0 else ""
+	var keep: String = _target.get_selected_metadata() if _target.selected >= 0 else ""
 	_target.clear()
 	var ids: Array = host.model.targets.keys()
 	ids.sort()
-	for id in ids: _target.add_item(id)
-	var at := ids.find(keep)
-	if at >= 0: _target.select(at)
-	elif _target.item_count > 0: _target.select(0)
+	for id in ids:
+		_target.add_item(Text.S.get("object_" + id, id))
+		_target.set_item_metadata(_target.item_count - 1, id)
+	if _target.item_count > 0: _target.select(maxi(ids.find(keep), 0))
 
 func selected_target() -> String:
 	if _target.item_count == 0: _fill_targets()
-	return _target.get_item_text(_target.selected) if _target.selected >= 0 else ""
+	return _target.get_selected_metadata() if _target.selected >= 0 else ""
 
 # ------------------------------------------------------------------ casting on the beat clock
 
-func format_trace(beat: int, trace: Dictionary) -> PackedStringArray:
-	var lines := PackedStringArray()
+## What one beat of a trace says, as [{beat, kind, node, body, line}]: kind is "ok", "refused", "read" or "decision", line the
+## same content as one line of plain text.
+func trace_items(beat: int, trace: Dictionary) -> Array:
+	var items: Array = []
 	for r in trace.get("reads", []):
 		# A typed observation (D145) is shown exactly as the runtime produced it: zone, method, range or the reason it is unknown.
+		var body: String
 		if r.has("method"):
 			var where: String = r.region if r.region != "" else r.target
-			if r.absent: lines.append(t("read_typed_unknown", [beat, r.node, where, r.method, r.because, r.sampled_at]))
-			else: lines.append(t("read_typed", [beat, r.node, where, r.method, r.band, r.lo, r.hi, r.sampled_at, r.valid_for]))
-		elif r.absent: lines.append(t("read_absent", [beat, r.node, r.target]))
-		else: lines.append(t("read_line", [beat, r.node, r.target, r.band, r.lo, r.hi]))
+			if r.absent: body = t("read_typed_unknown", [where, r.method, r.because, r.sampled_at])
+			else: body = t("read_typed", [where, r.method, r.band, r.lo, r.hi, r.sampled_at, r.valid_for])
+		elif r.absent: body = t("read_absent", [r.target])
+		elif r.target == "": body = t("read_unnamed", [r.band, r.lo, r.hi])
+		else: body = t("read_line", [r.target, r.band, r.lo, r.hi])
+		items.append(_item(beat, "read", r.node, body))
 	for d in trace.get("decisions", []):
-		lines.append(t("decision", [beat, d.node, d.decision]))
+		items.append(_item(beat, "decision", d.node, t("decision", [d.decision])))
 	for row in trace.get("rows", []):
 		var extra := ""
 		if row.has("energy"): extra += ", energy %d" % row.energy
@@ -535,12 +448,18 @@ func format_trace(beat: int, trace: Dictionary) -> PackedStringArray:
 		var node: String = row.node if row.node != "" else "graph"
 		var action: String = row.get("action", "")
 		if row.status == "ok":
-			lines.append(t("row_ok", [beat, node, action, row.cost, extra]))
+			items.append(_item(beat, "ok", node, t("row_ok", [action, row.cost, extra])))
 		else:
 			var why: String = Text.reason(str(row.get("code", row.status)))
 			if row.reason != "": why += ": " + Text.reason(str(row.reason))
-			lines.append(t("row_refused", [beat, node, action, why, extra]))
-	return lines
+			items.append(_item(beat, "refused", node, t("row_refused", [action, why, extra])))
+	return items
+
+func _item(beat: int, kind: String, node: String, body: String) -> Dictionary:
+	return {"beat": beat, "kind": kind, "node": node, "body": body, "line": t("trace_line", [beat, node, body])}
+
+func format_trace(beat: int, trace: Dictionary) -> PackedStringArray:
+	return PackedStringArray(trace_items(beat, trace).map(func(item: Dictionary) -> String: return item.line))
 
 ## The core's safe projection as text: instance, sequence, kind and state, then only the fields the viewer may see. Text from the one table.
 func format_entries(entries: Array) -> PackedStringArray:
@@ -553,11 +472,15 @@ func format_entries(entries: Array) -> PackedStringArray:
 
 func _log_entries(trace: Dictionary) -> void:
 	safe_lines.append_array(format_entries(trace.get("entries", [])))
-	if _safe_trace != null: _safe_trace.text = "\n".join(safe_lines) if not safe_lines.is_empty() else t("trace_empty")
+	_safe_trace.text = "\n".join(safe_lines) if not safe_lines.is_empty() else t("trace_empty")
 
-func _log(lines: PackedStringArray) -> void:
-	trace_lines.append_array(lines)
-	if _trace != null: _trace.text = "\n".join(trace_lines) if not trace_lines.is_empty() else t("trace_empty")
+func _log(items: Array) -> void:
+	for item in items: trace_lines.append(item.line)
+	_trace.append(items)
+
+## A line about the spell as a whole.
+func _log_note(text: String, kind: String = "info") -> void:
+	_log([{"beat": host.model.beat(), "kind": kind, "node": "", "body": text, "line": text}])
 
 ## One event per refused row of a trace, with its stable code (an accepted cast can still have refused rows).
 func _log_refused_rows(beat: int, trace: Dictionary) -> void:
@@ -586,15 +509,16 @@ func cast() -> Dictionary:
 	if not result.accepted:
 		var reason: String = str(result.reason)
 		var shown := Text.reason(reason)
-		_log(PackedStringArray([t("cast_refused", [shown])]))
+		_log_note(t("cast_refused", [shown]), "refused")
 		_say(t("cast_refused", [shown]))
 		EventLog.shared().record("cast", {"outcome": "refused", "code": reason, "beat": beat, "source": "workbench"})
 		return result
 	EventLog.shared().record("cast", {"outcome": "ok", "beat": beat, "instance": int(result.instance), "nodes": editor.state().nodes.size(), "source": "workbench"})
 	run = {"active": true, "target": id, "direction": env.get("direction", Vector3.FORWARD)}
 	_beat_clock = 0.0
-	_log(PackedStringArray([t("cast_accepted", [result.instance, beat])]))
-	_log(format_trace(beat, result))
+	_say("")
+	_log_note(t("cast_accepted", [result.instance, beat]))
+	_log(trace_items(beat, result))
 	_log_entries(result)
 	_log_refused_rows(beat, result)
 	_apply(result)
@@ -609,7 +533,7 @@ func step_beat() -> Dictionary:
 	var beat: int = model.beat() + 1
 	var env: Dictionary = host.workbench_env(run.target)
 	var trace: Dictionary = model.advance(beat, env.contact, env.reaction_valid)
-	_log(format_trace(beat, trace))
+	_log(trace_items(beat, trace))
 	_log_entries(trace)
 	_log_refused_rows(beat, trace)
 	_apply(trace)
@@ -619,7 +543,7 @@ func step_beat() -> Dictionary:
 func _finish_if_done() -> void:
 	if run.active and host.model.active_instances() == 0:
 		run.active = false
-		_log(PackedStringArray([t("finished", [host.model.beat()])]))
+		_log_note(t("finished", [host.model.beat()]))
 
 ## Called by the host every physics frame, open or not: a running spell keeps its clock.
 func tick(delta: float) -> void:
@@ -656,8 +580,8 @@ func sync_to_model(direction: Vector3, announce: bool) -> void:
 	_beat_clock = 0.0
 	trace_lines = PackedStringArray()
 	safe_lines = PackedStringArray()
-	if _trace != null: _trace.text = t("trace_empty")
-	if _safe_trace != null: _safe_trace.text = t("trace_empty")
+	_trace.clear()
+	_safe_trace.text = t("trace_empty")
 	_say("")
 	if not announce: return
 	var lines := PackedStringArray()
@@ -667,7 +591,7 @@ func sync_to_model(direction: Vector3, announce: bool) -> void:
 		for item in dormant: reasons.append(Text.reason(str(item.reason)))
 		lines.append(t("restored_dormant", [dormant.size(), ", ".join(reasons)]))
 	if lines.is_empty(): lines.append(t("restored_idle"))
-	_log(lines)
+	for line in lines: _log_note(line)
 	_say(" ".join(lines))
 
 ## A refused load: the state is as it was; say why, once, from the one text table.

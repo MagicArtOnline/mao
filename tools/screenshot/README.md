@@ -7,10 +7,11 @@ dotnet build game/MAO.WorldLab.csproj                       # Debug, once
 godot-mono --headless --path game --import                  # once
 tools/screenshot/run.sh [OUT_DIR]                           # default: tools/screenshot/out (git-ignored)
 SHOT_ONLY=lab_idle,wb_empty tools/screenshot/run.sh         # a subset
+SHOT_SIZE=1920x1080 tools/screenshot/run.sh                 # another window size (default 1280x720)
 ```
 
 Needs `xvfb-run` and Mesa software OpenGL (Ubuntu: `apt-get install xvfb libgl1-mesa-dri libglx-mesa0`) plus the .NET
-Godot build (`godot-mono` on `PATH`, or `GODOT_MONO`). It uses no network and downloads nothing. It takes about 20 s.
+Godot build (`godot-mono` on `PATH`, or `GODOT_MONO`). It uses no network and downloads nothing. It takes one to a few minutes, depending on the machine.
 
 Every registered look (see [docs/LOOKS.md](../../docs/LOOKS.md)) is rendered in turn into `OUT/<look>/<state>.png`, and
 `OUT/side_by_side/<state>.png` puts them next to each other. `SHOT_LOOKS=toon_soft` renders only one. The last frame of each
@@ -24,9 +25,14 @@ look prints `RENDERINFO` with its draw calls and primitives (software renderer n
 | `lab_aimed` | looking at the amber stone, in reach |
 | `lab_heat` | after a heat cast on amber, a few seconds later |
 | `lab_push` | just after a push on slate |
-| `lab_carve` | terrain carved with tool 4 |
+| `lab_refused` | the same cast from out of reach: the gauge and crosshair react, a message says why |
+| `lab_carve` | terrain carved with tool 4, material count beside the slots |
+| `lab_help` | the controls page (F1) |
+| `lab_debug` | the debug overlay (F3) |
 | `wb_empty` | the spell workbench open, empty document |
 | `wb_keepwarm` | the keep-warm example loaded and valid |
+| `wb_wires` | keyboard focus on a step deep in that graph, its connections lifted |
+| `wb_dropdown` | the list of steps that can feed an input |
 | `wb_cast_trace` | after Cast and three beat steps, trace visible |
 | `wb_refused` | a cast refused (a heat node with unwired inputs), with its reason |
 

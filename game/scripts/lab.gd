@@ -6,6 +6,8 @@ const Controls = preload("res://scripts/controls.gd")
 const Text = preload("res://scripts/workbench_text.gd")
 const EventLog = preload("res://scripts/event_log.gd")
 const LookRegistry = preload("res://look/look_registry.gd")
+const Hud = preload("res://ui/hud.gd")
+const Reticle = preload("res://ui/reticle.gd")
 const SAVE_FILE := "user://magic-sandbox-v1.save"
 ## Lab save versions. 1: model (magic snapshot version 1), bodies, player, pitch, recoil, recipe. 2: adds "workbench"
 ## (the run record) and lets "model" be a magic snapshot with running graph instances (version 2 or 3). Version 1 is
@@ -14,6 +16,8 @@ const LAB_SAVE_VERSION := 2
 const MAX_SAVE_BYTES := 200000
 const MOVE_SPEED := 4.0
 const BODY_MASS := 70.0
+## An object in plain view this close shows its name even when it is not aimed at.
+const NAME_RANGE := 3.6
 var model: RefCounted
 var workbench: Control
 ## Why the last load was refused: a stable code from scripts/workbench_text.gd ("" when it was not), plus an optional
@@ -23,14 +27,11 @@ var last_load_detail := ""
 var player: CharacterBody3D
 var camera: Camera3D
 var objects: Dictionary = {}
-var indicators: Dictionary = {}
 var materials: Dictionary = {}
 var recipe: Array = ["heat"]
 var recoil := Vector3.ZERO
-var hud: Label
-var status: Label
-var target_label: Label
-var hud_view: Control
+## What the player sees over the world (ui/hud.gd). Null until it is built.
+var hud: Hud
 ## The active look (look/look_registry.gd): everything the player sees comes through it.
 var look
 var cast_requested := false
@@ -52,7 +53,6 @@ func _ready() -> void:
 	_build_workbench()
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	_report("Choose an action, approach a stone, and cast.")
 
 func _build_room() -> void:
 	var environment := WorldEnvironment.new()
@@ -147,11 +147,6 @@ func _make_target(id: String, size: Vector3, tint: Color, mass: float) -> void:
 	_add_shape(body, size)
 	materials[id] = look.build_prop(body, id, size)
 	objects[id] = body
-	# A small label that always faces the camera and is drawn over the scene so it stays readable.
-	var label := _label3d(self, id.capitalize(), body.position + Vector3.UP, 0.0032)
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	look.style_label(label)
-	indicators[id] = label
 
 func _build_player() -> void:
 	player = CharacterBody3D.new()
@@ -172,59 +167,8 @@ func _build_player() -> void:
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	var root := Control.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(root)
-	var top := VBoxContainer.new()
-	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	top.position = Vector2(24, 22)
-	top.add_theme_constant_override("separation", 8)
-	root.add_child(top)
-	hud = Label.new()
-	hud.add_theme_font_size_override("font_size", 22)
-	hud.add_theme_color_override("font_color", Color("#d9f5ea"))
-	top.add_child(hud)
-	var guidance := Label.new()
-	guidance.text = "WASD  move     Mouse  look     1 / 2 / 3  select recipe\nLMB  cast     RMB  read     F5  save     F9  load     R  reset     Esc  cursor     Tab  spell workbench"
-	guidance.add_theme_font_size_override("font_size", 16)
-	top.add_child(guidance)
-	var crosshair := Label.new()
-	crosshair.text = "+"
-	crosshair.add_theme_font_size_override("font_size", 28)
-	root.add_child(crosshair)
-	crosshair.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	crosshair.position -= crosshair.size / 2
-	target_label = Label.new()
-	target_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	target_label.add_theme_font_size_override("font_size", 17)
-	root.add_child(target_label)
-	target_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	target_label.offset_left = -300
-	target_label.offset_right = 300
-	target_label.offset_top = -205
-	target_label.offset_bottom = -175
-	status = Label.new()
-	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status.add_theme_font_size_override("font_size", 19)
-	root.add_child(status)
-	status.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	status.offset_left = -460
-	status.offset_right = 460
-	status.offset_top = -165
-	status.offset_bottom = -95
-	hud_view = look.make_hud()
-	var slot_labels := PackedStringArray()
-	for i in range(1, 6): slot_labels.append(Text.t("slot_%d" % i))
-	hud_view.set_labels(slot_labels)
-	root.add_child(hud_view)
-	hud.add_theme_font_size_override("font_size", 18)
-	guidance.add_theme_font_size_override("font_size", 14)
-	guidance.add_theme_color_override("font_color", Color("#b8cfd0"))
-	for label in [hud, guidance, crosshair, target_label, status]:
-		label.add_theme_color_override("font_outline_color", Color("#10232f"))
-		label.add_theme_constant_override("outline_size", 6)
+	hud = Hud.new(look.ui_tokens())
+	layer.add_child(hud)
 	_update_hud()
 
 func _build_workbench() -> void:
@@ -233,25 +177,27 @@ func _build_workbench() -> void:
 	add_child(layer)
 	workbench = Workbench.new()
 	layer.add_child(workbench)
-	workbench.setup(self)
-	workbench.opened.connect(func() -> void: _set_hud_visible(false))
-	workbench.closed.connect(func() -> void: _set_hud_visible(true))
+	workbench.setup(self, null, look.ui_tokens())
+	# The overlay is opaque; hiding the HUD as well keeps its text from being drawn over (or under) it.
+	workbench.opened.connect(func() -> void: hud.hide())
+	workbench.closed.connect(func() -> void: hud.show())
 
-## The overlay is opaque; hiding the lab's HUD as well keeps its text from being drawn over (or under) the overlay.
-func _set_hud_visible(shown: bool) -> void:
-	if hud != null: hud.get_parent().get_parent().visible = shown
-	for id in indicators: indicators[id].visible = shown
-
-## Tab opens the spell workbench. While it is open the lab ignores every key and mouse event (the workbench's own
-## controls handle them), so typing in a field cannot cast, save or reset. Returns true when the lab must stop.
-func _workbench_swallows(event: InputEvent) -> bool:
-	if workbench == null: return false
-	if workbench.is_open: return true
-	if Controls.pressed(event, Controls.WORKBENCH_OPEN):
+## The pages in front of the world: Tab opens the spell workbench, F1 the controls page. While one is open the lab ignores
+## every key and mouse event (the page handles its own), so typing in a field cannot cast, save or reset. Returns true when
+## the lab must stop.
+func _page_swallows(event: InputEvent) -> bool:
+	if workbench != null and workbench.is_open: return true
+	var help_open: bool = hud.help.visible
+	if workbench != null and Controls.pressed(event, Controls.WORKBENCH_OPEN):
+		if help_open: hud.toggle_help()
+		hud.end_intro()
 		workbench.open()
 		get_viewport().set_input_as_handled()
 		return true
-	return false
+	if Controls.pressed(event, Controls.HELP) or (help_open and Controls.pressed(event, Controls.RELEASE_CURSOR)):
+		hud.toggle_help()
+		return true
+	return help_open
 
 ## Workbench host API: contact is a lab proxy (the camera is within reach of the target's centre).
 func workbench_env(id: String) -> Dictionary:
@@ -267,7 +213,7 @@ func workbench_apply_row(row: Dictionary, id: String, direction: Vector3) -> voi
 	_update_hud()
 
 func _input(event: InputEvent) -> void:
-	if _workbench_swallows(event): return
+	if _page_swallows(event): return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		player.rotate_y(-event.relative.x * 0.0025)
 		camera.rotation.x = clampf(camera.rotation.x - event.relative.y * 0.0025, -1.45, 1.45)
@@ -289,13 +235,14 @@ func _on_action(event: InputEvent) -> void:
 	elif Controls.pressed(event, Controls.SAVE): _save()
 	elif Controls.pressed(event, Controls.LOAD): _load()
 	elif Controls.pressed(event, Controls.RESET): _reset()
+	elif Controls.pressed(event, Controls.DEBUG): hud.toggle_debug()
 	elif Controls.pressed(event, Controls.RELEASE_CURSOR): Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_update_hud()
 
 func _physics_process(delta: float) -> void:
 	if workbench != null: workbench.tick(delta)
 	var move := Vector3.ZERO
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not hud.help.visible:
 		if Controls.held(Controls.MOVE_FORWARD): move.z -= 1
 		if Controls.held(Controls.MOVE_BACK): move.z += 1
 		if Controls.held(Controls.MOVE_LEFT): move.x -= 1
@@ -311,17 +258,19 @@ func _physics_process(delta: float) -> void:
 	player.move_and_slide()
 	recoil = recoil.move_toward(Vector3.ZERO, 8.0 * delta)
 	_aim()
+	hud.set_aim(_reticle(), _prompts())
+	hud.set_tags(_name_tags())
+	if hud.debug.visible: hud.debug.set_rows(_debug_rows())
 	if cast_requested:
 		cast_requested = false
 		_apply_cast(last_target, last_contact, -camera.global_basis.z)
 	if read_requested:
 		read_requested = false
 		if last_contact:
-			_report("%s: %s" % [last_target.capitalize(), _heat_category(model.targets[last_target].temperature)])
+			_report(Text.t("read_out", [_object_name(last_target), Text.t("band_" + _heat_category(model.targets[last_target].temperature))]))
 		else:
-			_report(Text.reason("OutOfContact") + ": move into contact range to read.")
+			_report(Text.t("read_out_of_reach", [Text.reason("OutOfContact")]), "refused")
 	for id in objects:
-		indicators[id].global_position = objects[id].global_position + Vector3(0, 0.8, 0)
 		# Coarse category only; the exact internal temperature is not exposed to the player.
 		_look_thermal(id, model.targets[id].temperature)
 
@@ -343,8 +292,42 @@ func _aim() -> void:
 	if not hit.is_empty() and hit.collider.has_meta("target_id"):
 		last_target = hit.collider.get_meta("target_id")
 		last_contact = origin.distance_to(hit.position) <= Model.TOUCH_RANGE
-	target_label.text = "Aim at a stone or bench" if last_target.is_empty() else "%s  •  %s" % [last_target.capitalize(), "IN REACH" if last_contact else "OUT OF REACH"]
 
+func _object_name(id: String) -> String:
+	return Text.t("object_" + id)
+
+## How the crosshair answers to what is aimed at.
+func _reticle() -> int:
+	if last_target.is_empty(): return Reticle.IDLE
+	return Reticle.REACH if last_contact else Reticle.FAR
+
+## The keys that do something right now, for the strip under the crosshair (ui/key_prompts.gd).
+func _prompts() -> Array:
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: return [{"icon": "mouse_left", "text": Text.t("prompt_look")}]
+	if not last_contact: return []
+	var out := [{"icon": "mouse_right", "text": Text.t("prompt_read")}]
+	if not recipe.is_empty(): out.push_front({"icon": "mouse_left", "text": Text.t("prompt_cast", [_recipe_name()])})
+	return out
+
+func _recipe_name() -> String:
+	return " + ".join(PackedStringArray(recipe.map(func(action: String) -> String: return Text.t("action_" + action))))
+
+## Name tags for the object aimed at (with whether it can be reached) and for objects close by in plain view (name only).
+func _name_tags() -> Dictionary:
+	var out := {}
+	for id in objects:
+		var top: Vector3 = objects[id].global_position + Vector3(0, 0.5, 0)
+		var aimed: bool = id == last_target
+		if camera.is_position_behind(top) or not (aimed or _in_plain_view(id)): continue
+		out[id] = {"title": _object_name(id), "note": Text.t("in_reach" if last_contact else "out_of_reach") if aimed else "", "at": camera.unproject_position(top)}
+	return out
+
+func _in_plain_view(id: String) -> bool:
+	var eye := camera.global_position
+	if eye.distance_to(objects[id].global_position) > NAME_RANGE: return false
+	var query := PhysicsRayQueryParameters3D.create(eye, objects[id].global_position)
+	query.exclude = [player.get_rid()]
+	return get_world_3d().direct_space_state.intersect_ray(query).get("collider") == objects[id]
 func _heat_category(temperature: int) -> String:
 	if temperature < 35: return "cool"
 	if temperature < 65: return "warm"
@@ -359,31 +342,50 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 				objects[id].apply_central_impulse(direction.normalized() * row.impulse)
 				recoil -= direction.normalized() * row.impulse / BODY_MASS
 				_puff(id)
-			messages.append("%s: applied (-%d mana)" % [row.action, row.cost])
+			messages.append(Text.t("action_done", [Text.t("action_" + row.action), row.cost]))
 		else:
-			messages.append(Text.t("refused_plain", [row.action, Text.reason(str(row.get("code", row.status)))]))
+			var why: String = Text.reason(str(row.get("code", row.status)))
+			messages.append(Text.t("refused_plain", [Text.t("action_" + row.action), why]) if row.action in ["heat", "push"] else why)
 			EventLog.shared().record("row", {"outcome": "refused", "code": str(row.get("code", "")), "beat": model.beat(), "source": "lab"})
-	EventLog.shared().record("cast", {"outcome": "ok" if rows.all(func(r): return r.status == "ok") else "refused", "rows": rows.size(), "beat": model.beat(), "source": "lab"})
-	_report("  |  ".join(messages))
+	var all_ok: bool = rows.all(func(r): return r.status == "ok")
+	EventLog.shared().record("cast", {"outcome": "ok" if all_ok else "refused", "rows": rows.size(), "beat": model.beat(), "source": "lab"})
+	_report("   ".join(messages), "ok" if all_ok else "refused")
+	if not all_ok: hud.refuse()
 	_update_hud()
 	return rows
 
 func _update_hud() -> void:
-	hud.text = "MAO  /  MAGIC LAB    •    Mana %d/%d    •    [%s]" % [model.mana, Model.MAX_MANA, " + ".join(PackedStringArray(recipe)).to_upper()]
-	_refresh_hud_view()
+	if hud != null: hud.set_state({"mana": model.mana, "max_mana": Model.MAX_MANA, "slot": _slot(), "available": _available(), "material": _material_shown()})
 
-## The hotbar slot that is selected: 0 heat, 1 push, 2 both (either order), -1 for an empty recipe. The world adds the tools.
+## The slot that is selected: 0 heat, 1 push, 2 both (either order), -1 for an empty recipe. The world adds the tools.
 func _slot() -> int:
 	if recipe == ["heat"]: return 0
 	if recipe == ["push"]: return 1
 	if recipe.size() == 2: return 2
 	return -1
 
-func _refresh_hud_view() -> void:
-	if hud_view != null: hud_view.set_state(model.mana, Model.MAX_MANA, _slot(), Text.t("hud_mana", [model.mana, Model.MAX_MANA]))
+## Per slot: false only when data the lab holds proves the action cannot work now. The price of heat and push belongs to the
+## core and is not known here, so those are never dimmed.
+func _available() -> Array:
+	return [true, true, true, true, true]
 
-func _report(message: String) -> void:
-	status.text = message
+## Retained material while it matters, -1 while it does not.
+func _material_shown() -> int:
+	return -1
+
+## Developer rows for the F3 overlay: [[name, value], ...].
+func _debug_rows() -> Array:
+	var at := player.global_position
+	return [
+		["Magic core", model.backend_name()], ["Look", look.id()], ["Mana", "%d / %d" % [model.mana, Model.MAX_MANA]],
+		["Recipe", str(recipe)], ["Beat", model.beat()], ["Running spells", model.active_instances()],
+		["Target", "%s (%s)" % [last_target, "contact" if last_contact else "no contact"] if last_target != "" else "-"],
+		["Position", "%.1f  %.1f  %.1f" % [at.x, at.y, at.z]], ["Frames per second", int(Engine.get_frames_per_second())],
+		["Draw calls", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)]]
+
+## Says what just happened; kind is "ok", "refused" or "info" (ui/toast_stack.gd).
+func _report(message: String, kind: String = "info") -> void:
+	hud.toast(message, kind)
 
 func _capture_state() -> Dictionary:
 	var body_states := {}
@@ -457,27 +459,27 @@ func _valid_transform(value: Variant) -> bool:
 func _save() -> void:
 	var file := FileAccess.open(SAVE_FILE + ".tmp", FileAccess.WRITE)
 	if file == null:
-		_report(Text.reason("save_open_failed")); _log_io("save", "save_open_failed"); return
+		_report(Text.reason("save_open_failed"), "refused"); _log_io("save", "save_open_failed"); return
 	file.store_var(_capture_state(), false)
 	file.flush()
 	var error := file.get_error()
 	file.close()
 	if error != OK or DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE_FILE + ".tmp"), ProjectSettings.globalize_path(SAVE_FILE)) != OK:
-		_report(Text.reason("save_write_failed")); _log_io("save", "save_write_failed"); return
-	_report(Text.t("lab_saved"))
+		_report(Text.reason("save_write_failed"), "refused"); _log_io("save", "save_write_failed"); return
+	_report(Text.t("lab_saved"), "ok")
 	_log_io("save", "")
 
 func _load() -> void:
 	var file := FileAccess.open(SAVE_FILE, FileAccess.READ)
 	if file == null or file.get_length() > MAX_SAVE_BYTES:
-		_report(Text.reason("no_valid_save")); _log_io("load", "no_valid_save"); return
+		_report(Text.reason("no_valid_save"), "refused"); _log_io("load", "no_valid_save"); return
 	var data: Variant = file.get_var(false)
 	if data is Dictionary and _restore_state(data):
-		_report(Text.t("lab_loaded"))
+		_report(Text.t("lab_loaded"), "ok")
 		_log_io("load", "")
 	else:
 		var code: String = last_load_error if last_load_error != "" else "not_a_save"
-		_report(Text.t("lab_load_refused", [Text.reason_with(code, last_load_detail)]))
+		_report(Text.t("lab_load_refused", [Text.reason_with(code, last_load_detail)]), "refused")
 		_log_io("load", code)
 		_note_refused()
 
@@ -500,4 +502,4 @@ func _reset() -> void:
 	recipe = ["heat"]
 	if workbench != null: workbench.sync_to_model(Vector3.FORWARD, false)
 	_update_hud()
-	_report("Lab reset (existing save retained).")
+	_report(Text.t("lab_reset"))
