@@ -72,7 +72,7 @@ void fragment() {
 	col = mix(col, turf_color(big, mid, mix(fine, fine_top, level)) * mix(0.84, 1.0, smoothstep(0.1, 0.8, n.y)), turf);
 
 	ALBEDO = col * mix(0.55, 1.0, open);
-	float sky = sky_on(wp, n);
+	float sky = sky_at(wp + n * 0.4);
 	AO = open * sky_ambient(sky);
 	ROUGHNESS = mix(0.95, 0.66, fresh * (1.0 - turf));
 	SPECULAR = mix(0.2, 0.42, fresh);

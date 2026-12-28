@@ -29,7 +29,7 @@ void vertex() {
 	if (dot(face, to_cam) < 0.0) face = -face;
 	NORMAL = normalize(vec3(0.0, 1.0, 0.0) + face * 0.38 + side * UV.x * 0.25);
 	up_blade = t;
-	sky = sky_on(root, vec3(0.0, 1.0, 0.0));
+	sky = sky_at(root + vec3(0.0, 0.4, 0.0));
 	// the colour of the ground under it, darker at the root and drier at the tip, so a meadow is one calm surface
 	vec3 ground = turf_color(textureLod(noise_tex, root.xz * 0.021, 0.0).r, textureLod(noise_tex, root.xz * 0.11 + 0.37, 0.0).r, 0.5);
 	vec3 straw = mix(lin(vec3(0.50, 0.52, 0.34)), lin(vec3(0.69, 0.615, 0.43)), INSTANCE_CUSTOM.x);

@@ -2,7 +2,7 @@ extends SceneTree
 ## The smooth ground of the station look, headless. The cells are the truth and the surface is drawn over them, so this suite holds
 ## what the surface promises: it is closed, also across chunk seams; the eye and the hand get the same one; every solid cell can be
 ## touched and every empty one is open, however thin; a touch means the right cell; a passage two cells high can be walked; an
-## edit rebuilds a bounded amount. It says nothing about beauty: see tools/screenshot for that.
+## edit rebuilds a bounded amount; the light of the sky fits the surface. It says nothing about beauty: see tools/screenshot for that.
 const World = preload("res://scenes/world.tscn")
 const LookRegistry = preload("res://look/look_registry.gd")
 const CellPick = preload("res://scripts/cell_pick.gd")
@@ -31,6 +31,47 @@ func _initialize() -> void:
 
 func _solid(cell: Vector3i) -> bool:
 	return lab._ground_at(cell)
+
+## The sky light the ground shader reads at the points of the surface inside a box: {"least", "mean", "step"}, step the largest
+## change along one edge. A headless run has no shaders, so this repeats sky_light.gdshaderinc (sky_at) on the same texels.
+func _sky(box: AABB) -> Dictionary:
+	var bytes: PackedByteArray = lab.look.sky_light.cells.Target()
+	var texels: Vector3i = lab.look.sky_light.cells.Texels()
+	var out := {"least": 1.0, "mean": 0.0, "step": 0.0}
+	var points := 0
+	for chunk in lab.terrain_view.meshes:
+		var arrays: Array = lab.terrain_view.meshes[chunk].mesh.surface_get_arrays(0)
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var found := {}
+		for i in arrays[Mesh.ARRAY_VERTEX].size():
+			if not box.has_point(arrays[Mesh.ARRAY_VERTEX][i]): continue
+			found[i] = _sky_at(arrays[Mesh.ARRAY_VERTEX][i] + arrays[Mesh.ARRAY_NORMAL][i] * 0.4, bytes, texels)
+			points += 1
+			out.mean += found[i]
+			out.least = minf(out.least, found[i])
+		for i in range(0, index.size(), 3):
+			if found.has(index[i]) and found.has(index[i + 1]): out.step = maxf(out.step, absf(found[index[i]] - found[index[i + 1]]))
+	out.mean /= maxi(points, 1)
+	return out
+
+func _sky_at(at: Vector3, bytes: PackedByteArray, texels: Vector3i) -> float:
+	var t: Vector3 = (at - lab.look.sky_light.cells.Corner()) * 2.0
+	var rim := t.min(Vector3(texels) - t)
+	if minf(minf(rim.x, rim.y), rim.z) <= 0.0: return 1.0
+	var cell := Vector3i(t.floor())
+	var part := t - t.floor() - Vector3.ONE * 0.5
+	var low := (Vector3.ONE * 0.5 - part) * (Vector3.ONE * 0.5 - part) * 0.5
+	var high := (Vector3.ONE * 0.5 + part) * (Vector3.ONE * 0.5 + part) * 0.5
+	var weights := [low, Vector3.ONE - low - high, high]
+	var sum := Vector2.ZERO
+	for x in 3:
+		for y in 3:
+			for z in 3:
+				var p := (cell + Vector3i(x - 1, y - 1, z - 1)).clamp(Vector3i.ZERO, texels - Vector3i.ONE)
+				var byte: int = ((p.y * texels.z + p.z) * texels.x + p.x) * 2
+				sum += Vector2(bytes[byte], bytes[byte + 1]) / 255.0 * weights[x].x * weights[y].y * weights[z].z
+	var light := pow(clampf(sum.x / sum.y, 0.0, 1.0), 0.7) if sum.y > 0.004 else 0.0
+	return lerpf(1.0, light, clampf(minf(rim.x, rim.z) / 2.0, 0.0, 1.0))
 
 func _ray(from: Vector3, to: Vector3) -> Dictionary:
 	var query := PhysicsRayQueryParameters3D.create(from + origin, to + origin)
@@ -138,6 +179,29 @@ func _run() -> void:
 		for i in range(0, felt.size(), 3): same = same and seen.has([felt[i], felt[i + 1], felt[i + 2]])
 	check(same, "what is seen is what is touched")
 	await _survey("untouched")
+
+	# the light of the sky comes from the cells, the surface from their average: they have to agree where one leaves the other
+	var open_ground := _sky(AABB(Vector3.ZERO, Vector3(Port.SIZE)))
+	var passage: Array = []
+	for z in range(6, 12): passage.append_array([Vector3i(8, 2, z), Vector3i(8, 3, z)])
+	_cells(passage, false)
+	var end := AABB(Vector3(7.7, 1.7, 6.0), Vector3(1.6, 2.0, 1.0))
+	var dug := _sky(AABB(Vector3.ZERO, Vector3(Port.SIZE)))
+	var dark: float = _sky(end).mean
+	var mouth: float = _sky(AABB(Vector3(7.7, 1.7, 10.0), Vector3(1.6, 2.0, 1.0))).mean
+	check(open_ground.least > 0.95 and maxf(open_ground.step, dug.step) < 0.25, "no dark speckles where the surface leaves the cells (darkest %.2f on open ground, largest step %.2f)" % [open_ground.least, maxf(open_ground.step, dug.step)])
+	check(mouth > 0.8 and dark < 0.5, "a passage darkens inwards (%.2f to %.2f)" % [mouth, dark])
+	var pit: Array = []
+	for y in range(2, 5): pit.append_array([Vector3i(6, y, 6), Vector3i(6, y, 7), Vector3i(6, y, 8)])
+	_cells(pit, false)
+	var beside: float = _sky(end).mean
+	check(absf(beside - dark) < 0.03, "no sky shines through a wall one metre thick (%.2f, then %.2f)" % [dark, beside])
+	_cells([Vector3i(8, 4, 7)], false)
+	var lit: float = _sky(end).mean
+	check(lit > dark + 0.05, "a hole in the roof lets the sky in (%.2f, then %.2f)" % [dark, lit])
+	_cells([Vector3i(8, 4, 7)], true)
+	_cells(pit, true)
+	_cells(passage, true)
 
 	# a trench, a tunnel right through across the seams, an overhang, a heap, a lone block, a thin wall
 	_cells(range(3, 7).map(func(x: int) -> Vector3i: return Vector3i(x, 1, 12)), false)
