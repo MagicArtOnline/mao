@@ -69,7 +69,8 @@ the ledger's `long` is used only inside the adapter and for the window and relea
   world, and the beat and size of the rate budget already used. The balance is the existing `mana` field.
 - Only a ledger model writes version 4 (always, even with no instances: the cursor cannot be rebuilt from the instances). Versions 1 to 3
   are written exactly as before by every other model.
-- A pool model refuses version 4. A ledger model reads versions 1 to 3 by mapping them onto a fresh ledger: the saved balance, the
+- Version 5 (a changed body beyond the first three, DESIGN 3.7) carries the same block when a ledger wrote it, under the same rules.
+- A pool model refuses version 4, and version 5 with a source block. A ledger model reads versions 1 to 3 by mapping them onto a fresh ledger: the saved balance, the
   consumers of the saved instances in order, the cursor at the start (D147: mechanical, no change of meaning, nothing replayed).
 - Restore validates everything before touching anything: version/source-block agreement, the world connection first, unique and well-formed
   ids grouped by ascending instance, every consumer of every saved instance present in node order while the source lives, cursor in

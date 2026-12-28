@@ -49,7 +49,9 @@ brackets over one in reach; names appear on what you aim at or stand next to.
 
 The keys are actions defined in one table, `scripts/controls.gd` (see **Input actions** below).
 
-Walk toward the stones on the platform and aim within reach. Behind them is the editable
+Walk toward the stones on the platform and aim within reach. Heat, push and read also work on the crate, cask, sack and log to the left, on
+the loose stones, the jar and the hanging lantern to the right, and on the bench, the lantern post, the hut's walls, the split rock and the pot over the fire, which
+take heat but do not move. Light things fly further than heavy ones. Behind the stones is the editable
 ridge: approach its exposed side, press 4 and click to carve a block, press 5 to put
 retained material back into an empty cell. Heat, push, excavate and fill all draw from
 one mana pool. Costs and tools are temporary engineering placeholders.

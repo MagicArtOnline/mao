@@ -28,38 +28,41 @@ internal static class SnapshotRestorer
     private const int SnapshotVersion = MagicModel.SnapshotVersion;
     private const int SnapshotVersion3 = MagicModel.SnapshotVersion3;
     private const int SnapshotVersion4 = MagicModel.SnapshotVersion4;
+    private const int SnapshotVersion5 = MagicModel.SnapshotVersion5;
     private const int MaxBeat = MagicModel.MaxBeat;
 
-    /// <param name="ledgerRate">The lab rate of a ledger-backed model, null for the pool. Version 4 is read only by a ledger model, and a
-    /// ledger model reads versions 1 to 3 by mapping them onto a fresh ledger.</param>
+    /// <param name="ledgerRate">The lab rate of a ledger-backed model, null for the pool. A source block is read only by a ledger model, and a
+    /// ledger model reads a snapshot without one (versions 1 to 3, or a pool's version 5) by mapping it onto a fresh ledger.</param>
     internal static bool TryBuild(MagicSnapshot? snapshot, int? ledgerRate, out RestoredState restored)
     {
         restored = new RestoredState();
-        if (snapshot is not null && (snapshot.Version == SnapshotVersion4) != (snapshot.Source is not null)) return false; // the source block is exactly version 4
-        if (snapshot is null || (snapshot.Version != Version && snapshot.Version != SnapshotVersion && snapshot.Version != SnapshotVersion3 &&
-                (snapshot.Version != SnapshotVersion4 || ledgerRate is null)) ||
+        if (snapshot is null || !VersionReadable(snapshot, ledgerRate is not null) ||
             snapshot.Mana < 0 || snapshot.Mana > MagicModel.MaxMana || snapshot.CastCount < 0 || snapshot.CastCount > MagicModel.MaxCastCount)
             return false;
-        var candidate = MagicModel.NewTargets();
-        if (snapshot.Targets.Count != candidate.Count) return false;
-        foreach (var pair in MagicModel.NewTargets())
+        // `targets` holds exactly the bodies of every version; the others are untouched unless `bodies` names them (DESIGN 3.7).
+        var candidate = LabBodies.NewStates();
+        var first = 0;
+        foreach (var body in LabBodies.All)
         {
-            if (!snapshot.Targets.TryGetValue(pair.Key, out var state) ||
-                state.Temperature < Tunables.InitialTemperature || state.Temperature > MagicModel.MaxTemperature ||
-                state.HeatCapacity != pair.Value.HeatCapacity || state.Movable != pair.Value.Movable)
-                return false;
-            candidate[pair.Key] = state;
+            if (!body.InEverySnapshot) continue;
+            first++;
+            if (!snapshot.Targets.TryGetValue(body.Id, out var state) || !Fits(state, body.Untouched)) return false;
+            candidate[body.Id] = state;
+        }
+        if (snapshot.Targets.Count != first) return false;
+        foreach (var pair in snapshot.Bodies)
+        {
+            if (!LabBodies.TryGet(pair.Key, out var body) || body.InEverySnapshot || !Fits(pair.Value, body.Untouched)) return false;
+            candidate[pair.Key] = pair.Value;
         }
         // Thermal zones exist from version 3 on; each must be a known zone, never a body, with its own capacity (DESIGN 3.6).
         var zones = new Dictionary<string, TargetState>(StringComparer.Ordinal);
         if (snapshot.Zones is not null && snapshot.Zones.Count > 0)
         {
-            if (snapshot.Version != SnapshotVersion3 && snapshot.Version != SnapshotVersion4) return false;
+            if (snapshot.Version < SnapshotVersion3) return false;
             foreach (var pair in snapshot.Zones)
             {
-                if (!ThermalZones.TryDefault(pair.Key, out var def) || !ThermalZones.IsAccessible(pair.Key) || pair.Value.Temperature < Tunables.InitialTemperature ||
-                    pair.Value.Temperature > MagicModel.MaxTemperature || pair.Value.HeatCapacity != def.HeatCapacity ||
-                    pair.Value.Movable != def.Movable)
+                if (!ThermalZones.TryDefault(pair.Key, out var def) || !ThermalZones.IsAccessible(pair.Key) || !Fits(pair.Value, def))
                     return false;
                 zones[pair.Key] = pair.Value;
             }
@@ -95,6 +98,22 @@ internal static class SnapshotRestorer
         };
         return true;
     }
+
+    /// <summary>A version this model reads, carrying exactly the sections that version has: a source block belongs to version 4 always and to
+    /// version 5 when a ledger wrote it; `bodies` is what makes a version 5, so it is never empty there and never present elsewhere.</summary>
+    private static bool VersionReadable(MagicSnapshot snapshot, bool ledger) =>
+        snapshot.Version switch
+        {
+            Version or SnapshotVersion or SnapshotVersion3 => snapshot.Source is null && snapshot.Bodies.Count == 0,
+            SnapshotVersion4 => ledger && snapshot.Source is not null && snapshot.Bodies.Count == 0,
+            SnapshotVersion5 => (ledger || snapshot.Source is null) && snapshot.Bodies.Count > 0,
+            _ => false
+        };
+
+    /// <summary>A saved state of a body or zone: its own capacity and mobility, and a temperature the model can have reached.</summary>
+    private static bool Fits(TargetState saved, TargetState untouched) =>
+        saved.Temperature >= Tunables.InitialTemperature && saved.Temperature <= MagicModel.MaxTemperature &&
+        saved.HeatCapacity == untouched.HeatCapacity && saved.Movable == untouched.Movable;
 
     /// <summary>
     /// Version 2 runtime state (DESIGN 10.2). Builds the instances without touching the model; any inconsistency
