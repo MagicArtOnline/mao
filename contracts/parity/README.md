@@ -2,7 +2,7 @@
 
 | File | What | Version |
 |---|---|---|
-| `scenarios.json` | 28 scenarios, 253 steps for the magic model (cast, spend, snapshot, restore) | `format 1` |
+| `scenarios.json` | 33 scenarios, 295 steps for the magic model (cast, spend, snapshot, restore) | `format 1` |
 | `gdscript.json` | committed output of the GDScript reference model (`labs/magic-sandbox`) on those scenarios | follows the scenarios |
 
 - **Owner**: `labs/magic-sandbox` defines the reference behaviour; `core/MAO.Core` must match it except for

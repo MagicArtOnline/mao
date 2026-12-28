@@ -7,6 +7,7 @@ namespace MAO.Core;
 internal sealed class RestoredState
 {
     public Dictionary<string, TargetState> Targets = new(StringComparer.Ordinal);
+    public Dictionary<string, TargetState> Zones = new(StringComparer.Ordinal);
     public int Mana;
     public int CastCount;
     public List<GraphInstance> Instances = new();
@@ -49,6 +50,20 @@ internal static class SnapshotRestorer
                 return false;
             candidate[pair.Key] = state;
         }
+        // Thermal zones exist from version 3 on; each must be a known zone, never a body, with its own capacity (DESIGN 3.6).
+        var zones = new Dictionary<string, TargetState>(StringComparer.Ordinal);
+        if (snapshot.Zones is not null && snapshot.Zones.Count > 0)
+        {
+            if (snapshot.Version != SnapshotVersion3 && snapshot.Version != SnapshotVersion4) return false;
+            foreach (var pair in snapshot.Zones)
+            {
+                if (!ThermalZones.TryDefault(pair.Key, out var def) || !ThermalZones.IsAccessible(pair.Key) || pair.Value.Temperature < Tunables.InitialTemperature ||
+                    pair.Value.Temperature > MagicModel.MaxTemperature || pair.Value.HeatCapacity != def.HeatCapacity ||
+                    pair.Value.Movable != def.Movable)
+                    return false;
+                zones[pair.Key] = pair.Value;
+            }
+        }
         var beat = 0;
         var nextId = 1;
         var instances = new List<GraphInstance>();
@@ -70,6 +85,7 @@ internal static class SnapshotRestorer
         restored = new RestoredState
         {
             Targets = candidate,
+            Zones = zones,
             Mana = snapshot.Mana,
             CastCount = snapshot.CastCount,
             Instances = instances,

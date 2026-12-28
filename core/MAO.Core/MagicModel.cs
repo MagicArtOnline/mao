@@ -43,6 +43,8 @@ public sealed class MagicModel : IGraphWorld
     };
 
     private Dictionary<string, TargetState> _targets = NewTargets();
+    /// <summary>Thermal zones a heat has changed (DESIGN 3.6). Empty for every model that never heated a zone; an untouched zone is its default.</summary>
+    private Dictionary<string, TargetState> _zones = new(StringComparer.Ordinal);
 
     public MagicModel() : this(new ManaPool(MaxMana), SchedulerProfile.LegacySameBoundary) { }
 
@@ -91,7 +93,11 @@ public sealed class MagicModel : IGraphWorld
     public int Mana => _mana.Available;
     public int CastCount { get; private set; }
 
-    public bool TryGetTarget(string id, out TargetState state) => _targets.TryGetValue(id, out state);
+    public bool TryGetTarget(string id, out TargetState state)
+    {
+        if (_targets.TryGetValue(id, out state)) return true;
+        return _zones.TryGetValue(id, out state) || ThermalZones.TryDefault(id, out state);
+    }
 
     /// <summary>Largest beat the model accepts; keeps beat + wait inside int range.</summary>
     public const int MaxBeat = Tunables.MaxBeat;
@@ -245,11 +251,14 @@ public sealed class MagicModel : IGraphWorld
     private BranchResult? Precheck(SpellAction action, string? targetId, bool contact, bool reactionValid)
     {
         if (action != SpellAction.Heat && action != SpellAction.Push)
-            return new BranchResult(action, CastStatus.UnknownAction);
-        if (targetId is null || !_targets.TryGetValue(targetId, out var target))
-            return new BranchResult(action, CastStatus.NoTarget);
+            return new(action, CastStatus.UnknownAction);
+        if (targetId is null || !TryGetTarget(targetId, out var target))
+            return new(action, CastStatus.NoTarget);
         if (!contact)
-            return new BranchResult(action, CastStatus.OutOfContact);
+            return new(action, CastStatus.OutOfContact);
+        // D145: a heat lands on one supported zone reachable by contact; an interior zone is not a heating target.
+        if (action == SpellAction.Heat && !ThermalZones.IsAccessible(targetId))
+            return new(action, CastStatus.ZoneNotAccessible);
         if (action == SpellAction.Push && (!target.Movable || !reactionValid))
             return new BranchResult(action, CastStatus.InvalidMovementOrReaction);
         if (action == SpellAction.Heat &&
@@ -261,7 +270,7 @@ public sealed class MagicModel : IGraphWorld
     private BranchResult Apply(SpellAction action, string? targetId, bool contact, bool reactionValid)
     {
         if (Precheck(action, targetId, contact, reactionValid) is { } refused) return refused;
-        var target = _targets[targetId!];
+        TryGetTarget(targetId!, out var target);
 
         var cost = action == SpellAction.Heat ? HeatCost : PushCost;
         if (!_mana.TryDebit(cost, _beat))
@@ -269,8 +278,8 @@ public sealed class MagicModel : IGraphWorld
 
         if (action == SpellAction.Heat)
         {
-            _targets[targetId!] = new TargetState(target.Temperature + HeatEnergy / target.HeatCapacity,
-                target.HeatCapacity, target.Movable);
+            var heated = new TargetState(target.Temperature + HeatEnergy / target.HeatCapacity, target.HeatCapacity, target.Movable);
+            if (ThermalZones.IsZone(targetId!)) _zones[targetId!] = heated; else _targets[targetId!] = heated;
             return new(action, CastStatus.Applied, cost, heatEnergy: HeatEnergy);
         }
         return new(action, CastStatus.Applied, cost, impulse: PushImpulse);
@@ -331,7 +340,7 @@ public sealed class MagicModel : IGraphWorld
             }
             if (a.Action == SpellAction.Heat)
             {
-                var t = _targets[a.TargetId!];
+                TryGetTarget(a.TargetId!, out var t);
                 var delta = HeatEnergy / t.HeatCapacity;
                 added.TryGetValue(a.TargetId!, out var taken);
                 if (t.Temperature + taken + delta > MaxTemperature) { results[idx] = new BranchResult(a.Action, CastStatus.ThermalLimit); continue; }
@@ -343,8 +352,9 @@ public sealed class MagicModel : IGraphWorld
         }
         foreach (var pair in added)
         {
-            var t = _targets[pair.Key];
-            _targets[pair.Key] = new TargetState(t.Temperature + pair.Value, t.HeatCapacity, t.Movable);
+            TryGetTarget(pair.Key, out var t);
+            var heated = new TargetState(t.Temperature + pair.Value, t.HeatCapacity, t.Movable);
+            if (ThermalZones.IsZone(pair.Key)) _zones[pair.Key] = heated; else _targets[pair.Key] = heated;
         }
         if (batch != null) _mana.Commit(batch, accepted, env.Loss);
 
@@ -375,11 +385,12 @@ public sealed class MagicModel : IGraphWorld
         var saved = new List<InstanceInfo>();
         foreach (var i in _instances) if (i.Status != InstanceStatus.Done) saved.Add(Info(i));
         // A ledger-backed model always saves its source state: the cursor and the connections cannot be rebuilt from the instances alone.
-        if (_mana.Batched) return new MagicSnapshot(SnapshotVersion4, Mana, CastCount, _targets, _beat, _nextInstanceId, saved, _mana.Describe());
-        if (_beat == 0 && saved.Count == 0) return new MagicSnapshot(Version, Mana, CastCount, _targets);
-        var v3 = false;
+        if (_mana.Batched) return new MagicSnapshot(SnapshotVersion4, Mana, CastCount, _targets, _beat, _nextInstanceId, saved, _zones, _mana.Describe());
+        if (_beat == 0 && saved.Count == 0 && _zones.Count == 0) return new MagicSnapshot(Version, Mana, CastCount, _targets);
+        // A changed thermal zone is state a version 1 or 2 reader would silently drop, so it is version 3 only (DESIGN 3.6, 10.2).
+        var v3 = _zones.Count > 0;
         foreach (var i in saved) if (UsesSnapshot3(i.Graph)) v3 = true;
-        return new MagicSnapshot(v3 ? SnapshotVersion3 : SnapshotVersion, Mana, CastCount, _targets, _beat, _nextInstanceId, saved);
+        return new MagicSnapshot(v3 ? SnapshotVersion3 : SnapshotVersion, Mana, CastCount, _targets, _beat, _nextInstanceId, saved, _zones);
     }
 
     private static bool UsesSnapshot3(SpellGraph graph)
@@ -398,6 +409,7 @@ public sealed class MagicModel : IGraphWorld
     {
         if (!SnapshotRestorer.TryBuild(snapshot, _mana.Batched ? RateOf(Source) : null, out var restored)) return false;
         _targets = restored.Targets;
+        _zones = restored.Zones;
         if (restored.Ledger is { } ledger) _mana = ledger; else _mana.Restore(restored.Mana);
         CastCount = restored.CastCount;
         _instances.Clear();

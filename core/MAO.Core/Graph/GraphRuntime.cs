@@ -68,7 +68,10 @@ internal static class GraphRuntime
         public readonly int Lo, Hi;
         /// <summary>Beat the observation was taken (a recalled value keeps its original time).</summary>
         public readonly int At;
-        public Obs(bool absent, string band, int lo, int hi, int at = 0) { Absent = absent; Band = band; Lo = lo; Hi = hi; At = at; }
+        /// <summary>Typed observation details (read@2, recall@2); null for a legacy observation.</summary>
+        public readonly ObservationMeta? Meta;
+        public Obs(bool absent, string band, int lo, int hi, int at = 0, ObservationMeta? meta = null)
+        { Absent = absent; Band = band; Lo = lo; Hi = hi; At = at; Meta = meta; }
     }
 
     /// <summary>OPEN-1: fixed three-band table [PT-3]. A band edge never moves without a version bump of read.</summary>
@@ -82,6 +85,7 @@ internal static class GraphRuntime
     /// <summary>The band table is the only source of valid (band, lo, hi) triples; a snapshot cell must match one of them.</summary>
     internal static bool CellShapeValid(CellValue c)
     {
+        if (!MetaShapeValid(c)) return false;
         if (c.Absent) return c.Band == "absent" && c.Lo == 0 && c.Hi == 0;
         return c.Band switch
         {
@@ -91,6 +95,20 @@ internal static class GraphRuntime
             _ => false
         };
     }
+
+    /// <summary>Typed observation details of a snapshot cell (DESIGN 3.6): a legacy cell has none; a typed one is bounded and consistent (unknown if and only if it has a reason).</summary>
+    private static bool MetaShapeValid(CellValue c)
+    {
+        var m = c.Meta;
+        if (m is null) return true;
+        if (m.Method != ThermalZones.TouchMethod && m.Method != UnspecifiedMethod) return false;
+        if (m.Region is not null && !GraphValidator.IsValidId(m.Region)) return false;
+        if (m.ValidFor < 1 || m.ValidFor > Tunables.MaxBeat || !Enum.IsDefined(typeof(ObservationReason), m.Reason)) return false;
+        return c.Absent == (m.Reason != ObservationReason.None);
+    }
+
+    /// <summary>Method name of a typed recall of a cell that a legacy read wrote: it states no method, so none is invented.</summary>
+    internal const string UnspecifiedMethod = "unspecified";
 
     /// <summary>
     /// OPEN-6 (G06): which refusals of a SAVED instance mean "this build cannot run it" (the instance goes dormant)
@@ -193,7 +211,7 @@ internal static class GraphRuntime
                 {
                     // Read phase: the value is measured against the committed state S_n; the write lands in Apply.
                     var obs = PullObsAny(inst, c, c.Source[(i, "value")].Node, env, world, trace, obsCache, beat);
-                    requests.Add(new PlannedRequest(inst, i, new CellValue(obs.Absent, obs.Band, obs.Lo, obs.Hi, obs.At)));
+                    requests.Add(new PlannedRequest(inst, i, new CellValue(obs.Absent, obs.Band, obs.Lo, obs.Hi, obs.At, obs.Meta)));
                     break;
                 }
             }
@@ -313,11 +331,24 @@ internal static class GraphRuntime
         if (c.Names[node] == "read") return PullObs(inst, c, node, env, world, trace, cache, beat);
         if (cache.TryGetValue(node, out var cached)) return cached;
         // recall: a cell never written is absent, never 0 [SA05][SA03]. It reads no world fact, so no contact is needed.
-        var obs = inst.Cells.TryGetValue(CellOf(c, node), out var v)
-            ? new Obs(v.Absent, v.Band, v.Lo, v.Hi, v.Beat)
+        var found = inst.Cells.TryGetValue(CellOf(c, node), out var v);
+        var obs = found
+            ? new Obs(v!.Absent, v.Band, v.Lo, v.Hi, v.Beat, v.Meta)
             : new Obs(true, "absent", 0, 0, 0);
+        // recall@2 (D145, D141): the observation keeps what it says about itself, and one older than its validity is unknown, not a number.
+        if (c.Versions[node] == 2)
+        {
+            var meta = !found ? new ObservationMeta(null, ThermalZones.TouchMethod, Tunables.ObservationValidBeats, ObservationReason.NeverObserved)
+                : v!.Meta ?? new ObservationMeta(null, UnspecifiedMethod, Tunables.ObservationValidBeats, ObservationReason.None);
+            if (found && !obs.Absent && beat - obs.At > meta.ValidFor)
+            {
+                meta = new ObservationMeta(meta.Region, meta.Method, meta.ValidFor, ObservationReason.Stale);
+                obs = new Obs(true, "absent", 0, 0, obs.At, meta);
+            }
+            else obs = new Obs(obs.Absent, obs.Band, obs.Lo, obs.Hi, obs.At, meta);
+        }
         cache[node] = obs;
-        trace.Add(new GraphRead(c.Nodes[node].Id!, null, obs.Absent, obs.Band, obs.Lo, obs.Hi));
+        trace.Add(new GraphRead(c.Nodes[node].Id!, null, obs.Absent, obs.Band, obs.Lo, obs.Hi, obs.Meta, obs.At));
         return obs;
     }
 
@@ -327,13 +358,26 @@ internal static class GraphRuntime
         if (cache.TryGetValue(read, out var cached)) return cached;
         var target = PullTarget(inst, c, read, "target");
         Obs obs;
+        TargetState state = default;
+        if (c.Versions[read] == 2)
+        {
+            // read@2 (D145): the same band table, but the observation states its zone, method, validity and, when unknown, why. An
+            // interior zone is never readable and nothing is inferred from the surface around it.
+            var reason = target is null || !world.TryGetTarget(target, out state) ? ObservationReason.NoSuchTarget
+                : !ThermalZones.IsAccessible(target) ? ObservationReason.NotAccessible
+                : !env.Contact ? ObservationReason.NoContact : ObservationReason.None;
+            var meta = new ObservationMeta(target, ThermalZones.TouchMethod, Tunables.ObservationValidBeats, reason);
+            var band = Band(state.Temperature, beat);
+            obs = reason != ObservationReason.None ? new Obs(true, "absent", 0, 0, beat, meta)
+                : new Obs(false, band.Band, band.Lo, band.Hi, beat, meta);
+        }
         // Touch sensing: no contact, or no such body, means no observation [D67][SA02].
-        if (target is null || !env.Contact || !world.TryGetTarget(target, out var state))
+        else if (target is null || !env.Contact || !world.TryGetTarget(target, out state))
             obs = new Obs(true, "absent", 0, 0, beat);
         else
             obs = Band(state.Temperature, beat);
         cache[read] = obs;
-        trace.Add(new GraphRead(c.Nodes[read].Id!, target, obs.Absent, obs.Band, obs.Lo, obs.Hi));
+        trace.Add(new GraphRead(c.Nodes[read].Id!, target, obs.Absent, obs.Band, obs.Lo, obs.Hi, obs.Meta, obs.At));
         return obs;
     }
 }

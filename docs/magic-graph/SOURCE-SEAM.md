@@ -65,7 +65,7 @@ the ledger's `long` is used only inside the adapter and for the window and relea
 
 ## Snapshots
 
-- Version 4 = version 3 plus a `source` block: connections in registration order, cursor, last window, alive, energy released to the
+- Version 4 = version 3 (instances, cells with typed observations, thermal zones) plus a `source` block: connections in registration order, cursor, last window, alive, energy released to the
   world, and the beat and size of the rate budget already used. The balance is the existing `mana` field.
 - Only a ledger model writes version 4 (always, even with no instances: the cursor cannot be rebuilt from the instances). Versions 1 to 3
   are written exactly as before by every other model.
@@ -92,6 +92,6 @@ workbench text have no wording for the three new statuses yet, because no game p
 
 ## Evidence
 
-Scenarios GS40-GS51 (`contracts/spell-graph/SCENARIOS.json`, format 3, `"source"` field) and the `LEDGER` section of `core/MAO.Core.Checks`
+Scenarios GS40-GS51 and GS70 (ledger with thermal zones; `contracts/spell-graph/SCENARIOS.json`, format 3, `"source"` field) and the `LEDGER` section of `core/MAO.Core.Checks`
 (`LedgerChecks.cs`): equivalence with the pool, intended divergence, conservation of energy over random runs, the rate bound, save and load
-between any two operations, refused jumps, the 19 corrupt snapshots, migration of older versions, destruction, and the bounds.
+between any two operations, refused jumps, the 19 corrupt snapshots, migration of older versions (a version 3 save with a changed zone included), destruction, the bounds, and the composition with thermal zones and typed observations (LG-23 to LG-28).

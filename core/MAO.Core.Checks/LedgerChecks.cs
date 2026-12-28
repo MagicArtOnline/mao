@@ -30,6 +30,7 @@ static class LedgerChecks
     static readonly string[] Graphs = { HeatOnly, HeatPush, Ticks };
     static readonly string[] Bodies = { "amber", "slate", "bench" };
 
+    static string MetaText(ObservationMeta m) => $"{m.Region}|{m.Method}|{m.ValidFor}|{m.Reason}";
     static string Rows(GraphTrace t) => string.Join(";", t.Rows.Select(r => $"{r.Node}:{r.Status}:{r.ManaCost}:{r.HeatEnergy}:{r.Impulse}"));
 
     public static bool Run(string scenarioPath)
@@ -204,6 +205,59 @@ static class LedgerChecks
         var sp = new MagicModel(b, SourceProfile.LedgerPaced);
         h.Check(sp.TrySpend(2) && !sp.TrySpend(2) && sp.TrySpend(1) && !sp.TrySpend(1) && sp.Mana == 97 && sp.Advance(1, On).Status == AdvanceStatus.Advanced && sp.TrySpend(3) && sp.Mana == 94,
             "LG-22 a world debit is an application of its own: it shares the boundary's rate and a fresh boundary has a fresh rate");
+
+        // ---- composition with thermal zones and typed observations (INTEGRATION) ----
+        const string ZoneHeats = """
+            {"schema":"mao.spellgraph/1","nodes":[{"id":"start","kind":"start@1"},{"id":"fw","kind":"find@1","params":{"id":"water"}},{"id":"fb","kind":"find@1","params":{"id":"potbase"}},
+             {"id":"hw","kind":"heat@1"},{"id":"w","kind":"wait@2","params":{"beats":1,"repeat":3}},{"id":"hb","kind":"heat@1"}],
+             "edges":[{"from":"start.out","to":"hw.in"},{"from":"start.out","to":"w.in"},{"from":"w.out","to":"hb.in"},{"from":"fw.target","to":"hw.target"},{"from":"fb.target","to":"hb.target"}]}
+            """;
+        var zl = new MagicModel(b, SourceProfile.LedgerPaced);
+        var zr = zl.Spawn(Graph(ZoneHeats), "amber", On);
+        var zs = zl.Snapshot();
+        h.Check(Rows(zr.Trace) == "hw:ZoneNotAccessible:0:0:0" && zl.Mana == 100 && zs.Source!.LastWindow == -1 && zs.Source.Cursor == 0 && zs.Zones.Count == 0,
+            "LG-23 a heat on an unreachable zone through the ledger path: refused before it claims, no debit, no window, no cursor move");
+        var straight = new MagicModel(b, SourceProfile.LedgerPaced); straight.Spawn(Graph(ZoneHeats), "amber", On);
+        var cutm = new MagicModel(b, SourceProfile.LedgerPaced); cutm.Spawn(Graph(ZoneHeats), "amber", On);
+        var zok = true;
+        for (var beat = 1; beat <= 3; beat++)
+        {
+            straight.Advance(beat, On);
+            var wire = SnapshotJson.ToJson(cutm.Snapshot()).ToJsonString();
+            var fresh = new MagicModel(b, SourceProfile.LedgerPaced);
+            zok &= fresh.TryRestore(SnapshotJson.Parse(JsonNode.Parse(wire))) && State(fresh) == wire;
+            cutm = fresh;
+            cutm.Advance(beat, On);
+        }
+        var ss = straight.Snapshot();
+        h.Check(zok && State(straight) == State(cutm) && ss.Version == 4 && ss.Zones.ContainsKey("potbase") && ss.Zones["potbase"].Temperature == 29 && straight.Mana == 94,
+            "LG-24 a ledger model heating potbase three times with a save and load before every boundary equals the straight run (zones and source together, version 4)");
+        var zoneSnap = SnapshotJson.ToJson(straight.Snapshot());
+        var poolZone = new MagicModel(b);
+        h.Check(!poolZone.TryRestore(SnapshotJson.Parse(zoneSnap)) && poolZone.Snapshot().Zones.Count == 0, "LG-25 a pool model refuses a version 4 snapshot that carries zones, unchanged");
+        var zoneOld = new MagicModel(b); zoneOld.Spawn(Graph(ZoneHeats), "amber", On); zoneOld.Advance(1, On);
+        var zoneMig = new MagicModel(b, SourceProfile.LedgerUnbound);
+        h.Check(zoneOld.Snapshot().Version == 3 && zoneOld.Snapshot().Zones.Count == 1 && zoneMig.TryRestore(zoneOld.Snapshot()) && zoneMig.Snapshot().Zones["potbase"].Temperature == 23 && zoneMig.Snapshot().Version == 4,
+            "LG-26 a version 3 save with a changed zone maps into a ledger model and keeps the zone");
+        var badZone = (JsonObject)JsonNode.Parse(SnapshotJson.ToJson(straight.Snapshot()).ToJsonString())!;
+        badZone["zones"]!["water"] = new JsonObject { ["temperature"] = 30, ["heat_capacity"] = 8, ["movable"] = false };
+        var before4 = State(straight);
+        h.Check(!straight.TryRestore(SnapshotJson.Parse(badZone)) && State(straight) == before4, "LG-27 a version 4 snapshot with a changed interior zone is refused, live state unchanged");
+
+        const string Typed = """
+            {"schema":"mao.spellgraph/1","nodes":[{"id":"start","kind":"start@1"},{"id":"f","kind":"find@1","params":{"id":"potside"}},{"id":"r","kind":"read@2","params":{"property":"temperature"}},
+             {"id":"rm","kind":"remember@2","params":{"cell":"m"}},{"id":"w","kind":"wait@1","params":{"beats":3}},{"id":"fb","kind":"find@1","params":{"id":"potbase"}},{"id":"h","kind":"heat@1"}],
+             "edges":[{"from":"f.target","to":"r.target"},{"from":"start.out","to":"rm.in"},{"from":"r.obs","to":"rm.value"},{"from":"rm.done","to":"w.in"},{"from":"w.out","to":"h.in"},{"from":"fb.target","to":"h.target"}]}
+            """;
+        var tm = new MagicModel(b, SourceProfile.LedgerPaced);
+        tm.Spawn(Graph(Typed), "amber", On);
+        var cell = tm.Instances()[0].Cells.FirstOrDefault().Value;
+        var tw = SnapshotJson.ToJson(tm.Snapshot()).ToJsonString();
+        var tb = new MagicModel(b, SourceProfile.LedgerPaced);
+        var backOk = tb.TryRestore(SnapshotJson.Parse(JsonNode.Parse(tw)));
+        var cell2 = backOk ? tb.Instances()[0].Cells.FirstOrDefault().Value : null;
+        h.Check(cell is { Meta: not null } && cell2 is { Meta: not null } && MetaText(cell2.Meta!) == MetaText(cell.Meta!) && cell2.Band == cell.Band && cell2.Lo == cell.Lo && cell2.Hi == cell.Hi && State(tb) == tw,
+            "LG-28 a typed observation in a remembered cell survives a version 4 round trip with its metadata");
         return h.Report();
     }
 

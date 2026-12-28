@@ -22,6 +22,8 @@ public enum CastStatus
     TooManyInstances,
     /// <summary>Two writers to one memory cell in one beat: neither is committed (OPEN-7, SA-T10).</summary>
     MemoryConflict,
+    /// <summary>A heat aimed at a thermal zone that cannot be reached by contact (D145): refused, nothing debited. Appended; earlier values keep their numbers.</summary>
+    ZoneNotAccessible,
     // Added with the opt-in ledger-backed source (SOURCE-SEAM); the pool never produces them.
     /// <summary>The source's rate for this boundary does not allow the request (D143): skipped with a reason, no debit, not retried in the window.</summary>
     SourceRateLimited,
@@ -78,6 +80,8 @@ public sealed class MagicSnapshot
     public IReadOnlyList<InstanceInfo>? Instances { get; }
     /// <summary>Version 4 only: the committed state of the ledger-backed source (SOURCE-SEAM). Null for every other version.</summary>
     public SourceSnapshot? Source { get; }
+    /// <summary>Versions 3 and 4: thermal zones a heat has changed (DESIGN 3.6); empty when no zone was ever touched, which is every older save.</summary>
+    public IReadOnlyDictionary<string, TargetState> Zones { get; }
 
     public MagicSnapshot(int version, int mana, int castCount, IReadOnlyDictionary<string, TargetState> targets)
         : this(version, mana, castCount, targets, 0, 1, null)
@@ -86,12 +90,18 @@ public sealed class MagicSnapshot
 
     public MagicSnapshot(int version, int mana, int castCount, IReadOnlyDictionary<string, TargetState> targets,
         int beat, int nextInstanceId, IEnumerable<InstanceInfo>? instances)
-        : this(version, mana, castCount, targets, beat, nextInstanceId, instances, null)
+        : this(version, mana, castCount, targets, beat, nextInstanceId, instances, null, null)
     {
     }
 
     public MagicSnapshot(int version, int mana, int castCount, IReadOnlyDictionary<string, TargetState> targets,
-        int beat, int nextInstanceId, IEnumerable<InstanceInfo>? instances, SourceSnapshot? source)
+        int beat, int nextInstanceId, IEnumerable<InstanceInfo>? instances, IReadOnlyDictionary<string, TargetState>? zones)
+        : this(version, mana, castCount, targets, beat, nextInstanceId, instances, zones, null)
+    {
+    }
+
+    public MagicSnapshot(int version, int mana, int castCount, IReadOnlyDictionary<string, TargetState> targets,
+        int beat, int nextInstanceId, IEnumerable<InstanceInfo>? instances, IReadOnlyDictionary<string, TargetState>? zones, SourceSnapshot? source)
     {
         Source = source;
         if (targets is null) throw new ArgumentNullException(nameof(targets));
@@ -101,6 +111,9 @@ public sealed class MagicSnapshot
         var copy = new Dictionary<string, TargetState>(StringComparer.Ordinal);
         foreach (var pair in targets) copy.Add(pair.Key, pair.Value);
         Targets = new ReadOnlyDictionary<string, TargetState>(copy);
+        var zoneCopy = new Dictionary<string, TargetState>(StringComparer.Ordinal);
+        if (zones is not null) foreach (var pair in zones) zoneCopy.Add(pair.Key, pair.Value);
+        Zones = new ReadOnlyDictionary<string, TargetState>(zoneCopy);
         Beat = beat;
         NextInstanceId = nextInstanceId;
         Instances = instances is null ? null : new List<InstanceInfo>(instances).AsReadOnly();

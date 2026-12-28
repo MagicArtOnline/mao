@@ -62,10 +62,68 @@ func _run() -> void:
 		"two writers to one cell: both refused with a readable status, nothing debited")
 	# ---- snapshot of a running spell (DESIGN 10; the lab save carries this dictionary) ----
 	_persistence()
+	_thermal()
 	# A script error ends a function early and the run would still print a passing count: count the end of each part.
-	check(finished == 2, "every part of this suite ran to its end")
+	check(finished == 3, "every part of this suite ran to its end")
 	print("RESULT %d/%d checks passed" % [checks - failures, checks])
 	quit(0 if failures == 0 else 1)
+
+# ---- thermal zones and typed observations (D145): the bridge passes on exactly what the runtime produced ----
+func _read_graph(kind: String, zone: String) -> Dictionary:
+	return JSON.parse_string('{"schema":"mao.spellgraph/1","nodes":[{"id":"start","kind":"start@1"},{"id":"f","kind":"find@1","params":{"id":"%s"}},{"id":"r","kind":"%s","params":{"property":"temperature"}},{"id":"k","kind":"const@1","params":{"type":"temperature","value":50}},{"id":"c","kind":"compare@1","params":{"op":"lt"}},{"id":"g","kind":"when@1"}],"edges":[{"from":"f.target","to":"r.target"},{"from":"r.obs","to":"c.lhs"},{"from":"k.value","to":"c.rhs"},{"from":"c.result","to":"g.cond"},{"from":"start.out","to":"g.in"}]}' % [zone, kind])
+
+func _thermal() -> void:
+	var m = _fresh()
+	var typed: Dictionary = m.cast_graph(_read_graph("read@2", "potside"), "amber", true)
+	var r: Dictionary = typed.reads[0]
+	check(typed.accepted and r.region == "potside" and r.method == "touch.band3" and r.sampled_at == 0 and r.valid_for == 3
+		and r.band == "cold" and r.lo == 0 and r.hi == 49 and not r.absent and r.reason == "" and r.because == "",
+		"a typed read reaches the adapter with its zone, method, sample boundary, validity and range")
+	var no_exact := true
+	for k in r: if str(r[k]) == "20": no_exact = false
+	check(no_exact, "the exact temperature is in none of the observation fields")
+	var inside: Dictionary = m.cast_graph(_read_graph("read@2", "water"), "amber", true).reads[0]
+	check(inside.absent and inside.reason == "NotAccessible" and inside.because == "cannot be reached by touch" and inside.region == "water",
+		"the interior zone is unknown with its reason and the plain words for it")
+	var lost: Dictionary = m.cast_graph(_read_graph("read@2", "potside"), "amber", false).reads[0]
+	check(lost.absent and lost.reason == "NoContact" and lost.because == "no contact", "no contact is unknown with its reason")
+	var old: Dictionary = m.cast_graph(_read_graph("read@1", "potside"), "amber", true).reads[0]
+	check(not old.has("method") and not old.has("region") and old.band == "cold", "a legacy read keeps exactly its old keys")
+	# One zone is heated; the model records that zone only, in a version 3 snapshot, and restores it.
+	var h = JSON.parse_string('{"schema":"mao.spellgraph/1","nodes":[{"id":"start","kind":"start@1"},{"id":"f","kind":"find@1","params":{"id":"potside"}},{"id":"h","kind":"heat@1"}],"edges":[{"from":"start.out","to":"h.in"},{"from":"f.target","to":"h.target"}]}')
+	var heated: Dictionary = m.cast_graph(h, "amber", true)
+	check(heated.rows[0].status == "ok" and m.zones.keys() == ["potside"] and m.zones.potside.temperature == 26 and m.targets.size() == 3,
+		"a heat lands on one zone: 20 + 20 / 3, the other zones and the bodies are not recorded or changed")
+	var water = JSON.parse_string('{"schema":"mao.spellgraph/1","nodes":[{"id":"start","kind":"start@1"},{"id":"f","kind":"find@1","params":{"id":"water"}},{"id":"h","kind":"heat@1"}],"edges":[{"from":"start.out","to":"h.in"},{"from":"f.target","to":"h.target"}]}')
+	var mana: int = m.mana
+	var refused: Dictionary = m.cast_graph(water, "amber", true)
+	check(refused.rows[0].status == "not accessible" and refused.rows[0].code == "ZoneNotAccessible" and m.mana == mana and not m.zones.has("water"),
+		"a heat on the interior zone is refused by name and debits nothing")
+	var snap: Dictionary = m.snapshot()
+	check(snap.version == 3 and snap.zones.potside.temperature == 26 and snap.zones.potside.capacity == 3, "the snapshot carries the changed zone as version 3")
+	var twin = _fresh()
+	check(twin.restore(snap) and twin.zones == m.zones and twin.snapshot() == snap, "the zone restores to the same snapshot")
+	var bad: Dictionary = snap.duplicate(true)
+	bad.zones.potside.capacity = 99
+	check(not twin.restore(bad) and twin.snapshot() == snap, "a zone with another capacity is refused and the live state is unchanged")
+	bad = snap.duplicate(true)
+	bad.version = 1
+	check(not twin.restore(bad) and twin.snapshot() == snap, "a zone in a version 1 snapshot is refused")
+	# A typed memory cell keeps what it says about itself across a save.
+	var cellg = JSON.parse_string('{"schema":"mao.spellgraph/1","nodes":[{"id":"start","kind":"start@1"},{"id":"f","kind":"find@1","params":{"id":"potside"}},{"id":"r","kind":"read@2","params":{"property":"temperature"}},{"id":"m","kind":"remember@2","params":{"cell":"c"}},{"id":"w","kind":"wait@1","params":{"beats":5}},{"id":"h","kind":"heat@1"}],"edges":[{"from":"start.out","to":"m.in"},{"from":"f.target","to":"r.target"},{"from":"r.obs","to":"m.value"},{"from":"m.done","to":"w.in"},{"from":"w.out","to":"h.in"},{"from":"f.target","to":"h.target"}]}')
+	var keep = _fresh()
+	keep.cast_graph(cellg, "amber", true)
+	keep.advance(1, true)
+	var ksnap: Dictionary = keep.snapshot()
+	var cell: Dictionary = ksnap.instances[0].cells.c
+	check(ksnap.version == 3 and cell.region == "potside" and cell.method == "touch.band3" and cell.valid_for == 3 and not cell.has("reason"),
+		"a typed cell is saved with its zone, method and validity")
+	var again = _fresh()
+	check(again.restore(ksnap) and again.snapshot() == ksnap, "the typed cell restores to the same snapshot")
+	var bad_cell: Dictionary = ksnap.duplicate(true)
+	bad_cell.instances[0].cells.c.method = "x-ray"
+	check(not again.restore(bad_cell) and again.snapshot() == ksnap, "a typed cell with an unknown method is refused whole")
+	finished += 1
 
 func _fresh():
 	return load("res://adapters/magic_model.gd").new()

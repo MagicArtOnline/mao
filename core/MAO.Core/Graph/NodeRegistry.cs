@@ -117,7 +117,8 @@ public static class NodeRegistry
             dynamicPorts: n => new[] { Out("value", Str(n, "type") == "duration" ? PortType.Duration : PortType.Temperature) }));
         Add(new("find", v1, false, new[] { Out("target", PortType.Target) },
             n => !n.Params.TryGetValue("id", out var v) || v is string));
-        Add(new("read", v1, false, new[] { In("target", PortType.Target), Out("obs", PortType.ObsTemperature) },
+        // read@2 (D145): the same touch read, but the observation is typed: zone, method, sample boundary, validity and, when unknown, a reason.
+        Add(new("read", new[] { 1, 2 }, false, new[] { In("target", PortType.Target), Out("obs", PortType.ObsTemperature) },
             n => Str(n, "property") == "temperature"));
         Add(new("compare", v1, false,
             new[] { In("lhs", PortType.ObsTemperature), In("rhs", PortType.Temperature), Out("result", PortType.Condition) },
@@ -150,7 +151,8 @@ public static class NodeRegistry
                 ? new[] { In("in", PortType.Flow), In("value", PortType.ObsTemperature), Out("done", PortType.Flow) }
                 : new[] { In("in", PortType.Flow), In("value", PortType.Temperature), Out("stored", PortType.Temperature) },
             reservedVersion: v => v == 1));
-        Add(new("recall", v1, false, new[] { Out("obs", PortType.ObsTemperature) }, NodeCellOk));
+        // recall@2 (D145, D141): returns the typed observation as it was stored; one older than its validity is unknown (Stale).
+        Add(new("recall", new[] { 1, 2 }, false, new[] { Out("obs", PortType.ObsTemperature) }, NodeCellOk));
         return d;
     }
 }

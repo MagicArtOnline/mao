@@ -36,6 +36,19 @@ public partial class MagicBridge : RefCounted
         return dict;
     }
 
+    /// <summary>Thermal zones a heat has changed (DESIGN 3.6), same row shape as GetTargets. Empty until one is heated; the three bodies are never in it.</summary>
+    public GDictionary GetZones()
+    {
+        var dict = new GDictionary();
+        foreach (var pair in _model.Snapshot().Zones) dict[pair.Key] = TargetRow(pair.Value);
+        return dict;
+    }
+
+    private static GDictionary TargetRow(TargetState target) => new()
+    {
+        ["temperature"] = target.Temperature, ["capacity"] = target.HeatCapacity, ["movable"] = target.Movable
+    };
+
     public GArray Cast(GArray actions, string target, bool contact, bool reactionValid)
     {
         if (actions.Count < 1 || actions.Count > 2)
@@ -86,6 +99,7 @@ public partial class MagicBridge : RefCounted
         CastStatus.GraphInvalid => "graph invalid",
         CastStatus.TooManyInstances => "too many instances",
         CastStatus.MemoryConflict => "memory conflict",
+        CastStatus.ZoneNotAccessible => "not accessible",
         _ => "unknown result"
     };
 
@@ -103,6 +117,7 @@ public partial class MagicBridge : RefCounted
             ["cast_count"] = _model.CastCount,
             ["targets"] = GetTargets()
         };
+        if (s.Zones.Count > 0) d["zones"] = GetZones();
         if (s.Version < MagicModel.SnapshotVersion) return d;
         d["beat"] = s.Beat;
         d["next_instance_id"] = s.NextInstanceId;
@@ -124,7 +139,17 @@ public partial class MagicBridge : RefCounted
         }
         var cells = new GDictionary();
         foreach (var c in i.Cells)
-            cells[c.Key] = new GDictionary { ["band"] = c.Value.Band, ["lo"] = c.Value.Lo, ["hi"] = c.Value.Hi, ["beat"] = c.Value.Beat };
+        {
+            var cell = new GDictionary { ["band"] = c.Value.Band, ["lo"] = c.Value.Lo, ["hi"] = c.Value.Hi, ["beat"] = c.Value.Beat };
+            if (c.Value.Meta is { } m)
+            {
+                if (m.Region is not null) cell["region"] = m.Region;
+                cell["method"] = m.Method;
+                cell["valid_for"] = m.ValidFor;
+                if (m.Reason != ObservationReason.None) cell["reason"] = m.Reason.ToString();
+            }
+            cells[c.Key] = cell;
+        }
         var d = new GDictionary
         {
             ["id"] = i.Id,
@@ -192,8 +217,23 @@ public partial class MagicBridge : RefCounted
                 return false;
             targets[id] = new TargetState(temp, capacity, row["movable"].AsBool());
         }
+        // Thermal zones (DESIGN 3.6): an optional section of the same row shape; the core judges which zones, versions and values are allowed.
+        var zones = new System.Collections.Generic.Dictionary<string, TargetState>(StringComparer.Ordinal);
+        if (data.ContainsKey("zones"))
+        {
+            if (!ReadDict(data, "zones", out var zoneData) || zoneData.Count > 8) return false;
+            foreach (var key in zoneData.Keys)
+            {
+                if (key.VariantType != Variant.Type.String || key.AsString().Length > GraphLimits.MaxTextLength ||
+                    zoneData[key].VariantType != Variant.Type.Dictionary) return false;
+                var row = zoneData[key].AsGodotDictionary();
+                if (!ReadInt(row, "temperature", out int zt) || !ReadInt(row, "capacity", out int zc) ||
+                    !row.ContainsKey("movable") || row["movable"].VariantType != Variant.Type.Bool) return false;
+                zones[key.AsString()] = new TargetState(zt, zc, row["movable"].AsBool());
+            }
+        }
         if (version < MagicModel.SnapshotVersion && !data.ContainsKey("beat") && !data.ContainsKey("instances"))
-            return _model.TryRestore(new MagicSnapshot(version, mana, casts, targets));
+            return _model.TryRestore(new MagicSnapshot(version, mana, casts, targets, 0, 1, null, zones));
         // Any runtime part is parsed strictly; a version 1 that carries one is handed on so the core refuses it by name.
         if (!ReadInt(data, "beat", out int beat) || !ReadInt(data, "next_instance_id", out int next)
             || !data.ContainsKey("instances") || data["instances"].VariantType != Variant.Type.Array)
@@ -208,7 +248,7 @@ public partial class MagicBridge : RefCounted
             if (inst is null) return false;
             instances.Add(inst);
         }
-        return _model.TryRestore(new MagicSnapshot(version, mana, casts, targets, beat, next, instances));
+        return _model.TryRestore(new MagicSnapshot(version, mana, casts, targets, beat, next, instances, zones));
     }
 
     /// <summary>A string no longer than the core's text bound (GraphLimits.MaxTextLength); longer text is refused before it is copied into a model.</summary>
@@ -282,7 +322,18 @@ public partial class MagicBridge : RefCounted
                 var c = cellData[key].AsGodotDictionary();
                 if (!ReadText(c, "band", out var band) || !ReadInt(c, "lo", out int lo) || !ReadInt(c, "hi", out int hi) || !ReadInt(c, "beat", out int at))
                     return null;
-                cells.Add(new(key.AsString(), new CellValue(band == "absent", band, lo, hi, at)));
+                // Typed observation details (DESIGN 3.6): all-or-nothing flat keys; the core judges their content.
+                ObservationMeta? meta = null;
+                if (c.ContainsKey("method") || c.ContainsKey("valid_for") || c.ContainsKey("reason") || c.ContainsKey("region"))
+                {
+                    var rsn = ObservationReason.None;
+                    string? region = null;
+                    if (!ReadText(c, "method", out var method) || !ReadInt(c, "valid_for", out int validFor)) return null;
+                    if (c.ContainsKey("region") && (!ReadText(c, "region", out var rg))) return null; else if (c.ContainsKey("region")) { ReadText(c, "region", out region); }
+                    if (c.ContainsKey("reason") && (!ReadText(c, "reason", out var rs) || !Enum.TryParse(rs, out rsn) || !Enum.IsDefined(typeof(ObservationReason), rsn))) return null;
+                    meta = new ObservationMeta(region, method, validFor, rsn);
+                }
+                cells.Add(new(key.AsString(), new CellValue(band == "absent", band, lo, hi, at, meta)));
             }
         }
         return new InstanceInfo(id, status, reason, target, graph, pending, cells);
@@ -426,7 +477,20 @@ public partial class MagicBridge : RefCounted
             decisions.Add(new GDictionary { ["node"] = x.Node, ["decision"] = x.Decision.ToString().ToLowerInvariant() });
         var reads = new GArray();
         foreach (var x in trace.Reads)
-            reads.Add(new GDictionary { ["node"] = x.Node, ["target"] = x.Target ?? "", ["absent"] = x.Absent, ["band"] = x.Band, ["lo"] = x.Lo, ["hi"] = x.Hi });
+        {
+            var read = new GDictionary { ["node"] = x.Node, ["target"] = x.Target ?? "", ["absent"] = x.Absent, ["band"] = x.Band, ["lo"] = x.Lo, ["hi"] = x.Hi };
+            // A typed observation (read@2, recall@2) also says where, how, when, for how long, and why it is unknown (D145). A legacy read keeps its old keys.
+            if (x.Typed is { } t)
+            {
+                read["region"] = t.Region ?? "";
+                read["method"] = t.Method;
+                read["sampled_at"] = x.SampledAt;
+                read["valid_for"] = t.ValidFor;
+                read["reason"] = t.Reason == ObservationReason.None ? "" : t.Reason.ToString();
+                read["because"] = t.Reason == ObservationReason.None ? "" : TraceProjection.UnknownBecause(t.Reason);
+            }
+            reads.Add(read);
+        }
         return new GDictionary { ["rows"] = rows, ["decisions"] = decisions, ["reads"] = reads };
     }
 

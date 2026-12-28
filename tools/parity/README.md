@@ -37,7 +37,7 @@ Exit code 1 on any unexpected difference.
 
 ## What the scenarios cover
 
-`contracts/parity/scenarios.json`: 28 scenarios, 253 steps, each from a fresh model. Heat and push
+`contracts/parity/scenarios.json`: 33 scenarios, 295 steps, each from a fresh model. Heat and push
 success; two-branch recipes in both orders; invalid recipes (empty, duplicate,
 three actions) not counting or debiting; unknown actions; the order of rejection
 reasons (action, target, contact, movable/reaction, thermal, mana); the thermal
@@ -48,6 +48,15 @@ data (ranges, versions, wrong target set, missing keys, wrong types, NaN/inf,
 partially-valid data). After **every** step both sides record the full model
 state, so a rejected operation that changed anything (atomic debit, restore
 without mutation) shows up as a difference.
+
+## Thermal zones (D145, 2026-12-28)
+
+Five scenarios cover the thermal zones `potside`, `potbase` and `water` (DESIGN 3.6): one dose with a different change per capacity, the interior
+zone refusing heat with no debit, the rejection order with a zone, and a zone's thermal limit. The GDScript model has the same zone table and the same
+order of refusals; a changed zone makes its snapshot version 3 on both sides. Not covered here: **restoring a snapshot that holds a zone**. The
+historical GDScript model restores version 1 only (it refuses a zone snapshot, as it refuses any other version); the C# core restores it, and
+that path is held by `MAO.Core.Checks` (THERMAL), the scenarios GS64-GS66 and `test_graph_bridge.gd`. This is not one of the declared divergences
+because no parity scenario exercises it; it would be one the moment one did.
 
 ## Results (2026-12-27)
 

@@ -12,8 +12,8 @@ static class EditorChecks
 
         // ---- palette
         var kinds = EditorCatalog.Kinds().Select(k => k.Kind).ToList();
-        h.Check(kinds.SequenceEqual(new[] { "start@1", "const@1", "find@1", "read@1", "compare@1", "when@1", "wait@1", "wait@2",
-            "heat@1", "push@1", "channel@1", "anchor@1", "remember@2", "recall@1" }), "palette lists the registry's executable kinds (remember@1 is reserved and absent): " + string.Join(",", kinds));
+        h.Check(kinds.SequenceEqual(new[] { "start@1", "const@1", "find@1", "read@1", "read@2", "compare@1", "when@1", "wait@1", "wait@2",
+            "heat@1", "push@1", "channel@1", "anchor@1", "remember@2", "recall@1", "recall@2" }), "palette lists the registry's executable kinds (remember@1 is reserved and absent): " + string.Join(",", kinds));
         var allDefaultsOk = true;
         foreach (var k in EditorCatalog.Kinds())
         {

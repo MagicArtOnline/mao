@@ -25,6 +25,7 @@ static string StatusText(CastStatus s) => s switch
     CastStatus.ThermalLimit => "thermal limit",
     CastStatus.InsufficientMana => "insufficient mana",
     CastStatus.CounterLimit => "cast counter limit",
+    CastStatus.ZoneNotAccessible => "not accessible",
     _ => "unknown result"
 };
 
@@ -34,7 +35,15 @@ static JsonNode State(MagicModel m)
     var targets = new JsonObject();
     foreach (var p in snap.Targets)
         targets[p.Key] = new JsonObject { ["temperature"] = p.Value.Temperature, ["capacity"] = p.Value.HeatCapacity, ["movable"] = p.Value.Movable };
-    return new JsonObject { ["version"] = snap.Version, ["mana"] = snap.Mana, ["cast_count"] = snap.CastCount, ["targets"] = targets };
+    var state = new JsonObject { ["version"] = snap.Version, ["mana"] = snap.Mana, ["cast_count"] = snap.CastCount, ["targets"] = targets };
+    if (snap.Zones.Count > 0)
+    {
+        var zones = new JsonObject();
+        foreach (var p in snap.Zones.OrderBy(p => p.Key, StringComparer.Ordinal))
+            zones[p.Key] = new JsonObject { ["temperature"] = p.Value.Temperature, ["capacity"] = p.Value.HeatCapacity, ["movable"] = p.Value.Movable };
+        state["zones"] = zones;
+    }
+    return state;
 }
 
 static JsonArray Cast(MagicModel m, JsonNode step)

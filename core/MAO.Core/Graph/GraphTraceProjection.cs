@@ -13,6 +13,12 @@ public static class TraceFields
     public const string ObservedTarget = "observed.target";
     public const string ObservedBand = "observed.band";
     public const string ObservedRange = "observed.range";
+    // Typed observation (D145), present only for read@2 / recall@2: where it was taken, how, when, for how long it holds, and why it is unknown.
+    public const string ObservedRegion = "observed.region";
+    public const string ObservedMethod = "observed.method";
+    public const string ObservedSampledAt = "observed.sampledAt";
+    public const string ObservedValidFor = "observed.validFor";
+    public const string ObservedUnknownBecause = "observed.unknownBecause";
     public const string Condition = "condition";
     public const string Requested = "requested";
     public const string CommittedCost = "committed.cost";
@@ -88,6 +94,14 @@ public static class TraceProjection
                 f[TraceFields.ObservedBand] = r.Band;
                 f[TraceFields.ObservedRange] = r.Lo.ToString(CultureInfo.InvariantCulture) + ".." + r.Hi.ToString(CultureInfo.InvariantCulture);
             }
+            if (r.Typed != null)
+            {
+                if (r.Typed.Region != null) f[TraceFields.ObservedRegion] = r.Typed.Region;
+                f[TraceFields.ObservedMethod] = r.Typed.Method;
+                f[TraceFields.ObservedSampledAt] = r.SampledAt.ToString(CultureInfo.InvariantCulture);
+                f[TraceFields.ObservedValidFor] = r.Typed.ValidFor.ToString(CultureInfo.InvariantCulture);
+                if (r.Absent) f[TraceFields.ObservedUnknownBecause] = UnknownBecause(r.Typed.Reason);
+            }
             Add(r.Instance, r.Node, TraceKind.Read, r.Absent ? "nothing to read" : "observed", f);
         }
         foreach (var d in trace.Decisions)
@@ -113,6 +127,17 @@ public static class TraceProjection
         }
         return list;
     }
+
+    /// <summary>The plain words a player may be told for an unknown observation (D145). Shared by every view, so the UI cannot say more or less than the runtime.</summary>
+    public static string UnknownBecause(ObservationReason reason) => reason switch
+    {
+        ObservationReason.NoContact => "no contact",
+        ObservationReason.NoSuchTarget => "no such target",
+        ObservationReason.NotAccessible => "cannot be reached by touch",
+        ObservationReason.Stale => "too old",
+        ObservationReason.NeverObserved => "never observed",
+        _ => "unknown"
+    };
 
     /// <summary>Only what the operator can know. Anything the engine alone knew becomes a statement that a condition was not verified.</summary>
     public static string SafeReason(CastStatus status) => status switch

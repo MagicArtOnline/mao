@@ -49,7 +49,14 @@ func _state(model) -> Dictionary:
 	for id in s.targets:
 		var t: Dictionary = s.targets[id]
 		targets[id] = {"temperature": t.temperature, "capacity": t.capacity, "movable": t.movable}
-	return {"version": s.version, "mana": s.mana, "cast_count": s.cast_count, "targets": targets}
+	var state := {"version": s.version, "mana": s.mana, "cast_count": s.cast_count, "targets": targets}
+	if s.has("zones") and not s.zones.is_empty():
+		var zones := {}
+		for id in s.zones:
+			var z: Dictionary = s.zones[id]
+			zones[id] = {"temperature": z.temperature, "capacity": z.capacity, "movable": z.movable}
+		state["zones"] = zones
+	return state
 
 func _norm_rows(rows: Array) -> Array:
 	var out := []

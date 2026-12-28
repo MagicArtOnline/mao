@@ -105,8 +105,9 @@ var replayOk = ReplayChecks.Run();
 var tunablesOk = TunablesChecks.Run();
 var schedulerOk = SchedulerChecks.Run(Path.Combine(AppContext.BaseDirectory, "legacy-golden.txt"));
 var ledgerOk = LedgerChecks.Run(Path.Combine(AppContext.BaseDirectory, "SCENARIOS.json"));
+var thermalOk = ThermalChecks.Run();
 
 // Graph scenarios (contracts/spell-graph/SCENARIOS.json), copied next to the executable by the csproj.
 var (scenPassed, scenTotal) = ScenarioRunner.Run(Path.Combine(AppContext.BaseDirectory, "SCENARIOS.json"), Console.Out);
 Console.WriteLine($"SCENARIOS {scenPassed}/{scenTotal} passed");
-return failures == 0 && goldenBad == 0 && validatorOk && runtimeOk && repeatOk && editorOk && persistOk && hostileOk && fuzzOk && replayOk && tunablesOk && schedulerOk && ledgerOk && scenPassed == scenTotal ? 0 : 1;
+return failures == 0 && goldenBad == 0 && validatorOk && runtimeOk && repeatOk && editorOk && persistOk && hostileOk && fuzzOk && replayOk && tunablesOk && schedulerOk && thermalOk && ledgerOk && scenPassed == scenTotal ? 0 : 1;

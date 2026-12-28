@@ -47,6 +47,30 @@
     "heat_capacity": 10,
     "movable": false
    }
+  },
+  "THERMAL_ZONES": {
+   "potside": {
+    "temperature": 20,
+    "heat_capacity": 3,
+    "movable": false,
+    "accessible": true
+   },
+   "potbase": {
+    "temperature": 20,
+    "heat_capacity": 6,
+    "movable": false,
+    "accessible": true
+   },
+   "water": {
+    "temperature": 20,
+    "heat_capacity": 12,
+    "movable": false,
+    "accessible": false
+   }
+  },
+  "OBSERVATION": {
+   "method": "touch.band3",
+   "valid_for_beats": 3
   }
  },
  "scenarios": [
@@ -14149,6 +14173,2967 @@
     }
    ],
    "notes": "Instance 1 was cast first and holds the first connection. At boundary 1 it is served and instance 2 is skipped; at boundary 2 the cursor is at instance 2, so it is served first. In the trace the two rows share a node name; they are told apart by their order (the allocation order)."
+  },
+  {
+   "id": "GS60",
+   "title": "One energy dose, three bodies of different capacity: the same cost and the same energy give a different temperature change per target",
+   "cites": [
+    "D145",
+    "D144",
+    "D141"
+   ],
+   "scheduler": "boundary/1",
+   "initial": {},
+   "steps": [
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "fa",
+          "kind": "find@1",
+          "params": {
+           "id": "potside"
+          }
+         },
+         {
+          "id": "fb",
+          "kind": "find@1",
+          "params": {
+           "id": "potbase"
+          }
+         },
+         {
+          "id": "fc",
+          "kind": "find@1",
+          "params": {
+           "id": "slate"
+          }
+         },
+         {
+          "id": "h1",
+          "kind": "heat@1"
+         },
+         {
+          "id": "h2",
+          "kind": "heat@1"
+         },
+         {
+          "id": "h3",
+          "kind": "heat@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "h1.in"
+         },
+         {
+          "from": "start.out",
+          "to": "h2.in"
+         },
+         {
+          "from": "start.out",
+          "to": "h3.in"
+         },
+         {
+          "from": "fa.target",
+          "to": "h1.target"
+         },
+         {
+          "from": "fb.target",
+          "to": "h2.target"
+         },
+         {
+          "from": "fc.target",
+          "to": "h3.target"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 1
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "h1",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       },
+       {
+        "node": "h2",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       },
+       {
+        "node": "h3",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 94,
+      "cast_count": 1,
+      "beat": 0,
+      "targets": {
+       "amber": 20,
+       "slate": 25,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       }
+      ],
+      "zones": {
+       "potside": 26,
+       "potbase": 23
+      }
+     }
+    }
+   ],
+   "notes": "Lab capacities (Tunables): potside 3, potbase 6, slate 4. The dose H is 20 for each; the temperature change is H divided by that target's capacity (6, 3, 5). Two zones of one pot are separate targets."
+  },
+  {
+   "id": "GS61",
+   "title": "A typed read returns a band with its range and provenance; a threshold inside the range is unknown, one outside it is decided",
+   "cites": [
+    "D145",
+    "D141",
+    "D67",
+    "SA03"
+   ],
+   "scheduler": "boundary/1",
+   "initial": {
+    "zones": {
+     "potside": {
+      "temperature": 26
+     }
+    }
+   },
+   "steps": [
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "f",
+          "kind": "find@1",
+          "params": {
+           "id": "potside"
+          }
+         },
+         {
+          "id": "r",
+          "kind": "read@2",
+          "params": {
+           "property": "temperature"
+          }
+         },
+         {
+          "id": "k1",
+          "kind": "const@1",
+          "params": {
+           "type": "temperature",
+           "value": 50
+          }
+         },
+         {
+          "id": "k2",
+          "kind": "const@1",
+          "params": {
+           "type": "temperature",
+           "value": 40
+          }
+         },
+         {
+          "id": "c1",
+          "kind": "compare@1",
+          "params": {
+           "op": "lt"
+          }
+         },
+         {
+          "id": "c2",
+          "kind": "compare@1",
+          "params": {
+           "op": "lt"
+          }
+         },
+         {
+          "id": "g1",
+          "kind": "when@1"
+         },
+         {
+          "id": "g2",
+          "kind": "when@1"
+         },
+         {
+          "id": "fb",
+          "kind": "find@1",
+          "params": {
+           "id": "potbase"
+          }
+         },
+         {
+          "id": "h1",
+          "kind": "heat@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "f.target",
+          "to": "r.target"
+         },
+         {
+          "from": "r.obs",
+          "to": "c1.lhs"
+         },
+         {
+          "from": "r.obs",
+          "to": "c2.lhs"
+         },
+         {
+          "from": "k1.value",
+          "to": "c1.rhs"
+         },
+         {
+          "from": "k2.value",
+          "to": "c2.rhs"
+         },
+         {
+          "from": "c1.result",
+          "to": "g1.cond"
+         },
+         {
+          "from": "c2.result",
+          "to": "g2.cond"
+         },
+         {
+          "from": "start.out",
+          "to": "g1.in"
+         },
+         {
+          "from": "start.out",
+          "to": "g2.in"
+         },
+         {
+          "from": "g1.yes",
+          "to": "h1.in"
+         },
+         {
+          "from": "fb.target",
+          "to": "h1.target"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 1
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 100,
+      "cast_count": 1,
+      "beat": 0,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "h1.in",
+          "due": 1
+         }
+        ]
+       }
+      ],
+      "decisions": [
+       {
+        "node": "g1",
+        "decision": "yes"
+       },
+       {
+        "node": "g2",
+        "decision": "unknown"
+       }
+      ],
+      "zones": {
+       "potside": 26
+      },
+      "reads": [
+       {
+        "node": "r",
+        "target": "potside",
+        "known": true,
+        "band": "cold",
+        "lo": 0,
+        "hi": 49,
+        "region": "potside",
+        "method": "touch.band3",
+        "sampled_at": 0,
+        "valid_for": 3
+       }
+      ]
+     }
+    },
+    {
+     "beat": 1,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "h1",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 1,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       }
+      ],
+      "zones": {
+       "potside": 26,
+       "potbase": 23
+      }
+     }
+    }
+   ],
+   "notes": "The range 0..49 is all below 50 (yes) but straddles 40 (unknown). The read states its zone, method, sample boundary and validity; the exact temperature (26) is never in the observation. The heat decided by the new read is requested for boundary 1 (D141)."
+  },
+  {
+   "id": "GS62",
+   "title": "Inaccessible and unreachable observations are unknown with a named reason: a warm pot surface says nothing about the water, and no contact reads nothing",
+   "cites": [
+    "D145",
+    "D67",
+    "SA02"
+   ],
+   "scheduler": "boundary/1",
+   "initial": {
+    "zones": {
+     "potside": {
+      "temperature": 80
+     }
+    }
+   },
+   "steps": [
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "f",
+          "kind": "find@1",
+          "params": {
+           "id": "water"
+          }
+         },
+         {
+          "id": "r",
+          "kind": "read@2",
+          "params": {
+           "property": "temperature"
+          }
+         },
+         {
+          "id": "k",
+          "kind": "const@1",
+          "params": {
+           "type": "temperature",
+           "value": 100
+          }
+         },
+         {
+          "id": "c",
+          "kind": "compare@1",
+          "params": {
+           "op": "lt"
+          }
+         },
+         {
+          "id": "g",
+          "kind": "when@1"
+         },
+         {
+          "id": "fb",
+          "kind": "find@1",
+          "params": {
+           "id": "potbase"
+          }
+         },
+         {
+          "id": "h",
+          "kind": "heat@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "f.target",
+          "to": "r.target"
+         },
+         {
+          "from": "r.obs",
+          "to": "c.lhs"
+         },
+         {
+          "from": "k.value",
+          "to": "c.rhs"
+         },
+         {
+          "from": "c.result",
+          "to": "g.cond"
+         },
+         {
+          "from": "start.out",
+          "to": "g.in"
+         },
+         {
+          "from": "g.unknown",
+          "to": "h.in"
+         },
+         {
+          "from": "fb.target",
+          "to": "h.target"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 1
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 100,
+      "cast_count": 1,
+      "beat": 0,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "h.in",
+          "due": 1
+         }
+        ]
+       }
+      ],
+      "decisions": [
+       {
+        "node": "g",
+        "decision": "unknown"
+       }
+      ],
+      "zones": {
+       "potside": 80
+      },
+      "reads": [
+       {
+        "node": "r",
+        "target": "water",
+        "known": false,
+        "region": "water",
+        "method": "touch.band3",
+        "sampled_at": 0,
+        "valid_for": 3,
+        "reason": "NotAccessible"
+       }
+      ]
+     }
+    },
+    {
+     "beat": 1,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "h",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 1,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       }
+      ],
+      "zones": {
+       "potside": 80,
+       "potbase": 23
+      }
+     }
+    },
+    {
+     "beat": 1,
+     "env": {
+      "contact": false,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "f",
+          "kind": "find@1",
+          "params": {
+           "id": "potside"
+          }
+         },
+         {
+          "id": "r",
+          "kind": "read@2",
+          "params": {
+           "property": "temperature"
+          }
+         },
+         {
+          "id": "k",
+          "kind": "const@1",
+          "params": {
+           "type": "temperature",
+           "value": 100
+          }
+         },
+         {
+          "id": "c",
+          "kind": "compare@1",
+          "params": {
+           "op": "lt"
+          }
+         },
+         {
+          "id": "g",
+          "kind": "when@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "f.target",
+          "to": "r.target"
+         },
+         {
+          "from": "r.obs",
+          "to": "c.lhs"
+         },
+         {
+          "from": "k.value",
+          "to": "c.rhs"
+         },
+         {
+          "from": "c.result",
+          "to": "g.cond"
+         },
+         {
+          "from": "start.out",
+          "to": "g.in"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 2
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 98,
+      "cast_count": 2,
+      "beat": 1,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       },
+       {
+        "id": 2,
+        "status": "done"
+       }
+      ],
+      "decisions": [
+       {
+        "node": "g",
+        "decision": "unknown"
+       }
+      ],
+      "zones": {
+       "potside": 80,
+       "potbase": 23
+      },
+      "reads": [
+       {
+        "node": "r",
+        "target": "potside",
+        "known": false,
+        "region": "potside",
+        "method": "touch.band3",
+        "sampled_at": 1,
+        "valid_for": 3,
+        "reason": "NoContact"
+       }
+      ]
+     }
+    }
+   ],
+   "notes": "The surface (potside, 80) is warm; the water is not a supported thermal zone for a touch read, so its observation is unknown (reason NotAccessible), never inferred from the surface. The unknown branch heated potbase. In the last step contact is lost: the read of an otherwise readable zone is unknown (reason NoContact)."
+  },
+  {
+   "id": "GS63",
+   "title": "A remembered typed observation expires: recalled within its validity it is the old range, recalled after it, unknown (Stale) with its original sample boundary",
+   "cites": [
+    "D145",
+    "D141",
+    "D50",
+    "SA05",
+    "SA-T09"
+   ],
+   "scheduler": "boundary/1",
+   "initial": {
+    "zones": {
+     "potside": {
+      "temperature": 26
+     }
+    }
+   },
+   "steps": [
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "f",
+          "kind": "find@1",
+          "params": {
+           "id": "potside"
+          }
+         },
+         {
+          "id": "r",
+          "kind": "read@2",
+          "params": {
+           "property": "temperature"
+          }
+         },
+         {
+          "id": "rm",
+          "kind": "remember@2",
+          "params": {
+           "cell": "m"
+          }
+         },
+         {
+          "id": "w1",
+          "kind": "wait@1",
+          "params": {
+           "beats": 2
+          }
+         },
+         {
+          "id": "w2",
+          "kind": "wait@1",
+          "params": {
+           "beats": 5
+          }
+         },
+         {
+          "id": "rc1",
+          "kind": "recall@2",
+          "params": {
+           "cell": "m"
+          }
+         },
+         {
+          "id": "rc2",
+          "kind": "recall@2",
+          "params": {
+           "cell": "m"
+          }
+         },
+         {
+          "id": "k",
+          "kind": "const@1",
+          "params": {
+           "type": "temperature",
+           "value": 50
+          }
+         },
+         {
+          "id": "c1",
+          "kind": "compare@1",
+          "params": {
+           "op": "lt"
+          }
+         },
+         {
+          "id": "c2",
+          "kind": "compare@1",
+          "params": {
+           "op": "lt"
+          }
+         },
+         {
+          "id": "g1",
+          "kind": "when@1"
+         },
+         {
+          "id": "g2",
+          "kind": "when@1"
+         },
+         {
+          "id": "fb",
+          "kind": "find@1",
+          "params": {
+           "id": "potbase"
+          }
+         },
+         {
+          "id": "h",
+          "kind": "heat@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "f.target",
+          "to": "r.target"
+         },
+         {
+          "from": "start.out",
+          "to": "rm.in"
+         },
+         {
+          "from": "r.obs",
+          "to": "rm.value"
+         },
+         {
+          "from": "rm.done",
+          "to": "w1.in"
+         },
+         {
+          "from": "rm.done",
+          "to": "w2.in"
+         },
+         {
+          "from": "w1.out",
+          "to": "g1.in"
+         },
+         {
+          "from": "w2.out",
+          "to": "g2.in"
+         },
+         {
+          "from": "rc1.obs",
+          "to": "c1.lhs"
+         },
+         {
+          "from": "rc2.obs",
+          "to": "c2.lhs"
+         },
+         {
+          "from": "k.value",
+          "to": "c1.rhs"
+         },
+         {
+          "from": "k.value",
+          "to": "c2.rhs"
+         },
+         {
+          "from": "c1.result",
+          "to": "g1.cond"
+         },
+         {
+          "from": "c2.result",
+          "to": "g2.cond"
+         },
+         {
+          "from": "g1.yes",
+          "to": "h.in"
+         },
+         {
+          "from": "fb.target",
+          "to": "h.target"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 1
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "rm",
+        "status": "Applied",
+        "cost": 0
+       }
+      ],
+      "mana": 100,
+      "cast_count": 1,
+      "beat": 0,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "w1.in",
+          "due": 1
+         },
+         {
+          "to": "w2.in",
+          "due": 1
+         }
+        ],
+        "cells": {
+         "m": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0,
+          "region": "potside",
+          "method": "touch.band3",
+          "valid_for": 3
+         }
+        }
+       }
+      ],
+      "zones": {
+       "potside": 26
+      },
+      "reads": [
+       {
+        "node": "r",
+        "target": "potside",
+        "known": true,
+        "band": "cold",
+        "lo": 0,
+        "hi": 49,
+        "region": "potside",
+        "method": "touch.band3",
+        "sampled_at": 0,
+        "valid_for": 3
+       }
+      ]
+     }
+    },
+    {
+     "beat": 1,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 100,
+      "cast_count": 1,
+      "beat": 1,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "g1.in",
+          "due": 3
+         },
+         {
+          "to": "g2.in",
+          "due": 6
+         }
+        ],
+        "cells": {
+         "m": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0,
+          "region": "potside",
+          "method": "touch.band3",
+          "valid_for": 3
+         }
+        }
+       }
+      ],
+      "zones": {
+       "potside": 26
+      }
+     }
+    },
+    {
+     "beat": 2,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 100,
+      "cast_count": 1,
+      "beat": 2,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "g1.in",
+          "due": 3
+         },
+         {
+          "to": "g2.in",
+          "due": 6
+         }
+        ],
+        "cells": {
+         "m": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0,
+          "region": "potside",
+          "method": "touch.band3",
+          "valid_for": 3
+         }
+        }
+       }
+      ],
+      "zones": {
+       "potside": 26
+      }
+     }
+    },
+    {
+     "beat": 3,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "h",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 3,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "g2.in",
+          "due": 6
+         }
+        ],
+        "cells": {
+         "m": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0,
+          "region": "potside",
+          "method": "touch.band3",
+          "valid_for": 3
+         }
+        }
+       }
+      ],
+      "decisions": [
+       {
+        "node": "g1",
+        "decision": "yes"
+       }
+      ],
+      "zones": {
+       "potside": 26,
+       "potbase": 23
+      },
+      "reads": [
+       {
+        "node": "rc1",
+        "known": true,
+        "band": "cold",
+        "lo": 0,
+        "hi": 49,
+        "region": "potside",
+        "method": "touch.band3",
+        "sampled_at": 0,
+        "valid_for": 3
+       }
+      ]
+     }
+    },
+    {
+     "beat": 4,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 4,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "g2.in",
+          "due": 6
+         }
+        ],
+        "cells": {
+         "m": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0,
+          "region": "potside",
+          "method": "touch.band3",
+          "valid_for": 3
+         }
+        }
+       }
+      ],
+      "zones": {
+       "potside": 26,
+       "potbase": 23
+      }
+     }
+    },
+    {
+     "beat": 5,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 5,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "g2.in",
+          "due": 6
+         }
+        ],
+        "cells": {
+         "m": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0,
+          "region": "potside",
+          "method": "touch.band3",
+          "valid_for": 3
+         }
+        }
+       }
+      ],
+      "zones": {
+       "potside": 26,
+       "potbase": 23
+      }
+     }
+    },
+    {
+     "beat": 6,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 6,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       }
+      ],
+      "decisions": [
+       {
+        "node": "g2",
+        "decision": "unknown"
+       }
+      ],
+      "zones": {
+       "potside": 26,
+       "potbase": 23
+      },
+      "reads": [
+       {
+        "node": "rc2",
+        "known": false,
+        "region": "potside",
+        "method": "touch.band3",
+        "sampled_at": 0,
+        "valid_for": 3,
+        "reason": "Stale"
+       }
+      ]
+     }
+    }
+   ],
+   "notes": "Validity is the lab value 3 boundaries (Tunables.ObservationValidBeats), counted from the boundary the observation was sampled at. Recall at boundary 3 (age 3) still decides; at boundary 6 (age 6) it is unknown, never a number. A recall is not new sensing (D141), so the decision at 3 heats in the same boundary."
+  },
+  {
+   "id": "GS64",
+   "title": "Area identity: heating one thermal zone changes that zone only; the other zone of the same pot keeps its own state and its own observation",
+   "cites": [
+    "D145",
+    "D84"
+   ],
+   "scheduler": "boundary/1",
+   "initial": {
+    "zones": {
+     "potside": {
+      "temperature": 150
+     }
+    }
+   },
+   "steps": [
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "fa",
+          "kind": "find@1",
+          "params": {
+           "id": "potside"
+          }
+         },
+         {
+          "id": "fb",
+          "kind": "find@1",
+          "params": {
+           "id": "potbase"
+          }
+         },
+         {
+          "id": "h",
+          "kind": "heat@1"
+         },
+         {
+          "id": "r1",
+          "kind": "read@2",
+          "params": {
+           "property": "temperature"
+          }
+         },
+         {
+          "id": "r2",
+          "kind": "read@2",
+          "params": {
+           "property": "temperature"
+          }
+         },
+         {
+          "id": "k",
+          "kind": "const@1",
+          "params": {
+           "type": "temperature",
+           "value": 100
+          }
+         },
+         {
+          "id": "c1",
+          "kind": "compare@1",
+          "params": {
+           "op": "ge"
+          }
+         },
+         {
+          "id": "c2",
+          "kind": "compare@1",
+          "params": {
+           "op": "ge"
+          }
+         },
+         {
+          "id": "g1",
+          "kind": "when@1"
+         },
+         {
+          "id": "g2",
+          "kind": "when@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "fa.target",
+          "to": "h.target"
+         },
+         {
+          "from": "fa.target",
+          "to": "r1.target"
+         },
+         {
+          "from": "fb.target",
+          "to": "r2.target"
+         },
+         {
+          "from": "r1.obs",
+          "to": "c1.lhs"
+         },
+         {
+          "from": "r2.obs",
+          "to": "c2.lhs"
+         },
+         {
+          "from": "k.value",
+          "to": "c1.rhs"
+         },
+         {
+          "from": "k.value",
+          "to": "c2.rhs"
+         },
+         {
+          "from": "c1.result",
+          "to": "g1.cond"
+         },
+         {
+          "from": "c2.result",
+          "to": "g2.cond"
+         },
+         {
+          "from": "start.out",
+          "to": "h.in"
+         },
+         {
+          "from": "start.out",
+          "to": "g1.in"
+         },
+         {
+          "from": "start.out",
+          "to": "g2.in"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 1
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "h",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 0,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       }
+      ],
+      "decisions": [
+       {
+        "node": "g1",
+        "decision": "yes"
+       },
+       {
+        "node": "g2",
+        "decision": "no"
+       }
+      ],
+      "zones": {
+       "potside": 156
+      },
+      "reads": [
+       {
+        "node": "r1",
+        "target": "potside",
+        "known": true,
+        "band": "hot",
+        "lo": 100,
+        "hi": 200,
+        "region": "potside",
+        "method": "touch.band3",
+        "sampled_at": 0,
+        "valid_for": 3
+       },
+       {
+        "node": "r2",
+        "target": "potbase",
+        "known": true,
+        "band": "cold",
+        "lo": 0,
+        "hi": 49,
+        "region": "potbase",
+        "method": "touch.band3",
+        "sampled_at": 0,
+        "valid_for": 3
+       }
+      ]
+     }
+    }
+   ],
+   "notes": "potside is hot (150) and potbase untouched: the two reads of one cast disagree, correctly. After the heat only potside changed (156); potbase and water stay at their defaults and are not even recorded. A pot is not one temperature."
+  },
+  {
+   "id": "GS65",
+   "title": "Failed transfer, no debit: a zone at its limit, an inaccessible zone and a lost contact each refuse the dose and pay nothing; the neighbour that can accept it does",
+   "cites": [
+    "D145",
+    "D144",
+    "D82",
+    "D72"
+   ],
+   "scheduler": "boundary/1",
+   "initial": {
+    "zones": {
+     "potside": {
+      "temperature": 195
+     }
+    }
+   },
+   "steps": [
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "f1",
+          "kind": "find@1",
+          "params": {
+           "id": "potside"
+          }
+         },
+         {
+          "id": "f2",
+          "kind": "find@1",
+          "params": {
+           "id": "water"
+          }
+         },
+         {
+          "id": "f3",
+          "kind": "find@1",
+          "params": {
+           "id": "potbase"
+          }
+         },
+         {
+          "id": "h1",
+          "kind": "heat@1"
+         },
+         {
+          "id": "h2",
+          "kind": "heat@1"
+         },
+         {
+          "id": "h3",
+          "kind": "heat@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "h1.in"
+         },
+         {
+          "from": "start.out",
+          "to": "h2.in"
+         },
+         {
+          "from": "start.out",
+          "to": "h3.in"
+         },
+         {
+          "from": "f1.target",
+          "to": "h1.target"
+         },
+         {
+          "from": "f2.target",
+          "to": "h2.target"
+         },
+         {
+          "from": "f3.target",
+          "to": "h3.target"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 1
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "h1",
+        "status": "ThermalLimit",
+        "cost": 0
+       },
+       {
+        "node": "h2",
+        "status": "ZoneNotAccessible",
+        "cost": 0
+       },
+       {
+        "node": "h3",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 0,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       }
+      ],
+      "zones": {
+       "potside": 195,
+       "potbase": 23
+      }
+     }
+    },
+    {
+     "beat": 0,
+     "env": {
+      "contact": false,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "f",
+          "kind": "find@1",
+          "params": {
+           "id": "potbase"
+          }
+         },
+         {
+          "id": "h",
+          "kind": "heat@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "h.in"
+         },
+         {
+          "from": "f.target",
+          "to": "h.target"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 2
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "h",
+        "status": "OutOfContact",
+        "cost": 0
+       }
+      ],
+      "mana": 98,
+      "cast_count": 2,
+      "beat": 0,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       },
+       {
+        "id": 2,
+        "status": "done"
+       }
+      ],
+      "zones": {
+       "potside": 195,
+       "potbase": 23
+      }
+     }
+    }
+   ],
+   "notes": "potside at 195 plus 20/3 would pass the 200 cap; the water is not a heating target; contact lost at the second cast. Only the accepted dose is debited (2 of 100)."
+  },
+  {
+   "id": "GS66",
+   "title": "A typed observation and a heated zone survive save and load: the zone keeps its temperature and the remembered range keeps its zone, method, sample boundary and validity, so it expires at the same boundary",
+   "cites": [
+    "D145",
+    "D76",
+    "D77",
+    "SA-T12"
+   ],
+   "scheduler": "boundary/1",
+   "initial": {},
+   "steps": [
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "f",
+          "kind": "find@1",
+          "params": {
+           "id": "potside"
+          }
+         },
+         {
+          "id": "h",
+          "kind": "heat@1"
+         },
+         {
+          "id": "r",
+          "kind": "read@2",
+          "params": {
+           "property": "temperature"
+          }
+         },
+         {
+          "id": "rm",
+          "kind": "remember@2",
+          "params": {
+           "cell": "m"
+          }
+         },
+         {
+          "id": "w",
+          "kind": "wait@1",
+          "params": {
+           "beats": 5
+          }
+         },
+         {
+          "id": "rc",
+          "kind": "recall@2",
+          "params": {
+           "cell": "m"
+          }
+         },
+         {
+          "id": "k",
+          "kind": "const@1",
+          "params": {
+           "type": "temperature",
+           "value": 50
+          }
+         },
+         {
+          "id": "c",
+          "kind": "compare@1",
+          "params": {
+           "op": "lt"
+          }
+         },
+         {
+          "id": "g",
+          "kind": "when@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "h.in"
+         },
+         {
+          "from": "f.target",
+          "to": "h.target"
+         },
+         {
+          "from": "f.target",
+          "to": "r.target"
+         },
+         {
+          "from": "start.out",
+          "to": "rm.in"
+         },
+         {
+          "from": "r.obs",
+          "to": "rm.value"
+         },
+         {
+          "from": "rm.done",
+          "to": "w.in"
+         },
+         {
+          "from": "w.out",
+          "to": "g.in"
+         },
+         {
+          "from": "rc.obs",
+          "to": "c.lhs"
+         },
+         {
+          "from": "k.value",
+          "to": "c.rhs"
+         },
+         {
+          "from": "c.result",
+          "to": "g.cond"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 1
+       }
+      },
+      {
+       "op": "snapshot",
+       "name": "s0"
+      },
+      {
+       "op": "new_model"
+      },
+      {
+       "op": "restore_named",
+       "name": "s0",
+       "expect": {
+        "restored": true
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "h",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       },
+       {
+        "node": "rm",
+        "status": "Applied",
+        "cost": 0
+       }
+      ],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 0,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "w.in",
+          "due": 1
+         }
+        ],
+        "cells": {
+         "m": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0,
+          "region": "potside",
+          "method": "touch.band3",
+          "valid_for": 3
+         }
+        }
+       }
+      ],
+      "zones": {
+       "potside": 26
+      },
+      "reads": [
+       {
+        "node": "r",
+        "target": "potside",
+        "known": true,
+        "band": "cold",
+        "lo": 0,
+        "hi": 49,
+        "region": "potside",
+        "method": "touch.band3",
+        "sampled_at": 0,
+        "valid_for": 3
+       }
+      ]
+     }
+    },
+    {
+     "beat": 1,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 1,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "g.in",
+          "due": 6
+         }
+        ],
+        "cells": {
+         "m": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0,
+          "region": "potside",
+          "method": "touch.band3",
+          "valid_for": 3
+         }
+        }
+       }
+      ],
+      "zones": {
+       "potside": 26
+      }
+     }
+    },
+    {
+     "beat": 2,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 2,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "g.in",
+          "due": 6
+         }
+        ],
+        "cells": {
+         "m": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0,
+          "region": "potside",
+          "method": "touch.band3",
+          "valid_for": 3
+         }
+        }
+       }
+      ],
+      "zones": {
+       "potside": 26
+      }
+     }
+    },
+    {
+     "beat": 3,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      },
+      {
+       "op": "snapshot",
+       "name": "s3"
+      },
+      {
+       "op": "new_model"
+      },
+      {
+       "op": "restore_named",
+       "name": "s3",
+       "expect": {
+        "restored": true
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 3,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "g.in",
+          "due": 6
+         }
+        ],
+        "cells": {
+         "m": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0,
+          "region": "potside",
+          "method": "touch.band3",
+          "valid_for": 3
+         }
+        }
+       }
+      ],
+      "zones": {
+       "potside": 26
+      }
+     }
+    },
+    {
+     "beat": 4,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 4,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "g.in",
+          "due": 6
+         }
+        ],
+        "cells": {
+         "m": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0,
+          "region": "potside",
+          "method": "touch.band3",
+          "valid_for": 3
+         }
+        }
+       }
+      ],
+      "zones": {
+       "potside": 26
+      }
+     }
+    },
+    {
+     "beat": 5,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 5,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "g.in",
+          "due": 6
+         }
+        ],
+        "cells": {
+         "m": {
+          "band": "cold",
+          "lo": 0,
+          "hi": 49,
+          "beat": 0,
+          "region": "potside",
+          "method": "touch.band3",
+          "valid_for": 3
+         }
+        }
+       }
+      ],
+      "zones": {
+       "potside": 26
+      }
+     }
+    },
+    {
+     "beat": 6,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 6,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       }
+      ],
+      "decisions": [
+       {
+        "node": "g",
+        "decision": "unknown"
+       }
+      ],
+      "zones": {
+       "potside": 26
+      },
+      "reads": [
+       {
+        "node": "rc",
+        "known": false,
+        "region": "potside",
+        "method": "touch.band3",
+        "sampled_at": 0,
+        "valid_for": 3,
+        "reason": "Stale"
+       }
+      ]
+     }
+    }
+   ],
+   "notes": "The model is replaced and restored at boundary 0 and again at boundary 3; the snapshot carries the zone (potside 26) and the typed cell. After restoring, the observation is still sampled at 0, so it is stale at boundary 6 exactly as without the save."
+  },
+  {
+   "id": "GS67",
+   "title": "Reaction is visible one boundary later in the typed observation: the read at the heating boundary sees the old range, the read one boundary later sees the new one",
+   "cites": [
+    "D145",
+    "D141",
+    "D49",
+    "D50"
+   ],
+   "scheduler": "boundary/1",
+   "initial": {
+    "zones": {
+     "potside": {
+      "temperature": 45
+     }
+    }
+   },
+   "steps": [
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "f",
+          "kind": "find@1",
+          "params": {
+           "id": "potside"
+          }
+         },
+         {
+          "id": "h",
+          "kind": "heat@1"
+         },
+         {
+          "id": "r",
+          "kind": "read@2",
+          "params": {
+           "property": "temperature"
+          }
+         },
+         {
+          "id": "k",
+          "kind": "const@1",
+          "params": {
+           "type": "temperature",
+           "value": 50
+          }
+         },
+         {
+          "id": "c",
+          "kind": "compare@1",
+          "params": {
+           "op": "ge"
+          }
+         },
+         {
+          "id": "g",
+          "kind": "when@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "f.target",
+          "to": "h.target"
+         },
+         {
+          "from": "f.target",
+          "to": "r.target"
+         },
+         {
+          "from": "r.obs",
+          "to": "c.lhs"
+         },
+         {
+          "from": "k.value",
+          "to": "c.rhs"
+         },
+         {
+          "from": "c.result",
+          "to": "g.cond"
+         },
+         {
+          "from": "start.out",
+          "to": "h.in"
+         },
+         {
+          "from": "start.out",
+          "to": "g.in"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 1
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "h",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 98,
+      "cast_count": 1,
+      "beat": 0,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       }
+      ],
+      "decisions": [
+       {
+        "node": "g",
+        "decision": "no"
+       }
+      ],
+      "zones": {
+       "potside": 51
+      },
+      "reads": [
+       {
+        "node": "r",
+        "target": "potside",
+        "known": true,
+        "band": "cold",
+        "lo": 0,
+        "hi": 49,
+        "region": "potside",
+        "method": "touch.band3",
+        "sampled_at": 0,
+        "valid_for": 3
+       }
+      ]
+     }
+    },
+    {
+     "beat": 1,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      },
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "f",
+          "kind": "find@1",
+          "params": {
+           "id": "potside"
+          }
+         },
+         {
+          "id": "h",
+          "kind": "heat@1"
+         },
+         {
+          "id": "r",
+          "kind": "read@2",
+          "params": {
+           "property": "temperature"
+          }
+         },
+         {
+          "id": "k",
+          "kind": "const@1",
+          "params": {
+           "type": "temperature",
+           "value": 50
+          }
+         },
+         {
+          "id": "c",
+          "kind": "compare@1",
+          "params": {
+           "op": "ge"
+          }
+         },
+         {
+          "id": "g",
+          "kind": "when@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "f.target",
+          "to": "h.target"
+         },
+         {
+          "from": "f.target",
+          "to": "r.target"
+         },
+         {
+          "from": "r.obs",
+          "to": "c.lhs"
+         },
+         {
+          "from": "k.value",
+          "to": "c.rhs"
+         },
+         {
+          "from": "c.result",
+          "to": "g.cond"
+         },
+         {
+          "from": "start.out",
+          "to": "h.in"
+         },
+         {
+          "from": "start.out",
+          "to": "g.in"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 2
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "h",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 96,
+      "cast_count": 2,
+      "beat": 1,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       },
+       {
+        "id": 2,
+        "status": "done"
+       }
+      ],
+      "decisions": [
+       {
+        "node": "g",
+        "decision": "yes"
+       }
+      ],
+      "zones": {
+       "potside": 57
+      },
+      "reads": [
+       {
+        "node": "r",
+        "target": "potside",
+        "known": true,
+        "band": "warm",
+        "lo": 50,
+        "hi": 99,
+        "region": "potside",
+        "method": "touch.band3",
+        "sampled_at": 1,
+        "valid_for": 3
+       }
+      ]
+     }
+    }
+   ],
+   "notes": "The GS08 idea on a zone: boundary 0 reads 45 (range 0..49, so not >= 50) while the heat commits 51; boundary 1 reads 51 (range 50..99, so >= 50). The second cast heats again (57)."
+  },
+  {
+   "id": "GS70",
+   "title": "Ledger and thermal zones together: a heat on an unreachable zone is refused with no claim, two zone heats are served, and the cursor and the zones survive save and load",
+   "cites": [
+    "D143",
+    "D145",
+    "D147",
+    "D144"
+   ],
+   "scheduler": "boundary/1",
+   "source": "ledger/unbound",
+   "initial": {},
+   "steps": [
+    {
+     "beat": 0,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "cast",
+       "graph": {
+        "schema": "mao.spellgraph/1",
+        "nodes": [
+         {
+          "id": "start",
+          "kind": "start@1"
+         },
+         {
+          "id": "f1",
+          "kind": "find@1",
+          "params": {
+           "id": "potside"
+          }
+         },
+         {
+          "id": "f2",
+          "kind": "find@1",
+          "params": {
+           "id": "potbase"
+          }
+         },
+         {
+          "id": "f3",
+          "kind": "find@1",
+          "params": {
+           "id": "water"
+          }
+         },
+         {
+          "id": "h1",
+          "kind": "heat@1"
+         },
+         {
+          "id": "h2",
+          "kind": "heat@1"
+         },
+         {
+          "id": "h3",
+          "kind": "heat@1"
+         },
+         {
+          "id": "w",
+          "kind": "wait@1",
+          "params": {
+           "beats": 1
+          }
+         },
+         {
+          "id": "h4",
+          "kind": "heat@1"
+         }
+        ],
+        "edges": [
+         {
+          "from": "start.out",
+          "to": "h1.in"
+         },
+         {
+          "from": "start.out",
+          "to": "h2.in"
+         },
+         {
+          "from": "start.out",
+          "to": "h3.in"
+         },
+         {
+          "from": "start.out",
+          "to": "w.in"
+         },
+         {
+          "from": "w.out",
+          "to": "h4.in"
+         },
+         {
+          "from": "f1.target",
+          "to": "h1.target"
+         },
+         {
+          "from": "f2.target",
+          "to": "h2.target"
+         },
+         {
+          "from": "f3.target",
+          "to": "h3.target"
+         },
+         {
+          "from": "f2.target",
+          "to": "h4.target"
+         }
+        ]
+       },
+       "context": {
+        "target": "amber"
+       },
+       "expect": {
+        "accepted": true,
+        "instance": 1
+       }
+      },
+      {
+       "op": "snapshot",
+       "name": "z"
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "h1",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       },
+       {
+        "node": "h2",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       },
+       {
+        "node": "h3",
+        "status": "ZoneNotAccessible",
+        "cost": 0
+       }
+      ],
+      "mana": 96,
+      "cast_count": 1,
+      "beat": 0,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "h4.in",
+          "due": 1
+         }
+        ]
+       }
+      ],
+      "source": {
+       "connections": [
+        "world",
+        "i1:h1",
+        "i1:h2",
+        "i1:h3",
+        "i1:h4"
+       ],
+       "next": "i1:h3",
+       "window": [
+        0,
+        0
+       ],
+       "released": 0,
+       "alive": true
+      },
+      "zones": {
+       "potside": 26,
+       "potbase": 23
+      }
+     }
+    },
+    {
+     "beat": 1,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "new_model"
+      },
+      {
+       "op": "restore_named",
+       "name": "z",
+       "expect": {
+        "restored": true
+       }
+      }
+     ],
+     "expect": {
+      "results": [],
+      "mana": 96,
+      "cast_count": 1,
+      "beat": 0,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "active",
+        "pending": [
+         {
+          "to": "h4.in",
+          "due": 1
+         }
+        ]
+       }
+      ],
+      "source": {
+       "connections": [
+        "world",
+        "i1:h1",
+        "i1:h2",
+        "i1:h3",
+        "i1:h4"
+       ],
+       "next": "i1:h3",
+       "window": [
+        0,
+        0
+       ],
+       "released": 0,
+       "alive": true
+      },
+      "zones": {
+       "potside": 26,
+       "potbase": 23
+      }
+     }
+    },
+    {
+     "beat": 1,
+     "env": {
+      "contact": true,
+      "reaction_valid": true
+     },
+     "ops": [
+      {
+       "op": "advance",
+       "expect": {
+        "advance": "Advanced"
+       }
+      }
+     ],
+     "expect": {
+      "results": [
+       {
+        "node": "h4",
+        "status": "Applied",
+        "cost": 2,
+        "heat_energy": 20
+       }
+      ],
+      "mana": 94,
+      "cast_count": 1,
+      "beat": 1,
+      "targets": {
+       "amber": 20,
+       "slate": 20,
+       "bench": 20
+      },
+      "instances": [
+       {
+        "id": 1,
+        "status": "done"
+       }
+      ],
+      "source": {
+       "connections": [
+        "world",
+        "i1:h1",
+        "i1:h2",
+        "i1:h3",
+        "i1:h4"
+       ],
+       "next": "world",
+       "window": [
+        1,
+        0
+       ],
+       "released": 0,
+       "alive": true
+      },
+      "zones": {
+       "potside": 26,
+       "potbase": 26
+      }
+     }
+    }
+   ],
+   "notes": "Lab capacities: potside 3 (a heat adds 6), potbase 6 (adds 3). The heat on the water (an interior zone, D145) is refused before it can claim energy: no reservation, no debit, and it takes no part in the allocation. The other two are served in allocation order and both zones are saved with the source state (snapshot version 4). A model restored from that save continues with the same cursor, the same zone temperatures and the pending wait; the second potbase heat at boundary 1 is served from the restored cursor."
   }
  ],
  "scheduler_profiles": {
