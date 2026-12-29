@@ -10,7 +10,7 @@
 *.json text eol=lf
 *.md text eol=lf
 
-# Binary files git must never convert (none are committed today; this keeps a future one safe).
+# Binary files git must never convert (this keeps them safe).
 *.png binary
 *.jpg binary
 *.jpeg binary
@@ -24,3 +24,4 @@
 *.ogg binary
 *.ttf binary
 *.otf binary
+*.bin binary

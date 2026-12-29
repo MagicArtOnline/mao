@@ -1,0 +1,75 @@
+shader_type spatial;
+render_mode cull_disabled, alpha_to_coverage;
+#include "common.gdshaderinc"
+// All hair in one draw. UV = place in the strand picture (data/textures/hair.png: height, chance, lean, cover).
+// UV2 = metres from the root, -1 if the strip is mirrored. COLOR = chance per strip, part (0 hair, 0.5 beard, 0.75 lashes, 1 brow), place
+// along the strip, open sky. CUSTOM0 = place on the average head. TANGENT = along the strands.
+uniform sampler2D strands : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool first_person = false;
+uniform vec3 colour : source_color = vec3(0.2, 0.14, 0.1);
+uniform vec3 roots : source_color = vec3(0.2, 0.14, 0.1);
+uniform vec3 beard : source_color = vec3(0.2, 0.14, 0.1);
+uniform vec3 lash : source_color = vec3(0.07, 0.05, 0.045);
+uniform float root_length = 0.0;
+uniform float grey = 0.0;
+uniform float gloss = 0.6; // straight hair mirrors more than coily hair
+varying vec3 way;
+varying float open_sky;
+varying float shift;
+varying float flat_part; // brows and lashes hardly shine
+
+void fragment() {
+	if (first_person) discard;
+	vec4 s = texture(strands, UV);
+	vec2 texels = UV * vec2(textureSize(strands, 0));
+	float blur = max(0.0, 0.5 * log2(max(dot(dFdx(texels), dFdx(texels)), dot(dFdy(texels), dFdy(texels)))));
+	bool hair_part = COLOR.g < 0.25;
+	float chance = COLOR.r, along = COLOR.b;
+	// thin strands lose cover in the small versions of the picture; this gives it back
+	ALPHA = clamp(s.a * (1.0 + (COLOR.g > 0.6 ? 0.12 : 0.35) * blur), 0.0, 1.0);
+	ALPHA_SCISSOR_THRESHOLD = 0.35;
+	ALPHA_ANTIALIASING_EDGE = 0.25;
+	ALPHA_TEXTURE_COORDINATE = texels;
+
+	float strand = fract(s.g + chance * 7.13);
+	vec3 c = hair_part ? mix(roots, colour, smoothstep(root_length * 0.7, root_length * 1.2 + 0.0005, UV2.x + (s.g - 0.5) * 0.012)) : COLOR.g > 0.6 && COLOR.g < 0.9 ? lash : COLOR.g > 0.9 ? beard * vec3(0.74, 0.71, 0.70) : beard;
+	c *= mix(0.84, 1.18, s.g) * mix(0.94, 1.06, chance);
+	c = mix(c, c * vec3(1.10, 1.04, 0.96), 0.7 * smoothstep(0.4, 1.0, along)); // tips are bleached a little by the sun
+	float white = step(1.0 - grey, strand);
+	white = mix(white, grey, smoothstep(0.8, 2.2, blur));
+	if (COLOR.g < 0.6 || COLOR.g > 0.9) c = mix(c, lin(vec3(0.74, 0.73, 0.71)) * mix(0.8, 1.1, s.g), white * 0.85);
+	open_sky = COLOR.g > 0.4 && COLOR.g < 0.6 ? mix(COLOR.a, 1.0, 0.45) : COLOR.a; // short beard hairs hardly shade each other
+	flat_part = COLOR.g > 0.6 ? 0.25 : 1.0;
+	// between the strands of a lock it is darker, less so in light hair, which passes light on
+	float pale = clamp(dot(c, vec3(0.3, 0.6, 0.1)) * 3.0, 0.0, 1.0);
+	ALBEDO = c * mix(mix(0.42, 0.66, pale), 1.0, smoothstep(0.0, 0.75, s.r)) * mix(mix(0.45, 0.62, pale), 1.0, smoothstep(0.15, 0.85, open_sky));
+	AO = mix(0.35, 1.0, open_sky);
+	AO_LIGHT_AFFECT = 0.35;
+	float lean = (s.b - 0.5) * PI * UV2.y;
+	vec3 t = normalize(TANGENT), n = normalize(FRONT_FACING ? NORMAL : -NORMAL);
+	if (dot(n, VIEW) < 0.0) n = normalize(n - 1.2 * dot(n, VIEW) * VIEW);
+	vec3 b = normalize(cross(n, t));
+	way = normalize(t * cos(lean) + b * sin(lean));
+	shift = (s.g - 0.5) * 0.22 + (chance - 0.5) * 0.05;
+	NORMAL = normalize(n + b * (s.r - 0.5) * 0.25);
+	ROUGHNESS = 0.6;
+	SPECULAR = 0.25;
+}
+
+float shine_of(vec3 t, vec3 h, float power) {
+	float th = dot(t, h);
+	return smoothstep(-1.0, 0.0, th) * pow(max(1e-4, 1.0 - th * th), power * 0.5);
+}
+
+// Light along strands instead of on a surface: a sharp pale shine, a broad coloured one, and light that comes through.
+void light() {
+	float nl = dot(NORMAL, LIGHT);
+	float soft = clamp((nl + 0.30) / 1.30, 0.0, 1.0);
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * ATTENUATION * soft * soft * 1.05;
+	float back = pow(clamp(dot(VIEW, -LIGHT), 0.0, 1.0), 5.0) * open_sky;
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * ATTENUATION * back * 0.8;
+	vec3 h = normalize(LIGHT + VIEW);
+	float lit = clamp(nl * 1.4 + 0.25, 0.0, 1.0) * ATTENUATION * open_sky;
+	float sharp = shine_of(normalize(way + NORMAL * (shift - 0.10)), h, 90.0), broad = shine_of(normalize(way + NORMAL * (shift + 0.14)), h, 16.0);
+	SPECULAR_LIGHT += LIGHT_COLOR * lit * gloss * flat_part * (sharp * mix(vec3(0.022), sqrt(ALBEDO) * 0.06, 0.7) + broad * 0.30 * ALBEDO) * SPECULAR_AMOUNT * 2.0;
+}
