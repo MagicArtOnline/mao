@@ -8,8 +8,8 @@ const Kit = preload("res://look/station/mesh_kit.gd")
 const BARK := Color("6b5443")
 const BARK_PALE := Color("a68c6c")
 const CUT := Color("cdb48c")
-const IRON := Color("56534f")
-const IRON_WORN := Color("8c8780")
+const IRON := Color("6a6763")
+const IRON_WORN := Color("a8a49c")
 const ASH := Color("a3825a")
 const LEATHER := Color("5a3f2c")
 const LEAF := Color("5f7147")
@@ -23,12 +23,12 @@ const SOIL := Color("6a4f3a")
 const SOIL_DARK := Color("4f3a2b")
 ## The box round one of a kind, in metres: for its collision, its name and how far a camera stands from it.
 const SIZE := {
-	"stone": Vector3(0.19, 0.13, 0.16), "slate": Vector3(0.27, 0.05, 0.20), "branch": Vector3(0.72, 0.10, 0.16), "herb": Vector3(0.22, 0.34, 0.22),
-	"clay": Vector3(0.17, 0.12, 0.15), "earth": Vector3(0.46, 0.20, 0.42), "splinter": Vector3(0.24, 0.07, 0.07), "spent_splinter": Vector3(0.24, 0.07, 0.07),
+	"stone": Vector3(0.26, 0.18, 0.22), "slate": Vector3(0.38, 0.075, 0.28), "branch": Vector3(0.95, 0.12, 0.20), "herb": Vector3(0.24, 0.40, 0.24),
+	"clay": Vector3(0.22, 0.155, 0.195), "earth": Vector3(0.46, 0.20, 0.42), "splinter": Vector3(0.30, 0.085, 0.085), "spent_splinter": Vector3(0.30, 0.085, 0.085),
 	"spade": Vector3(0.21, 1.12, 0.10), "lantern": Vector3(0.19, 0.34, 0.19),
 }
 ## The same, where it is rooted in the ground.
-const ROOTED_SIZE := {"herb": Vector3(0.30, 0.36, 0.30), "clay": Vector3(0.80, 0.22, 0.66), "splinter": Vector3(0.50, 0.34, 0.44)}
+const ROOTED_SIZE := {"herb": Vector3(0.42, 0.52, 0.42), "clay": Vector3(0.80, 0.24, 0.66), "splinter": Vector3(0.72, 0.52, 0.64)}
 ## Kinds that look a little different from one to the next.
 const VARIANTS := {"stone": 3, "slate": 3, "branch": 3, "herb": 3}
 
@@ -89,7 +89,7 @@ static func _branch(seed_value: int) -> Array:
 	for k in 11:
 		var t := k / 10.0
 		spine.append(Vector3((t - 0.5) * long, 0.018 * sin(t * 5.2 + seed_value) + 0.007 * sin(t * 17.0), 0.026 * sin(t * 3.7 + seed_value * 2.0)))
-		radii.append(lerpf(0.024, 0.0095, pow(t, 0.8)) * (1.0 + 0.10 * sin(t * 23.0 + seed_value)))
+		radii.append(lerpf(0.032, 0.012, pow(t, 0.8)) * (1.0 + 0.10 * sin(t * 23.0 + seed_value)))
 	kit.tube(spine, radii, 12, BARK, 0.16)
 	_break(kit, spine[0], spine[0] - spine[1], radii[0])
 	_break(kit, spine[-1], spine[-1] - spine[-2], radii[-1])
@@ -111,6 +111,10 @@ static func _break(kit: Kit, at: Vector3, way: Vector3, radius: float) -> void:
 	kit.tube(PackedVector3Array([at - way * radius * 0.2, at + way * radius * 0.35]), PackedFloat32Array([radius * 0.92, radius * 0.72]), 10, CUT, 0.2)
 	var side := way.cross(Vector3.UP).normalized()
 	for k in 3: kit.rod(at + side * radius * (k - 1) * 0.45, at + side * radius * (k - 1) * 0.38 + way * radius * (0.9 + 0.55 * (k % 2)), radius * 0.20, CUT * 0.93, 4)
+
+## The whole drawing, larger or smaller about its middle.
+static func _grow(kit: Kit, by: float) -> void:
+	for i in kit.v.size(): kit.v[i] *= by
 
 ## A leaf with a folded middle, seen from both sides. It grows from root along way and bends down by droop towards its tip.
 static func _leaf(kit: Kit, root: Vector3, way: Vector3, long: float, wide: float, droop: float, tint: Color, waves := 0.0) -> void:
@@ -152,8 +156,9 @@ static func _stalk(kit: Kit, root: Vector3, tip: Vector3, head: float) -> void:
 		kit.lathe(Transform3D(flat, at), PackedVector2Array([Vector2(0, -0.004), Vector2(0.0085, 0.0), Vector2(0.0078, 0.0045), Vector2(0, 0.0065)]), 6, FLOWER * kit.rng.randf_range(0.86, 1.04))
 
 static func _plant(seed_value: int) -> Array:
+	const GROWN := 1.45
 	var kit := Kit.new(83 + seed_value)
-	var foot := Vector3(0, -ROOTED_SIZE.herb.y * 0.5, 0)
+	var foot := Vector3(0, -ROOTED_SIZE.herb.y * 0.5 / GROWN, 0)
 	for k in 13:
 		var turn := k * 2.4 + seed_value
 		var rise := lerpf(0.35, 1.15, k / 12.0)
@@ -163,6 +168,7 @@ static func _plant(seed_value: int) -> Array:
 		var turn := k * 1.9 + seed_value * 0.7
 		var reach := kit.rng.randf_range(0.03, 0.085)
 		_stalk(kit, foot, foot + Vector3(cos(turn) * reach, kit.rng.randf_range(0.25, 0.335), sin(turn) * reach), kit.rng.randf_range(0.030, 0.042))
+	_grow(kit, GROWN)
 	return [[kit.mesh(), "leaf"]]
 
 ## A few stalks and leaves, tied with a blade of grass: what one takes along.
@@ -179,6 +185,7 @@ static func _cut_herb(seed_value: int) -> Array:
 		var turn := k * 1.7 + 0.5
 		_stalk(kit, knot, knot + Vector3(cos(turn) * 0.05, kit.rng.randf_range(0.20, 0.265), sin(turn) * 0.05), 0.036)
 	for k in 3: kit.ring(Transform3D(Basis(Vector3.RIGHT, 0.10 * (k - 1)), knot + Vector3.UP * 0.004 * (k - 1)), 0.0115, 0.0028, BARK_PALE, 12)
+	_grow(kit, 1.18)
 	return [[kit.mesh(), "leaf"]]
 
 # ------------------------------------------------------------------ clay and earth
@@ -186,12 +193,18 @@ static func _cut_herb(seed_value: int) -> Array:
 static func _lump(kit: Kit, at: Vector3, half: Vector3, turn := 0.0, sharp := 7.0) -> void:
 	kit.rock(Transform3D(Basis(Vector3.UP, turn).scaled_local(half), at), kit.stone_planes(6, 0.9), 3, sharp, 0.045)
 
-## A handful pressed together: the marks of the fingers are still in it.
+## A handful pressed together: the four fingers left their grooves across it.
 static func _clay() -> Array:
 	var kit := Kit.new(129)
 	var half := size("clay") * 0.5
-	_lump(kit, Vector3.ZERO, half * 1.06, 0.3, 6.0)
-	for k in 3: _lump(kit, Vector3((k - 1) * half.x * 0.62, half.y * 0.42, half.z * (0.30 - 0.12 * absf(k - 1))), Vector3(half.x * 0.36, half.y * 0.62, half.z * 0.72), 0.25 * (k - 1), 5.0)
+	kit.rock(Transform3D(Basis.from_scale(half * 1.06), Vector3.ZERO), kit.stone_planes(5, 0.92), 5, 3.0, 0.05)
+	for i in kit.v.size():
+		var p := kit.v[i]
+		var up := smoothstep(-0.1, 0.55, p.y / half.y)
+		var phase := (p.x / half.x * 1.9 + 0.35 * p.z / half.z) * PI
+		var deep := pow(0.5 + 0.5 * cos(phase), 3.0) * up
+		kit.v[i] = p + Vector3.DOWN * deep * half.y * 0.26
+		kit.n[i] = (kit.n[i] + Vector3(-sin(phase) * 1.1 * pow(0.5 + 0.5 * cos(phase), 2.0) * up, 0, 0)).normalized()
 	return [[kit.mesh(), "clay"]]
 
 ## A wet bank with steps where it was cut; it gets lower with every handful.
@@ -252,8 +265,8 @@ static func _splinter(surface: String) -> Array:
 	var kit := Kit.new(151)
 	var long := size("splinter").x
 	var lying := Basis(Vector3.BACK, -PI * 0.5)
-	_crystal(kit, Transform3D(lying, Vector3(-long * 0.5, 0, 0)), long, 0.033)
-	_crystal(kit, Transform3D(lying * Basis(Vector3.RIGHT, 0.30), Vector3(-long * 0.44, 0.012, 0.012)), long * 0.52, 0.019)
+	_crystal(kit, Transform3D(lying, Vector3(-long * 0.5, 0, 0)), long, 0.041)
+	_crystal(kit, Transform3D(lying * Basis(Vector3.RIGHT, 0.30), Vector3(-long * 0.44, 0.015, 0.015)), long * 0.52, 0.024)
 	return [[kit.mesh(), surface]]
 
 ## Splinters that stand in the frozen ground, as many as there still are, with the stumps of those that were taken.
@@ -263,13 +276,13 @@ static func _cluster(amount: int) -> Array:
 	var foot := -ROOTED_SIZE.splinter.y * 0.5
 	for k in 5:
 		var turn := k * 1.35
-		var reach := kit_range(stones, 0.10, 0.19)
-		_lump(stones, Vector3(cos(turn) * reach, foot + 0.02, sin(turn) * reach), Vector3(0.075, 0.05, 0.065) * kit_range(stones, 0.8, 1.35), turn, 16.0)
+		var reach := kit_range(stones, 0.14, 0.27)
+		_lump(stones, Vector3(cos(turn) * reach, foot + 0.02, sin(turn) * reach), Vector3(0.105, 0.07, 0.09) * kit_range(stones, 0.8, 1.35), turn, 16.0)
 	for k in 3:
 		var turn := k * TAU / 3.0 + 0.5
 		var lean := Basis(Vector3(cos(turn), 0, sin(turn)).cross(Vector3.UP).normalized(), -0.42 - 0.08 * k)
-		var at := Vector3(cos(turn) * 0.055, foot - 0.01, sin(turn) * 0.055)
-		_crystal(crystals, Transform3D(lean, at), 0.30 - 0.035 * k if k < amount else 0.045, 0.036)
+		var at := Vector3(cos(turn) * 0.075, foot - 0.02, sin(turn) * 0.075)
+		_crystal(crystals, Transform3D(lean, at), 0.50 - 0.07 * k if k < amount else 0.06, 0.056)
 	return [[crystals.mesh(), "crystal"], [stones.mesh(), "stone"]]
 
 static func kit_range(kit: Kit, low: float, high: float) -> float: return kit.rng.randf_range(low, high)
@@ -308,7 +321,7 @@ static func _blade(kit: Kit) -> void:
 			var t := j / float(DOWN)
 			for i in ACROSS + 1:
 				var u := i / float(ACROSS) * 2.0 - 1.0
-				var half := lerpf(0.100, 0.082, smoothstep(0.0, 0.85, t))
+				var half := lerpf(0.108, 0.090, smoothstep(0.0, 0.85, t))
 				var low := -0.265 - 0.285 * (1.0 - 0.17 * pow(absf(u), 2.6))
 				var y := lerpf(-0.265, low, t)
 				var hollow := 0.020 * (1.0 - u * u) + 0.018 * t * t - 0.013 * exp(-pow(u / 0.16, 2.0)) * (1.0 - t)
@@ -352,7 +365,7 @@ const FLAME := Vector3(0, -0.075, 0)
 ## Something a newer or damaged save knows and this version does not: a closed bundle of cloth.
 static func _unknown() -> Array:
 	var kit := Kit.new(191)
-	kit.tube(PackedVector3Array([Vector3(0, -0.09, 0), Vector3(0, -0.07, 0), Vector3(0, -0.02, 0), Vector3(0, 0.03, 0), Vector3(0, 0.055, 0), Vector3(0, 0.075, 0), Vector3(0, 0.10, 0)]),
-		PackedFloat32Array([0.05, 0.085, 0.10, 0.075, 0.026, 0.034, 0.058]), 20, Color("8f7d62"), 0.07)
+	kit.lathe(Transform3D.IDENTITY, PackedVector2Array([Vector2(0, -0.09), Vector2(0.05, -0.09), Vector2(0.078, -0.078), Vector2(0.095, -0.05), Vector2(0.10, -0.02), Vector2(0.094, 0.01), Vector2(0.074, 0.035), Vector2(0.042, 0.050),
+		Vector2(0.026, 0.057), Vector2(0.030, 0.070), Vector2(0.044, 0.086), Vector2(0.056, 0.10), Vector2(0.040, 0.092), Vector2(0, 0.075)]), 28, Color("8f7d62"))
 	kit.ring(Transform3D(Basis.IDENTITY, Vector3(0, 0.057, 0)), 0.028, 0.006, LEATHER, 16)
 	return [[kit.mesh(), "cloth"]]

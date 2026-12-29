@@ -1,0 +1,20 @@
+extends RefCounted
+## The numbers of handling things that are the scene's and not the core's (those are in Tunables.cs). All are lab values.
+## The nearest thing in front of the character can be taken without aiming at it: metres from the feet, and the widest angle to the side.
+const NEAR := 1.9
+const NEAR_COSINE := 0.35
+## Seconds until the hand has it, and seconds it flies.
+const REACH_SECONDS := 0.16
+const FLIGHT_SECONDS := 0.34
+## Metres per second a thing is thrown with, and the most for a heavy one: this many kilogram metres per second.
+const THROW := 10.0
+const THROW_IMPULSE := 9.0
+## How far in front of the feet a thing is put down.
+const PUT_AHEAD := 0.85
+## Things nearer than this to a change of the ground wake up and fall.
+const WAKE := 4.0
+## Time runs this much slower while the tool wheel is open; the world does not stop for it.
+const WHEEL_TIME := 0.25
+## A shorter press of the wheel's key changes between the last two tools.
+const TAP_SECONDS := 0.18
+const SLIDE := {"stone": 0.8, "wood": 0.7, "plant": 0.9, "clay": 0.95, "earth": 1.0, "crystal": 0.5, "metal": 0.6}

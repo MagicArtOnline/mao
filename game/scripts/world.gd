@@ -17,7 +17,7 @@ const LOST_PLAYER := -8.0
 ## env MAO_TERRAIN_BACKEND, else project setting mao/terrain/backend, else "auto" (Voxel Tools if the addon loads).
 var requested_backend := ""
 var terrain
-var site_work = SiteWork.new()
+var site_work = SiteWork.new(self)
 var terrain_view: Node3D
 var terrain_hit: Dictionary = {}
 var tool := "spell"
@@ -82,20 +82,35 @@ func _build_marker() -> void:
 	target_marker.visible = false
 
 func _input(event: InputEvent) -> void:
-	if _page_swallows(event): return
+	if _page_swallows(event) or tool_wheel.takes(event): return
 	if (event is InputEventKey or event is InputEventAction) and event.is_pressed() and not event.is_echo():
 		if Controls.pressed(event, Controls.RECIPE_HEAT) or Controls.pressed(event, Controls.RECIPE_PUSH) or Controls.pressed(event, Controls.RECIPE_BOTH):
-			tool = "spell"
+			_put_spade_away()
 		elif Controls.pressed(event, Controls.TOGGLE_HEAT): _toggle_action("heat")
 		elif Controls.pressed(event, Controls.TOGGLE_PUSH): _toggle_action("push")
-		elif Controls.pressed(event, Controls.TOOL_CUT): tool = "cut"
-		elif Controls.pressed(event, Controls.TOOL_FILL): tool = "fill"
+		elif Controls.pressed(event, Controls.TOOL_CUT): _take_spade("cut")
+		elif Controls.pressed(event, Controls.TOOL_FILL): _take_spade("fill")
 		# Inherited input handles save/load/reset/recipe changes.
 	super._input(event)
 
+## Digging and filling are what the spade in the hand does; without it there is only magic.
+func _take_spade(work: String) -> void:
+	if handling.take("spade"): tool = work
+
+func _put_spade_away() -> void:
+	tool = "spell"
+	if handling.in_hand() == "spade": handling.take("")
+
+## The hand changed some other way (the wheel, a spade that was put down).
+func _update_hud() -> void:
+	if handling != null:
+		var spade: bool = handling.in_hand() == "spade"
+		if spade != (tool != "spell"): tool = "cut" if spade else "spell"
+	super._update_hud()
+
 func _toggle_action(action: String) -> void:
 	if not action in ["heat", "push"]: return
-	tool = "spell"
+	_put_spade_away()
 	if action in recipe:
 		recipe.erase(action)
 	else:
@@ -155,7 +170,15 @@ func _work(cell: Vector3i, fill: bool, contact: bool) -> Dictionary:
 	var player_box := AABB(player.position - Vector3(0.31, 0.91, 0.31), Vector3(0.62, 1.82, 0.62))
 	var cell_box := AABB(TERRAIN_ORIGIN + Vector3(cell), Vector3.ONE)
 	# The port keeps the view in step with whatever the terrain rules changed.
-	return site_work.apply(model, terrain, cell, fill, contact, player_box.intersects(cell_box))
+	return _after_work(cell, site_work.apply(model, terrain, cell, fill, contact, player_box.intersects(cell_box)))
+
+## A clod that did not fit into the bag lies in the hole it came from, and what lost its ground falls.
+func _after_work(cell: Vector3i, result: Dictionary) -> Dictionary:
+	if result.status != "ok": return result
+	var middle := TERRAIN_ORIGIN + Vector3(cell) + Vector3.ONE * 0.5
+	if result.get("heap", "") != "": handling.loose.appear(result.heap, Transform3D(Basis.IDENTITY, middle))
+	handling.loose.wake(middle)
+	return result
 
 func _may_move() -> bool: return open_land == null or not open_land.hold(player, camera)
 
@@ -177,10 +200,10 @@ func _physics_process(delta: float) -> void:
 
 ## The prices are the lab's own (site_work.gd), so these two can be dimmed honestly.
 func _available() -> Array:
-	return [true, true, true, model.mana >= SiteWork.CUT_COST, site_work.material > 0 and model.mana >= SiteWork.FILL_COST]
+	return [true, true, true, model.mana >= SiteWork.CUT_COST, model.belongings.count("earth") > 0 and model.mana >= SiteWork.FILL_COST]
 
 func _material_shown() -> int:
-	return -1 if tool == "spell" else site_work.material
+	return -1 if tool == "spell" else model.belongings.count("earth")
 
 func _reticle() -> int:
 	if tool == "spell": return super._reticle()
@@ -206,7 +229,7 @@ func _capture_world() -> Dictionary:
 	# Terrain is our delta list as canonical text, whatever backend shows it. The view is never saved.
 	var lab := super._capture_state()
 	if open_land != null: lab.player = open_land.place_to_save(player, START)
-	return {"version": SAVE_VERSION, "lab": lab, "terrain": terrain.export_json(), "material": site_work.material}
+	return {"version": SAVE_VERSION, "lab": lab, "terrain": terrain.export_json(), "material": terrain.material_balance()}
 
 ## Version 1 stored {"version","site","edits": {Vector3i: bool}}; the same edits as a delta list.
 func _delta_from_v1(snapshot: Dictionary) -> String:
@@ -248,7 +271,10 @@ func _restore_world(data: Dictionary) -> bool:
 	if not super._restore_state(data.lab):
 		terrain.import_json(previous)
 		return false
-	site_work.material = data.material
+	# a save from before there was a bag knows only how much was dug
+	if not data.lab.has("belongings"):
+		model.belongings.bring_earth(data.material)
+		handling.start_afresh()
 	if open_land != null: open_land.return_to_lab()
 	# A saved player could be inside restored terrain after a corrupt physics pose;
 	# take the safe deterministic approach for this lab.
@@ -256,7 +282,7 @@ func _restore_world(data: Dictionary) -> bool:
 	player.velocity = Vector3.ZERO
 	recoil = Vector3.ZERO
 	camera.rotation = Vector3.ZERO
-	tool = "spell"
+	tool = "cut" if handling.in_hand() == "spade" else "spell"
 	_update_hud()
 	return true
 
@@ -299,6 +325,5 @@ func _load() -> bool:
 func _reset() -> void:
 	if open_land != null: open_land.return_to_lab()
 	terrain.reset()
-	site_work = SiteWork.new()
 	tool = "spell"
 	super._reset()

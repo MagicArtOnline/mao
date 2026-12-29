@@ -61,12 +61,15 @@ func set_state(is_selected: bool, is_available: bool) -> void:
 	_tween = create_tween()
 	_tween.tween_property(self, "custom_minimum_size:x", width, 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
+func _draw_icon(tint: Color) -> void:
+	draw_texture_rect(Icons.get_icon(icon, ICON, tokens.icon_stroke), Rect2((SIDE - ICON) / 2.0, 9, ICON, ICON), false, tint)
+
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	var ink: Color = tokens.paper_text if selected else tokens.text
 	draw_style_box(_paper if selected else (_ink if available else _broken), r)
 	var fade := 1.0 if available else 0.45
-	draw_texture_rect(Icons.get_icon(icon, ICON, tokens.icon_stroke), Rect2((SIDE - ICON) / 2.0, 9, ICON, ICON), false, Color(ink, fade))
+	_draw_icon(Color(ink, fade))
 	if selected and size.x > SIDE + 14:
 		draw_string(_font, Vector2(SIDE - 4, 29), title, HORIZONTAL_ALIGNMENT_LEFT, size.x - SIDE + 2, 16, Color(ink, 1.0 if available else 0.7))
 	if not available:

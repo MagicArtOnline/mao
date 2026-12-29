@@ -159,7 +159,7 @@ func _save_section() -> void:
 	await ticks(20)
 	var data: Dictionary = scene._capture_state()
 	var ids := LabObjects.movable()
-	check(data.version == 3 and data.bodies.keys() == ids and data.model.version == 6 and data.model.bodies.size() == 3 and data.model.zones.size() == 1 and data.model.targets.size() == 3,
+	check(data.version == 4 and data.bodies.keys() == ids and data.model.version == 6 and data.model.bodies.size() == 3 and data.model.zones.size() == 1 and data.model.targets.size() == 3,
 		"a save holds the place of all %d movable bodies, and a magic snapshot of version 6 (mana came in from the world meanwhile)" % ids.size())
 	scene._reset()
 	await ticks(1)

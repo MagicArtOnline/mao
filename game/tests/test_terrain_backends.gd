@@ -204,6 +204,9 @@ func _saves() -> void:
 	scene._work(Vector3i(7, 2, 9), false, true)
 	var lab: Dictionary = scene._capture_world().lab
 	var live: String = scene.terrain.export_json()
+	# such an old save knows of no bag: the lab in it is version 3 at most
+	lab.version = 3
+	for key in ["belongings", "places"]: lab.erase(key)
 	# a version 1 save as the lab wrote it before the port: a Vector3i-keyed dictionary
 	var v1 := {"version": 1, "lab": lab, "material": 2,
 		"terrain": {"version": 1, "site": "field-lab-v1", "edits": {Vector3i(7, 2, 10): false, Vector3i(7, 2, 9): false, Vector3i(8, 2, 8): false}}}

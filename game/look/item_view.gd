@@ -42,7 +42,7 @@ static func _plain(name: String) -> Material:
 			glass.shader = preload("res://look/places/splinter.gdshader")
 			var tokens := FxTokens.new()
 			glass.set_shader_parameter("mana", tokens.mana)
-			glass.set_shader_parameter("deep", tokens.mana_deep)
+			glass.set_shader_parameter("deep", tokens.mana_edge)
 			out = glass
 		"flame":
 			var flame := StandardMaterial3D.new()

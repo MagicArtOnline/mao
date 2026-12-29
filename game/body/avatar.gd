@@ -8,7 +8,7 @@ const Motion = preload("res://body/motion/Motion.cs")
 ## The player's collision shape ends this far under its middle (scripts/lab.gd).
 const FEET := 0.9
 ## What act() can be asked for, by the names the spells and tools have; the numbers are Motion.Deed.
-const DEEDS := {"heat": 1, "push": 2, "cut": 3, "fill": 4}
+const DEEDS := {"heat": 1, "push": 2, "cut": 3, "fill": 4, "gather": 3, "put": 4, "throw": 1}
 
 var body: PresetBody
 var motion := Motion.new()
