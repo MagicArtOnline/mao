@@ -31,6 +31,7 @@ look prints `RENDERINFO` with its draw calls and primitives (software renderer n
 | `lab_idle` | the lab at spawn |
 | `lab_aimed` | looking at the amber stone, in reach |
 | `lab_heat` | after a heat cast on amber, a few seconds later |
+| `lab_inspect` | the closer look at the heated amber stone |
 | `lab_push` | just after a push on slate |
 | `lab_refused` | the same cast from out of reach: the gauge and crosshair react, a message says why |
 | `lab_carve` | terrain carved with tool 4, material count beside the slots |
@@ -55,5 +56,5 @@ state directly.
 This is software rendering (Mesa llvmpipe or lavapipe), not a real GPU. Colours, shadow filtering, antialiasing, text hinting and
 performance can differ on real hardware and on Windows. "Wall time" in the driver is frames on a slow software
 renderer, so physics may settle slightly differently from a real run. The PNGs are for looking at, not for pixel
-comparison, and are never committed. The CI job `screenshots.yml` runs the tool and uploads them as an artifact; it is
+comparison, and are never committed. The CI job `screenshots.yml` runs the tool and uploads one artifact for each renderer and look; it is
 not a required check.

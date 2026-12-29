@@ -19,11 +19,12 @@ concurrency:
 
 jobs:
   screenshots:
-    name: lab screenshots (${{ matrix.renderer }})
+    name: lab screenshots (${{ matrix.renderer }}, ${{ matrix.look }})
     strategy:
       fail-fast: false
       matrix:
         renderer: [compatibility, forward_plus]
+        look: [station, toon_soft, voxel_placeholder]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -53,12 +54,13 @@ jobs:
       - name: Render the states
         env:
           SHOT_RENDERER: ${{ matrix.renderer }}
+          SHOT_LOOKS: ${{ matrix.look }}
         run: tools/screenshot/run.sh "$RUNNER_TEMP/shots"
       - name: Fail if a state is missing
         run: |
-          test "$(find "$RUNNER_TEMP/shots" -name '*.png' -not -path '*/side_by_side/*' | wc -l)" -eq 42  # 14 states x 3 looks
+          test "$(find "$RUNNER_TEMP/shots" -name '*.png' -not -path '*/side_by_side/*' | wc -l)" -eq 15  # the states of driver.gd
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: lab-screenshots-${{ matrix.renderer }}
+          name: lab-screenshots-${{ matrix.renderer }}-${{ matrix.look }}
           path: ${{ runner.temp }}/shots/**/*.png
           retention-days: 14
