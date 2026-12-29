@@ -98,7 +98,7 @@ This does not decide how the game represents terrain: the land is only seen and 
 - `view/view.gd` places the camera and says what is aimed at, in both views; `view/boom.gd` keeps the camera out of walls. Third person only
   moves the camera: looking, walking, reach and saves are the same. The crosshair finds the point, then a second ray from the character's
   eyes decides about reach and about what is in the way.
-- `view/view_settings.gd` holds the player's choices and, in `THIRD_PERSON_BY_DEFAULT`, the view a new player starts with.
+- `view/view_settings.gd` holds the player's choices and, in `THIRD_PERSON_BY_DEFAULT`, the view a new player starts with (third person; tests that place the camera by hand set `starts_in_third`).
 - `body/` is the character that is seen: see [body/README.md](body/README.md).
 - `tests/test_view.gd` checks the key, equal aim in both views, reach, walls, the camera in narrow places, feet, hands and settings.
 

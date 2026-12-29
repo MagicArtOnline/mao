@@ -8,6 +8,8 @@ const FEELERS := [Vector2(-0.4, 0), Vector2(0.4, 0), Vector2(-0.2, 0), Vector2(0
 const FEELER_WEIGHT := 0.6
 const PULL_IN := 14.0
 const LET_OUT := 3.2
+## And never faster than this (m/s), however far back it has to go.
+const LET_OUT_MOST := 5.0
 const WAIT := 0.25
 const SIDE_RATE := 10.0
 ## Where it is narrow the camera comes nearer to the middle, as far as the head still leaves the crosshair free, if that lets it stay
@@ -47,7 +49,7 @@ func advance(space: PhysicsDirectSpaceState3D, exclude: Array[RID], eye: Vector3
 		distance = lerpf(distance, soft, 1.0 - exp(-PULL_IN * delta))
 	else:
 		_clear_for += delta
-		if _clear_for > WAIT: distance = lerpf(distance, soft, 1.0 - exp(-LET_OUT * delta))
+		if _clear_for > WAIT: distance = minf(lerpf(distance, soft, 1.0 - exp(-LET_OUT * delta)), distance + LET_OUT_MOST * delta)
 	distance = minf(distance, hard)
 
 func _best_side(space: PhysicsDirectSpaceState3D, eye: Vector3, shoulder: Vector3, way: Vector3) -> float:
