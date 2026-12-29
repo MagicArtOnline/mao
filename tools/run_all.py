@@ -5,7 +5,8 @@
     python tools/run_all.py --godot    also the Godot-dependent parts (parity --live, the game build, the
                                        fifteen headless game tests, terrain backends live)
 
-Every suite runs even when an earlier one fails. One verdict line per suite is printed, followed by the
+Suites that build into shared folders run first, one after another; then the labs and the game tests, a few
+at a time. Every suite runs even when an earlier one fails. One verdict line per suite is printed, followed by the
 lines of its output that carry the counts. The exit status is 1 when any suite failed, 0 otherwise.
 
 Environment: GODOT_MONO (the .NET build of Godot, default godot-mono), GODOT (the standard build, default
@@ -21,6 +22,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -45,6 +48,7 @@ class Step:
     keep: str = "last"  # "last": the last output line; otherwise a regex, matching lines are kept
     godot: bool = False  # needs Godot
     temp_user_dir: bool = False  # run with XDG_DATA_HOME in a fresh temp dir so no save is touched
+    beside: bool = False  # disturbs no other suite once everything is built, so it may run next to others
     in_counts: bool = True  # counts.py records this step's result
     needs_addon_free: bool = False  # numbers differ with the Voxel Tools addon installed
 
@@ -71,8 +75,8 @@ def _steps() -> list[Step]:
         Step("parity", "python3 tools/parity/run.py", [PY, "tools/parity/run.py"]),
         Step("terrain-contract", "python3 tools/terrain/compare.py", [PY, "tools/terrain/compare.py"]),
         Step("creature-lab", f"dotnet run --project {creatures} -c Release",
-             [DOTNET, "run", "--project", creatures, "-c", "Release"]),
-        Step("worldgen-checks", "python3 tools/worldgen.py", [PY, "tools/worldgen.py"]),
+             [DOTNET, "run", "--project", creatures, "-c", "Release"], beside=True),
+        Step("worldgen-checks", "python3 tools/worldgen.py", [PY, "tools/worldgen.py"], beside=True),
         # --- Godot-dependent ---
         Step("parity-live", "python3 tools/parity/run.py --live --bridge",
              [PY, "tools/parity/run.py", "--live", "--bridge"], godot=True),
@@ -83,7 +87,7 @@ def _steps() -> list[Step]:
         steps.append(Step(
             t, f"godot-mono --headless --path game --script res://tests/{t}.gd",
             [godot_mono(), "--headless", "--path", "game", "--script", f"res://tests/{t}.gd"],
-            godot=True, temp_user_dir=True, needs_addon_free=(t in ("test_sky_light", "test_terrain_backends"))))
+            godot=True, temp_user_dir=True, beside=True, needs_addon_free=(t in ("test_sky_light", "test_terrain_backends"))))
     steps.append(Step("terrain-backends", "tools/terrain/run_all.sh", ["__terrain_backends__"],
                       godot=True, in_counts=False))
     return steps
@@ -153,6 +157,15 @@ def run_step(step: Step) -> Result:
     return Result(step, rc, out, kept)
 
 
+def run_steps(steps: list[Step]) -> Iterator[Result]:
+    """Results in the order of steps, whatever order they ran in."""
+    done = {s.name: run_step(s) for s in steps if not s.beside}
+    with ThreadPoolExecutor(max_workers=max(1, min(5, (os.cpu_count() or 1) // 2))) as pool:
+        waiting = {s.name: pool.submit(run_step, s) for s in steps if s.beside}
+        for step in steps:
+            yield done[step.name] if step.name in done else waiting[step.name].result()
+
+
 def main(argv: list[str]) -> int:
     with_godot = "--godot" in argv
     unknown = [a for a in argv if a not in ("--godot",)]
@@ -160,11 +173,8 @@ def main(argv: list[str]) -> int:
         print(__doc__)
         return 2
     failed: list[str] = []
-    for step in STEPS:
-        if step.godot and not with_godot:
-            continue
-        r = run_step(step)
-        ok = r.rc == 0
+    for r in run_steps([s for s in STEPS if with_godot or not s.godot]):
+        step, ok = r.step, r.rc == 0
         print(f"{'ok  ' if ok else 'FAIL'} {step.name}" + ("" if ok else f" (exit {r.rc})"))
         for l in r.lines:
             print(f"       {l}")

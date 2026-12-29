@@ -222,6 +222,11 @@ func _test_getting_up() -> void:
 		lab.way = Vector3.ZERO
 		if lab.mover.flying: _press(Controls.TOGGLE_FLY)
 	await _put(MEADOW)
+	_press(Controls.CULTIVATE)
+	lab.player.global_position.x += 10000.0
+	sitting.step(STEP)
+	check(sitting.seated, "the scene moving its origin far from the lab does not count as a shove")
+	await _put(MEADOW)
 	await _live(1.2)
 	check(sitting.seat == 0.0 and absf(lab.camera.position.y - Cultivation.STANDING_EYE) < 0.001 and not lab.hud.breath_guide.visible, "on their feet the view is as it was")
 	_press(Controls.TOGGLE_FLY)

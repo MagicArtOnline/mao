@@ -17,6 +17,8 @@ const REST_AFTER := 1.5
 const STILL_SPEED := 0.15
 ## Metres a seated player can be shoved before they are on their feet.
 const SHOVED := 0.12
+## Further than any shove in one step: the scene moved its origin under the player (scripts/open_land.gd), who sits where they sat.
+const ORIGIN_MOVED := 1000.0
 ## Seconds to sit down or get up, and how far the eye sinks.
 const SIT_SECONDS := 0.9
 const EYE_DROP := 0.62
@@ -75,8 +77,9 @@ func drop() -> void:
 	_show(0.0)
 
 func step(delta: float) -> void:
+	if lab.player.global_position.distance_to(_stood) > ORIGIN_MOVED: _stood = lab.player.global_position
 	if seated and _disturbed(): stand()
-	var quiet: bool = lab.player.is_on_floor() and lab.player.velocity.length() < STILL_SPEED and lab._may_move()
+	var quiet: bool = lab.player.is_on_floor() and lab.player.velocity.length() < STILL_SPEED
 	_still = _still + delta if quiet else 0.0
 	posture = Model.FOCUSED if seated else (Model.RESTING if _still >= REST_AFTER else Model.MOVING)
 	place = ManaPlaces.here(_spot()) if lab._at_lab() else {"id": ManaPlaces.OPEN, "reach": 0}
