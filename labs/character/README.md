@@ -66,7 +66,7 @@ blender -b --factory-startup -P tools/blender/skin.py                  # data/te
 
 | File | Bytes | SHA-256 |
 |---|---|---|
-| `data/hair.bin` | 1496464 | `e7d42843edfb064c6e6001fa055cbe51d585688370dc32f6786f00f974a532b7` |
+| `data/hair.bin` | 1491152 | `74ecaf80c6c59038b9b6e710cb88bc23541cab47fea20478fd6d3d3a06511375` |
 | `data/textures/hair.png` | 808602 | `902678b5528a8954dfe6ca067c07225b5d4fd7d0610847266334aad0859a3b13` |
 | `data/textures/skin.png` | 601318 | `c1df395bbef52da429a772f164f8b8ff51427949e0b26be163090f4ade8db406` |
 | `data/textures/face.png` | 162262 | `8b0e1acc6b8263b96494e82cc69eb652610c5c2487a97d9336a5d2284205dfc8` |
@@ -77,6 +77,7 @@ blender -b --factory-startup -P tools/blender/skin.py                  # data/te
   sliders. To change a style, edit its function in `styles.py` and run `hair.py` with its name.
 - **Beards and brows** (`face_hair.py`) are made the same way. Stubble is painted by the skin shader. On coily hair the
   beard is coily too. **Lashes** (`model/Lashes.cs`) grow along the edge of the lids, whatever shape the eyes have.
+- Hair and beard together have a limit (`Hairdresser.MostTriangles`); a very full pair loses some finer strips evenly.
 - One draw holds all four. `Hairdresser.Simpler` 1 leaves out the finest strips, 2 keeps only the closed layer, for distance.
   Nothing chooses it by distance yet.
 - **Skin**: pores and fine lines computed at a high resolution and baked down to a repeating picture, a second picture for the

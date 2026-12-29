@@ -141,7 +141,8 @@ void fragment() {
 	float root = smoothstep(-0.002, 0.010, UV.x + (noise3(p * 420.0) - 0.5) * 0.008);
 	float dots = noise3(p * vec3(2500.0, 1500.0, 2500.0));
 	// under hair the scalp lies in shade and does not shine, so gaps between locks read as depth
-	c = mix(c, hair * mix(0.35, 0.75, dots), root * scalp_cover * (0.75 + 0.25 * dots));
+	float pale = clamp(dot(hair, vec3(0.3, 0.6, 0.1)) * 4.0, 0.0, 1.0); // light hair lets light down to the scalp
+	c = mix(c, hair * mix(mix(0.35, 0.65, pale), mix(0.75, 1.0, pale), dots), root * scalp_cover * (0.75 + 0.25 * dots));
 	rough = mix(rough, 1.0, root * scalp_cover);
 	float side = abs(p.x), beside_ear = smoothstep(0.050, 0.060, side) * smoothstep(0.645, 0.655, p.y), upper = smoothstep(0.660, 0.664, p.y) * (1.0 - smoothstep(0.032, 0.036, side));
 	float chin = (1.0 - smoothstep(0.020, 0.030, side)) * (1.0 - upper);

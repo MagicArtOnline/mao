@@ -32,7 +32,7 @@ void fragment() {
 	ALPHA_TEXTURE_COORDINATE = texels;
 
 	float strand = fract(s.g + chance * 7.13);
-	vec3 c = hair_part ? mix(roots, colour, smoothstep(root_length * 0.7, root_length * 1.2 + 0.0005, UV2.x + (s.g - 0.5) * 0.012)) : COLOR.g > 0.6 && COLOR.g < 0.9 ? lash : COLOR.g > 0.9 ? beard * vec3(0.62, 0.60, 0.60) : beard;
+	vec3 c = hair_part ? mix(roots, colour, smoothstep(root_length * 0.7, root_length * 1.2 + 0.0005, UV2.x + (s.g - 0.5) * 0.012)) : COLOR.g > 0.6 && COLOR.g < 0.9 ? lash : COLOR.g > 0.9 ? beard * vec3(0.74, 0.71, 0.70) : beard;
 	c *= mix(0.84, 1.18, s.g) * mix(0.94, 1.06, chance);
 	c = mix(c, c * vec3(1.10, 1.04, 0.96), 0.7 * smoothstep(0.4, 1.0, along)); // tips are bleached a little by the sun
 	float white = step(1.0 - grey, strand);

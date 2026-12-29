@@ -110,7 +110,7 @@ def sideburns(g: Groom) -> None:
 # --- brows -----------------------------------------------------------------------------------------------------------
 
 
-def brow(g: Groom, rise: float = 0.0068, peak: float = 0.64, fall: float = 0.002, thick: float = 0.0034, thin: float = 0.0011, count: int = 78, length: float = 0.0078,
+def brow(g: Groom, rise: float = 0.0068, peak: float = 0.64, fall: float = 0.002, thick: float = 0.0034, thin: float = 0.0011, count: int = 66, length: float = 0.0078,
          drop: float = 0.0, wild: float = 0.10) -> None:
     """Cards of a few hairs each along a bow. At the nose the hairs stand up; further out the upper ones lie down and the lower ones up."""
     g.cut = STAYS

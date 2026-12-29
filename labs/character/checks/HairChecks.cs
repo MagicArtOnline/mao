@@ -7,7 +7,7 @@ using MAO.CharacterLab.Model;
 internal static partial class HairChecks
 {
     /// <summary>Hair, beard, brows and lashes of one character together. With the largest clothes and body this stays under the limit for a whole character.</summary>
-    private const int MostTriangles = 27_500, MostFar = 9_500;
+    private const int MostTriangles = 25_200, MostFar = 9_500;
     /// <summary>How deep a line of hair may lie in the skin, and which share of the points may be deeper (roots start in the skin).</summary>
     private const float Deep = 0.003f, DeepShare = 0.015f;
 
@@ -30,7 +30,9 @@ internal static partial class HairChecks
         ShapedBody average = Shaper.Build(body, new CharacterRecord());
         int none = Count(all, average, 0, 0, 0), noneFar = Count(far, average, 0, 0, 0);
         int[] hairs = [.. Schema.HairStyles.Select((_, i) => Count(all, average, i, 0, 0) - none)], beards = [.. Schema.Beards.Select((_, i) => Count(all, average, 0, i, 0) - none)];
-        int brows = Schema.BrowShapes.Select((_, i) => Count(all, average, 0, 0, i)).Max(), most = hairs.Max() + beards.Max() + brows;
+        int brows = Schema.BrowShapes.Select((_, i) => Count(all, average, 0, 0, i)).Max();
+        int heavy = Array.IndexOf([.. Schema.BrowShapes.Select((_, i) => Count(all, average, 0, 0, i))], brows);
+        int most = (from h in Enumerable.Range(0, hairs.Length) from b in Enumerable.Range(0, beards.Length) select (h, b)).AsParallel().WithDegreeOfParallelism(4).Max(p => Count(all, average, p.h, p.b, heavy));
         int mostFar = Schema.HairStyles.Select((_, i) => Count(far, average, i, 0, 0)).Max() + Schema.Beards.Select((_, i) => Count(far, average, 0, i, 0) - noneFar).Max();
         check("triangles in the largest hair with the largest beard", most <= MostTriangles, $"{most}, limit {MostTriangles}");
         check("triangles in hair far away", mostFar <= MostFar, $"{mostFar}, limit {MostFar}");

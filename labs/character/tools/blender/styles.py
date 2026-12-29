@@ -367,7 +367,7 @@ def cornrows(g: Groom) -> None:
         end = path[-1]
         hang, _ = falling(g, end, unit(path[-1] - path[-4]) + 0.3 * across * u * 0, 0.11 + 0.02 * g.rng.random(), 0.006)
         s = g.strip(hang, 7, 0.0095, "braid", TUBE, 0, root=1, tip=0.7)
-    hairline(g, 170, 0.009, lambda q, t: np.array([0, 0.3, -1.0]), 0.0008, tile="baby")
+    hairline(g, 170, 0.009, lambda q, t: np.array([0, 0.3, -1.0]), 0.0008, tile="baby", width=0.007, where=lambda p: p[:, 1] > 0.772)
 
 
 def cords(g: Groom, count: int, size: float, tile: str, end: float, lift: float, line: float = 0.0, spread: float = 0.09, tied: bool = False, points: int = 12) -> None:
@@ -520,5 +520,5 @@ HAIR = [
     ("cropped", cropped), ("side part", side_part), ("shoulder length", shoulder), ("tied back", tied_back), ("coily, round", coily_round, {"swell": True}),
     ("coily, short", coily_short, {"swell": True}), ("locs", locs, {"cover": 1.0}), ("buzz cut", buzz, {"cover": 0.85}), ("short with fringe", fringe_short), ("swept back", swept_back), ("shaved sides", shaved_sides, {"cover": 0.85}),
     ("bob with fringe", bob), ("wavy, short", short_wavy), ("wavy, long", long_wavy), ("long, straight", long_straight), ("curly", curly),
-    ("curly, short sides", curly_top), ("bun", knot_high), ("one braid", one_braid), ("flat braids", cornrows, {"cover": 0.45}), ("many braids", small_braids, {"cover": 0.95}),
+    ("curly, short sides", curly_top), ("bun", knot_high), ("one braid", one_braid), ("flat braids", cornrows, {"cover": 0.6}), ("many braids", small_braids, {"cover": 0.95}),
 ]

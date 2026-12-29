@@ -8,6 +8,8 @@ public sealed class Hairdresser(BodyData body, HairData data)
     /// <summary>What the hair material reads from Paint.y.</summary>
     private const float HairPart = 0f, BeardPart = 0.5f, BrowPart = 1f;
     private const int Around = 5;
+    /// <summary>Hair and beard together. A pair with more loses some of its finer strips, spread evenly.</summary>
+    public const int MostTriangles = 23_500;
 
     private readonly HairFit _fit = new(body);
 
@@ -18,12 +20,15 @@ public sealed class Hairdresser(BodyData body, HairData data)
     {
         var part = new MeshPart();
         HairFit.Head head = _fit.On(shaped, cloth);
-        if (HairOf(data, r) is { } hair) Lay(part, head, hair, r.Unit("hair_length"), r.Unit("hair_volume"), HairPart);
         // a coily head has a coily beard
         int tile = Array.FindIndex(data.Tiles, t => t.Name == "small coils");
-        if (r["beard"] > 1 && data.Find("beard", Schema.Beards[r["beard"]]) is { } beard)
-            Lay(part, head, HairOf(data, r) is { Swell: true } ? Coily(beard, tile) : beard, r.Unit("beard_length"), r.Unit("beard_length"), BeardPart);
-        if (data.Find("brow", Schema.BrowShapes[r["brow_shape"]]) is { } brows) Lay(part, head, brows, 1, 0.5f, BrowPart, 1 + 0.45f * r.Centred("brows"));
+        HairData.Style? hair = HairOf(data, r), beard = r["beard"] > 1 ? data.Find("beard", Schema.Beards[r["beard"]]) : null;
+        if (beard is not null && hair is { Swell: true }) beard = Coily(beard, tile);
+        HairData.Strip[] strips = [.. hair?.Strips ?? [], .. beard?.Strips ?? []];
+        float drop = Math.Max(0, strips.Sum(Triangles) - MostTriangles) / Math.Max(1f, strips.Where(s => s.Rank > 0).Sum(Triangles));
+        if (hair is not null) Lay(part, head, hair, drop, r.Unit("hair_length"), r.Unit("hair_volume"), HairPart);
+        if (beard is not null) Lay(part, head, beard, drop, r.Unit("beard_length"), r.Unit("beard_length"), BeardPart);
+        if (data.Find("brow", Schema.BrowShapes[r["brow_shape"]]) is { } brows) Lay(part, head, brows, 0, 1, 0.5f, BrowPart, 1 + 0.45f * r.Centred("brows"));
         Lashes.Add(part, body, shaped, data.Tiles.First(t => t.Name == "brow"), data.Tiles.First(t => t.Name == "dense"), r.Unit("lashes"));
         return part;
     }
@@ -43,7 +48,7 @@ public sealed class Hairdresser(BodyData body, HairData data)
         }
     }
 
-    private void Lay(MeshPart part, HairFit.Head head, HairData.Style style, float length, float volume, float kind, float wide = 1)
+    private void Lay(MeshPart part, HairFit.Head head, HairData.Style style, float drop, float length, float volume, float kind, float wide = 1)
     {
         float keep = style.Swell ? 1 : 0.6f + 0.4f * length;
         float lift = style.Swell ? (0.55f + 0.9f * length) * (0.85f + 0.3f * volume) : 0.65f + 0.7f * volume;
@@ -54,11 +59,15 @@ public sealed class Hairdresser(BodyData body, HairData data)
         for (int i = 0; i < style.Strips.Length; i++)
         {
             HairData.Strip s = style.Strips[i];
-            if (Simpler >= 2 && s.Rank > 0 || Simpler == 1 && s.Rank > 1) continue;
+            if (Simpler >= 2 && s.Rank > 0 || Simpler == 1 && s.Rank > 1 || s.Rank > 0 && i * 0.618034f % 1 < drop) continue;
             float cut = s.Cut is StripCut.Shortens or StripCut.Leads ? keep : 1;
             Ribbon(part, head, style, s, at, outward, above, cut, s.Cut == StripCut.Rides ? ride : default, kind, style.Swell ? 0.6f + 0.4f * lift : wide);
         }
     }
+
+    private int Across(in HairData.Strip s) => s.Shape switch { StripShape.Flat => 2, StripShape.Arch => Simpler >= 2 ? 2 : 3, _ => Simpler >= 2 ? 4 : Around + 1 };
+
+    private int Triangles(HairData.Strip s) => 2 * (s.Count - 1) * (Across(s) - 1);
 
     private static Vector3 Along(Vector3[] at, in HairData.Strip s, float t)
     {
@@ -71,7 +80,7 @@ public sealed class Hairdresser(BodyData body, HairData data)
     {
         HairData.Tile tile = data.Tiles[s.Tile];
         bool woven = tile.Name is "braid" or "loc";
-        int first = part.Points.Count, across = s.Shape switch { StripShape.Flat => 2, StripShape.Arch => Simpler >= 2 ? 2 : 3, _ => Simpler >= 2 ? 4 : Around + 1 };
+        int first = part.Points.Count, across = Across(s);
         bool mirror = s.Seed * 97 % 1 > 0.5f && !woven;
         float run = 0;
         Vector3 last = default;
