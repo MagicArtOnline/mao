@@ -42,7 +42,7 @@ def side_part(g: Groom, line: float = 0.030, top_length: float = 0.135, sides: f
     hairline(g, 120, 0.016, lambda q, t: flow_of(q)[0](q, t) if q[1] > 0.77 else swirl(q))
 
 
-def swept_back(g: Groom, keep=lambda p: (p[:, 1] > 0.768) | (p[:, 2] < 0.015), length: float = 0.13, lift: float = 0.016, sides: bool = True) -> None:
+def swept_back(g: Groom, keep=lambda p: (p[:, 1] > 0.768) | ((p[:, 2] < 0.015) & (p[:, 1] > 0.755)), length: float = 0.13, lift: float = 0.016, sides: bool = True) -> None:
     where = lambda p: (scalp(p) > 0.002) & (keep(p) if keep else True)
     for layer, (count, tile, wide) in enumerate(((200, "dense", 0.021), (230, "middle", 0.017), (90, "wisp", 0.009))):
         for p, n in zip(*g.head.spread(g.head.scalp_triangles, count, 81 + layer, where)):
@@ -54,7 +54,8 @@ def swept_back(g: Groom, keep=lambda p: (p[:, 1] > 0.768) | (p[:, 2] < 0.015), l
                           lambda t: 0.001 + up * smooth(0, 0.3, t), hold=0.5, step=0.0055)
             g.strip(path, 7, wide, tile, ARCH if layer < 2 else FLAT, layer, g.rng.normal(0, 0.12), root=0.8)
     if sides:
-        short_cover(g, 700, 0.020, swirl, 0.004, width=0.010, keep=lambda p: (p[:, 1] < 0.782) & (p[:, 2] > 0.0))
+        short_cover(g, 700, 0.020, swirl, 0.004, width=0.010, keep=lambda p: p[:, 1] < 0.785, spread=0.2)
+        short_cover(g, 450, 0.028, swirl, 0.007, width=0.010, keep=lambda p: (p[:, 1] < 0.790) & (p[:, 2] < 0.03), seed=9, spread=0.25)
     hairline(g, 110, 0.016, lambda q, t: np.array([0.2 * np.sign(q[0]), 0.5 if q[1] > 0.77 else -0.5, -1.0]))
 
 

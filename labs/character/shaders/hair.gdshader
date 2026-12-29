@@ -37,6 +37,15 @@ void vertex() {
 	}
 }
 
+// Mixes as light mixes, in either renderer: a few white hairs make dark hair grey.
+vec3 mix_light(vec3 a, vec3 b, float share) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return pow(mix(pow(a, vec3(2.2)), pow(b, vec3(2.2)), share), vec3(1.0 / 2.2));
+#else
+	return mix(a, b, share);
+#endif
+}
+
 void fragment() {
 	if (first_person) discard;
 	vec4 s = texture(strands, UV);
@@ -48,6 +57,9 @@ void fragment() {
 	// at the edge of the hair some strands are missing and the others begin later, so no edge is a line
 	float own = fract(strand * 5.17), begins = thin * own * 0.45;
 	ALPHA = s.a * smoothstep(begins - 0.02, begins + 0.04, along + 0.021) * smoothstep(-0.08, 0.08, strand - thin * 0.55);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	ALPHA_SCISSOR_THRESHOLD = 0.4; // without it this renderer blends hair unsorted and adds every light on top
+#endif
 	ALPHA_ANTIALIASING_EDGE = 0.45;
 	ALPHA_TEXTURE_COORDINATE = UV; // the picture keeps its cover in the distance by itself
 
@@ -56,7 +68,7 @@ void fragment() {
 	c = mix(c, c * vec3(1.10, 1.04, 0.96), 0.7 * smoothstep(0.4, 1.0, along)); // tips are bleached a little by the sun
 	float white = step(1.0 - grey, strand);
 	white = mix(white, grey, smoothstep(0.8, 2.2, blur));
-	if (COLOR.g < 0.6 || COLOR.g > 0.9) c = mix(c, lin(vec3(0.74, 0.73, 0.71)) * mix(0.8, 1.1, s.g), white * 0.85);
+	if (COLOR.g < 0.6 || COLOR.g > 0.9) c = mix_light(c, lin(vec3(0.74, 0.73, 0.71) * mix(0.9, 1.04, s.g)), white * 0.85);
 	open_sky = COLOR.g > 0.6 && COLOR.g < 0.9 ? 1.0 : COLOR.g > 0.4 && COLOR.g < 0.6 ? mix(COLOR.a, 1.0, 0.45) : COLOR.a; // short beard hairs hardly shade each other
 	flat_part = COLOR.g > 0.6 ? 0.25 : 1.0;
 	// between the strands of a lock it is darker, less so in light hair, which passes light on

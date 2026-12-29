@@ -42,17 +42,18 @@ def drawn_to(g: Groom, knot: np.ndarray, lift: float, keep=None, counts=(190, 20
     g.cut = SHORTENS
 
 
-def tail(g: Groom, start: np.ndarray, out: np.ndarray, length: float, wide: float, tiles=("dense", "middle", "wisp"), count: int = 54, curl: float = 0.0) -> None:
+def tail(g: Groom, start: np.ndarray, out: np.ndarray, length: float, wide: float, tiles=("dense", "middle", "wisp"), count: int = 76, curl: float = 0.0) -> None:
     """A free bundle: full from the band on, it rises a little, falls and thins to a brush of locks."""
     side = unit(np.cross([0, 1.0, 0], out))
     t = np.linspace(0, 1, 28)
     for i in range(count):
         a, ring, chance = i * 2.39996, np.sqrt((i + 0.5) / count), g.rng.random()
         size = length * (0.74 + 0.30 * chance)
-        belly = 0.42 + 0.58 * smooth(0, 0.16, t) - 0.50 * smooth(0.40, 1, t)
+        belly = 0.40 + 0.60 * smooth(0, 0.22, t) - 0.68 * smooth(0.45, 1, t)
         axis = start + out * (0.040 * np.sin(np.minimum(1, t * 3.6) * 1.5708) - 0.012 * smooth(0.3, 0.8, t))[:, None] + DOWN * (size * t - 0.030 * np.sin(np.minimum(1, t * 4.5) * 3.1416))[:, None]
-        bundle = 0.0035 * np.stack([np.sin(3 * a + t * 5), 0 * t, np.cos(2 * a + t * 4)], axis=1) * smooth(0.2, 0.9, t)[:, None]
-        path = axis + (side * np.cos(a) + out * np.sin(a) * 0.8) * ring * (wide * belly)[:, None] + bundle
+        axis = axis + (side * 0.010 * np.sin(t * 4.2 + 0.4)[:, None] + out * 0.008 * np.sin(t * 5.0)[:, None]) * smooth(0.15, 0.6, t)[:, None]
+        bundle = 0.0060 * np.stack([np.sin(3 * a + t * 5), 0 * t, np.cos(2 * a + t * 4)], axis=1) * smooth(0.2, 0.9, t)[:, None]
+        path = axis + (side * np.cos(a) + out * np.sin(a) * 0.9) * ring * (wide * belly)[:, None] + bundle
         path += curl * np.stack([np.sin(t * 14 + a), 0 * t, np.cos(t * 12 + a)], axis=1) * smooth(0.1, 0.5, t)[:, None]
         for k in range(4, len(path)):
             _, n, far = g.head.near(path[k])
@@ -87,7 +88,7 @@ def tied_back(g: Groom) -> None:
     g.cut = STAYS
     band(g, knot + out * 0.008, out, 0.0105)
     g.cut = SHORTENS
-    tail(g, knot, out, 0.33, 0.023)
+    tail(g, knot, out, 0.33, 0.028)
     face_strands(g)
 
 
