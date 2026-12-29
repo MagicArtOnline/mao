@@ -12,6 +12,16 @@ renderer/rendering_method.mobile="gl_compatibility"
 rendering_device/driver.windows="vulkan"
 rendering_device/fallback_to_opengl3=true
 
+[shader_globals]
+mao_blow={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+mao_blow_way={
+"type": "vec2",
+"value": Vector2(0, -1)
+}
+
 [mao]
 backend/name="CSharp"
 

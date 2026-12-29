@@ -10,6 +10,7 @@ const EventLog = preload("res://scripts/event_log.gd")
 const SpellEvents = preload("res://scripts/spell_events.gd")
 const FxSettings = preload("res://look/fx/fx_settings.gd")
 const LookRegistry = preload("res://look/look_registry.gd")
+const Inspect = preload("res://scripts/inspect.gd")
 const Hud = preload("res://ui/hud.gd")
 const Reticle = preload("res://ui/reticle.gd")
 const SAVE_FILE := "user://magic-sandbox-v1.save"
@@ -47,6 +48,8 @@ var hud: Hud
 var look
 ## Draws committed spell results and pending waits (look/fx/spell_fx.gd). It only ever hears about what has happened.
 var fx: Node3D
+## The closer look at one object (scripts/inspect.gd).
+var inspect: Inspect
 var cast_requested := false
 var read_requested := false
 var last_target: String = ""
@@ -68,6 +71,7 @@ func _ready() -> void:
 	fx = look.build_fx()
 	fx.bodies = objects
 	fx.limiter.reduce = FxSettings.reduce_flashes()
+	fx.feel.camera = camera
 	add_child(fx)
 	_build_hud()
 	_build_workbench()
@@ -210,6 +214,8 @@ func _build_hud() -> void:
 	add_child(layer)
 	hud = Hud.new(look.ui_tokens())
 	layer.add_child(hud)
+	inspect = Inspect.new(self)
+	add_child(inspect)
 	_update_hud()
 
 func _build_workbench() -> void:
@@ -259,28 +265,43 @@ func workbench_show(trace: Dictionary, id: String, direction: Vector3, targets: 
 
 ## The one way a spell result reaches the eye: after the commit, as plain events (scripts/spell_events.gd).
 func _show_results(trace: Dictionary, id: String, direction: Vector3, targets: Dictionary = {}) -> void:
-	var eye := camera.global_position
 	var forward := direction.normalized() if direction.length_squared() > 0.01 else -camera.global_basis.z
-	var view := {"beat": model.beat(), "target_id": id, "source": camera.global_transform * HAND, "anchor": player.global_position - Vector3(0, 0.95, 0), "direction": forward,
-		"aim": eye - camera.global_basis.z * Model.TOUCH_RANGE}
+	var view := {"beat": model.beat(), "target_id": id, "source": camera.global_transform * HAND, "anchor": _ground_under_player(), "direction": forward,
+		"aim": _aim_point()}
 	var events: Array = SpellEvents.from_trace(trace, view, _contact_place, targets)
 	fx.play(events)
 	for event in events:
 		if event.kind == "push" and event.status == "applied": look.push_burst(self, event.base, event.direction, event.impulse)
 	_refresh_waits()
 
-## Where a spell meets a target as seen from the caster: the surface point, its normal and the ground under it. Empty for an id
-## that has no body here.
+## The ground where the caster stands, or the feet in the air when it is far below.
+func _ground_under_player() -> Vector3:
+	var feet := player.global_position - Vector3(0, 0.95, 0)
+	feet.y = maxf(_ground_height(player.global_position, [player.get_rid()], feet.y), feet.y - 2.0)
+	return feet
+
+## Where a cast that has no target ends: the first thing in the way within reach, else the air at arm's length.
+func _aim_point() -> Vector3:
+	var eye := camera.global_position
+	var end := eye - camera.global_basis.z * Model.TOUCH_RANGE
+	return _ray(eye, end, [player.get_rid()]).get("position", end)
+
+func _ray(from: Vector3, to: Vector3, leave_out: Array) -> Dictionary:
+	var query := PhysicsRayQueryParameters3D.create(from, to)
+	query.exclude.assign(leave_out)
+	return get_world_3d().direct_space_state.intersect_ray(query)
+
+## Where a spell meets a target as seen from the caster: the surface point, its normal and the ground under it; the coarse
+## band it has now and what it is made of. Empty for an id that has no body here.
 func _contact_place(id: String) -> Dictionary:
 	if not objects.has(id): return {}
 	var center: Vector3 = objects[id].global_position
 	var eye := camera.global_position
-	var place := {"target": center, "normal": (eye - center).normalized(), "base": Vector3(center.x, _ground_height(center, [player.get_rid(), objects[id].get_rid()], center.y - 0.35), center.z)}
+	var place := {"target": center, "normal": (eye - center).normalized(), "base": Vector3(center.x, _ground_height(center, [player.get_rid(), objects[id].get_rid()], center.y - 0.35), center.z),
+		"band": _heat_category(model.target(id).temperature), "material": str(objects[id].get_meta("material", "stone"))}
 	# the aimed point first, else the side of the object that faces the caster
 	for toward in [eye - camera.global_basis.z * 12.0, center]:
-		var query := PhysicsRayQueryParameters3D.create(eye, toward)
-		query.exclude = [player.get_rid()]
-		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		var hit := _ray(eye, toward, [player.get_rid()])
 		if hit.get("collider") == objects[id]:
 			place.target = hit.position
 			place.normal = hit.normal
@@ -294,6 +315,7 @@ func _refresh_waits() -> void:
 func _restart_fx() -> void:
 	if fx == null: return
 	fx.clear()
+	inspect.drop()
 	_refresh_waits()
 
 func _input(event: InputEvent) -> void:
@@ -323,7 +345,7 @@ func _on_action(event: InputEvent) -> void:
 	elif Controls.pressed(event, Controls.DEBUG): hud.toggle_debug()
 	elif Controls.pressed(event, Controls.TIME_OF_DAY): _report(Text.t("time_of_day_" + look.next_time_of_day()))
 	elif Controls.pressed(event, Controls.REDUCE_FLASHES): _toggle_reduce_flashes()
-	elif Controls.pressed(event, Controls.RELEASE_CURSOR): Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif Controls.pressed(event, Controls.RELEASE_CURSOR) and not inspect.stop(): Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_update_hud()
 
 func _toggle_fly() -> void:
@@ -355,23 +377,29 @@ func _physics_process(delta: float) -> void:
 	if hud.debug.visible: hud.debug.set_rows(_debug_rows())
 	if cast_requested:
 		cast_requested = false
+		inspect.stop()
 		_apply_cast(last_target, last_contact, -camera.global_basis.z)
 	if read_requested:
 		read_requested = false
-		_show_results({"reads": [{"node": "", "target": last_target, "absent": not last_contact}]}, last_target, -camera.global_basis.z)
-		if last_contact:
-			_report(Text.t("read_out", [_object_name(last_target), Text.t("band_" + _heat_category(model.target(last_target).temperature))]))
-		else:
-			_report(Text.t("read_out_of_reach", [Text.reason("OutOfContact")]), "refused")
+		if not inspect.stop(): _look_closely()
 	for id in objects:
 		# Coarse category only; the exact internal temperature is not exposed to the player.
 		_look_thermal(id, fx.shown_temperature(id, model.target(id).temperature))
 		if objects[id].position.y < LOST_BELOW: _put(id, spawns[id])
 
+## RMB: feel the thing aimed at. A thing in sight but out of reach is looked at too, and its warmth is said to be unknown.
+func _look_closely() -> void:
+	_show_results({"reads": [{"node": "", "target": last_target, "absent": not last_contact}]}, last_target, -camera.global_basis.z)
+	if last_contact: inspect.start(last_target, _heat_category(model.target(last_target).temperature))
+	elif last_target != "": inspect.start(last_target, "", "OutOfContact")
+	else: _report(Text.t("read_out_of_reach", [Text.reason("OutOfContact")]), "refused")
+
 ## Shows a stone's heat: the glowing texture variant fades in with the temperature and warm stones steam, hot ones throw
 ## embers. The band is the lab's own coarse category (_heat_category), the same one RMB reads out; nothing here is a rule.
 func _look_thermal(id: String, temperature: int) -> void:
-	look.apply_heat(materials[id], objects[id], temperature, _heat_category(temperature))
+	var band := _heat_category(temperature)
+	look.apply_heat(materials[id], objects[id], temperature, band)
+	fx.show_band(id, band)
 
 func _aim() -> void:
 	last_target = ""
