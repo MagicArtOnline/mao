@@ -26,6 +26,7 @@ func _run() -> void:
 	root.add_child(lab)
 	await process_frame
 	lab.hud.hide()
+	lab.open_land.stream.Budget = 300.0 # a picture has no frame rate; the flight sets it back
 	var names: Array = NAMES if OS.get_environment("SHOT_ONLY") == "" else Array(OS.get_environment("SHOT_ONLY").split(","))
 	for name in names: await _shot(name)
 	quit(0)
@@ -67,7 +68,7 @@ func _save(name: String, frames: int = 8) -> void:
 	for i in frames: await process_frame
 	RenderingServer.render_loop_enabled = false
 	root.get_texture().get_image().save_png(out.path_join(name + ".png"))
-	print("SHOT ", name, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+	print("SHOT ", name, "" if lab.open_land.stream.Settled() else " (still loading)", " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		" primitives ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 
 ## Eight pictures a second apart at the highest flying speed, at the pace of a real clock so the workers get no extra time.
@@ -75,6 +76,7 @@ func _fly() -> void:
 	_put(Vector2(-60, -60), 14.0, 20.0, -8.0)
 	for i in 4: await process_frame
 	while not lab.open_land.stream.Settled(): await process_frame
+	lab.open_land.stream.Budget = 2.0
 	var way: Vector3 = -lab.player.global_basis.z * 22.0
 	for shot in 8:
 		var began := Time.get_ticks_msec()

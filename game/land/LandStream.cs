@@ -32,8 +32,8 @@ public partial class LandStream : Node3D
     /// <summary>The picture is planned anew when the viewer is this far from the middle of the last plan, and a plan is given up at this.</summary>
     private const double Stale = 12, Lost = 220;
     private const float FadeSeconds = 0.25f;
-    /// <summary>Levels of detail the first plans stop at: something coarse is there at once.</summary>
-    private static readonly int[] FirstPlans = [3, 0];
+    /// <summary>The finest level of the first picture, so that something is there at once, and of one in the fastest flight.</summary>
+    private const int Coarsest = 4;
 
     /// <summary>Metres of land in every direction.</summary>
     public double Reach { get; set; } = 1900;
@@ -43,13 +43,16 @@ public partial class LandStream : Node3D
     private World _world = null!;
     private ILandDress _dress = null!;
     private LandWorkers? _workers;
+    private Node3D? _warm;
     private Rect2 _hole;
     private double _level;
     private long _originX, _originZ;
 
     private sealed record Plan(double X, double Y, double Z, HashSet<ChunkRequest> Chunks, int Finest);
     private Plan? _shownPlan, _nextPlan;
-    private int _firstPlan;
+    private int _finest = Coarsest;
+    private long _planned;
+    private double _planSeconds = 1;
     // null for a chunk without anything in it
     private Dictionary<ChunkRequest, LandPiece?> _shown = [];
     private readonly Dictionary<ChunkRequest, LandPiece?> _ready = [], _solid = [], _close = [];
@@ -64,7 +67,8 @@ public partial class LandStream : Node3D
     private double _sinceAsked = 1;
     private bool _failed;
 
-    private int _frames, _swaps, _shifts, _held;
+    private int _frames, _late, _swaps, _shifts, _held;
+    private readonly Dictionary<string, (int Count, double Sum, double Most)> _costs = [];
     private double _worst, _spent, _worstStep, _worstPlan;
 
     /// <summary>
@@ -77,7 +81,39 @@ public partial class LandStream : Node3D
         _dress = (ILandDress)dress;
         _hole = hole;
         // leave most of the machine to the game
+        WarmUp();
         _workers = new LandWorkers(Math.Clamp(System.Environment.ProcessorCount / 2 - 1, 1, 4), (job, cancel) => MadeLand.Of(_world, _dress, job, _hole, cancel));
+    }
+
+    /// <summary>
+    /// Shows one of everything deep under the ground until the first picture, so the graphics card's programs are made while the lab
+    /// loads and not in the middle of a walk.
+    /// </summary>
+    private void WarmUp()
+    {
+        _warm = new Node3D { Position = new Vector3(0, -900, 0) };
+        AddChild(_warm);
+        var corner = new Godot.Collections.Array();
+        corner.Resize((int)Mesh.ArrayType.Max);
+        corner[(int)Mesh.ArrayType.Vertex] = new[] { Vector3.Zero, Vector3.Right, Vector3.Back };
+        corner[(int)Mesh.ArrayType.Normal] = new[] { Vector3.Up, Vector3.Up, Vector3.Up };
+        corner[(int)Mesh.ArrayType.Index] = new[] { 0, 1, 2 };
+        var water = corner.Duplicate();
+        corner[(int)Mesh.ArrayType.Custom0] = corner[(int)Mesh.ArrayType.Custom1] = new byte[12];
+        water[(int)Mesh.ArrayType.Color] = new[] { Colors.White, Colors.White, Colors.White };
+        water[(int)Mesh.ArrayType.TexUV] = new Vector2[3];
+        var one = new LandPiece();
+        one.SetGround(corner.Duplicate(), _dress.Ground, true);
+        one.SetWater(water, _dress.Water);
+        var row = new float[] { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0 };
+        foreach (var kind in _dress.Kinds) one.AddPatch(new LandPatch(0, kind.Custom ? row : row[..12], new Aabb(-Vector3.One, Vector3.One * 2)), kind);
+        var fading = new LandPiece();
+        fading.SetGround(corner, _dress.GroundFading, true);
+        foreach (var piece in new[] { one, fading })
+        {
+            piece.Root.Visible = true;
+            _warm.AddChild(piece.Root);
+        }
     }
 
     public override void _ExitTree()
@@ -189,6 +225,7 @@ public partial class LandStream : Node3D
         _frames++;
         _spent += clock.Elapsed.TotalMilliseconds;
         _worst = Math.Max(_worst, clock.Elapsed.TotalMilliseconds);
+        if (clock.Elapsed.TotalMilliseconds > Budget * 2) _late++;
         if (_workers.Failure is { } failure && !_failed)
         {
             _failed = true;
@@ -252,8 +289,10 @@ public partial class LandStream : Node3D
             piece.Missing--;
             any = true;
             var took = clock.Elapsed.TotalMilliseconds - now;
-            if (size > 200) _sizeCost += (took / size - _sizeCost) * 0.05;
+            if (size > 200) _sizeCost += (Math.Min(took / size, _sizeCost * 4) - _sizeCost) * 0.05; // a hiccup of the machine says nothing
             _worstStep = Math.Max(_worstStep, took);
+            var cost = _costs.GetValueOrDefault(act.Method.Name);
+            _costs[act.Method.Name] = (cost.Count + 1, cost.Sum + took, Math.Max(cost.Most, took));
         }
         while (_leaving.Count > 0 && clock.Elapsed.TotalMilliseconds < Budget)
         {
@@ -299,7 +338,12 @@ public partial class LandStream : Node3D
         foreach (var piece in _coming) See(piece, 0);
         _fade = 0;
         _shownPlan = _nextPlan;
+        // one that took long because it was the first or the machine was busy should not send the next one far ahead
+        _planSeconds = Math.Min(Stopwatch.GetElapsedTime(_planned).TotalSeconds, 10);
+        if (_velocity.Length() * _planSeconds < Lost * 0.4) _finest = _velocity.Length() < 1 ? 0 : Math.Max(_finest - 1, 0);
         _nextPlan = null;
+        _warm?.QueueFree();
+        _warm = null;
         _swaps++;
         _sinceAsked = 1;
         Drop(_ready, _ => true); // left over from a plan that was given up
@@ -338,18 +382,21 @@ public partial class LandStream : Node3D
     {
         double x = _viewer.X + (double)_originX, y = _viewer.Y + _level, z = _viewer.Z + (double)_originZ;
         // where the viewer will be when the next picture is ready
-        var ahead = _velocity * 1.2f;
+        var ahead = _velocity * (float)Math.Clamp(_planSeconds, 0.5, 3);
         if (_nextPlan != null && Far(_nextPlan) > Lost)
         {
+            // too fast for this much detail: what is made already is kept, and the next picture is a coarser one
+            _finest = Math.Min(_finest + 1, Coarsest);
             _nextPlan = null;
-            Drop(_ready, _ => true);
         }
-        if (_nextPlan == null && (_firstPlan < FirstPlans.Length || Far(_shownPlan!) > Stale))
+        if (_nextPlan == null && (_shownPlan == null || _shownPlan.Finest > _finest || Far(_shownPlan) > Stale))
         {
-            var finest = FirstPlans[Math.Min(_firstPlan, FirstPlans.Length - 1)];
-            _firstPlan++;
             double px = x + ahead.X, py = y + ahead.Y, pz = z + ahead.Z;
-            _nextPlan = new Plan(px, py, pz, [.. ChunkLayout.Around(px, py, pz, Reach, finest)], finest);
+            _nextPlan = new Plan(px, py, pz, [.. ChunkLayout.Around(px, py, pz, Reach, _finest)], _finest);
+            _planned = Stopwatch.GetTimestamp();
+            var chunks = _nextPlan.Chunks;
+            foreach (var (request, piece) in _ready.ToArray())
+                if (!chunks.Contains(request)) Remove(_ready, request, piece);
         }
 
         var wanted = new Dictionary<LandJob, float>();
@@ -376,13 +423,16 @@ public partial class LandStream : Node3D
     private void Drop(Dictionary<ChunkRequest, LandPiece?> pieces, Predicate<ChunkId> goes)
     {
         foreach (var (request, piece) in pieces.ToArray())
-        {
-            if (!goes(request.Id) || piece?.Missing > 0) continue;
-            pieces.Remove(request);
-            if (piece == null) continue;
-            piece.Root.Visible = false;
-            _leaving.Enqueue(piece);
-        }
+            if (goes(request.Id)) Remove(pieces, request, piece);
+    }
+
+    private void Remove(Dictionary<ChunkRequest, LandPiece?> pieces, ChunkRequest request, LandPiece? piece)
+    {
+        if (piece?.Missing > 0) return;
+        pieces.Remove(request);
+        if (piece == null) return;
+        piece.Root.Visible = false;
+        _leaving.Enqueue(piece);
     }
 
     private Vector3 Towards(ChunkId id)
@@ -410,7 +460,7 @@ public partial class LandStream : Node3D
     // ---- what the tests and the overlay ask ----
 
     /// <summary>True when everything around the viewer is there and nothing is being made.</summary>
-    public bool Settled() => _firstPlan >= FirstPlans.Length && _nextPlan == null && _fade >= 1 && _workers!.Pending == 0 && _steps.Count + _urgentSteps.Count + _leaving.Count == 0 && _workers.Done.IsEmpty && _sinceAsked < 0.1;
+    public bool Settled() => _shownPlan?.Finest == 0 && _nextPlan == null && _fade >= 1 && _workers!.Pending == 0 && _steps.Count + _urgentSteps.Count + _leaving.Count == 0 && _workers.Done.IsEmpty && _sinceAsked < 0.1;
 
     /// <summary>
     /// Chunks that the picture around a place of the scene lacks: 0 when every place within reach is covered exactly once by what is shown.
@@ -439,13 +489,14 @@ public partial class LandStream : Node3D
         foreach (Node child in GetChildren()) nodes += child.GetChildCount() + 1;
         return new GDictionary
         {
-            ["frames"] = _frames, ["mean_ms"] = _spent / Math.Max(_frames, 1), ["worst_ms"] = _worst, ["worst_step_ms"] = _worstStep, ["worst_plan_ms"] = _worstPlan,
+            ["frames"] = _frames, ["late"] = _late, ["mean_ms"] = _spent / Math.Max(_frames, 1), ["worst_ms"] = _worst, ["worst_step_ms"] = _worstStep, ["worst_plan_ms"] = _worstPlan,
             ["job_ms"] = _workers!.BusyMilliseconds / Math.Max(_workers.Finished, 1), ["jobs"] = _workers.Finished, ["cancelled"] = _workers.Cancelled, ["pending"] = _workers.Pending, ["threads"] = _workers.Count,
             ["pictures"] = _swaps, ["shifts"] = _shifts, ["held"] = _held, ["shown"] = _shown.Count(p => p.Value != null), ["solid"] = _solid.Count, ["nodes"] = nodes, ["cached"] = _world.CachedItems,
+            ["state"] = string.Join("; ", _costs.Select(c => $"{c.Key} n {c.Value.Count} mean {c.Value.Sum / c.Value.Count:0.00} most {c.Value.Most:0.0}")) + $" gc {GC.CollectionCount(0)} {GC.CollectionCount(1)} {GC.CollectionCount(2)} pause {GC.GetTotalPauseDuration().TotalMilliseconds:0} plan {_nextPlan?.Chunks.Count} finest {_finest} planned in {_planSeconds:0.0} s, fade {_fade} ready {_ready.Count} half {_ready.Values.Count(p => p?.Missing > 0)} lacking {_nextPlan?.Chunks.Count(r => !_shown.ContainsKey(r) && !_ready.ContainsKey(r))} steps {_steps.Count} {_urgentSteps.Count} leaving {_leaving.Count}",
             ["failed"] = _workers.Failure?.ToString() ?? "",
         };
     }
 
     /// <summary>Starts the times and counts of Stats again.</summary>
-    public void ResetStats() => (_frames, _spent, _worst, _worstStep, _worstPlan, _held) = (0, 0, 0, 0, 0, 0);
+    public void ResetStats() => (_frames, _late, _spent, _worst, _worstStep, _worstPlan, _held) = (0, 0, 0, 0, 0, 0, 0);
 }
