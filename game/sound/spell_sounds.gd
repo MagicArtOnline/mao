@@ -26,6 +26,7 @@ var _voices
 var _coming: Array = []
 var _calm := 0.0
 var _store := 0
+var _level := 1
 var _breathing := ""
 ## What is looked at closely, or was a moment ago.
 var _read := ""
@@ -55,6 +56,7 @@ func step(delta: float) -> void:
 func drop() -> void:
 	_coming.clear()
 	_store = _lab.model.capacity()
+	_level = _lab.model.growth().level
 	_calm = _lab.model.calm()
 
 func _heat(event: Dictionary) -> void:
@@ -90,7 +92,11 @@ func _cultivate() -> void:
 	var calm: float = _lab.model.calm()
 	if calm >= 1.0 and _calm < 1.0: _voices.play_flat("ring_full")
 	_calm = calm
-	if _lab.model.capacity() > _store: _voices.play_flat("store_grew")
+	if _lab.model.capacity() > _store:
+		# a new level has a sound of its own, with its words (interface_sounds.gd)
+		var level: int = _lab.model.growth().level
+		if level == _level: _voices.play_flat("store_grew")
+		_level = level
 	_store = _lab.model.capacity()
 	var rate: float = _lab.model.flow(sitting.place.id, sitting.place.reach, sitting.posture) * sitting.TICKS_PER_SECOND
 	var comes: bool = _lab.model.mana < _lab.model.capacity() and sitting.posture != sitting.Model.MOVING

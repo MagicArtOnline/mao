@@ -58,6 +58,7 @@ func _run() -> void:
 	await _test_things()
 	await _test_breath()
 	await _test_load()
+	await _test_news()
 	lab.queue_free()
 	await process_frame
 	check(_air_filter().cutoff_hz == Buses.OPEN_HZ, "the world leaves the air as it found it")
@@ -286,3 +287,31 @@ func _test_load() -> void:
 	heard.clear()
 	await _live(0.4)
 	check(_count("hit_") + _count("land") == 0, "a reset does not thud %s" % [heard])
+
+func _test_news() -> void:
+	var sounds := InterfaceSounds.new(root)
+	root.add_child(sounds)
+	sounds.adopt(lab)
+	var said: Array = []
+	sounds.voices.started.connect(func(sound: String, _placed: bool) -> void: said.append(sound))
+	lab.hud.forget_news()
+	heard.clear()
+	lab.learning.awake = true
+	lab.learning.did("heat", "stone")
+	check(said == ["news_small"], "something found has its small sound %s" % [said])
+	lab.learning.did("heat", "stone")
+	check(said.size() == 1, "and only the first time")
+	said.clear()
+	lab.hud.discovered("land", "", "", 10, true)
+	lab.hud.level_reached(2, 100)
+	await _live(1.0)
+	check(said == ["news_great"], "a great place sounds with its words, and the level waits for its own %s" % [said])
+	await _live(4.0)
+	check(said == ["news_great", "news_level"], "then the level is heard %s" % [said])
+	heard.clear()
+	while lab.model.growth().level == 1: lab.model.learn("land", "try_%d" % lab.model.deeds().size(), 0, "station")
+	await _live(0.2)
+	check(not heard.has("store_grew"), "what a level adds to the store has no second sound %s" % [heard])
+	lab.learning.awake = false
+	lab._reset()
+	sounds.queue_free()

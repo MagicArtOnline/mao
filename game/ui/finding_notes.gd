@@ -1,5 +1,7 @@
 extends VBoxContainer
 ## Small notes at the side of the picture: something was done for the first time, and what it gave. Newest at the bottom, gone after a while.
+## A note begins to show.
+signal came
 const Icons = preload("res://ui/icons.gd")
 const ThemeBuilder = preload("res://ui/theme_builder.gd")
 const Text = preload("res://scripts/workbench_text.gd")
@@ -25,6 +27,7 @@ func push(icon: String, caption: String, title: String, experience: int) -> void
 	tween.tween_interval(HOLD_SECONDS)
 	tween.tween_property(note, "modulate:a", 0.0, 0.6)
 	tween.tween_callback(note.queue_free)
+	came.emit()
 
 func clear() -> void:
 	for note in get_children(): _drop(note)

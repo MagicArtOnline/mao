@@ -234,6 +234,21 @@ func _pause_section() -> void:
 	_top().entries.menu_resume.pressed.emit()
 	check(shell.state == Shell.State.PLAYING and not world.cast_requested and not Input.is_action_pressed(Controls.JUMP), "resuming casts nothing and forgets held keys")
 	await _frames(2)
+	var said: Array = []
+	var hear := func(sound: String, _placed: bool) -> void: said.append(sound)
+	# the menu has only just been heard, and no sound starts twice in one moment
+	await create_timer(0.1).timeout
+	shell.sounds.voices.started.connect(hear)
+	shell.open_screen("")
+	await _frames(3)
+	check(said == ["ui_open"], "the game screen opens with one sound %s" % [said])
+	said.clear()
+	_top().turn_to(_top().section + 1)
+	await _frames(3)
+	check(said == ["ui_page"], "and turning to another page is heard as a page %s" % [said])
+	shell.sounds.voices.started.disconnect(hear)
+	shell.resume()
+	await _frames(2)
 
 func _leave_section() -> void:
 	var world: Node = shell.world

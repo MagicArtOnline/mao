@@ -56,6 +56,8 @@ jobs:
         run: XDG_DATA_HOME="$(mktemp -d)" timeout 300 "$GODOT_MONO" --headless --path game --import || true
       - name: Six game suites (exact expected counts; the missing addon is reported as SKIPPED)
         run: tools/ci/godot_tests.sh
+      - name: Leave the game in every way (nothing may be left over)
+        run: tools/ci/clean_exit.sh
       - name: Parity, live and through the bridge
         run: python tools/parity/run.py --live --bridge
 

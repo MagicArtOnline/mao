@@ -2,7 +2,7 @@ extends Node
 ## The sounds of the menus and pages. It finds the buttons by itself: whatever button or slider appears under the node it watches is heard.
 ## Several things often happen in one frame (a press that opens a page that takes the focus); only the most telling one sounds.
 const Voices = preload("res://sound/voices.gd")
-const RANKS := ["", "ui_hover", "ui_press", "ui_close", "ui_open", "ui_save", "ui_error"]
+const RANKS := ["", "ui_hover", "ui_press", "ui_page", "ui_close", "ui_open", "ui_save", "ui_error"]
 ## The clearing at dusk behind the title.
 const TITLE := {"title_wind": {"sound": "wind_low", "level": 0.6}, "title_insects": {"sound": "insects", "level": 0.6}, "title_fire": {"sound": "camp_fire", "level": 0.35}}
 
@@ -34,6 +34,9 @@ func adopt(world: Node) -> void:
 	world.workbench.closed.connect(say.bind("ui_close"))
 	var help: Control = world.hud.help
 	help.visibility_changed.connect(func() -> void: say("ui_open" if help.visible else "ui_close"))
+	# with the words, not with the deed: a second card waits until the first has gone
+	world.hud.notes.came.connect(voices.play_flat.bind("news_small"))
+	world.hud.cards.came.connect(func(what: String) -> void: voices.play_flat("news_" + what))
 	world.sound.told.connect(func(what: String) -> void: say("ui_error" if what == "refused_io" else "ui_save"))
 
 func _process(_delta: float) -> void:

@@ -23,6 +23,7 @@ import dsp
 import hits
 import interface
 import magic
+import news
 import recordings
 import steps
 import world
@@ -90,7 +91,7 @@ def main():
     (GAME / "files").mkdir(parents=True, exist_ok=True)
     sources = json.loads((HERE / "sources.json").read_text(encoding="utf-8"))
     put = Put(sys.argv[2:])
-    for maker in (steps, hits, magic, world, interface): maker.make(put)
+    for maker in (steps, hits, magic, world, interface, news): maker.make(put)
     recordings.make(put, sys.argv[1], sources)
     listed = GAME / "SOURCES.json"
     old = json.loads(listed.read_text(encoding="utf-8"))["files"] if put.only and listed.exists() else {}

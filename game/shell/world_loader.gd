@@ -2,7 +2,7 @@ extends Node
 ## Makes a world while a loading screen shows how far it is: the scene from disk on another thread, then one building step a frame, then
 ## the land around the player, then a warm-up of everything a spell draws. The world's time does not run meanwhile: the tree is paused
 ## when "finished" comes. shell.gd owns the
-## result; when loading is broken off, freeing this node is enough.
+## result; to break the loading off, wait for give_up() and free this node.
 const WarmUp = preload("res://shell/warm_up.gd")
 const SCENE := "res://scenes/world.tscn"
 ## About how long each part takes compared with the others (measured once, headless, in milliseconds): only the bar's pace hangs on it.
@@ -23,11 +23,14 @@ signal finished(world: Node3D, load_error: String)
 
 var _done := 0.0
 var _all := 0.0
+var _reading := Thread.new()
+var _given_up := false
 
 ## host: the node the world becomes a child of. resume: take over the save.
 func start(host: Node, resume: bool, prepare: Callable = Callable()) -> void:
 	for key in WEIGHTS: _all += WEIGHTS[key] if resume or key != "load_save" else 0
 	var scene: PackedScene = await _open()
+	if _given_up: return
 	if scene == null:
 		finished.emit(null, "")
 		return
@@ -50,20 +53,20 @@ func start(host: Node, resume: bool, prepare: Callable = Callable()) -> void:
 	await _warm(world)
 	finished.emit(world, refused)
 
-## The threaded load leaves a few empty objects of the engine behind that Godot 4.8 warns about on exit ("ObjectDB instances were leaked");
-## the same happens without any code of the game, and a plain load, which has none, would freeze the window.
+## A plain load on a thread of its own: ResourceLoader.load_threaded_request would tell how far it is, but Godot 4.8 leaves empty objects
+## behind with it, about a dozen a world, and warns about them on exit ("ObjectDB instances were leaked").
 func _open() -> PackedScene:
 	_tell("load_open", 0.0)
-	if ResourceLoader.load_threaded_request(SCENE) != OK: return null
-	var share := []
-	while true:
-		match ResourceLoader.load_threaded_get_status(SCENE, share):
-			ResourceLoader.THREAD_LOAD_IN_PROGRESS: _tell("load_open", share[0])
-			ResourceLoader.THREAD_LOAD_LOADED: break
-			_: return null
-		await _frame()
+	_reading.start(ResourceLoader.load.bind(SCENE))
+	while _reading.is_alive(): await _frame()
 	_count("load_open")
-	return ResourceLoader.load_threaded_get(SCENE)
+	return _reading.wait_to_finish()
+
+## Breaks the loading off; this node can be freed when it returns. It waits frame by frame: the thread needs the main one now and then, so
+## a wait that stops the frames would never end.
+func give_up() -> void:
+	_given_up = true
+	while _reading.is_alive(): await _frame()
 
 func _build(world: Node3D) -> void:
 	var steps: Array = world.build_steps()
