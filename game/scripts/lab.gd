@@ -631,9 +631,11 @@ func _save() -> bool:
 
 ## True when the save was taken over; else last_load_error says why, and nothing has changed.
 func _load() -> bool:
+	last_load_error = "no_valid_save"
+	last_load_detail = ""
 	var file := FileAccess.open(SAVE_FILE, FileAccess.READ)
 	if file == null or file.get_length() > MAX_SAVE_BYTES:
-		_report(Text.reason("no_valid_save"), "refused"); _log_io("load", "no_valid_save"); return false
+		_report(Text.reason("no_valid_save"), "refused"); _log_io("load", "no_valid_save"); _note_refused(); return false
 	last_load_error = "not_a_save"
 	var data: Variant = file.get_var(false)
 	if data is Dictionary and _restore_state(data):
