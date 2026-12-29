@@ -69,7 +69,7 @@ public static class Schema
 
     public static readonly IReadOnlyList<Part> Parts =
     [
-        new("Build", "Body", "pelvis", new(0, 0.05f, 0), 2.35f),
+        new("Build", "Body", "pelvis", new(0, -0.03f, 0), 2.5f),
         new("Neck", "Body", "neck_01", new(0, 0.60f, 0.05f), 0.6f, 0.6f),
         new("Chest and back", "Body", "spine_03", new(0, 0.40f, 0.1f), 0.9f, 0.5f),
         new("Belly and waist", "Body", "spine_01", new(0, 0.18f, 0.1f), 0.8f, 0.5f),
@@ -81,15 +81,15 @@ public static class Schema
         new("Face", "Face", "head", new(0, 0.705f, 0.1f), 0.42f, 0.2f),
         new("Head", "Face", "head", new(0, 0.735f, 0.05f), 0.5f, 0.6f),
         new("Forehead and brows", "Face", "head", new(0, 0.76f, 0.13f), 0.22f, 0.3f),
-        new("Eyes", "Face", "head", new(0, 0.73f, 0.13f), 0.13f, 0.1f),
-        new("Nose", "Face", "head", new(0, 0.705f, 0.15f), 0.17f, 0.6f),
-        new("Mouth", "Face", "head", new(0, 0.662f, 0.14f), 0.14f, 0.25f),
+        new("Eyes", "Face", "head", new(0, 0.73f, 0.13f), 0.16f, 0.1f),
+        new("Nose", "Face", "head", new(0, 0.705f, 0.12f), 0.21f, 0.6f),
+        new("Mouth", "Face", "head", new(0, 0.665f, 0.13f), 0.18f, 0.25f),
         new("Cheeks", "Face", "head", new(0, 0.695f, 0.12f), 0.28f, 0.45f),
         new("Jaw and chin", "Face", "head", new(0, 0.655f, 0.1f), 0.28f, 0.55f),
         new("Ears", "Face", "head", new(0.06f, 0.715f, 0.04f), 0.18f, -1.15f),
         new("Skin", "Look", "head", new(0, 0.705f, 0.1f), 0.42f, 0.3f),
         new("Marks", "Look", "pelvis", new(0, 0.05f, 0), 1.6f),
-        new("Eye colour", "Look", "head", new(0, 0.73f, 0.13f), 0.13f, 0.05f),
+        new("Eye colour", "Look", "head", new(0, 0.73f, 0.13f), 0.16f, 0.05f),
         new("Hair", "Look", "head", new(0, 0.725f, 0.05f), 0.6f, 0.5f),
         new("Shirt", "Clothes", "spine_02", new(0, 0.25f, 0.05f), 1.5f),
         new("Trousers", "Clothes", "calf_l", new(0, -0.30f, 0.03f), 1.5f),

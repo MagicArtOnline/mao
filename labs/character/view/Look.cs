@@ -32,6 +32,10 @@ public sealed class Look
 
     public Texture2D Icon(string name, float size) => (Texture2D)_icons.Call("get_icon", name, size, 1.6f);
 
+    /// <summary>A padlock in the pen-line style of the other icons, which have none.</summary>
+    public Texture2D Lock(bool shut, float size) => DpiTexture.CreateFromString(
+        $"<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='#ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><rect x='5.5' y='11' width='13' height='9' rx='1.5'/><path d='{(shut ? "M8.5 11V8a3.5 3.5 0 0 1 7 0v3" : "M8.5 11V7a3.5 3.5 0 0 1 6.800-1.200")}M12 14.500v2'/></svg>", size / 24);
+
     private static StyleBoxFlat Track(Color fill, Color border)
     {
         var box = new StyleBoxFlat { BgColor = fill, BorderColor = border, ContentMarginTop = 3, ContentMarginBottom = 3 };

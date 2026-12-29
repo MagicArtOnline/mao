@@ -26,11 +26,12 @@ godot-mono --path labs/character res://shots.tscn -- out=DIR who=0,3,random:7 vi
 | `tools/bake_body.py` | makes `body.bin` from the source data |
 | `checks/` | console checks, also run by `tools/run_all.py` |
 
-One body (one topology, 53 bones and two eyes) is formed by blend shapes: height 155 to 195 cm, a continuous
-feminine to masculine axis, adult age, muscle and weight for torso, arms and legs, proportions, 21 face controls, three face bases and an
-unevenness that differs from person to person. Nothing is locked to a body type. Combinations that would look wrong are
-eased, and the creator says so. Skin, eyes, hair (seven styles, among them two coily ones and locs, or none), up to eight tattoos or scars from
-built-in ornaments or an own drawing, and shirt or tunic, trousers, coat and boots are all made from parameters.
+One body (one topology, 53 bones and two eyes) is formed by 411 sparse blend shapes. The player gets 56 controls for the
+body and 96 for the face, 34 of which can differ from left to right: height 145 to 210 cm, a continuous feminine to
+masculine axis, adult age, muscle, weight and length of each part of the limbs, and position, size and shape of every part
+of the face. Nothing is locked to a body type. Combinations that would look wrong are eased, and the creator says so. Skin,
+eyes, hair (seven styles, among them two coily ones and locs, or none), up to eight tattoos or scars from built-in
+ornaments or an own drawing, and shirt or tunic, trousers, coat and boots are all made from parameters.
 
 **Adults only, and no undressed state.** The bake reads adult shapes only. Skin under the underwear does not exist in
 `body.bin`: the underwear is the surface there. The bake stops if such a point survives, and a check repeats it.
@@ -49,9 +50,27 @@ built-in ornaments or an own drawing, and shirt or tunic, trousers, coat and boo
 Community packs for those tools carry other licences; none is used. Hair, clothes, eyes' surface detail, ornaments and
 all shaders are made here in code. No real person and no existing character was a model.
 
+## Controls are data
+
+- `model/Schema.cs`: one row for each control, with a number that never changes, a page, a start value and the words at both
+  ends. The creator, the record, the random people and the checks read these rows. The pages, the camera place of each and the
+  marks for shaping by hand are rows too.
+- `model/Pulls.cs`: which source shapes a control moves and how far; what is eased when many controls of a page pull at once.
+
+To add a control: a row in each, and if the shape is not baked yet, a name in `tools/bake_body.py` and a new bake.
+
+## The creator
+
+Tabs for start, body, face, look and clothes; a page for each part, with the simple controls first and the rest under "More
+detail"; a search over all of them. The camera goes to the open part. Each control and each page can be reset, a page can be
+varied alone or locked against random changes, and paired controls can be split into left and right. Marks on the body and
+face can be dragged with the mouse; Shift changes one side only.
+
 ## The record
 
-`MAOC1.` and URL-safe text: about 170 characters, under 700 with eight marks and a full drawing. JSON is the readable form.
+`MAOC2.` and URL-safe text that holds only what differs from the average person: at most about 260 characters for the random
+people in the checks, 557 with everything changed, eight marks and a full drawing. JSON is the readable form. `MAOC1.` codes still open:
+`model/RecordV1.cs` turns them into the new entries. An entry a build does not know is refused, not dropped.
 It holds only the look, no name or account. It has a version and a check value; an unknown version, unknown entry, value
 out of range or damaged text is refused with a reason, never repaired silently. A code is shown first and applied
 only when the player agrees. Looks must never change strength or reach.
@@ -61,12 +80,15 @@ only when the player agrees. Looks must never change strength or reach.
 - At most 80,000 triangles and 5 draws (skin, eyes, lashes, cloth, hair) for one character close up. **That is a close-up
   budget.** There are no simpler versions for distance yet; many characters at once need them.
 - Clothes cover the body: characters are drawn from eight sides without an engine, and pixels of skin, of a covered layer or
-  of nothing are counted, at slider extremes in five outfits, standing and walking. The allowed remainders are a few pixels
+  of nothing are counted, at slider extremes in six outfits, standing and walking, and with every body
+  control alone at both ends. The allowed remainders are a few pixels
   of 8 mm, chosen after measuring (`Limits` in `checks/Program.cs`). This finds faults; it does not prove a perfect
   fit. Not looked at: the lowest 12 cm of a long hem, what shows through the open front of a coat, and slider
   combinations outside the tested ones.
 - Standing hands are outside skirts and coats, outlines widen downwards without a step, muscle and weight each do the same
   whatever the other is set to, and the ends of both are clearly apart (all measured in `checks/`).
+- Building one person takes about 0.12 s of one processor core on the development machine (shape alone 0.01 s), in the
+  background. That is no statement about the game.
 - **Speed was not measured.** All pictures so far came from software rendering. The target (RTX 3050, 1080p, 60 pictures a
   second, many characters) is open.
 
@@ -86,6 +108,9 @@ server would run the same validation. In first person the head is not drawn and 
 
 - **Hair**: strips and shells read as thick locks close up, hairlines are a bit hard, beard edges a bit square.
 - **Clothes**: shoulders look a little square, folds are a pattern, not the result of a cut.
+- **Shapes**: some controls are quiet (ribcage width, back muscle, upper arm weight, back of the neck) and a few look alike
+  (square jaw and wide chin). The edge of the underwear at the neckline is slightly jagged close up.
+- **Hands and feet** have few controls, because the source has few shapes for them; there are none for nails.
 - **Faces**: believable but related to each other, because all come from one source. There are no
   expressions, no blinking and no speech.
 - **Motion**: idle and walk are simple formulas to judge shapes in motion, not animation. Cloth does not simulate.

@@ -421,7 +421,7 @@ public sealed class Tailor : IGarmentFitter
                 }
             // a waist far narrower than the thighs: the cloth leaves it earlier instead of stepping out
             for (int k = count - 1; k > 0; k--)
-                if (reach[k][s] > 0) reach[k - 1][s] = Math.Max(reach[k - 1][s], reach[k][s] - step * 0.6f);
+                if (reach[k][s] > 0) reach[k - 1][s] = Math.Max(reach[k - 1][s], reach[k][s] - step * 0.55f);
         }
         return new Fall(top, step, centre, reach, inside);
     }
@@ -435,9 +435,11 @@ public sealed class Tailor : IGarmentFitter
             if (_plan.Arm(p.Home) > 0 || p.Home.Y > 0.44f) continue;
             (float turn, float radius) = Polar(p.At, fall.Centre);
             float much = share * FaceMap.Smooth(0.43f, 0.34f, p.Home.Y);
-            if (belted) much *= 1 - 0.65f * MathF.Exp(-Sq((p.Home.Y - 0.15f) / 0.055f));
+            // a belt draws the cloth in, but not further than cloth can spread again below it
+            float free = fall.At(p.At.Y, turn) - radius;
+            if (belted && free > 0) much *= 1 - Math.Min(0.65f, 0.022f / free) * MathF.Exp(-Sq((p.Home.Y - 0.15f) / 0.055f));
             if (goesOn) much += (1 - much) * FaceMap.Smooth(0.20f, BodyPlan.TubeStart + 0.002f, p.Home.Y);
-            float reach = Math.Max(radius, radius + (fall.At(p.At.Y, turn) - radius) * much);
+            float reach = Math.Max(radius, radius + free * much);
             reach = Math.Max(reach, fall.Under(p.At.Y, turn) + 0.010f * FaceMap.Smooth(0.44f, 0.40f, p.Home.Y));
             // the edges of an open front rest on what is under them
             float under = fall.Under(p.At.Y, turn);
