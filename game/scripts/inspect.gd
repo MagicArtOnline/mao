@@ -13,8 +13,9 @@ const GreyWorld = preload("res://look/reading/grey_world.gd")
 const Bands = preload("res://ui/warmth_scale.gd")
 ## Metres the player may shift before the attention breaks.
 const STEP_AWAY := 0.6
-## Where a second line of the panel may point on the thing: steps around the touched place, as a share of the thing's size.
-const SURFACE_STEPS := [Vector2(-0.24, 0.24), Vector2(0.24, 0.24), Vector2(0, 0.3), Vector2(-0.3, 0), Vector2(0.3, 0), Vector2(0, -0.26)]
+## Where a second line of the panel may point on the thing: steps around the touched place, as a share of the thing's size, for a panel on the
+## right; mirrored for one on the left, so that the lines do not run across the thing.
+const SURFACE_STEPS := [Vector2(0.24, 0.24), Vector2(0.12, 0.28), Vector2(0, 0.3), Vector2(0.3, 0.06), Vector2(-0.24, 0.24), Vector2(-0.3, 0), Vector2(0, -0.26)]
 
 var lab
 var grey := GreyWorld.new()
@@ -103,8 +104,10 @@ func _apply() -> void:
 func _other_place(body: Node3D, box: AABB, touch: Vector3) -> Vector3:
 	var eye: Vector3 = lab.camera.global_position
 	var span := minf(box.size.length() * 0.7, eye.distance_to(touch) * 0.5)
+	var hull := outline(lab.camera, body, box)
+	var side := 1.0 if hull.is_empty() or lab.hud.inspect_panel.stands_right(lab.hud.inspect_panel.around(hull)) else -1.0
 	for step: Vector2 in SURFACE_STEPS:
-		var toward: Vector3 = touch + (lab.camera.global_basis.x * step.x + lab.camera.global_basis.y * step.y) * span
+		var toward: Vector3 = touch + (lab.camera.global_basis.x * step.x * side + lab.camera.global_basis.y * step.y) * span
 		var hit: Dictionary = lab._ray(eye, eye + (toward - eye) * 1.6, [lab.player.get_rid()])
 		if hit.get("collider") == body: return body.global_transform.affine_inverse() * hit.position
 	return Vector3.INF

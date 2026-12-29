@@ -93,13 +93,21 @@ func place(outline: PackedVector2Array, age: float, touched: Vector2, surface: V
 	_touched = touched
 	_surface = surface
 	if outline.is_empty(): return
-	var box := Rect2(outline[0], Vector2.ZERO)
-	for p in outline: box = box.expand(p)
-	_right = box.end.x + GAP + plate.size.x + EDGE <= size.x or box.position.x < size.x - box.end.x
+	var box := around(outline)
+	_right = stands_right(box)
 	var x := box.end.x + GAP if _right else box.position.x - GAP - plate.size.x
 	x += (1.0 - _shown) * (SLIDE if _right else -SLIDE)
 	plate.position = Vector2(clampf(x, EDGE, maxf(size.x - plate.size.x - EDGE, EDGE)), clampf(box.get_center().y - plate.size.y * 0.5, EDGE, maxf(size.y - plate.size.y - EDGE, EDGE))).round()
 	queue_redraw()
+
+static func around(outline: PackedVector2Array) -> Rect2:
+	var box := Rect2(outline[0], Vector2.ZERO)
+	for p in outline: box = box.expand(p)
+	return box
+
+## Whether the plate finds its place to the right of a thing that takes this part of the screen.
+func stands_right(box: Rect2) -> bool:
+	return box.end.x + GAP + plate.size.x + EDGE <= size.x or box.position.x < size.x - box.end.x
 
 func _draw() -> void:
 	if _material_row != null: _line(_material_row, _surface, tokens.accent, false)

@@ -58,7 +58,7 @@ func _states() -> void:
 		await _stand(_at("slate", Vector2(-0.4, 1.7)))
 		await _look_at_point(lab.objects.slate.global_position)
 		await _press(Controls.RECIPE_HEAT)
-		for i in 5: await _click(0.25)
+		for i in 9: await _click(0.25)
 		await _wait(3.0)
 		await _snap("hot_before")
 		await _click(1.2, MOUSE_BUTTON_RIGHT)

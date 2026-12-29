@@ -56,6 +56,11 @@ state directly.
 `MAO_LAND=open SHOT_DRIVER=land SHOT_RENDERER=forward_plus tools/screenshot/run.sh` renders the land around the lab: each direction, 200 m,
 1 km and 3 km out, each region, and a flight. `MAO_LAND=closed` renders the start views without it. The normal states use whatever `MAO_LAND` says.
 
+## Names and the closer look
+
+`SHOT_DRIVER=focus` renders things before and while they are read, steps of the wave, a hot thing, a thing out of reach, calm effects and the
+dug tunnel; `focus.gd` has the names for `SHOT_ONLY`. `MAO_TIME_OF_DAY=morning` changes the light.
+
 ## What it does not prove
 
 This is software rendering (Mesa llvmpipe or lavapipe), not a real GPU. Colours, shadow filtering, antialiasing, text hinting and

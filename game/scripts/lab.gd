@@ -444,7 +444,9 @@ func _name_tags() -> Dictionary:
 	if gaze.id == "" or not objects.has(gaze.id): return {}
 	var body: Node3D = objects[gaze.id]
 	var top := body.global_position + (Vector3(0, 0.5, 0) if body is RigidBody3D else body.global_basis * LabObjects.tag(gaze.id))
-	if camera.is_position_behind(top) or not get_viewport().get_visible_rect().has_point(camera.unproject_position(top)): top = aimed.point
+	if camera.is_position_behind(top) or not get_viewport().get_visible_rect().has_point(camera.unproject_position(top)):
+		if last_target != gaze.id: return {}
+		top = aimed.point
 	return {gaze.id: {"title": _object_name(gaze.id), "note": "" if last_target != gaze.id else Text.t("in_reach" if last_contact else "out_of_reach"), "at": camera.unproject_position(top)}}
 
 func _heat_category(temperature: int) -> String:

@@ -13,6 +13,9 @@ uniform int rings = 1;
 uniform bool broken = false;     // nothing was felt
 uniform float ring_size = 0.03;  // metres
 uniform vec3 ring_color : source_color = vec3(1.0);
+// the reading light comes on top of the sun: above this the surface keeps its colour instead of going white
+const float KNEE = 0.40;
+const float HOLD = 1.1;
 varying vec3 op;
 varying vec3 on;
 varying vec3 to_lamp;
@@ -59,7 +62,9 @@ void fragment() {
 	float crisp = clamp((light - dot(around, w)) / light, -0.3, 0.3) * 0.7;
 	vec3 along = normalize(to_lamp - normalize(on) * dot(to_lamp, normalize(on)) + vec3(0.0001));
 	float raised = (lit_grain(op, along, grain) + lit_grain(op, along, grain * 2.7)) * 0.42 * relief;
-	vec3 c = picture * (1.0 + (crisp + clamp(raised, -0.3, 0.3)) * inner);
+	float over = max(light - KNEE, 0.0);
+	float held = mix(1.0, (light - over + over / (1.0 + over * HOLD)) / light, amount);
+	vec3 c = picture * held * (1.0 + (crisp + clamp(raised, -0.3, 0.3)) * inner);
 
 	// rings on the surface: their number and colour are the warmth that was felt
 	// flat to the eye around the touched place, because the drawn surface may lie a little off the one that was touched
@@ -80,6 +85,6 @@ void fragment() {
 		mark *= dash;
 		shade *= dash;
 	}
-	c *= 1.0 - 0.45 * shade * amount;
+	c *= 1.0 - 0.62 * shade * amount;
 	ALBEDO = mix(c * undo, ring_color, mark * amount * 0.92);
 }
