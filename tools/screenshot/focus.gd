@@ -1,6 +1,6 @@
 extends "driver.gd"
 ## Pictures of names and of the close look (SHOT_DRIVER=focus): each thing before and while it is read, steps of the wave, a reading out of
-## reach, calm effects, and the dug tunnel. MAO_TIME_OF_DAY chooses dusk or morning. Same public paths as driver.gd; only the player and the passage
+## reach, calm effects, the dug tunnel, and the generated land. MAO_TIME_OF_DAY chooses dusk or morning. Same public paths as driver.gd; only the player and the passage
 ## are put in place directly.
 
 ## Name: [thing, where the player stands from it (x, z), aim offset].
@@ -76,6 +76,7 @@ func _states() -> void:
 		await _click(1.0, MOUSE_BUTTON_RIGHT)
 		await _press(Controls.REDUCE_FLASHES)
 	if _any(["tunnel_before", "tunnel_read"]): await _tunnel()
+	if lab.open_land != null and _any(["land_before", "land_read"]): await _land()
 
 ## A passage two cells wide and high under the turf, with the crate and the jar at its dark end.
 func _tunnel() -> void:
@@ -90,3 +91,26 @@ func _tunnel() -> void:
 	await _click(1.2, MOUSE_BUTTON_RIGHT)
 	await _snap("tunnel_read")
 	await _click(0.9, MOUSE_BUTTON_RIGHT)
+
+## The jar carried out to the swamp, for the generated ground, its water and its plants.
+func _land() -> void:
+	var stream: Node3D = lab.open_land.stream
+	var middle: Vector2 = stream.OpeningLands().swamp
+	var here := middle * 0.86
+	var ahead := middle.normalized()
+	stream.Budget = 300.0  # a picture has no frame rate
+	lab.mover.set_flying(lab.player, true)
+	await _stand(Vector3(here.x, stream.HeightAt(here.x, here.y) + 1.2, here.y))
+	var began := Time.get_ticks_msec()
+	while not stream.Settled() and Time.get_ticks_msec() - began < 60000: await process_frame
+	var spot := here + ahead * 1.6
+	# the lab brings back what lies as low as the swamp, so here that is where the jar belongs
+	lab.objects.jar.freeze = true
+	lab.spawns.jar = Transform3D(Basis.IDENTITY, Vector3(spot.x, stream.HeightAt(spot.x, spot.y) + 0.75, spot.y))
+	lab._put("jar", lab.spawns.jar)
+	await _wait(0.5)
+	await _look_at_point(lab.objects.jar.global_position)
+	await _wait(0.5)
+	await _snap("land_before")
+	await _click(1.2, MOUSE_BUTTON_RIGHT)
+	await _snap("land_read")
