@@ -1,9 +1,9 @@
 extends "res://ui/spell_slot.gd"
-## A slot that holds a thing: the same plate and key cap as an action's, with the picture of the thing and how many there are.
+## A slot that holds a thing: the same round and key cap as an action's, with the picture of the thing and how many there are.
 const Pictures = preload("res://ui/item_pictures.gd")
-const PICTURE := 46.0
+const PICTURE := 44.0
 ## Dark iron and bark have to be told apart on the dark glass.
-const LIFT := 1.6
+const LIFT := 1.25
 var kind := ""
 var count := 0
 ## What an empty slot shows instead of a picture.
