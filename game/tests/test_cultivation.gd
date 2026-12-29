@@ -194,6 +194,15 @@ func _test_sitting() -> void:
 	check(lab.unsaved, "sitting down is")
 	await _live(1.2)
 	check(sitting.seated and sitting.seat == 1.0 and lab.camera.position.y < eye - 0.4 and lab.hud.breath_guide.visible, "the key sits the player down: the view sinks and the breath appears")
+	var low: float = lab.camera.position.y
+	lab.view.place()
+	check(is_equal_approx(lab.camera.position.y, low), "looking around while seated does not lift the view")
+	lab.model.try_spend(20)
+	var held := [lab.model.mana, lab.model.remainder(), lab.model.calm()]
+	paused = true
+	for i in 30: await physics_frame
+	check(held == [lab.model.mana, lab.model.remainder(), lab.model.calm()], "the game menu stops the tree, and mana and calm with it")
+	paused = false
 	check(sitting.prompts([]).size() == 2 and sitting.prompts([])[1].text == Text.t("prompt_stand"), "what to do is said once")
 	_pass(Cultivation.HINT_SECONDS)
 	check(sitting.prompts([]).is_empty(), "and then the picture is left alone")
@@ -232,7 +241,7 @@ func _test_getting_up() -> void:
 	check(sitting.seated, "the scene moving its origin far from the lab does not count as a shove")
 	await _put(MEADOW)
 	await _live(1.2)
-	check(sitting.seat == 0.0 and absf(lab.camera.position.y - Cultivation.STANDING_EYE) < 0.001 and not lab.hud.breath_guide.visible, "on their feet the view is as it was")
+	check(sitting.seat == 0.0 and absf(lab.camera.position.y - lab.View.EYE.y) < 0.001 and not lab.hud.breath_guide.visible, "on their feet the view is as it was")
 	_press(Controls.TOGGLE_FLY)
 	_press(Controls.CULTIVATE)
 	check(not sitting.seated, "nobody sits down in the air")
