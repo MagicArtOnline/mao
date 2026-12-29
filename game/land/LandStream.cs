@@ -134,6 +134,17 @@ public partial class LandStream : Node3D
     /// <summary>The region that shapes a place of the scene most: "hills", "swamp", "ridge" or "glass".</summary>
     public string RegionAt(float x, float z) => _world.RegionsAt(x + (double)_originX, z + (double)_originZ).Strongest.ToString().ToLowerInvariant();
 
+    /// <summary>What the generated ground is made of at a place of the scene: a name of look/station/regions.gd GROUNDS.</summary>
+    public string GroundAt(float x, float z)
+    {
+        var (wx, wz) = (x + (double)_originX, z + (double)_originZ);
+        return _world.MaterialAt(wx, _world.Ground(wx, wz), wz).ToString().ToLowerInvariant();
+    }
+
+    /// <summary>Height of the water surface in the scene at a place of the scene, or minus infinity on dry land.</summary>
+    public float WaterAt(float x, float z) =>
+        _world.At(x + (double)_originX, z + (double)_originZ).Water is { } water ? (float)(water - _level) : float.NegativeInfinity;
+
     /// <summary>The middles of the three lands around the station, by region, in metres of the world (x, z).</summary>
     public GDictionary OpeningLands()
     {

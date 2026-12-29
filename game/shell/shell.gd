@@ -19,6 +19,7 @@ const SettingsPage = preload("res://shell/settings_page.gd")
 const ControlsPage = preload("res://shell/controls_page.gd")
 const CreditsPage = preload("res://shell/credits_page.gd")
 const Question = preload("res://shell/question.gd")
+const InterfaceSounds = preload("res://sound/interface_sounds.gd")
 enum State {TITLE, LOADING, PLAYING, PAUSED}
 ## Above everything a world draws (its workbench is on 20).
 const MENU_LAYER := 50
@@ -30,6 +31,7 @@ var world: Node3D
 var book: Book
 var keeper: Keeper
 var apply: Apply
+var sounds := InterfaceSounds.new(self)
 ## The open pages, the topmost last.
 var pages: Array[MenuPage] = []
 var loading: LoadingScreen
@@ -53,6 +55,7 @@ func _ready() -> void:
 	_theme = MenuTheme.build(_tokens)
 	_menus.layer = MENU_LAYER
 	_over.layer = LOADING_LAYER
+	add_child(sounds)
 	add_child(_menus)
 	add_child(_over)
 	book = Book.new()
@@ -74,6 +77,7 @@ func start(resume: bool) -> void:
 	_close_pages()
 	_end_world()
 	state = State.LOADING
+	sounds.title(false)
 	if Book.available("land"): ProjectSettings.set_setting("mao/land/name", book.value("land"))
 	loading = LoadingScreen.new(_tokens, _tip)
 	_tip += 1
@@ -89,6 +93,7 @@ func start(resume: bool) -> void:
 func _adopt(made: Node3D) -> void:
 	world = made
 	apply.adopt(world)
+	sounds.adopt(world)
 	world.menu_wanted.connect(open_pause)
 	_watch_guests()
 
@@ -154,6 +159,7 @@ func _watch_guests() -> void:
 
 func show_title() -> void:
 	state = State.TITLE
+	sounds.title(true)
 	_close_pages()
 	_push(TitleScreen.new(_tokens, SaveFiles.when() if SaveFiles.exists() else "", {"resume": start.bind(true), "new": _new_world, "settings": _open_settings,
 		"controls": _open_controls, "credits": func() -> void: _push(CreditsPage.new(_tokens)), "quit": leave.bind(_quit)}))
@@ -171,6 +177,7 @@ func open_pause() -> void:
 
 func resume() -> void:
 	if state != State.PAUSED: return
+	sounds.say("ui_close")
 	_close_pages()
 	_play_on()
 
@@ -200,12 +207,14 @@ func _push(page: MenuPage) -> void:
 	pages.append(page)
 	_menus.add_child(page)
 	page.grab_first()
+	if not page is TitleScreen: sounds.say("ui_open")
 
 ## The game menu is left by Esc as well as by Resume; every other page uncovers the one below it.
 func _on_closed(page: MenuPage) -> void:
 	if page is PauseScreen: return resume()
 	if pages.is_empty() or page != pages.back(): return
 	pages.pop_back()
+	sounds.say("ui_close")
 	page.queue_free()
 	var before: Control = _focus_before.pop_back()
 	if pages.is_empty(): return
