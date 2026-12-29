@@ -103,7 +103,7 @@ public partial class MagicBridge : RefCounted
 
     /// <summary>
     /// The model's committed state as plain data. With no running spell this is the old version 1 shape, unchanged; otherwise it is
-    /// the core snapshot (DESIGN 10.1 version 2, 3 or 5) with the instance list, so a save carries pending ticks, cells and the beat.
+    /// the core snapshot (DESIGN 10.1 version 2, 3, 5 or 6) with the instance list, so a save carries pending ticks, cells and the beat.
     /// </summary>
     public GDictionary Snapshot()
     {
@@ -124,6 +124,7 @@ public partial class MagicBridge : RefCounted
         foreach (var i in s.Instances ?? Array.Empty<InstanceInfo>())
             instances.Add(InstanceToData(i));
         d["instances"] = instances;
+        if (s.Absorption is { } absorbed) d["absorption"] = AbsorptionToData(absorbed);
         return d;
     }
 
@@ -204,10 +205,11 @@ public partial class MagicBridge : RefCounted
             || !ReadInt(data, "cast_count", out int casts) || !data.ContainsKey("targets"))
             return false;
         // The core judges which ids, versions and values each section may hold; zones (DESIGN 3.6) and bodies (3.7) are optional.
-        if (!ReadStates(data, "targets", out var targets) || !ReadStates(data, "zones", out var zones) || !ReadStates(data, "bodies", out var bodies))
+        if (!ReadStates(data, "targets", out var targets) || !ReadStates(data, "zones", out var zones) || !ReadStates(data, "bodies", out var bodies)
+            || !ReadAbsorption(data, out var absorption))
             return false;
         if (version < MagicModel.SnapshotVersion && !data.ContainsKey("beat") && !data.ContainsKey("instances"))
-            return _model.TryRestore(new MagicSnapshot(version, mana, casts, targets, 0, 1, null, zones, null, bodies));
+            return _model.TryRestore(new MagicSnapshot(version, mana, casts, targets, 0, 1, null, zones, null, bodies, absorption));
         // Any runtime part is parsed strictly; a version 1 that carries one is handed on so the core refuses it by name.
         if (!ReadInt(data, "beat", out int beat) || !ReadInt(data, "next_instance_id", out int next)
             || !data.ContainsKey("instances") || data["instances"].VariantType != Variant.Type.Array)
@@ -222,7 +224,7 @@ public partial class MagicBridge : RefCounted
             if (inst is null) return false;
             instances.Add(inst);
         }
-        return _model.TryRestore(new MagicSnapshot(version, mana, casts, targets, beat, next, instances, zones, null, bodies));
+        return _model.TryRestore(new MagicSnapshot(version, mana, casts, targets, beat, next, instances, zones, null, bodies, absorption));
     }
 
     /// <summary>A section of saved states, {id: {temperature, capacity, movable}}; a missing one is empty. Bounded before anything is copied.</summary>

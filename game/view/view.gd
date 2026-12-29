@@ -31,7 +31,7 @@ const SMALL_THING := 0.5
 ## A step of the ground is this much slower for the camera than for the feet.
 const STEP_RATE := 13.0
 const STEP_MOST := 0.4
-## The camera goes this far down with a character that sits.
+## The eyes, and the camera with them, go this far down with a character that sits.
 const SEATED_DOWN := 0.55
 
 ## 0 first person .. 1 third person, and the shoulder: 1 right .. -1 left. Both on the way to what the settings say.
@@ -50,6 +50,7 @@ var _low := 0.0
 ## How far from the eyes the aimed point was when a change of view began; 0 while nothing changes.
 var _depth := 0.0
 var _last_height := INF
+var _seated := 0.0
 
 func _init(lab) -> void:
 	_lab = lab
@@ -87,7 +88,10 @@ func advance(delta: float) -> void:
 	var wanted := float(_third)
 	var side := 1.0 if _right else -1.0
 	_soften_steps(delta)
+	var sinking: bool = _seated != _lab.avatar.seated()
+	_seated = _lab.avatar.seated()
 	if amount == 0.0 and wanted == 0.0:
+		if sinking: place()
 		shoulder = side
 		_depth = 0.0
 		return  # in pure first person the camera is nobody's business
@@ -97,7 +101,7 @@ func advance(delta: float) -> void:
 	var meant := _meant() if changing else Vector3.ZERO
 	amount = move_toward(amount, wanted, delta / CHANGE_SECONDS)
 	shoulder = move_toward(shoulder, side, 2.0 * delta / SWAP_SECONDS)
-	boom.advance(_space(), _not_in_the_way(), eye() + Vector3.UP * _down(), _to_shoulder(), _lab.camera.global_basis.orthonormalized(), _distance, delta)
+	boom.advance(_space(), _not_in_the_way(), eye() + Vector3.UP * _low, _to_shoulder(), _lab.camera.global_basis.orthonormalized(), _distance, delta)
 	place()
 	if changing:
 		for i in AIM_ROUNDS:
@@ -108,15 +112,15 @@ func advance(delta: float) -> void:
 ## Puts the camera where it belongs for the way the player looks now. Also called by the mouse, so that the view turns at once.
 func place() -> void:
 	if amount == 0.0:
-		if not _third: _lab.camera.position = EYE
+		if not _third: _lab.camera.position = _eyes()
 		return
 	var pitch := Basis(Vector3.RIGHT, _lab.camera.rotation.x)
-	var third := EYE + Vector3.UP * _down() + Vector3(_side(), SHOULDER.y, 0) * boom.side + pitch.z * boom.distance
-	_lab.camera.position = EYE.lerp(third, smoothstep(0.0, 1.0, amount))
+	var third := _eyes() + Vector3.UP * _low + Vector3(_side(), SHOULDER.y, 0) * boom.side + pitch.z * boom.distance
+	_lab.camera.position = _eyes().lerp(third, smoothstep(0.0, 1.0, amount))
 
-## How far the camera is from the height of the eyes, up or down.
-func _down() -> float:
-	return _low - SEATED_DOWN * smoothstep(0.0, 1.0, _lab.avatar.seated())
+## The eyes from the middle of the player's shape, standing or seated.
+func _eyes() -> Vector3:
+	return EYE + Vector3.DOWN * SEATED_DOWN * smoothstep(0.0, 1.0, _seated)
 
 func _side() -> float:
 	return SHOULDER.x * smoothstep(-1.0, 1.0, shoulder) * 2.0 - SHOULDER.x
@@ -167,7 +171,7 @@ func _space() -> PhysicsDirectSpaceState3D:
 
 ## Where the character sees and reaches from.
 func eye() -> Vector3:
-	return _lab.camera.global_position if amount == 0.0 else _lab.player.global_transform * EYE
+	return _lab.camera.global_position if amount == 0.0 else _lab.player.global_transform * _eyes()
 
 ## The way from the eye to what is under the crosshair: the direction of a cast.
 func direction() -> Vector3:

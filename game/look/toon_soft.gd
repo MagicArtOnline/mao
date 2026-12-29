@@ -40,6 +40,8 @@ func _toon(tint: Color = Color.WHITE, outlined: bool = true, width: float = 0.02
 	if outlined: m.next_pass = _outline(width)
 	return m
 
+func place_material(kind: String) -> Material: return _toon() if kind == "wood" else null
+
 # ------------------------------------------------------------------ sky and light
 
 func build_environment(host: Node3D, camera_node: Node3D) -> Dictionary:

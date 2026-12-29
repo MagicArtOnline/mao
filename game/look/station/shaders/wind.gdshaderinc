@@ -17,6 +17,17 @@ vec2 blow_push(vec2 p) {
 	return way * passing * smoothstep(0.45, 0.85, dot(way, mao_blow_way)) * mao_blow.w * 1.1;
 }
 
+// Somebody seated draws mana in (look/fx/mana_flow.gd): (x, z, metres, strength).
+global uniform vec4 mao_draw;
+
+// Blades lean towards them with every breath in, most at arm's length.
+vec2 draw_push(vec2 p) {
+	if (mao_draw.w <= 0.0) return vec2(0.0);
+	vec2 way = mao_draw.xy - p;
+	float r = length(way);
+	return way / max(r, 0.01) * smoothstep(mao_draw.z, mao_draw.z * 0.3, r) * smoothstep(0.15, 0.7, r) * mao_draw.w * 0.75;
+}
+
 // 0..1 gust value: long waves that travel with the wind, broken up across it.
 float gust(vec2 p, float t) {
 	float along = dot(p, wind.xy);
@@ -30,5 +41,5 @@ float gust(vec2 p, float t) {
 vec2 wind_push(vec2 p, float t, float reach) {
 	float g = gust(p, t);
 	float flutter = sin(t * 7.0 + p.x * 5.1 + p.y * 4.3) * 0.06;
-	return (wind.xy * (0.10 + 0.42 * g + flutter) * wind.z + blow_push(p)) * reach;
+	return (wind.xy * (0.10 + 0.42 * g + flutter) * wind.z + blow_push(p) + draw_push(p)) * reach;
 }
