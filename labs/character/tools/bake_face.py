@@ -32,9 +32,9 @@ MODES, FINE_MODES = 60, 12
 SKIN_TARGETS, INSIDE_TARGETS = [14600, 5900, 5200, 1700], [5200, 1500, 900, 60]
 LODS = ("near", "light", "middle", "far")
 NECK_RING = 650  # a point of the old head on the ring where the new head begins
-SEAM_GAP, SNAP, FADE = 0.004, 0.0012, 0.036
-TONGUE_FROM_TEETH = 0.004
-SKIN, FLESH, TEETH, TONGUE = 0, 1, 2, 3
+SEAM_GAP, SNAP, FADE = 0.004, 0.0012, 0.060
+TONGUE_FROM_TEETH, TONGUE_FLAT = 0.003, 0.60
+SKIN, FLESH, TONGUE, TEETH = 0, 1, 2, 3  # in this order: a face between two kinds must not pass through a third
 LID_EDGE, LID_LASH, LID_OUT = 3, 4, 8  # rings round the eye opening, counted from the rim that is hidden in the socket
 LIP_OUTLINE = list(range(48, 60))  # of the 68 landmarks
 EXPRESSION_LEAST = 2e-5
@@ -182,8 +182,11 @@ class Head:
             v = np.setdiff1d(q, skin_points)
             kind[v] = k
         gums, teeth = np.unique(source.faces[slice(*ict.GUM_FACES)]), np.unique(source.faces[slice(*ict.TEETH_FACES)])
-        loose = cKDTree(every[teeth]).query(every[gums])[0] > TONGUE_FROM_TEETH
-        kind[gums[loose & (jaw[gums] > 0.7 * jaw[gums].max())]] = TONGUE
+        from_teeth = cKDTree(every[teeth]).query(every[gums])[0]
+        tongue = gums[(from_teeth > TONGUE_FROM_TEETH) & (jaw[gums] > 0.3 * jaw[gums].max())]
+        kind[tongue] = TONGUE
+        self._rest_tongue(every, tongue, from_teeth[np.searchsorted(gums, tongue)])
+        home_all[tongue] = every[tongue]
 
         poses = self._poses(every, fit)
         importance = np.ones(len(every))
@@ -218,7 +221,7 @@ class Head:
         self.kind = kind[used]
         self.points = every[used]
         self.home = home_all[used]
-        self.fade = np.where(self.kind == SKIN, smooth(0, 1, (self.over_seam(self.home) - SEAM_GAP) / FADE), 1.0)
+        self.fade = np.where(self.kind == SKIN, smooth(0.05, 1, self._from_seam(cage.points[old_ring]) / FADE), 1.0)
         self.offset = (self.points - self.home) * self.fade[:, None]
         self.fit = fit
         self._faces(every)
@@ -230,6 +233,17 @@ class Head:
 
     def over_seam(self, p: np.ndarray) -> np.ndarray:
         return p[:, 1] - (self.tilt[0] * p[:, 2] + self.tilt[1])
+
+    @staticmethod
+    def _rest_tongue(every, tongue, from_teeth):
+        """The source's tongue is raised and fills the open mouth. At rest it lies low behind the lower teeth."""
+        p = every[tongue]
+        floor = np.array([p[near, 1].min() for near in cKDTree(p[:, [0, 2]]).query_ball_point(p[:, [0, 2]], 0.008)])
+        every[tongue, 1] -= np.clip((p[:, 1] - floor) * (1 - TONGUE_FLAT), 0, 0.008) * smooth(TONGUE_FROM_TEETH, 0.005, from_teeth)
+
+    def _from_seam(self, ring: np.ndarray) -> np.ndarray:
+        """How far each point is from the neck of the old body. Under the chin height alone would count the throat as far."""
+        return cKDTree(ring).query(self.home)[0]
 
     def _poses(self, every, fit):
         e = {k: fit.move(v) for k, v in self.source.expressions.items()}

@@ -36,7 +36,7 @@ varying float sky;
 varying vec3 facing; // the average body's own direction, roughly: which way to lay the repeating picture
 varying vec3 soft_normal; // without pores and lines: light inside the skin does not see them
 varying float thin; // ears let light through
-varying flat float kind; // 0 skin, 1 gums and walls of the mouth, 2 teeth, 3 tongue
+varying float kind; // 0 skin, 1 gums and walls of the mouth, 2 tongue, 3 teeth
 
 void vertex() {
 	home = CUSTOM0.xyz;
@@ -66,14 +66,14 @@ void fragment() {
 	vec3 p = home;
 	if (first_person && p.y > 0.60 && abs(p.x) < 0.11) discard;
 	if (kind > 0.5) {
-		bool tooth = kind > 1.5 && kind < 2.5;
+		bool tooth = kind > 2.5;
 		float spots = noise3(p * 900.0);
-		vec3 wet_skin = mix(blood, vec3(0.45, 0.11, 0.10), 0.5) * mix(0.75, 1.1, spots) * (kind > 2.5 ? vec3(1.12, 0.95, 0.95) : vec3(0.95));
-		ALBEDO = (tooth ? lin(vec3(0.80, 0.75, 0.66)) * mix(0.92, 1.05, spots) : wet_skin) * mix(0.10, 1.0, smoothstep(0.0, 0.75, sky)) * mix(0.12, 1.0, smoothstep(0.085, 0.140, p.z)); // the throat is dark
+		vec3 wet_skin = mix(blood, vec3(0.45, 0.11, 0.10), 0.5) * mix(0.85, 1.08, spots) * mix(vec3(0.95), vec3(1.45, 1.45, 1.40), smoothstep(1.0, 2.0, kind));
+		ALBEDO = (tooth ? lin(vec3(0.95, 0.89, 0.79)) * mix(0.95, 1.03, spots) : wet_skin) * mix(0.10, 1.0, smoothstep(0.0, 0.75, sky)) * mix(0.12, 1.0, smoothstep(0.080, 0.125, p.z)); // the throat is dark
 		AO = sky;
 		AO_LIGHT_AFFECT = 0.7;
-		ROUGHNESS = tooth ? 0.22 : 0.34;
-		SPECULAR = 0.5 * sky;
+		ROUGHNESS = tooth ? 0.30 : 0.38;
+		SPECULAR = (tooth ? 0.3 : 0.5) * sky;
 		soft_normal = normalize(NORMAL);
 	} else {
 	float px = max(length(dFdx(p)), length(dFdy(p)));
@@ -115,11 +115,11 @@ void fragment() {
 		c *= 1.0 + clamp(m * 32.0, -0.16, 0.05); // furrows get less light than a normal alone can show
 	}
 
-	float lip = smoothstep(0.28, 0.80, COLOR.r + (noise3(p * vec3(500.0, 300.0, 500.0)) - 0.5) * 0.22);
+	float lip = smoothstep(0.22, 0.92, COLOR.r + (noise3(p * vec3(500.0, 300.0, 500.0)) - 0.5) * 0.22);
 	float rough = mix(0.66, 0.44, shine) + (cloud - 0.5) * 0.10 - drawn.b * mix(0.06, 0.20, shine);
 	if (lip > 0.0) {
 		float folds = drawn.a, seam = smoothstep(0.0030, 0.0003, abs(p.y - 0.6605 - 0.0006 * cos(p.x * 260.0)));
-		c = mix(c, lips * mix(0.84, 1.07, folds) * mix(0.95, 1.05, cloud), lip * 0.92);
+		c = mix(c, lips * mix(0.84, 1.07, folds) * mix(0.95, 1.05, cloud), lip * 0.80);
 		c *= 1.0 - 0.50 * lip * seam;
 		rough = mix(rough, 0.42, lip);
 		height += lip * folds * 0.00016;

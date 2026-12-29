@@ -45,13 +45,13 @@ void fragment() {
 	if (pattern == 1) wave = 0.5 + 0.5 * cos(a * 9.0 + 2.0 * noise3(vec3(dir * 3.0, turn)));
 	else if (pattern == 2) wave = 0.5 + 0.5 * cos(r * 24.0 + 3.0 * noise3(vec3(dir * 4.0, turn)));
 	else if (pattern == 3) wave = smoothstep(0.62, 0.70, noise3(vec3(q * 30.0, turn)));
-	vec3 iris = base * mix(0.45, 1.45, thread);
+	vec3 iris = base * mix(0.62, 1.25, thread);
 	float collar = 1.0 - smoothstep(0.42, 0.68, r + (wave - 0.5) * (pattern == 1 ? 0.34 : 0.18));
-	iris = mix(iris, inner * mix(0.70, 1.45, thread), collar * 0.8);
+	iris = mix(iris, inner * mix(0.78, 1.22, thread), collar * 0.7);
 	if (pattern >= 2) iris = mix(iris, inner * 1.15, (pattern == 2 ? wave * 0.35 : wave * 0.7) * (1.0 - collar));
 	iris *= 1.0 - (0.45 + 0.50 * ring) * smoothstep(0.70, 1.0, r);
 	// light that enters above gathers on the far side of the bowl
-	iris *= mix(1.75, 0.60, smoothstep(-0.75, 0.55, (q.y + 0.25 * q.x) / IRIS));
+	iris *= mix(1.45, 0.55, smoothstep(-0.75, 0.55, (q.y + 0.25 * q.x) / IRIS));
 	float hole = 1.0 - smoothstep(pupil - 0.05, pupil + 0.035, r + (thread - 0.5) * 0.02);
 	iris = mix(iris, vec3(0.003), hole);
 
