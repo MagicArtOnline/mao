@@ -67,10 +67,11 @@ void fragment() {
 	if (first_person && p.y > 0.60 && abs(p.x) < 0.11) discard;
 	if (kind > 0.5) {
 		bool tooth = kind > 2.5;
-		float spots = noise3(p * 900.0);
+		float spots = noise3(p * 900.0), front = smoothstep(0.116, 0.146, p.z);
 		vec3 wet_skin = mix(blood, vec3(0.45, 0.11, 0.10), 0.5) * mix(0.85, 1.08, spots) * mix(vec3(0.95), vec3(1.45, 1.45, 1.40), smoothstep(1.0, 2.0, kind));
-		ALBEDO = (tooth ? lin(vec3(0.95, 0.89, 0.79)) * mix(0.95, 1.03, spots) : wet_skin) * mix(0.10, 1.0, smoothstep(0.0, 0.75, sky)) * mix(0.12, 1.0, smoothstep(0.080, 0.125, p.z)); // the throat is dark
-		AO = sky;
+		// light that reaches the side teeth has come off red flesh
+		ALBEDO = (tooth ? mix(vec3(0.42, 0.24, 0.20), vec3(1.0), front) * lin(vec3(0.95, 0.89, 0.79)) * mix(0.95, 1.03, spots) : wet_skin) * mix(0.10, 1.0, smoothstep(0.0, 0.75, sky)) * mix(0.12, 1.0, smoothstep(0.080, 0.125, p.z)); // the throat is dark
+		AO = sky * mix(0.12, 1.0, front);
 		AO_LIGHT_AFFECT = 0.7;
 		ROUGHNESS = tooth ? 0.30 : 0.38;
 		SPECULAR = (tooth ? 0.3 : 0.5) * sky;
