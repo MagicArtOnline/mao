@@ -30,6 +30,10 @@ public sealed class Tailor : IGarmentFitter
     private readonly BodyData _body;
     private readonly BodyPlan _plan;
     private readonly int[] _triangles;
+    /// <summary>For every point of the underwear, the drawn skin beside it on the average body.</summary>
+    private readonly int[][] _skinBeside;
+    /// <summary>For the band under the chest, the skin just below it.</summary>
+    private readonly int[][] _bandSkin;
 
     public Tailor(BodyData body)
     {
@@ -42,6 +46,10 @@ public sealed class Tailor : IGarmentFitter
             t.AddRange([a, b, c, a, c, d]);
         }
         _triangles = [.. t];
+        int[] drawn = [.. body.SkinTriangles.Distinct()];
+        _skinBeside = [.. Enumerable.Range(body.UnderwearFirst, body.PointCount - body.UnderwearFirst).Select(u => drawn.Where(s => Vector3.DistanceSquared(body.Reference[u], body.Reference[s]) < 0.0016f).ToArray())];
+        int[] below = [.. drawn.Where(s => body.Reference[s].Y is > 0.22f and < 0.285f && _plan.Arm(body.Reference[s]) < 0)];
+        _bandSkin = [.. Enumerable.Range(body.UnderwearFirst, body.PointCount - body.UnderwearFirst).Select(u => body.Reference[u].Y is < 0.2f or > 0.40f ? [] : below.OrderBy(s => Vector3.DistanceSquared(body.Reference[u], body.Reference[s])).Take(6).ToArray())];
     }
 
     public IReadOnlyList<Garment> Dress(ShapedBody shaped, CharacterRecord r)
@@ -52,9 +60,11 @@ public sealed class Tailor : IGarmentFitter
         float bootTop = BodyPlan.Ankle + 0.035f + 0.30f * r.Unit("boots_height");
         // a loose layer under a coat is held in by it
         float inner = coat ? 0.45f * r.Unit("coat_fit") : 1f;
-        if (r["legs_on"] == 1) made.Add(Trousers(whole, r, boots ? bootTop : null));
-        if (r["top"] > 0) made.AddRange(Upper(whole, shaped, r, "top", Slot.Shirt, inner));
-        if (coat) made.AddRange(Upper(whole, shaped, r, "coat", Slot.Coat, 1));
+        // each layer is cut to hold the layers below it
+        var worn = new List<(ClothMesh.Point Point, bool Skirt)>();
+        if (r["legs_on"] == 1) made.Add(Trousers(whole, r, boots ? bootTop : null, worn));
+        if (r["top"] > 0) made.AddRange(Upper(whole, shaped, r, "top", Slot.Shirt, inner, worn));
+        if (coat) made.AddRange(Upper(whole, shaped, r, "coat", Slot.Coat, 1, worn));
         if (boots) made.AddRange(Boots(whole, bootTop));
         return made;
     }
@@ -68,14 +78,55 @@ public sealed class Tailor : IGarmentFitter
         for (int i = first; i < _body.PointCount; i++)
             part.Add(new MeshPoint { At = shaped.Points[i], Place = new Vector4(_body.Reference[i], 1), Bind = BodyMeshes.BindOf(_body, i), Uv = new Vector2(_body.Reference[i].X, _body.Reference[i].Y), Uv2 = new Vector2(1, 1) });
         foreach (int t in _body.UnderwearTriangles) part.Triangles.Add(t - first);
+        // the source's cloth surface climbs on a full body; the lower band goes where the skin under it went
+        for (int i = 0; i < part.Points.Count; i++)
+        {
+            Vector3 home = _body.Reference[first + i];
+            float held = FaceMap.Smooth(0.40f, 0.27f, home.Y);
+            if (held <= 0 || home.Y < 0.2f || _bandSkin[i].Length == 0) continue;
+            float sum = 0, all = 0;
+            foreach (int s in _bandSkin[i])
+            {
+                float w = 1 / (0.0001f + (_body.Reference[s] - home).LengthSquared());
+                sum += w * (shaped.Points[s].Y - _body.Reference[s].Y);
+                all += w;
+            }
+            MeshPoint p = part.Points[i];
+            part.Points[i] = p with { At = p.At + Vector3.UnitY * (held * (sum / all - (p.At.Y - home.Y))) };
+        }
         part.SetNormals();
-        for (int i = 0; i < part.Points.Count; i++) part.Points[i] = part.Points[i] with { At = part.Points[i].At + part.Points[i].Normal * 0.0028f, Paint = SlotPaint(Slot.Underwear) };
-        TurnIn(part, 0.0085f, 0.010f);
+        // a strong or full body may push skin past the band; the cloth gives way, and evenly, so that its edges stay clean
+        const float thick = 0.0028f;
+        var lift = new float[part.Points.Count];
+        for (int i = 0; i < lift.Length; i++)
+        {
+            MeshPoint p = part.Points[i];
+            lift[i] = thick;
+            foreach (int s in _skinBeside[i])
+            {
+                Vector3 to = shaped.Points[s] - p.At;
+                float d = Vector3.Dot(to, p.Normal);
+                if ((to - p.Normal * d).LengthSquared() < 0.00012f) lift[i] = Math.Clamp(d + 0.0018f, lift[i], 0.012f);
+            }
+        }
+        for (int round = 0; round < 6; round++)
+        {
+            var sum = new float[lift.Length];
+            var count = new int[lift.Length];
+            for (int t = 0; t < part.Triangles.Count; t++)
+            {
+                int a = part.Triangles[t], b = part.Triangles[t % 3 == 2 ? t - 2 : t + 1];
+                sum[a] += lift[b]; sum[b] += lift[a]; count[a]++; count[b]++;
+            }
+            for (int i = 0; i < lift.Length; i++) if (count[i] > 0) lift[i] = Math.Max(lift[i], sum[i] / count[i]);
+        }
+        for (int i = 0; i < lift.Length; i++) part.Points[i] = part.Points[i] with { At = part.Points[i].At + part.Points[i].Normal * lift[i], Paint = SlotPaint(Slot.Underwear) };
+        TurnIn(part, 0.0085f, 0.010f, shaped);
         return new Garment(Slot.Underwear, part, _ => false, _ => false);
     }
 
     /// <summary>Continues every open edge a little way under the skin, so that no view goes between the hem and the body.</summary>
-    private static void TurnIn(MeshPart part, float depth, float along)
+    private void TurnIn(MeshPart part, float depth, float along, ShapedBody shaped)
     {
         var once = new Dictionary<(int, int), int>();
         for (int t = 0; t < part.Triangles.Count; t++)
@@ -96,13 +147,22 @@ public sealed class Tailor : IGarmentFitter
         {
             if (off.LengthSquared() < 1e-6f) continue;
             inner[i] = part.Points.Count;
-            part.Add(part.Points[i] with { At = part.Points[i].At - part.Points[i].Normal * depth + Vector3.Normalize(off) * along });
+            // where the band spans a hollow (under a full chest) the skin lies deeper
+            Vector3 at = part.Points[i].At + Vector3.Normalize(off) * along, normal = part.Points[i].Normal;
+            Vector3 to = at - normal * depth;
+            if (_skinBeside[i].Length > 0)
+            {
+                Vector3 skin = _skinBeside[i].Select(s => shaped.Points[s]).MinBy(s => Vector3.DistanceSquared(s, at));
+                float d = Vector3.Dot(at - skin, normal);
+                if (d is > 0.006f and < 0.05f) to = at - normal * (d + 0.005f);
+            }
+            part.Add(part.Points[i] with { At = to });
         }
         foreach ((int a, int b) in once.Keys)
             if (inner.TryGetValue(a, out int c) && inner.TryGetValue(b, out int d)) part.Triangles.AddRange([b, a, c, b, c, d]);
     }
 
-    private Garment Trousers(ClothMesh whole, CharacterRecord r, float? bootTop)
+    private Garment Trousers(ClothMesh whole, CharacterRecord r, float? bootTop, List<(ClothMesh.Point Point, bool Skirt)> worn)
     {
         float hem = BodyPlan.Knee - 0.03f + (BodyPlan.Ankle - BodyPlan.Knee + 0.02f) * r.Unit("legs_length");
         if (bootTop is { } top) hem = Math.Max(hem, top - 0.05f);
@@ -115,14 +175,15 @@ public sealed class Tailor : IGarmentFitter
             float ease = TrouserEase + loose * (0.007f + 0.020f * down) + 0.002f * knee;
             return ease + (0.0055f - ease) * tuck;
         }, 6 + (int)(18 * loose), p => (0.0012f + 0.0045f * loose) * Folds(p, bootTop is { } b ? b : hem));
+        worn.AddRange(cut.Points.Select(p => (p, false)));
         MeshPart part = Finish(cut, Slot.Trousers, null, 0.0025f);
-        return new Garment(Slot.Trousers, part, p => p.Y < BodyPlan.Waist - 0.012f && p.Y > hem + 0.030f && _plan.Arm(p) < 0,
+        return new Garment(Slot.Trousers, part, p => p.Y < BodyPlan.Waist - 0.012f && p.Y > hem + 0.020f && _plan.Arm(p) < 0,
             p => p.Y < BodyPlan.Waist - 0.010f && p.Y > hem + 0.020f && _plan.Arm(p) < 0);
     }
 
     private static float UpperHem(CharacterRecord r, string key) => BodyPlan.TubeStart + 0.03f + (BodyPlan.Ankle + 0.06f - BodyPlan.TubeStart - 0.03f) * r.Unit($"{key}_length");
 
-    private IEnumerable<Garment> Upper(ClothMesh whole, ShapedBody shaped, CharacterRecord r, string key, Slot slot, float looseLimit)
+    private IEnumerable<Garment> Upper(ClothMesh whole, ShapedBody shaped, CharacterRecord r, string key, Slot slot, float looseLimit, List<(ClothMesh.Point Point, bool Skirt)> worn)
     {
         bool coat = slot == Slot.Coat;
         float loose = Math.Min(r.Unit($"{key}_fit"), looseLimit);
@@ -131,7 +192,7 @@ public sealed class Tailor : IGarmentFitter
         // a shirt tail that a coat covers anyway would only fight with it
         if (!coat && r["coat"] == 1 && UpperHem(r, "coat") < hem + 0.02f) hem = Math.Max(hem, BodyPlan.TubeStart + 0.004f);
         int collar = r[$"{key}_collar"];
-        float neck = (collar == 0 ? 0.088f : 0.076f) + (coat ? 0.008f : 0);
+        float neck = (collar == 0 ? 0.086f : 0.070f) + (coat ? 0.008f : 0);
         float gap = coat ? 0.006f + 0.055f * r.Unit("coat_open") : 0;
         float Front(Vector3 p) => gap == 0 || p.Z < 0.03f ? 1 : Math.Abs(p.X) - gap * (0.75f + 0.8f * FaceMap.Smooth(0.10f, 0.55f, Math.Abs(p.Y - 0.12f)));
         float bottom = Math.Max(hem, BodyPlan.TubeStart);
@@ -140,11 +201,18 @@ public sealed class Tailor : IGarmentFitter
         Drape(cut, p =>
         {
             float arm = _plan.Arm(p), hips = FaceMap.Smooth(0.24f, 0.10f, p.Y), ease = baseEase + (hipEase - baseEase) * hips;
-            if (arm > 0) return armEase + (ease - armEase) * FaceMap.Smooth(0.06f, 0, arm) + loose * 0.016f * FaceMap.Smooth(0, 0.12f, arm) * (1 - 0.35f * FaceMap.Smooth(_plan.UpperArm, _plan.ArmLength, arm));
-            return ease + loose * (0.006f + 0.010f * FaceMap.Smooth(0.42f, 0.2f, p.Y));
-        }, 8 + (int)(16 * loose), p => (coat ? 0.7f : 1f) * (0.0013f + 0.0045f * loose) * Folds(p, bottom));
-        Hang(cut, 0.35f + 0.6f * loose, coat ? 0.55f : r["top"] == 2 ? 0.15f : 0.3f);
-        if (hem < BodyPlan.TubeStart) AddTube(cut, shaped, hem, 0.05f + 0.16f * loose, (coat ? 0.020f : 0.012f) + (r["legs_on"] == 1 ? 0.010f + 0.034f * r.Unit("legs_fit") : 0), bottom, coat);
+            // cloth rests on the shoulders and stands off further down
+            ease *= 1 - (coat ? 0.42f : 0.35f) * FaceMap.Smooth(0.40f, 0.49f, p.Y);
+            if (arm > 0) return armEase + (ease - armEase) * FaceMap.Smooth(0.06f, 0, arm) + loose * 0.016f * FaceMap.Smooth(0.05f, 0.20f, arm) * (1 - 0.35f * FaceMap.Smooth(_plan.UpperArm, _plan.ArmLength, arm));
+            return ease + loose * (0.001f + 0.005f * FaceMap.Smooth(0.49f, 0.42f, p.Y) + 0.010f * FaceMap.Smooth(0.42f, 0.2f, p.Y));
+        }, 8 + (int)(16 * loose), p => (coat ? 0.7f : 1f) * (0.0013f + 0.0045f * loose) * Folds(p, bottom),
+            // on top of the shoulders cloth lies close and follows their slope
+            p => p.Y < 0.42f ? 1 : 0.002f + 0.006f * loose + 0.05f * FaceMap.Smooth(0.50f, 0.42f, p.Y));
+        bool long_ = hem < BodyPlan.TubeStart, belted = !coat && r["top"] == 2;
+        Fall fall = Falls(cut, shaped, hem, bottom, loose, coat ? 0.012f : 0.007f, coat || r["coat"] == 1 ? 0.05f : 0.085f, worn);
+        Hang(cut, fall, 0.25f + 0.6f * loose, belted, long_, coat ? Front : null);
+        if (long_) AddTube(cut, shaped, hem, 0.05f + 0.16f * loose, bottom, coat, fall);
+        worn.AddRange(cut.Points.Select(p => (p, true)));
         bool Hides(Vector3 p)
         {
             float a = _plan.Arm(p);
@@ -207,10 +275,11 @@ public sealed class Tailor : IGarmentFitter
     }
 
     /// <summary>Lifts cloth off the skin by its ease, then relaxes it so that it spans hollows, never closer than the ease.</summary>
-    private static void Drape(ClothMesh cloth, Func<Vector3, float> ease, int rounds, Func<Vector3, float> fold)
+    private static void Drape(ClothMesh cloth, Func<Vector3, float> ease, int rounds, Func<Vector3, float> fold, Func<Vector3, float>? most = null)
     {
         int n = cloth.Points.Count;
         float[] off = [.. cloth.Points.Select(p => ease(p.Home))];
+        float[] cap = [.. cloth.Points.Select((p, i) => off[i] + (most is null ? 1 : most(p.Home)))];
         Vector3[] at = [.. cloth.Points.Select((p, i) => p.Skin + p.Out * off[i])];
         int[][] near = cloth.Neighbours();
         var next = new Vector3[n];
@@ -224,7 +293,7 @@ public sealed class Tailor : IGarmentFitter
                 foreach (int j in near[i]) mean += at[j];
                 Vector3 to = Vector3.Lerp(at[i], mean / near[i].Length, 0.6f);
                 float gap = Vector3.Dot(to - p.Skin, p.Out);
-                next[i] = gap < off[i] ? to + p.Out * (off[i] - gap) : to;
+                next[i] = to + p.Out * (Math.Clamp(gap, off[i], cap[i]) - gap);
             }
             (at, next) = (next, at);
         }
@@ -259,39 +328,115 @@ public sealed class Tailor : IGarmentFitter
         return down * (0.5f + MathF.Sin(round * 9 + 1.4f * MathF.Sin(round * 2 + p.Y * 7))) + pull * (0.4f + MathF.Sin((p.Y * 0.8f + Math.Abs(p.X)) * 130));
     }
 
-    /// <summary>Below the chest and the belly cloth falls down instead of following the body back in.</summary>
-    private void Hang(ClothMesh cloth, float fall, float follow)
+    /// <summary>
+    /// The outline cloth hangs in: for every direction round the body, how far out it is at each height. It is the tightest
+    /// line that only ever bends inwards from the chest to the hem, so cloth falls straight from the widest point above it
+    /// to whatever it must clear below, without a step.
+    /// </summary>
+    private sealed record Fall(float Top, float Step, float Centre, float[][] Rows, float[][] Inside)
     {
-        int[] torso = [.. Enumerable.Range(0, cloth.Points.Count).Where(i => _plan.Arm(cloth.Points[i].Home) < 0 && cloth.Points[i].Home.Y < 0.44f).OrderByDescending(i => cloth.Points[i].At.Y)];
-        if (torso.Length == 0) return;
-        var widest = new float[Sides];
-        float last = cloth.Points[torso[0]].At.Y, centre = torso.Average(i => cloth.Points[i].At.Z);
-        // from the top down: the widest cloth so far in each direction, shrinking slowly, is where the cloth hangs
-        const float row = 0.012f;
-        int from = 0;
-        while (from < torso.Length)
+        public float At(float y, float turn) => Of(Rows, y, turn);
+
+        /// <summary>How far out the clothes worn under this one reach.</summary>
+        public float Under(float y, float turn) => Of(Inside, y, turn);
+
+        private float Of(float[][] rows, float y, float turn)
         {
-            float y = cloth.Points[torso[from]].At.Y;
-            int to = from;
-            while (to < torso.Length && cloth.Points[torso[to]].At.Y > y - row) to++;
-            float drop = (last - y) * follow * 1.2f;
-            for (int s = 0; s < Sides; s++) widest[s] = Math.Max(0, widest[s] - drop);
-            last = y;
-            for (int k = from; k < to; k++)
+            float row = Math.Clamp((Top - y) / Step, 0, Rows.Length - 1.001f), t = row - (int)row;
+            return Read(rows[(int)row], turn) * (1 - t) + Read(rows[(int)row + 1], turn) * t;
+        }
+    }
+
+    private Fall Falls(ClothMesh cloth, ShapedBody shaped, float hem, float start, float loose, float clear, float stride, List<(ClothMesh.Point Point, bool Skirt)> worn)
+    {
+        const float step = 0.015f;
+        var torso = cloth.Points.Where(p => _plan.Arm(p.Home) < 0 && p.Home.Y < 0.44f).ToList();
+        float top = torso.Max(p => p.At.Y), edge = torso.Min(p => p.At.Y), centre = torso.Where(p => p.Home.Y < 0.2f).Average(p => p.At.Z);
+        float hip = LegHeight(shaped, start), end = Math.Min(edge, Math.Max(0.05f, edge + LegHeight(shaped, hem) - hip));
+        int count = (int)((top - end) / step) + 2;
+        float[][] reach = [.. Enumerable.Range(0, count).Select(_ => new float[Sides])], inside = [.. Enumerable.Range(0, count).Select(_ => new float[Sides])];
+        void Take(float[][] into, Vector3 at, float more)
+        {
+            float row = (top - at.Y) / step;
+            if (row < -1 || row > count) return;
+            (float turn, float radius) = Polar(at, centre);
+            for (int k = Math.Max(0, (int)row - 1); k <= Math.Min(count - 1, (int)row + 2); k++) into[k][(int)turn % Sides] = Math.Max(into[k][(int)turn % Sides], radius + more);
+        }
+        // legs swing forwards and back, not sideways, and the calf of the leg behind kicks out furthest
+        void Leg(Vector3 at, float more)
+        {
+            float down = hip - at.Y, swing = stride * FaceMap.Smooth(0.05f, 0.55f, down);
+            Take(reach, at, more * FaceMap.Smooth(0, 0.12f, down));
+            if (swing <= 0) return;
+            Take(reach, new Vector3(at.X * 0.7f, at.Y, at.Z + swing), more);
+            Take(reach, new Vector3(at.X * 0.7f, at.Y, at.Z - swing - 0.045f * FaceMap.Smooth(0.30f, 0.62f, down)), more);
+        }
+        foreach (ClothMesh.Point p in torso) Take(reach, p.At, 0);
+        if (hem < start)
+            for (int i = 0; i < _body.ClothCount; i++)
+                if (_body.Reference[_body.ClothFirst + i] is var home && home.Y <= start && _plan.Arm(home) < 0 && !worn.Any(w => w.Skirt && w.Point.Home.Y < start)) Leg(shaped.Points[_body.ClothFirst + i], clear);
+        foreach ((ClothMesh.Point p, bool skirt) in worn)
+        {
+            if (_plan.Arm(p.Home) > 0 || p.Home.Y > 0.44f) continue;
+            Take(inside, p.At, 0);
+            // a skirt below already has room for the stride
+            if (p.Home.Y < start && hem < start && !skirt) Leg(p.At, clear);
+            else Take(reach, p.At, skirt ? 0.009f : 0.005f);
+        }
+        for (int k = 0; k < count; k++)
+        {
+            float[] own = inside[k];
+            inside[k] = [.. Enumerable.Range(0, Sides).Select(s => Math.Max(own[s], Math.Max(own[(s + 1) % Sides], own[(s + Sides - 1) % Sides])))];
+        }
+        // cloth spans the hollows round the body ...
+        for (int k = 0; k < count; k++)
+        {
+            float[] own = reach[k];
+            reach[k] = [.. Enumerable.Range(0, Sides).Select(s => Enumerable.Range(-Sides / 4, Sides / 2 + 1).Max(o => own[(s + o + Sides) % Sides] * MathF.Cos(o * MathF.Tau / Sides)))];
+        }
+        // ... and down it
+        for (int s = 0; s < Sides; s++)
+        {
+            var hull = new List<int>();
+            for (int k = 0; k < count; k++)
             {
-                (float turn, float radius) = Polar(cloth.Points[torso[k]].At, centre);
-                widest[(int)turn % Sides] = Math.Max(widest[(int)turn % Sides], radius);
+                if (reach[k][s] <= 0) continue;
+                while (hull.Count > 1 && (reach[hull[^1]][s] - reach[hull[^2]][s]) * (k - hull[^2]) <= (reach[k][s] - reach[hull[^2]][s]) * (hull[^1] - hull[^2])) hull.RemoveAt(hull.Count - 1);
+                hull.Add(k);
             }
-            var soft = new float[Sides];
-            for (int s = 0; s < Sides; s++) soft[s] = 0.5f * widest[s] + 0.25f * (widest[(s + 1) % Sides] + widest[(s + Sides - 1) % Sides]);
-            for (int k = from; k < to; k++)
-            {
-                ClothMesh.Point p = cloth.Points[torso[k]];
-                (float turn, float radius) = Polar(p.At, centre);
-                float reach = Math.Max(radius, radius + (Read(soft, turn) - radius) * fall * FaceMap.Smooth(0.43f, 0.36f, p.Home.Y));
-                cloth.Points[torso[k]] = p with { At = new Vector3(p.At.X * reach / radius, p.At.Y, centre + (p.At.Z - centre) * reach / radius) };
-            }
-            from = to;
+            // cloth does not swing back in under its widest place, so the outline never shrinks downwards
+            float widest = 0;
+            for (int h = 0; h + 1 < hull.Count; h++)
+                for (int k = hull[h]; k <= hull[h + 1]; k++)
+                {
+                    float t = (k - hull[h]) / (float)(hull[h + 1] - hull[h]);
+                    if (k > hull[h] && k < hull[h + 1]) reach[k][s] = reach[hull[h]][s] + (reach[hull[h + 1]][s] - reach[hull[h]][s]) * t;
+                    float inwards = loose * 0.6f + 0.4f;
+                    widest = Math.Max(reach[k][s], widest - step * 0.10f * (1.4f - inwards));
+                    reach[k][s] = widest;
+                }
+        }
+        return new Fall(top, step, centre, reach, inside);
+    }
+
+    /// <summary>Below the chest and the belly cloth falls down instead of following the body back in; a belt holds it at the waist.</summary>
+    private void Hang(ClothMesh cloth, Fall fall, float share, bool belted, bool goesOn, Func<Vector3, float>? opening)
+    {
+        for (int i = 0; i < cloth.Points.Count; i++)
+        {
+            ClothMesh.Point p = cloth.Points[i];
+            if (_plan.Arm(p.Home) > 0 || p.Home.Y > 0.44f) continue;
+            (float turn, float radius) = Polar(p.At, fall.Centre);
+            float much = share * FaceMap.Smooth(0.43f, 0.34f, p.Home.Y);
+            if (belted) much *= 1 - 0.65f * MathF.Exp(-Sq((p.Home.Y - 0.15f) / 0.055f));
+            if (goesOn) much += (1 - much) * FaceMap.Smooth(0.18f, BodyPlan.TubeStart + 0.002f, p.Home.Y);
+            float reach = Math.Max(radius, radius + (fall.At(p.At.Y, turn) - radius) * much);
+            reach = Math.Max(reach, fall.Under(p.At.Y, turn) + 0.010f * FaceMap.Smooth(0.44f, 0.40f, p.Home.Y));
+            // the edges of an open front rest on what is under them
+            float under = fall.Under(p.At.Y, turn);
+            if (opening is not null && under > 0 && p.Home.Z > 0.03f)
+                reach += (Math.Min(reach, under + 0.007f) - reach) * FaceMap.Smooth(0.06f, 0.01f, opening(p.Home)) * FaceMap.Smooth(0.05f, 0.14f, p.Home.Y) * FaceMap.Smooth(0.44f, 0.38f, p.Home.Y);
+            cloth.Points[i] = p with { At = new Vector3(p.At.X * reach / radius, p.At.Y, fall.Centre + (p.At.Z - fall.Centre) * reach / radius) };
         }
         cloth.SetOut();
     }
@@ -307,38 +452,14 @@ public sealed class Tailor : IGarmentFitter
     }
 
     /// <summary>Continues the lower edge of a shirt or coat as a tube of its own, wide enough for both legs.</summary>
-    private void AddTube(ClothMesh cloth, ShapedBody shaped, float hem, float flare, float clear, float start, bool coat)
+    private void AddTube(ClothMesh cloth, ShapedBody shaped, float hem, float flare, float start, bool coat, Fall fall)
     {
         (List<int> chain, bool closed) = cloth.Openings().OrderByDescending(o => o.Chain.Count(i => cloth.Points[i].Home.Y < start + 0.003f && _plan.Arm(cloth.Points[i].Home) < 0)).FirstOrDefault();
         if (chain is null) return;
         if (!closed || chain.Any(i => cloth.Points[i].Home.Y > start + 0.01f)) (chain, closed) = (LowerRun(cloth, chain, start), false);
         if (chain.Count < 6) return;
-        // how far the legs reach in every direction, row by row, on this body
-        float yStart = chain.Average(i => cloth.Points[i].At.Y), yEnd = Math.Max(0.05f, yStart + LegHeight(shaped, hem) - LegHeight(shaped, start));
-        float centre = chain.Average(i => cloth.Points[i].At.Z);
+        float yStart = chain.Average(i => cloth.Points[i].At.Y), yEnd = Math.Max(0.05f, yStart + LegHeight(shaped, hem) - LegHeight(shaped, start)), centre = fall.Centre;
         int rows = Math.Max(2, (int)((yStart - yEnd) / 0.035f));
-        var legs = new float[rows + 1][];
-        for (int k = 0; k <= rows; k++) legs[k] = new float[Sides];
-        for (int i = 0; i < _body.ClothCount; i++)
-        {
-            Vector3 at = shaped.Points[_body.ClothFirst + i], home = _body.Reference[_body.ClothFirst + i];
-            if (home.Y > start + 0.02f || _plan.Arm(home) > 0) continue;
-            float row = (yStart - at.Y) / (yStart - yEnd) * rows;
-            if (row < -1 || row > rows + 1) continue;
-            (float turn, float radius) = Polar(at, centre);
-            for (int k = Math.Max(0, (int)row - 1); k <= Math.Min(rows, (int)row + 2); k++)
-                for (int s = -3; s <= 3; s++)
-                {
-                    int side = ((int)turn + s + Sides) % Sides;
-                    legs[k][side] = Math.Max(legs[k][side], radius * MathF.Cos(s * MathF.Tau / Sides * 0.8f));
-                }
-        }
-        // the skirt spans the space between and around the legs, so that they stay inside when they close or swing
-        for (int k = 0; k <= rows; k++)
-        {
-            float[] own = legs[k];
-            legs[k] = [.. Enumerable.Range(0, Sides).Select(s => Enumerable.Range(0, Sides).Max(o => own[o] * MathF.Cos((o - s) * MathF.Tau / Sides)))];
-        }
         int thighL = _body.Bone("thigh_l"), thighR = _body.Bone("thigh_r"), pelvis = _body.Bone("pelvis"), calfL = _body.Bone("calf_l"), calfR = _body.Bone("calf_r");
         int[] above = [.. chain];
         float[] reach = [.. chain.Select(i => Polar(cloth.Points[i].At, centre).Radius)];
@@ -368,14 +489,16 @@ public sealed class Tailor : IGarmentFitter
             var ring = new int[chain.Count];
             var wide = new float[chain.Count];
             for (int c = 0; c < chain.Count; c++)
-                wide[c] = Math.Max(reach[c] + flare * (yStart - yEnd) / rows, Read(legs[k], Polar(cloth.Points[chain[c]].At, centre).Turn) + clear + 0.01f * t + ((coat ? 0.05f : 0.095f) * FaceMap.Smooth(0.25f, 0.65f, down) * Math.Abs(Vector3.Normalize(cloth.Points[chain[c]].At with { Y = 0 }).Z))
-                    // the calf of the leg behind kicks out furthest
-                    + 0.045f * FaceMap.Smooth(0.30f, 0.62f, down) * Math.Max(0, -Vector3.Normalize(cloth.Points[chain[c]].At with { Y = 0 }).Z));
+            {
+                float angle = turns[c] + (even[c] - turns[c]) * Math.Min(1, k / 3f), y = yStart - down + (cloth.Points[chain[c]].At.Y - yStart) * (1 - t);
+                // wide cuts flare in front and behind; at the sides the hands hang
+                wide[c] = Math.Max(reach[c], fall.At(y, (angle / MathF.Tau + 2) % 1 * Sides) + flare * down * (0.2f + 0.8f * Math.Abs(MathF.Cos(angle))));
+            }
             for (int c = 0; c < chain.Count; c++)
             {
                 int before = closed ? (c + chain.Count - 1) % chain.Count : Math.Max(0, c - 1), after = closed ? (c + 1) % chain.Count : Math.Min(chain.Count - 1, c + 1);
                 float w = Math.Max(0.5f * wide[c] + 0.25f * (wide[before] + wide[after]), wide[c] - 0.004f);
-                reach[c] = w;
+                reach[c] = w - 0.004f;
                 ClothMesh.Point p = cloth.Points[chain[c]];
                 float angle = turns[c] + (even[c] - turns[c]) * Math.Min(1, k / 3f);
                 float wave = 1 + (0.012f + 0.10f * flare) * t * (1 + MathF.Sin(angle * 11 + 1.2f * MathF.Sin(angle * 3)));
@@ -586,7 +709,7 @@ public sealed class Tailor : IGarmentFitter
             }
             if (best is not { } at) continue;
             const int sides = 10;
-            Vector3 right = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, at.Out)), up = Vector3.Cross(at.Out, right), centre = at.At + at.Out * 0.0005f;
+            Vector3 right = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, at.Out)), up = Vector3.Cross(at.Out, right), centre = at.At + at.Out * 0.0025f;
             float size = slot == Slot.Coat ? 0.0095f : 0.0055f;
             int first = part.Points.Count;
             foreach ((float r, float h, float slope) in new[] { (1f, 0f, 1f), (0.95f, 0.30f, 0.7f), (0.70f, 0.42f, 0.1f), (0f, 0.30f, 0f) })

@@ -13,11 +13,12 @@ public sealed class Pose
     private readonly BodyData _body;
     private readonly Vector3[] _joint;
     private readonly Quaternion[] _global;
-    private readonly float _spread, _apart;
+    private readonly float _apart;
+    private float _spread;
     public readonly Quaternion[] Local;
     public Vector3 PelvisShift { get; private set; }
 
-    public Pose(BodyData body, ShapedBody shaped)
+    public Pose(BodyData body, ShapedBody shaped, MeshPart? cloth = null)
     {
         _body = body;
         _joint = [.. Enumerable.Range(0, body.Joints.Length).Select(j => shaped.Points[body.JointFirst + j])];
@@ -39,6 +40,45 @@ public sealed class Pose
         }
         float arm = Vector3.Distance(Joint("upperarm_l"), Joint("lowerarm_l")) + Vector3.Distance(Joint("lowerarm_l"), Joint("hand_l"));
         _spread = Math.Clamp((wide + 0.055f - Joint("upperarm_l").X) / arm, 0.09f, 0.62f);
+        if (cloth is not null) MakeRoomForHands(plan, shaped, cloth, arm);
+    }
+
+    /// <summary>Hands hang beside a skirt or coat, not in it: moves the arms out until every point of the hand is free.</summary>
+    private void MakeRoomForHands(BodyPlan plan, ShapedBody shaped, MeshPart cloth, float arm)
+    {
+        MeshPoint[] hand = [.. Enumerable.Range(0, _body.SkinCount).Where(i => _body.Reference[i].X > 0 && plan.Arm(_body.Reference[i]) > plan.ArmLength).Select(i => new MeshPoint { At = shaped.Points[i], Bind = BodyMeshes.BindOf(_body, i) })];
+        const int high = 200, deep = 80;
+        var reach = new float[high * deep];
+        Set(Motion.Idle, 0);
+        Vector3[] places = Places(), at = [.. cloth.Points.Select(p => Move(p, places))];
+        bool[] torso = [.. cloth.Points.Select(p => p.Place.Y < 0.3f && plan.Arm(new(p.Place.X, p.Place.Y, p.Place.Z)) < 0)];
+        for (int t = 0; t < cloth.Triangles.Count; t++)
+        {
+            int a = cloth.Triangles[t], b = cloth.Triangles[t % 3 == 2 ? t - 2 : t + 1];
+            if (!torso[a] || !torso[b]) continue;
+            for (int k = 0; k <= 4; k++)
+            {
+                Vector3 p = Vector3.Lerp(at[a], at[b], k / 4f);
+                int y = (int)(p.Y * 100), z = (int)MathF.Floor(p.Z * 100) + deep / 2;
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dz = -1; dz <= 1; dz++)
+                        if (y + dy is >= 0 and < high && z + dz is >= 0 and < deep) reach[(y + dy) * deep + z + dz] = Math.Max(reach[(y + dy) * deep + z + dz], Math.Abs(p.X));
+            }
+        }
+        for (int round = 0; round < 4; round++)
+        {
+            Set(Motion.Idle, 0);
+            places = Places();
+            float inside = 0;
+            foreach (MeshPoint p in hand)
+            {
+                Vector3 q = Move(p, places);
+                int y = (int)(q.Y * 100), z = (int)MathF.Floor(q.Z * 100) + deep / 2;
+                if (y is >= 0 and < high && z is >= 0 and < deep && reach[y * deep + z] > 0) inside = Math.Max(inside, reach[y * deep + z] + 0.002f - q.X);
+            }
+            if (inside < 0.001f) break;
+            _spread = Math.Min(_spread + 1.1f * inside / arm, 0.62f);
+        }
     }
 
     private Vector3 Joint(string name) => _joint[_body.Joint(name) - _body.JointFirst];

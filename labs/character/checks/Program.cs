@@ -133,6 +133,36 @@ Check("arms and hands have no holes", open == 0, $"{open} open edges");
 
 Check("no hair field below the head", Enumerable.Range(0, body.SkinCount).All(i => body.Reference[i].Y > 0.55f || (FaceMap.Scalp(body.Reference[i]) < -0.05f && FaceMap.Beard(body.Reference[i]) <= 0)));
 
+// the ends of the body sliders must be plain to see, and muscle and weight must not undo each other
+(float Belly, float Thigh, float Arm) Girth(int type, int muscle, int weight)
+{
+    ShapedBody b = Shaper.Build(body, With($"body_type:{type} {Each(muscle, weight)}"));
+    // the mean distance of a band of skin from its own middle
+    float Around(Func<Vector3, bool> band)
+    {
+        Vector3[] at = [.. Enumerable.Range(0, body.SkinCount).Where(i => band(body.Reference[i])).Select(i => b.Points[i])];
+        Vector3 middle = at.Aggregate(Vector3.Zero, (a, p) => a + p) / at.Length;
+        return at.Average(p => Vector3.Distance(p, middle));
+    }
+    return (Around(p => p.Y is > 0.17f and < 0.24f && plan.Arm(p) < 0), Around(p => p.Y is > -0.22f and < -0.17f && p.X > 0), Around(p => p.X > 0 && plan.Arm(p) is > 0.10f and < 0.15f));
+}
+foreach (int type in new[] { 0, 200 })
+{
+    var thin = Girth(type, 60, 0);
+    var middle = Girth(type, 100, 90);
+    var heavy = Girth(type, 60, 200);
+    var strong = Girth(type, 200, 90);
+    string all = $"belly {thin.Belly:0.000} {middle.Belly:0.000} {heavy.Belly:0.000}, thigh {thin.Thigh:0.000} {middle.Thigh:0.000} {heavy.Thigh:0.000} strong {strong.Thigh:0.000}, arm {thin.Arm:0.000} {middle.Arm:0.000} {heavy.Arm:0.000} strong {strong.Arm:0.000}";
+    Console.WriteLine($"body type {type}: {all}");
+    Check($"body type {type} heavy is heavy", heavy.Belly > 1.25f * middle.Belly && heavy.Thigh > 1.12f * middle.Thigh, all);
+    Check($"body type {type} thin is thin", thin.Belly < 0.95f * middle.Belly && thin.Arm < 0.90f * middle.Arm, all);
+    Check($"body type {type} strong is strong", strong.Arm > 1.15f * middle.Arm && strong.Belly < 1.08f * middle.Belly, all);
+    float weightSoft = Girth(type, 0, 200).Belly - Girth(type, 0, 60).Belly, weightStrong = Girth(type, 200, 200).Belly - Girth(type, 200, 60).Belly;
+    float muscleThin = Girth(type, 200, 0).Arm - Girth(type, 60, 0).Arm, muscleHeavy = Girth(type, 200, 200).Arm - Girth(type, 60, 200).Arm;
+    Check($"body type {type} weight does the same on any muscle", weightStrong / weightSoft is > 0.75f and < 1.33f, $"{weightSoft:0.000} soft, {weightStrong:0.000} strong");
+    Check($"body type {type} muscle does the same at any weight", muscleHeavy / muscleThin is > 0.75f and < 1.33f, $"{muscleThin:0.000} thin, {muscleHeavy:0.000} heavy");
+}
+
 // --- clothes ---------------------------------------------------------------------------------------------------------
 
 var outfits = new (string Name, string Changes)[]
@@ -143,6 +173,46 @@ var outfits = new (string Name, string Changes)[]
     ("coat", "coat:1 coat_fit:60 coat_length:110 coat_sleeve:200 top:1 top_sleeve:200 top_length:30 legs_on:1"),
     ("bare arms", "top:1 top_sleeve:0 top_collar:0 legs_on:1 legs_length:0 boots:0"),
 };
+float steepest = 0, deepest = 0;
+/// Standing: no hand inside a skirt or coat, and no step in its outline from the waist to the hem.
+void Hang(string name, CharacterMeshes made, Pose pose)
+{
+    Vector3[] places = pose.Places();
+    Vector3[] at = [.. made.Cloth.Points.Select(p => pose.Move(p, places))];
+    bool Wanted(int i) => (int)(made.Cloth.Points[i].Paint.X * 8) is (int)Slot.Shirt or (int)Slot.Coat && made.Cloth.Points[i].Place is var h && plan.Arm(new(h.X, h.Y, h.Z)) < 0 && h.Y < 0.3f;
+    // where the cloth crosses level planes 1 cm apart
+    var level = new Dictionary<int, List<Vector3>>();
+    float top = float.MinValue, low = float.MaxValue;
+    for (int t = 0; t < made.Cloth.Triangles.Count; t++)
+    {
+        int a = made.Cloth.Triangles[t], b = made.Cloth.Triangles[t % 3 == 2 ? t - 2 : t + 1];
+        if (!Wanted(a) || !Wanted(b)) continue;
+        if (made.Cloth.Points[a].Place.Y < 0.14f) (top, low) = (Math.Max(top, at[a].Y), Math.Min(low, at[a].Y));
+        for (int y = (int)MathF.Ceiling(Math.Min(at[a].Y, at[b].Y) * 100); y <= Math.Max(at[a].Y, at[b].Y) * 100 && at[a].Y != at[b].Y; y++)
+        {
+            if (!level.TryGetValue(y, out List<Vector3>? row)) level[y] = row = [];
+            row.Add(Vector3.Lerp(at[a], at[b], (y / 100f - at[a].Y) / (at[b].Y - at[a].Y)));
+        }
+    }
+    if (level.Count == 0) return;
+    float inside = 0;
+    foreach (MeshPoint p in made.Skin.Points)
+    {
+        if (plan.Arm(new(p.Place.X, p.Place.Y, p.Place.Z)) < plan.ArmLength) continue;
+        Vector3 hand = pose.Move(p, places);
+        if (!level.TryGetValue((int)MathF.Round(hand.Y * 100), out List<Vector3>? row)) continue;
+        foreach (Vector3 q in row)
+            if (q.X * hand.X > 0 && Math.Abs(q.Z - hand.Z) < 0.010f) inside = Math.Max(inside, Math.Abs(q.X) - Math.Abs(hand.X));
+    }
+    deepest = Math.Max(deepest, inside);
+    Check($"{name} hands hang free", inside < Limits.HandInCloth, $"a hand is {inside * 1000:0} mm inside");
+    // the outline from the front, from the waist to just above the hem, over 4 cm
+    float step = 0;
+    float Reach(int y) => level.TryGetValue(y, out List<Vector3>? row) ? row.Max(q => Math.Abs(q.X)) : 0;
+    for (int y = (int)(top * 100) - 4; y > low * 100 + 3; y--) if (Reach(y + 4) > 0 && Reach(y) > 0) step = Math.Max(step, (Reach(y) - Reach(y + 4)) / 0.04f);
+    steepest = Math.Max(steepest, step);
+    Check($"{name} outline has no shelf", step < Limits.OutlineSlope, $"steps out {step:0.00} m per metre down");
+}
 int most = 0, mostHair = 0, worstSkin = 0, worstHoles = 0, worstLayers = 0;
 void Look(string name, CharacterRecord record, params (Motion Motion, float Time)[] poses)
 {
@@ -152,10 +222,11 @@ void Look(string name, CharacterRecord record, params (Motion Motion, float Time
     Check($"{name} mesh", new[] { made.Skin, made.Eyes, made.Lashes, made.Cloth, made.Hair }.All(m => m.Points.All(p => float.IsFinite(p.At.X + p.At.Y + p.At.Z + p.Normal.X + p.Normal.Y + p.Normal.Z)) && m.Triangles.All(i => i < m.Points.Count)));
     Check($"{name} underwear", made.Outfit[0].Slot == Slot.Underwear);
     MeshPart bare = BodyMeshes.Skin(body, made.Body, _ => false);
-    var pose = new Pose(body, made.Body);
+    var pose = new Pose(body, made.Body, made.Cloth);
     foreach ((Motion motion, float time) in poses)
     {
         pose.Set(motion, time);
+        if (motion == Motion.Idle) Hang(name, made, pose);
         (int skin, int layers, int holes, string where) = Raster.Look(body, made, pose, bare);
         worstSkin = Math.Max(worstSkin, skin);
         worstLayers = Math.Max(worstLayers, layers);
@@ -172,7 +243,7 @@ foreach ((string name, CharacterRecord record) in random) Look(name, record, (Mo
 Check("triangles in one character", most <= Limits.Triangles, $"{most}");
 
 foreach (string f in failures.Take(40)) Console.WriteLine("FAIL " + f);
-Console.WriteLine($"most triangles {most} (limit {Limits.Triangles}), hair {mostHair}, 5 surfaces; longest code {longest} characters, fullest {fullCode.Length}; worst view: {worstSkin} pixels of covered skin, {worstLayers} of a covered layer, {worstHoles} of nothing, in 8 views");
+Console.WriteLine($"most triangles {most} (limit {Limits.Triangles}), hair {mostHair}, 5 surfaces; longest code {longest} characters, fullest {fullCode.Length}; steepest outline {steepest:0.00}, deepest hand {deepest * 1000:0} mm; worst view: {worstSkin} pixels of covered skin, {worstLayers} of a covered layer, {worstHoles} of nothing, in 8 views");
 Console.WriteLine($"character-checks: {passed} passed, {failures.Count} failed");
 return failures.Count == 0 ? 0 : 1;
 
@@ -180,6 +251,8 @@ internal static class Limits
 {
     /// <summary>One character close up, all surfaces, without simpler versions for distance.</summary>
     public const int Triangles = 80_000;
+    /// <summary>How fast an outline may widen on the way down, in metres per metre, and how far a standing hand may be in cloth.</summary>
+    public const float OutlineSlope = 0.7f, HandInCloth = 0.004f;
     /// <summary>
     /// Allowed in all eight views together, at 8 mm a pixel. Chosen after measuring: the worst case today is 16, 0 and 25;
     /// the rest is room for rounding on other systems. They catch faults that appear, they do not prove a perfect fit.

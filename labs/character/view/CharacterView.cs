@@ -112,7 +112,7 @@ public partial class CharacterView : Node3D
         _mesh.Mesh = mesh;
         _mesh.Skin = skin;
         _mesh.Skeleton = new NodePath("..");
-        _pose = new Pose(_body, made.Body);
+        _pose = new Pose(_body, made.Body, made.Cloth);
         Apply(0);
     }
 

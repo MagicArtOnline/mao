@@ -39,11 +39,11 @@ built-in ornaments or an own drawing, and shirt or tunic, trousers, coat and boo
 
 | | |
 |---|---|
-| Source | [makehumancommunity/mpfb2](https://github.com/makehumancommunity/mpfb2/tree/30c159e4632ce72a6c0c6ec9650987cf432608cc) at `30c159e4632ce72a6c0c6ec9650987cf432608cc`: base mesh, shape targets, rig, weights, masks (227 files) |
+| Source | [makehumancommunity/mpfb2](https://github.com/makehumancommunity/mpfb2/tree/30c159e4632ce72a6c0c6ec9650987cf432608cc) at `30c159e4632ce72a6c0c6ec9650987cf432608cc`: base mesh, shape targets, rig, weights, masks (271 files) |
 | Data licence | CC0 1.0: [LICENSE.md, part C](https://github.com/makehumancommunity/mpfb2/blob/30c159e4632ce72a6c0c6ec9650987cf432608cc/LICENSE.md); the mesh and target files also say so in their own headers |
 | Code licence | GPLv3 there, AGPLv3 in [makehuman](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.md). **No code of either was used or copied**: `bake_body.py` was written here and only reads data |
 | Output | part D of both files: no claim on what is made with the tools |
-| In git | `data/body.bin`, 3920082 bytes, SHA-256 `eb5b48b153ca5c103283d054e56faf55fd19a78a4dd4d553e18c7eec78ee9d84` |
+| In git | `data/body.bin`, 3992713 bytes, SHA-256 `9734473cce5c9f224d5b7d657d1ab475f9fb637690e686ecb2ab08beb89095c2` |
 | Not in git | the source checkout, the bake's Python packages, all pictures |
 
 Community packs for those tools carry other licences; none is used. Hair, clothes, eyes' surface detail, ornaments and
@@ -65,6 +65,8 @@ only when the player agrees. Looks must never change strength or reach.
   of 8 mm, chosen after measuring (`Limits` in `checks/Program.cs`). This finds faults; it does not prove a perfect
   fit. Not looked at: the lowest 12 cm of a long hem, what shows through the open front of a coat, and slider
   combinations outside the tested ones.
+- Standing hands are outside skirts and coats, outlines widen downwards without a step, muscle and weight each do the same
+  whatever the other is set to, and the ends of both are clearly apart (all measured in `checks/`).
 - **Speed was not measured.** All pictures so far came from software rendering. The target (RTX 3050, 1080p, 60 pictures a
   second, many characters) is open.
 
@@ -83,8 +85,8 @@ server would run the same validation. In first person the head is not drawn and 
 ## What needs an artist or more work
 
 - **Hair**: strips and shells read as thick locks close up, hairlines are a bit hard, beard edges a bit square.
-- **Clothes**: shoulders look puffy, band collars stand off the neck, the seam where coat and tunic skirts start is visible.
-- **Faces**: believable but related to each other, because all come from one source; lips rest slightly open. There are no
+- **Clothes**: shoulders look a little square, folds are a pattern, not the result of a cut.
+- **Faces**: believable but related to each other, because all come from one source. There are no
   expressions, no blinking and no speech.
 - **Motion**: idle and walk are simple formulas to judge shapes in motion, not animation. Cloth does not simulate.
 - Distance versions, hats, jewellery and gloves do not exist.

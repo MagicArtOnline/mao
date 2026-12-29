@@ -37,7 +37,7 @@ public sealed class BodyPlan
 
     /// <summary>Metres outside the neck opening; negative inside it.</summary>
     public static float Neck(Vector3 p, float size) =>
-        p.Y < 0.44f ? 0.1f : MathF.Sqrt(p.X * p.X + 0.8f * (p.Y - 0.580f) * (p.Y - 0.580f) + 1.1f * (p.Z - 0.012f) * (p.Z - 0.012f)) - size;
+        p.Y < 0.44f ? 0.1f : MathF.Sqrt(1.2f * p.X * p.X + 0.8f * (p.Y - 0.580f) * (p.Y - 0.580f) + (p.Z > 0.012f ? 0.72f : 1.1f) * (p.Z - 0.012f) * (p.Z - 0.012f)) - size;
 
     /// <summary>The line around which the torso, an arm or a leg is measured.</summary>
     public Vector3 ArmAxis(Vector3 p)
