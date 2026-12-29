@@ -42,7 +42,7 @@ A look extends `look.gd` and implements:
 | `fx_tokens()`, `ground_tint(at)`, `build_fx()` | optional: the spell effects, see below |
 | `watch_site(solid, size, corner)`, `site_changed(cells)` | optional: read the cells of the editable site once, then hear which changed, whatever backend draws them; for what a look works out besides the mesh, such as light |
 | `cell_material()` | optional: what a backend that draws plain cells itself draws them with |
-| `dress_land()`, `own_ground(shown)`, `show_site(here)` | optional: dress the streamed land around the lab (`game/land/ILandDress.cs`); hide the look's own scenery where that land is shown; hear when the lab itself is out of view. Without `dress_land()` the look keeps its closed scenery |
+| `dress_land(around)`, `own_ground()`, `show_site(here)` | optional: an object that dresses the streamed land around the lab (`game/land/ILandDress.cs`); the rectangle the look still draws itself; hear when the lab itself is out of view. Without `dress_land()` the look keeps its closed scenery |
 | `ui_tokens()` | the interface tokens for this look: a changed copy of `game/ui/ui_tokens.gd` (see below) |
 | `times_of_day()`, `time_of_day()`, `set_time_of_day(time)` | optional: the times this look can show, the first is its default |
 

@@ -130,12 +130,17 @@ func _station_in_the_lab() -> void:
 	var asked := _load(lab, lab.camera, lab.camera.get_frustum())
 	check(asked[0] > 100000 and asked[0] < 1100000 and asked[1] < 500000 and asked[2] < 170, "station: the start view keeps its budget (%d triangles seen, %d throwing shadows, %d things)" % asked)
 	var one = lab.look.Plants.new(lab, lab.look.paint, lab.look.land)
-	var two = lab.look.Plants.new(lab, lab.look.paint, lab.look.Land.new())
+	var again = lab.look.Land.new()
+	again.around = lab.look.land.around  # the same world: with open land its edge follows the generated heights
+	var two = lab.look.Plants.new(lab, lab.look.paint, again)
 	var square := Rect2(160, 128, 8, 8)  # far outside what is built today
 	var meadow: PackedFloat32Array = one.meadow_rows(square, 1.0, true)
-	var forest: Array = one.forest_rows(Rect2(48, 48, 96, 96))
-	two.forest_rows(Rect2(-48, 48, 96, 96))
-	check(meadow.size() > 1600 and meadow == two.meadow_rows(square, 1.0, true) and forest.size() > 3 and forest == two.forest_rows(Rect2(48, 48, 96, 96))
+	# the station's own far forest exists only without generated land around it, so both of these stand alone
+	var alone = lab.look.Plants.new(lab, lab.look.paint, lab.look.Land.new())
+	var other = lab.look.Plants.new(lab, lab.look.paint, lab.look.Land.new())
+	var forest: Array = alone.forest_rows(Rect2(48, 48, 96, 96))
+	other.forest_rows(Rect2(-48, 48, 96, 96))
+	check(meadow.size() > 1600 and meadow == two.meadow_rows(square, 1.0, true) and forest.size() > 3 and forest == other.forest_rows(Rect2(48, 48, 96, 96))
 		and one.land.patch(square, one.land.heights(square), Rect2()).get_faces() == two.land.patch(square, two.land.heights(square), Rect2()).get_faces(), "station: any square of land, meadow and forest is the same whoever builds it, in any order")
 	var saved: String = JSON.stringify(lab._capture_world())
 	lab._input(Controls.action_event(Controls.TIME_OF_DAY))
