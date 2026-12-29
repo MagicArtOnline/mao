@@ -8,10 +8,11 @@ working assumption of the experiments, not an approved decision.
 core/       MAO.Core, MAO.Terrain, MAO.SourceLedger (+ their *.Checks): rules, engine-free, .NET Standard 2.1. One allowed edge inside core/: MAO.Core uses MAO.SourceLedger
             (the opt-in source adapter, [SOURCE-SEAM](magic-graph/SOURCE-SEAM.md)); the ledger itself depends on nothing (R5)
             MAO.WorldGen (+ .Checks): the world generator experiment, engine-free, .NET 10, depends on nothing (R5)
+            MAO.Character (+ .Checks): the people experiment (record, body, face, hair, clothes), engine-free, .NET 10, depends on nothing (R5)
 contracts/  language-neutral data: scenarios, golden files (each folder has a README)
 game/       the Godot .NET project; adapters/ implement core's ports
 tools/      parity runner, terrain comparator, source-queue fixture oracle, run_all.py
-labs/       frozen spikes and evaluations (GDScript sandboxes, Voxel Tools, character lab)
+labs/       frozen spikes and evaluations (GDScript sandboxes, Voxel Tools, creatures)
 docs/       engineering docs (this file, docs/magic-graph/)
 scripts/    checks run by CI: checks/architecture.py, checks/links.py; counts.py (generated check counts)
 ```
@@ -40,10 +41,10 @@ and exits 1.
 | Rule | Fails when |
 |---|---|
 | R1 | any `.cs` under `core/` (including the checks) uses `Godot`, `UnityEngine` or another engine namespace |
-| R2 | `core/MAO.Core`, `core/MAO.Terrain`, `core/MAO.SourceLedger` or `core/MAO.WorldGen` uses `System.IO`, `DateTime(Offset).Now/UtcNow/Today`, `Stopwatch`, `Environment.TickCount`, `new Random()` without a seed, `Random.Shared` or `Guid.NewGuid` (the `*.Checks` test hosts may read files) |
+| R2 | `core/MAO.Core`, `core/MAO.Terrain`, `core/MAO.SourceLedger`, `core/MAO.WorldGen` or `core/MAO.Character` uses `System.IO` (only `using System.IO.Compression;` is allowed: bytes in memory, no file), `DateTime(Offset).Now/UtcNow/Today`, `Stopwatch`, `Environment.TickCount`, `new Random()` without a seed, `Random.Shared` or `Guid.NewGuid` (the `*.Checks` test hosts may read files) |
 | R3 | any `core/**/*.csproj` has a `<PackageReference>`, or a `<ProjectReference>` that leaves `core/` |
 | R4 | a code, project, script, data or workflow file outside `labs/` and `tools/` mentions `labs/` (Markdown may link to it) |
-| R5 | `core/MAO.SourceLedger` or `core/MAO.WorldGen` has any `<ProjectReference>` (each depends on nothing, not even another core project) |
+| R5 | `core/MAO.SourceLedger`, `core/MAO.WorldGen` or `core/MAO.Character` has any `<ProjectReference>` (each depends on nothing, not even another core project) |
 
 C# comments are ignored. The check is textual, so it is a tripwire, not a proof: review still decides
 whether an adapter holds rules. `python3 scripts/checks/architecture.py --selftest` (CI runs it too) proves the rules

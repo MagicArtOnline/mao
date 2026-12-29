@@ -1,6 +1,0 @@
-.godot/
-.mono/
-bin/
-obj/
-*.sln
-*.import

@@ -6,7 +6,8 @@
 
 Rules (comments are ignored in C#; paths are relative to the repo root):
   R1  core/ (libraries AND their checks) must not reference Godot or another engine namespace.
-  R2  core/MAO.Core, core/MAO.Terrain, core/MAO.SourceLedger and core/MAO.WorldGen (the libraries) must not use System.IO, the wall clock
+  R2  core/MAO.Core, core/MAO.Terrain, core/MAO.SourceLedger, core/MAO.WorldGen and core/MAO.Character (the libraries) must not use
+      System.IO (but `using System.IO.Compression;`, bytes in memory, is fine), the wall clock
       (DateTime/DateTimeOffset Now/UtcNow/Today, Stopwatch, Environment.TickCount) or an unseeded Random.
       The *.Checks projects are test hosts and may read files.
   R3  No <PackageReference> in any core/**/*.csproj (core stays dependency-free), and no
@@ -14,19 +15,21 @@ Rules (comments are ignored in C#; paths are relative to the repo root):
   R4  Nothing outside labs/ and tools/ may depend on labs/: csproj/cs/gd/py/sh/yml/json/godot/tscn
       files there must not reach into labs/ (Markdown may link to it; a workflow's path filter
       `- 'labs/**'` and YAML comments do not count).
-  R5  core/MAO.SourceLedger and core/MAO.WorldGen depend on nothing: no <ProjectReference> at all (not even to another core project).
+  R5  core/MAO.SourceLedger, core/MAO.WorldGen and core/MAO.Character depend on nothing: no <ProjectReference> at all
+      (not even to another core project).
 """
 import pathlib, re, shutil, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SELF = pathlib.Path(__file__).resolve()
 SKIP_DIRS = {'bin', 'obj', '.git', '.godot', '.mono', '__pycache__', 'addons', '.vs'}
-LIBRARIES = ('core/MAO.Core/', 'core/MAO.Terrain/', 'core/MAO.SourceLedger/', 'core/MAO.WorldGen/')
-NO_DEPENDENCY = ('core/MAO.SourceLedger/', 'core/MAO.WorldGen/')
+LIBRARIES = ('core/MAO.Core/', 'core/MAO.Terrain/', 'core/MAO.SourceLedger/', 'core/MAO.WorldGen/', 'core/MAO.Character/')
+NO_DEPENDENCY = ('core/MAO.SourceLedger/', 'core/MAO.WorldGen/', 'core/MAO.Character/')
 
 ENGINE = re.compile(r'\busing\s+(?:static\s+)?(?:Godot|GodotSharp|UnityEngine|Unity\.|Stride|FlaxEngine)\b'
                     r'|\b(?:Godot|UnityEngine)\.[A-Z]')
-SYSTEM_IO = re.compile(r'\bSystem\.IO\b|\busing\s+System\.IO\b|\b(?:File|Directory|FileStream|StreamReader|StreamWriter)\.')
+# System.IO.Compression alone is allowed: it packs bytes in memory (a share code, baked data) and opens no file.
+SYSTEM_IO = re.compile(r'\bSystem\.IO\b(?!\.Compression\s*;)|\b(?:File|Directory|FileStream|StreamReader|StreamWriter)\.')
 CLOCK = re.compile(r'\bDateTime(?:Offset)?\.(?:Now|UtcNow|Today)\b|\bStopwatch\b|\bEnvironment\.TickCount\b')
 RANDOM = re.compile(r'\bnew\s+(?:System\.)?Random\s*\(\s*\)|\bRandom\.Shared\b|\bGuid\.NewGuid\b')
 PACKAGE = re.compile(r'<PackageReference\b')
@@ -110,7 +113,7 @@ SELFTEST_CASES = (
     ('R3', 'Selftest.csproj', '<Project><ItemGroup><ProjectReference Include="../../../elsewhere/Foo.csproj" /></ItemGroup></Project>\n'),
     ('R4', 'selftest.json', '{"path": "labs/anything"}\n'),
 )
-SELFTEST_PROJECTS = ('MAO.Core', 'MAO.Terrain', 'MAO.SourceLedger', 'MAO.WorldGen')
+SELFTEST_PROJECTS = ('MAO.Core', 'MAO.Terrain', 'MAO.SourceLedger', 'MAO.WorldGen', 'MAO.Character')
 
 
 def selftest():
