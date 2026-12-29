@@ -6,6 +6,8 @@ extends RefCounted
 ## checked against MAO.Core in tests/test_world.gd; TOUCH_RANGE is a lab-only proxy.
 const MAX_MANA := 100
 const TOUCH_RANGE := 2.4
+## What the body does while mana reaches it, in the core's order (MAO.Core Posture).
+enum { MOVING, RESTING, FOCUSED }
 var bridge = preload("res://adapters/MagicBridge.cs").new()
 var mana: int:
 	get: return bridge.GetMana()
@@ -22,8 +24,22 @@ func target(id: String) -> Dictionary:
 	return bridge.GetTarget(id)
 func backend_name() -> String:
 	return bridge.BackendName()
+## The untrained store.
 func max_mana() -> int:
 	return bridge.MaxMana()
+## The most mana this store holds now, training included (DESIGN 3.8).
+func capacity() -> int:
+	return bridge.Capacity()
+## One tick of the world's mana reaching the body: {grains, mana, grew}. place: a row of scripts/mana_places.gd, reach: 0 to 100.
+func absorb(place: String, reach: int, posture: int, steady_breath: bool = false) -> Dictionary:
+	return bridge.Absorb(place, reach, posture, steady_breath)
+## Display only: mana per tick a place would bring; how much of the next mana is in; how deep the concentration is.
+func flow(place: String, reach: int, posture: int) -> float:
+	return bridge.Flow(place, reach, posture)
+func remainder() -> float:
+	return bridge.RemainderShare()
+func calm() -> float:
+	return bridge.CalmShare()
 func cast(actions: Array, target_id: String, contact: bool, reaction_valid: bool = true) -> Array:
 	return bridge.Cast(actions, target_id, contact, reaction_valid)
 func try_spend(amount: int) -> bool:

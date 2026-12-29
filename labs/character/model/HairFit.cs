@@ -138,6 +138,8 @@ public sealed class HairFit
         private readonly float _neckY, _headY;
         private readonly Bind _head, _neck, _chest;
         private const float ClothCell = 0.02f, Reach = 0.05f, JawBack = 0.02f;
+        /// <summary>Strips with more points than this fall free of the head.</summary>
+        private const int LongStrip = 7;
 
         internal Head(HairFit fit, ShapedBody shaped, MeshPart cloth)
         {
@@ -207,6 +209,8 @@ public sealed class HairFit
             var away = new Vector3[holds.Length];
             var push = new float[holds.Length];
             var clear = new float[holds.Length];
+            var needs = new float[holds.Length];
+            var ground = new Vector3[holds.Length];
             Parallel.For(0, holds.Length, i =>
             {
                 Hold h = holds[i];
@@ -214,17 +218,22 @@ public sealed class HairFit
                 float more = 1 + (lift - 1) * FaceMap.Smooth(0.60f, 0.70f, p.Y), high = h.High * more;
                 Vector3 close = skin + n * high + h.Rest, free = p + Move(p) + n * (high - h.High);
                 Vector3 q = Vector3.Lerp(close, free, FaceMap.Smooth(0.004f, 0.018f, MathF.Abs(h.High) + h.Rest.Length()));
-                float have = Vector3.Dot(q - skin, n), need = Math.Min(high, 0.03f) * 0.92f;
+                float need = Math.Min(high, 0.03f) * 0.92f;
                 // short hair and beards go into a collar; longer hair lies over it
                 bool inside = h.High < 0.012f && p.Y > 0.655f || style.Group == "beard" && (h.High < 0.012f || Math.Abs(p.X) > 0.045f);
                 float cover = inside ? 0 : ClothOver(skin, n) * FaceMap.Smooth(0.690f, 0.665f, p.Y);
                 if (cover > 0) need = Math.Max(need, cover + 0.004f + Math.Min(h.High, 0.012f) * 0.5f);
-                push[i] = Math.Max(0, need - have);
-                clear[i] = Math.Max(have, need) - cover;
-                (result[i], away[i]) = (q, n);
+                (result[i], away[i], ground[i], needs[i], clear[i]) = (q, n, skin, need, cover);
             });
             foreach (HairData.Strip s in style.Strips)
             {
+                Vector3[]? soft = s.Count > LongStrip ? Even(style, s, result, away) : null;
+                for (int i = s.First; i < s.First + s.Count; i++)
+                {
+                    float have = Vector3.Dot(result[i] - ground[i], away[i]);
+                    push[i] = Math.Max(0, needs[i] - have);
+                    clear[i] = Math.Max(have, needs[i]) - clear[i];
+                }
                 // a push is shared with the neighbours along the strip, so that it bends instead of breaking
                 for (int round = 0; round < 2; round++)
                     for (int i = s.First; i + 1 < s.First + s.Count; i++)
@@ -234,9 +243,39 @@ public sealed class HairFit
                         if (back > s.First) push[back] = Math.Max(push[back], push[back + 1] * 0.6f);
                     }
                 for (int i = s.First; i < s.First + s.Count; i++) result[i] += away[i] * push[i];
+                soft?.CopyTo(away, s.First);
             }
             (outward, above) = (away, clear);
             return result;
+        }
+
+        /// <summary>
+        /// Neighbours on a long strip can hang on very different skin, such as the rim and the hollow of an ear. This evens how
+        /// far they were moved, and returns evened directions away from the head, so that no single piece of a strip folds over.
+        /// </summary>
+        private static Vector3[] Even(HairData.Style style, in HairData.Strip s, Vector3[] at, Vector3[] away)
+        {
+            int n = s.Count, first = s.First;
+            var move = new Vector3[n];
+            var soft = new Vector3[n];
+            for (int i = 0; i < n; i++) (move[i], soft[i]) = (at[first + i] - style.Points[first + i].At, away[first + i]);
+            for (int round = 0; round < 3; round++)
+            {
+                (Vector3 beforeMove, Vector3 beforeSoft) = (move[0], soft[0]);
+                for (int i = 1; i + 1 < n; i++)
+                {
+                    (Vector3 m, Vector3 o) = (move[i], soft[i]);
+                    move[i] = 0.25f * beforeMove + 0.5f * m + 0.25f * move[i + 1];
+                    soft[i] = 0.25f * beforeSoft + 0.5f * o + 0.25f * soft[i + 1];
+                    (beforeMove, beforeSoft) = (m, o);
+                }
+            }
+            for (int i = 0; i < n; i++)
+            {
+                at[first + i] = style.Points[first + i].At + move[i];
+                soft[i] = Vector3.Normalize(soft[i] + new Vector3(0, 1e-9f, 0));
+            }
+            return soft;
         }
 
         /// <summary>The point of the face that carries a place on the average head, or -1 below the face.</summary>

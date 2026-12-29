@@ -37,6 +37,10 @@ mao_blow_way={
 "type": "vec2",
 "value": Vector2(0, -1)
 }
+mao_draw={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 
 [mao]
 backend/name="CSharp"

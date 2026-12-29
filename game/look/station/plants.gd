@@ -3,7 +3,12 @@ extends "res://look/station/piece.gd"
 ## Everything reads the one wind. Nothing stands in the play space, and tall crowns keep clear of it.
 ## The meadow and the forest are scattered square by square: what stands on a square depends on its place and the seed alone, so
 ## squares can be made in any order, on any thread, for any part of the world (meadow_rows, forest_rows).
+const ManaPlaces = preload("res://scripts/mana_places.gd")
 const TILE := 16.0
+## Metres round the shard and round the old trunk where nothing grows, and the share of the meadow that still stands in the frost,
+## where it is thickest: at the edge.
+const PLACE_CLEAR := 1.0
+const FROST_LEFT := 0.55
 const GRASS_STRIPS := int(Land.SIZE / TILE)
 ## Squares of forest: small ones that swap to simpler trees with the distance, big ones too far away for more than the simplest.
 const GROVE := 32.0
@@ -232,6 +237,7 @@ func meadow_rows(square: Rect2, amount: float, near: bool, seed_value: int = 12)
 		if near and dice[0] * NEAR_CLUMPS.x > lerpf(NEAR_CLUMPS.x, NEAR_CLUMPS.y, smoothstep(2.0, 22.0, Land.away(p.x, p.y))): continue
 		var cover := land.cover_at(p.x, p.y)
 		if dice[1] < cover.a * 1.2 + cover.g * 2.0: continue
+		if _on_strong_place(p, dice[4]): continue
 		var bank := absf(p.x - Land.stream_x(p.y))
 		if bank < 1.75: continue
 		var in_hut := hut * Vector3(p.x, 0, p.y)
@@ -245,6 +251,12 @@ func meadow_rows(square: Rect2, amount: float, near: bool, seed_value: int = 12)
 		var dry := clampf(0.5 + land.noise(p.x * 0.9, p.y * 0.9 + 90.0) + 0.36 * (dice[4] - 0.5), 0.0, 1.0)
 		rows.append_array(clump_row(Vector3(p.x, land.height(p.x, p.y) - 0.015, p.y), tall, rng.randf() * TAU, dry, rng.randf(), 1.5 if reed else rng.randf_range(0.85, 1.2)))
 	return rows
+
+static func _on_strong_place(p: Vector2, dice: float) -> bool:
+	for id in ManaPlaces.ROWS:
+		if p.distance_to(ManaPlaces.ROWS[id].at) < PLACE_CLEAR: return true
+	var out := p.distance_to(ManaPlaces.ROWS.frost.at) / ManaPlaces.FROST_STAIN
+	return out < 1.0 and dice > FROST_LEFT * smoothstep(0.62, 1.0, out)
 
 ## One clump of a grass field: twelve floats of transform, then what the grass shader reads (dryness, random, width, height).
 static func clump_row(at: Vector3, tall: float, turn: float, dry: float, random: float, width: float) -> PackedFloat32Array:

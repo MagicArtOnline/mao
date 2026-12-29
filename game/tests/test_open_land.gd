@@ -4,6 +4,7 @@ extends SceneTree
 ## draws nothing): see tools/screenshot. Times are printed, not promised: they are those of the machine the test runs on.
 const World = preload("res://scenes/world.tscn")
 const OpenLand = preload("res://scripts/open_land.gd")
+const LabObjects = preload("res://scripts/lab_objects.gd")
 ## Much faster than the fastest flight of the lab (22 m/s), so the test is both shorter and harder than play.
 const SPEED := 100.0
 const MOST_NODES := 6000
@@ -168,6 +169,12 @@ func _test_far() -> void:
 	var moved := 0.0
 	for id in lab.objects: moved = maxf(moved, before[id].origin.distance_to(lab.objects[id].global_position))
 	check(lab.terrain_view.is_visible_in_tree() and moved < 0.05, "the lab's things stand where they stood (%.3f m)" % moved)
+	# whatever hangs is asleep until it is touched
+	var lantern: RigidBody3D = lab.objects.lantern
+	lantern.sleeping = false
+	lantern.apply_central_impulse(Vector3(0, 0, 1.0))
+	for i in 120: await physics_frame
+	check(LabObjects.within_reach("lantern", lantern.position, lab.spawns), "a shoved lantern still hangs on its hook")
 	check(lab._restore_world(saved), "that save loads")
 
 func _test_saves() -> void:

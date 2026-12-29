@@ -7,6 +7,8 @@ render_mode cull_disabled, world_vertex_coords;
 // INSTANCE_CUSTOM: x dryness, y random, z blade width factor, w clump height in metres.
 // Each clump shrinks into the ground somewhere between fade.x and fade.y metres from the viewer, so a layer thins out softly.
 uniform vec2 fade = vec2(16.0, 38.0);
+// The frozen stain by the shard: middle (x, z) and radius. The blades in it are white with frost.
+uniform vec3 frost = vec3(1.0e7, 1.0e7, 0.0);
 varying vec3 tint;
 varying float up_blade;
 varying float sky;
@@ -34,6 +36,7 @@ void vertex() {
 	vec3 ground = turf_color(textureLod(noise_tex, root.xz * 0.021, 0.0).r, textureLod(noise_tex, root.xz * 0.11 + 0.37, 0.0).r, 0.5);
 	vec3 straw = mix(lin(vec3(0.50, 0.52, 0.34)), lin(vec3(0.69, 0.615, 0.43)), INSTANCE_CUSTOM.x);
 	tint = mix(ground * 0.72, mix(ground * 1.12, straw, 0.45), smoothstep(0.0, 0.9, t)) * (0.88 + 0.24 * INSTANCE_CUSTOM.y);
+	tint = mix(tint, vec3(0.42, 0.49, 0.57), step(distance(root.xz, frost.xy), frost.z) * mix(0.45, 0.9, t));
 }
 void fragment() {
 	ALBEDO = tint;

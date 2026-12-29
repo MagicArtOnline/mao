@@ -16,12 +16,14 @@ public sealed class LivingFace
     private N.Vector4[] _eyes = [];
     private Vector3 _head;
     private LidEdges? _edges;
+    private readonly Wrinkles _wrinkles;
     public readonly FaceLife Life;
 
     public LivingFace(BodyData body, Materials materials)
     {
         (_body, _materials) = (body, materials);
         Life = new FaceLife(body.Face);
+        _wrinkles = new Wrinkles(body.Face.Expressions);
         _isBlink = [.. body.Face.Expressions.Select(e => e.StartsWith("eyeBlink"))];
         (ImageTexture moves, ImageTexture turns) = Pictures(body.Face);
         foreach (ShaderMaterial m in new[] { materials.Skin, materials.Hair })
@@ -101,6 +103,10 @@ public sealed class LivingFace
             m.SetShaderParameter("head_back", new Projection(head.AffineInverse()));
             m.SetShaderParameter("eye_front", front);
         }
+        (N.Vector4 left, N.Vector4 right, N.Vector2 nose) = _wrinkles.Of(Life.Weights);
+        _materials.Skin.SetShaderParameter("lines_left", left.ToGodot());
+        _materials.Skin.SetShaderParameter("lines_right", right.ToGodot());
+        _materials.Skin.SetShaderParameter("lines_nose", new Vector2(nose.X, nose.Y));
         _materials.Eyes.SetShaderParameter("lid_edges", _edges.At(Life.Weights, Plain(front[0]), Plain(front[1])).Select(v => new Vector4(v.X, v.Y, v.Z, v.W)).ToArray());
         _materials.Eyes.SetShaderParameter("eye_in_head", Turns(q => new Basis(q)));
         _materials.Eyes.SetShaderParameter("eye_now", Turns(q => head.Basis * new Basis(q)));

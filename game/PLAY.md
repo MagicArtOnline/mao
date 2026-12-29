@@ -52,6 +52,7 @@ If it is still slow, lower **Render scale** next: the text stays sharp.
 | WASD / mouse | Walk, look; looking up or down does not change where W walks |
 | Space / Shift | Jump / run |
 | F | Lab flight on or off: W goes where you look, Space rises, Ctrl sinks (a lab tool, not a spell) |
+| C | Sit down and draw in mana; then hold it to breathe in, or just sit. Walking or jumping gets you up |
 | Shift + V | First or third person (kept for the next start, not part of a save); works while running, V alone does nothing |
 | X / mouse wheel | Third person: look over the other shoulder / closer or further |
 | 1 / 2 / 3 | Heat / push / heat then push |
@@ -77,6 +78,13 @@ named, and nothing through a wall or from far away.
 **Heat** lands harder the hotter the thing already is: a few sparks while it stays cool, a burst and steam when it is warm, a fireball when
 it is hot; a hot thing keeps burning until it cools. The flames are only a picture of "hot": nothing is used up and nothing spreads. **Push** is a
 pressure front that throws dust, bends the grass and kicks the view a little. A cast that is refused fizzles out in grey.
+
+**Mana comes in from the world**, always and slowly: least while you walk, more when you stand still, most when you sit (C). In a strong
+place it is far quicker. Two are near the start; follow the drifting lights, or look for what glows. The light that runs up the gauge
+runs more often where more comes in. While you sit, breathe along with the circle by holding C as you breathe in and letting go as you breathe
+out, at any calm pace of your own, or do nothing at all: both deepen the calm (the thin ring), breathing along only does it sooner. Once the ring
+is full, sitting slowly makes the store itself a little larger, each time by less. Walking, jumping, casting or a shove gets you up; you
+lose nothing by it but the calm. Looking closely (RMB) works while you sit. Nothing comes in while the game is closed. All rates are lab values.
 
 **Looking closely (RMB)**: the colour runs out of the world in a wave that starts at the thing, and only the thing keeps it and shows its
 finer detail. Rings mark the place you touched: one for cool, two for warm, three for hot, a broken one for unknown. A panel beside it
@@ -110,6 +118,7 @@ wins. Players change the `lab` and `world` keys on the Controls page (Esc except
 | `mao_jump` | Space | lab | Jump; rise while flying |
 | `mao_fly_down` | Ctrl | lab | Sink while flying |
 | `mao_toggle_fly` | F | lab | Lab flight on or off (a lab tool, not a spell) |
+| `mao_cultivate` | C | lab | Sit down and draw in mana; then hold it to breathe in, or just sit |
 | `mao_recipe_heat` | 1 | lab | Select heat |
 | `mao_recipe_push` | 2 | lab | Select push |
 | `mao_recipe_both` | 3 | lab | Select heat then push |

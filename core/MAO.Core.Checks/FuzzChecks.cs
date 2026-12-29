@@ -104,13 +104,14 @@ static class FuzzChecks
     }
 
     /// <summary>A running model after a few beats, saved as snapshot JSON (version 3 for keep-warm, 2 for heat-after-wait, 5 when the target is a newer body).</summary>
-    static JsonNode RunningSnapshot(string example, int beats, string target = "amber")
+    static JsonNode RunningSnapshot(string example, int beats, string target = "amber", int sitting = 0)
     {
         var ed = new GraphEditor();
         EditorExamples.Build(ed, example);
         var m = new MagicModel();
         m.Spawn(ed.ToSpellGraph(), target, On);
         for (var b = 1; b <= beats; b++) m.Advance(b, On);
+        for (var k = 0; k < sitting; k++) m.Absorb("frost", 50, Posture.Focused, true);
         return JsonNode.Parse(SnapshotJson.ToJson(m.Snapshot()).ToJsonString())!;
     }
 
@@ -202,10 +203,11 @@ static class FuzzChecks
     static bool AcceptedSnapshotWithinBounds(MagicModel m)
     {
         var s = m.Snapshot();
-        if (s.Mana is < 0 or > MagicModel.MaxMana || s.CastCount is < 0 or > MagicModel.MaxCastCount || s.Beat is < 0 or > MagicModel.MaxBeat || s.NextInstanceId < 1) return false;
+        if (s.Mana < 0 || s.Mana > m.Capacity || m.Capacity is < MagicModel.MaxMana or > MagicModel.MaxMana + Tunables.MaxCapacityGain || s.CastCount is < 0 or > MagicModel.MaxCastCount || s.Beat is < 0 or > MagicModel.MaxBeat || s.NextInstanceId < 1) return false;
         if (s.Targets.Count != 3 || s.Targets.Values.Any(t => t.Temperature is < 20 or > MagicModel.MaxTemperature)) return false;
         // Bodies beyond the first three (DESIGN 3.7) appear in version 5 only, changed ones only, with the catalogue's own constants.
-        if ((s.Version == 5) != (s.Bodies.Count > 0)) return false;
+        // Version 6 may carry them beside its absorption block (DESIGN 3.8), which no other version has.
+        if ((s.Version == 6) != (s.Absorption is not null) || (s.Version < 6 && (s.Version == 5) != (s.Bodies.Count > 0))) return false;
         foreach (var b in s.Bodies)
             if (!LabBodies.TryGet(b.Key, out var body) || body.InEverySnapshot || b.Value.HeatCapacity != body.HeatCapacity || b.Value.Movable != body.Movable ||
                 b.Value.Temperature is <= 20 or > MagicModel.MaxTemperature) return false;
@@ -217,7 +219,7 @@ static class FuzzChecks
 
     static void SnapshotFuzz(Harness h)
     {
-        var bases = new[] { RunningSnapshot("keep-warm", 5), RunningSnapshot("heat-after-wait", 1), RunningSnapshot("keep-warm", 9), RunningSnapshot("keep-warm", 5, "barrel") };
+        var bases = new[] { RunningSnapshot("keep-warm", 5), RunningSnapshot("heat-after-wait", 1), RunningSnapshot("keep-warm", 9), RunningSnapshot("keep-warm", 5, "barrel"), RunningSnapshot("keep-warm", 5, sitting: 20), RunningSnapshot("keep-warm", 5, "barrel", 500) };
         foreach (var b in bases) h.Check(new MagicModel().TryRestore(SnapshotJson.Parse(b)), "fuzz base snapshot restores");
         var r = new Random(SnapshotSeed);
         int outOfBounds = 0, accepted = 0, refused = 0, thrown = 0, unstable = 0, changed = 0, notFixpoint = 0, stuck = 0;
