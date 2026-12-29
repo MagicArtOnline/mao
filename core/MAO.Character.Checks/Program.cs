@@ -7,7 +7,8 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 string file = args.FirstOrDefault(a => a.EndsWith(".bin")) ?? Find();
 bool report = args.Contains("--report");
 var body = new BodyData(File.ReadAllBytes(file), File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(file)!, "face.bin")));
-var tailor = new Tailor(body);
+if (Array.IndexOf(args, "--forms") is >= 0 and var formsAt) { FormExport.Write(args[formsAt + 1], body); return 0; }
+var tailor = new Wardrobe(body, new ClothesData(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(file)!, "clothes.bin"))));
 var hair = new HairData(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(file)!, "hair.bin")));
 var hairdresser = new Hairdresser(body, hair);
 int passed = 0;
@@ -87,16 +88,18 @@ foreach (string v1 in Old.Codes)
     Check("an old code opens and is written anew", RecordFormat.ToCode(RecordFormat.FromCode(RecordFormat.ToCode(opened))) == RecordFormat.ToCode(opened) && RecordFormat.ToCode(opened).StartsWith(RecordFormat.CodeStart));
     Refused("a damaged old code", "", () => RecordFormat.FromCode(v1[..30] + (v1[30] == 'A' ? 'B' : 'A') + v1[31..]));
 }
-// starting faces and resting looks came later: an old record has none, everything else must be the same
-CharacterRecord WithoutFace(int preset)
+// starting faces, resting looks, stances and cuts of clothes came later: an old record has none, everything else must be the same
+CharacterRecord AsBefore(int preset)
 {
     CharacterRecord record = People.Person(preset);
-    foreach (Field f in Schema.Fields.Where(f => f.Id is >= 700 and <= 711)) record[f.Key] = f.Default;
+    foreach (Field f in Schema.Fields.Where(f => f.Id is >= 700 and <= 711 or >= 800 and <= 805)) record[f.Key] = f.Default;
+    // the student got a cloak and longer trousers since
+    if (preset == 8) (record["coat_length"], record["legs_length"]) = (140, new CharacterRecord()["legs_length"]);
     return record;
 }
 foreach ((int preset, int at) in new[] { (2, 0), (8, 1), (11, 2) })
-    Check($"old code of {People.All[preset].Name} is that person", RecordFormat.ToCode(RecordFormat.FromCode(Old.Codes[at])) == RecordFormat.ToCode(WithoutFace(preset)));
-Check("old json opens", RecordFormat.ToCode(RecordFormat.FromJson(Old.Json)) == RecordFormat.ToCode(WithoutFace(4)));
+    Check($"old code of {People.All[preset].Name} is that person", RecordFormat.ToCode(RecordFormat.FromCode(Old.Codes[at])) == RecordFormat.ToCode(AsBefore(preset)));
+Check("old json opens", RecordFormat.ToCode(RecordFormat.FromJson(Old.Json)) == RecordFormat.ToCode(AsBefore(4)));
 Refused("old json with a gap", "missing", () => RecordFormat.FromJson(Old.Json.Replace("\"tone\":140,", "")));
 foreach ((int metres, int stored) in new[] { (155, 0), (172, 100), (195, 200) }) Check($"old height {metres}", Math.Abs(Schema.Metres(RecordV1.Today("height", stored)) * 100 - metres) < 0.2f);
 CharacterRecord sides = With("eye_size:120");
@@ -258,6 +261,8 @@ var outfits = new (string Name, string Changes)[]
     ("robe over tall boots", "top:2 top_fit:60 top_length:200 legs_on:1 boots:1 boots_height:200"),
     ("coat", "coat:1 coat_fit:60 coat_length:110 coat_sleeve:200 top:1 top_sleeve:200 top_length:30 legs_on:1"),
     ("bare arms", "top:1 top_sleeve:0 top_collar:0 legs_on:1 legs_length:0 boots:0"),
+    ("jumper and skirt", "top:1 top_cut:1 top_sleeve:200 legs_on:1 legs_cut:1 legs_length:170 boots:1 boots_cut:1"),
+    ("cloak", "coat:1 coat_cut:1 coat_length:140 top:2 pouch:1 top_length:30 top_sleeve:200 legs_on:1 boots:1 boots_height:90"),
 };
 float steepest = 0, deepest = 0;
 /// Standing: no hand inside a skirt or coat, and no step in its outline from the waist to the hem.
@@ -300,9 +305,10 @@ void Hang(string name, CharacterMeshes made, Pose pose)
     Check($"{name} outline has no shelf", step < Limits.OutlineSlope, $"steps out {step:0.00} m per metre down");
 }
 (string Name, CharacterRecord Record)[] headed = [.. extremes.Select(e => (e.Name, With(e.Changes))), .. faces.Select(f => (f.Name, With(f.Changes))), .. random.Take(10)];
-FaceChecks.Run(Path.Combine(Path.GetDirectoryName(file)!, "..", "shaders"), body, headed, (name, good, detail) => Check(name, good, detail), report);
+bool onlyClothes = args.Contains("--clothes");
+if (!onlyClothes) FaceChecks.Run(Path.Combine(Path.GetDirectoryName(file)!, "..", "shaders"), body, headed, (name, good, detail) => Check(name, good, detail), report);
 if (args.Contains("--face")) { foreach (string f in failures) Console.WriteLine("FAIL " + f); Console.WriteLine($"face only: {passed} passed, {failures.Count} failed"); return failures.Count == 0 ? 0 : 1; }
-int hairMost = HairChecks.Run(Path.GetDirectoryName(file)!, body, hair, headed, (name, good, detail) => Check(name, good, detail), report);
+int hairMost = onlyClothes ? 0 : HairChecks.Run(Path.GetDirectoryName(file)!, body, hair, headed, (name, good, detail) => Check(name, good, detail), report);
 if (args.Contains("--hair")) { foreach (string f in failures) Console.WriteLine("FAIL " + f); Console.WriteLine($"hair only: {passed} passed, {failures.Count} failed"); return failures.Count == 0 ? 0 : 1; }
 // over the limit the light head is drawn; what clothes cover of the body is already left out
 int lightSkin(CharacterMeshes made) => BodyMeshes.Skin(body, made.Body, p => made.Outfit.Any(g => g.Hides(p)), light: true).Triangles.Count / 3;
@@ -319,11 +325,12 @@ void Look(string name, CharacterRecord record, params (Motion Motion, float Time
     Check($"{name} mesh", new[] { made.Skin, made.Eyes, made.Cloth, made.Hair }.All(m => m.Points.All(p => float.IsFinite(p.At.X + p.At.Y + p.At.Z + p.Normal.X + p.Normal.Y + p.Normal.Z)) && m.Triangles.All(i => i < m.Points.Count)));
     Check($"{name} underwear", made.Outfit[0].Slot == Slot.Underwear);
     MeshPart bare = BodyMeshes.Skin(body, made.Body, _ => false);
-    var pose = new Pose(body, made.Body, made.Cloth);
+    var pose = new Pose(body, made.Body, made.Cloth, record);
     foreach ((Motion motion, float time) in poses)
     {
         pose.Set(motion, time);
-        if (motion == Motion.Idle) Hang(name, made, pose);
+        // under a cloak the hands are meant to be inside
+        if (motion == Motion.Idle && Wardrobe.Choice(Slot.Coat, record) != "cloak") Hang(name, made, pose);
         (int skin, int layers, int holes, string where) = Raster.Look(body, made, pose, bare);
         worstSkin = Math.Max(worstSkin, skin);
         worstLayers = Math.Max(worstLayers, layers);
@@ -340,11 +347,11 @@ foreach (Field f in Schema.Fields.Where(f => f.Kind == FieldKind.Slider && !f.Is
     foreach (int v in new[] { 0, Schema.SliderMax })
         Look($"{f.Key} at {v}", With($"{f.Key}:{v} {outfits[v == 0 ? 0 : 1].Changes}"), (Motion.Idle, 0), (Motion.Walk, 0.25f));
 foreach ((string name, CharacterRecord record) in people) Look(name, record, (Motion.Idle, 0), (Motion.Walk, 0.1f), (Motion.Walk, 0.25f), (Motion.Walk, 0.35f), (Motion.Walk, 0.75f));
-foreach ((string name, CharacterRecord record) in random) Look(name, record, (Motion.Idle, 0));
+if (!onlyClothes) foreach ((string name, CharacterRecord record) in random) Look(name, record, (Motion.Idle, 0));
 Check("triangles in one character", most <= Limits.Triangles, $"{most}, {largest}");
 Check("triangles in the largest clothes with the largest hair and beard", mostOther + hairMost <= Limits.Triangles, $"{mostOther} and {hairMost}");
 
-foreach (string f in failures.Take(40)) Console.WriteLine("FAIL " + f);
+foreach (string f in failures.Take(args.Contains("--all") ? int.MaxValue : 40)) Console.WriteLine("FAIL " + f);
 Console.WriteLine($"most triangles {most} (limit {Limits.Triangles}; {largest}), most hair {mostHair}, any clothes with any hair and beard {mostOther + hairMost}, 4 surfaces; longest code {longest} characters, fullest {fullCode.Length}; steepest outline {steepest:0.00}, deepest hand {deepest * 1000:0} mm; worst view: {worstSkin} pixels of covered skin, {worstLayers} of a covered layer, {worstHoles} of nothing, in 8 views");
 Console.WriteLine($"character-checks: {passed} passed, {failures.Count} failed");
 return failures.Count == 0 ? 0 : 1;

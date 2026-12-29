@@ -52,7 +52,7 @@ internal static class Raster
                 {
                     holes++;
                     Vector4 at = bare.Points[bareKind[i] - 1].Place;
-                    string key = $"hole({at.X:0.0},{at.Y:0.0},{at.Z:0.0})";
+                    string key = $"hole({at.X:0.00},{at.Y:0.00},{at.Z:0.00} from {side * 45})";
                     where[key] = where.GetValueOrDefault(key) + 1;
                 }
         }

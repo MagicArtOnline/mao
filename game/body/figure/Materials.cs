@@ -24,6 +24,7 @@ public sealed class Materials
         Surfaces.Set(Skin, Eyes, Hair, r);
         SetMarks(r, body);
         SetCloth(r);
+        ClothPictures.Set(Cloth, r);
     }
 
     /// <summary>In first person the head would hide the view, so its surfaces are left out.</summary>

@@ -22,10 +22,12 @@ godot-mono --path game res://body/shots/shots.tscn -- out=DIR who=0,3,random:7 v
 | `game/body/shots/` | the picture taker, for review; not in the exported game |
 | `game/body/data/body.bin` | the baked body |
 | `game/body/data/face.bin` | the baked head: faces, expressions, mouth inside, lids; its licence is `game/body/data/FACE-LICENSE.txt` |
+| `game/body/data/clothes.bin`, `game/body/data/textures/cloth_*.webp` | the baked clothes and one picture of folds and stitches for each |
 | `game/body/data/hair.bin`, `game/body/data/textures/` | hair as strips on the average head, and small pictures: strands of hair, skin, head, hand, eye |
 | `tools/character/bake_body.py` | makes `body.bin` from the source data |
 | `tools/character/bake_face.py`, `tools/character/face/` | make `face.bin` from `body.bin` and the source of the head |
 | `tools/character/blender/` | makes the hair and its picture in Blender, by script |
+| `tools/character/dressing/` | drafts, sews, hangs and bakes the clothes (see Clothes) |
 | `tools/character/bake_skin.py`, `tools/character/skin/` | paint skin and eyes |
 
 `game/body/data/textures/*.import` hold one line, "keep": Godot then leaves the pictures as they are and exports them, which the code
@@ -36,7 +38,7 @@ body and 108 for the face, 34 of which can differ from left to right: height 145
 masculine axis, adult age, muscle, weight and length of each part of the limbs, and position, size and shape of every part
 of the face. Nothing is locked to a body type. Combinations that would look wrong are eased, and the creator says so. Skin,
 eyes, hair (21 styles or none), eight beards, stubble, six brow shapes, up to eight tattoos or scars from built-in
-ornaments or an own drawing, and shirt or tunic, trousers, coat and boots are all made from parameters.
+ornaments or an own drawing, and a starter wardrobe (see Clothes) are all made from parameters.
 
 **Adults only, and no undressed state.** The bake reads adult shapes only. Skin under the underwear does not exist in
 `body.bin`: the underwear is the surface there. The bake stops if such a point survives, and a check repeats it.
@@ -181,22 +183,78 @@ only when the player agrees. Looks must never change strength or reach.
 
 ## Clothes
 
-A garment is cut from the body's own cloth surface, so it has the same skeleton and the same shapes, and each kind has a
-written mask of the skin it hides. This sits behind `IGarmentFitter` so that it can be replaced. **The method has not been
-checked against patents**; that check is open before any use in a product.
+Every garment is drafted as flat pattern pieces, sewn and hung on dress forms by Blender's cloth simulation, and baked. Folds
+come from weight, cut and waistbands. Nothing is simulated in the game. All of it is our own work, made by the scripts in
+`tools/character/dressing/`; no pattern, scan or model of anyone else was used.
 
-## How the game would use it
+| Garment | Kinds |
+|---|---|
+| Top | linen shirt; tunic or long robe (the same slider, from the length on); belted robe; knitted jumper with ribs |
+| Legs | trousers with waistband, fly and pockets; long skirt |
+| Over it | coat with collar and buttons, open as far as wanted; cloak with a hood lying on the back and a clasp |
+| Feet | laced boots, ankle to knee; low shoes |
+| Belt | leather with buckle and strap end, with or without a pouch |
 
-`` has no engine in it and could move into a `core/` project. The game would store the record with the player, send the
-code to others, build the meshes in the background as `game/body/figure/CharacterView.cs` does, and keep them until the look changes. A
-server would run the same validation. In first person the head is not drawn and the hands and sleeves are the same body.
+Length, sleeves, fit, collar, cloth (linen, wool, leather, canvas, knitting), colours, patterns, wear and own drawings work on all of
+them. The pattern lies on the flat pieces, so stripes keep their width and follow the grain, as in sewn clothes.
+
+**How a garment gets on a body, exactly** (for the review below):
+
+1. *Forms.* Six bodies (`DressForms.cs`: feminine, masculine, thin, both full, strong) are written out by
+   `checks -- --forms`. Each garment is drafted from the measures of each form (`drafts.py`), with the same triangles on all six
+   (`pattern.py`), sewn (`sew.py`) and hung on the form, which stands still (`drape.py`). Boots and shoes are modelled round each foot
+   instead (`boots.py`).
+2. *Bake* (`bake.py`). Each point of the garment stores eight points of the body's own surface with fixed shares, chosen once, by
+   distance, on the first form. For every form it stores one vector: where the point hung, less the shared average of those eight points, turned back
+   from the stance into the rest pose. The fine surface and the drawn details (`relief.py`: stitches, plackets, pockets, ribs, eyelets) become one
+   picture of slope and shadow per garment.
+3. *In the game* (`Dresser.cs`). The person's body is measured at 13 places; each form gets a share by how near its measures
+   are. A point of the garment is the average of its eight body points, as this person has them, plus the six stored vectors mixed by those shares. The fit
+   slider scales only the part of the vector that stands off the body.
+4. *Corrections.* The stored vectors are scaled by the person's height. A point that lies inside the body, or inside a garment already worn, is
+   lifted along the body's normal, its neighbours a little less. How far the clothes worn so far stand off is remembered as one number per point
+   of the body. Some places get room or are pressed by a formula in `Wardrobe.cs`: room for a step in skirts and coats and for a full knee in
+   trousers; pressed are waistbands, trousers in boots, a shirt or skirt under a coat. The coat and skirt are pushed out in a wide bow, so that no shelf shows.
+   For the cloak the girth of the dressed person, arms included, is measured per height (`Girth.cs`), and the cloak is lifted out of it.
+   A belt is laid round the folds that are really there, and the cloth beside it is drawn in under it.
+5. *Cut* (`SewnCloth.Cut`): hem and sleeve length cut the triangles; edges are then turned in to a rounded, thick border.
+6. *Hidden parts* (`Cover.cs`): skin and inner clothes that lie further than 3 to 4.5 cm inside the edge of what covers them are not drawn; 5 cm
+   more at swinging hems. The fronts of a coat, the front of a cloak and the top of trousers hide nothing, because they move away from what is below.
+7. *Motion*: the garment has its own bone weights, baked from the skin near it, and moves by the ordinary skeleton. Trousers take theirs anew on each
+   person, from the skin that lies nearest, because cloth on a full leg sags away from where it was sewn.
+
+There is no cage, no inner or outer helper surface stored with a garment, no deformation of one garment by a cage of another, and no layering order
+beyond the fixed order of dressing. **The method has not been checked by a lawyer against patents on layered clothing; that check is open before
+any use in a product.** It sits behind `IGarmentFitter`, so it can be replaced.
+
+**To add a garment**: write its pieces and seams in `drafts.py` (30 to 60 lines; `upper`, `sleeves`, `ring_band` do most of a top), give its cloth in the table
+in `drape.py`, its drawn details in `relief.py`, add the name at the end of `ORDER` in `bake.py` and to `Wardrobe.Choice`, and a choice in `Schema`. Then:
+
+```bash
+export MAO_DRESSING=/some/work/folder        # not in git
+dotnet run -c Release --project core/MAO.Character.Checks -- --forms $MAO_DRESSING/forms
+blender -b --factory-startup -t 3 -P tools/character/dressing/drape.py -- shirt   # one to two minutes a form
+blender -b --factory-startup -t 3 -P tools/character/dressing/boots.py
+blender -b --factory-startup -t 3 -P tools/character/dressing/bake.py             # reads all that is there, writes game/body/data
+```
+
+While working, `checks -- --clothes` checks only clothes and `--all` prints every failure. The baked clothes take 2.6 MB, the pictures 0.6 MB.
+SHA-256 of `game/body/data/clothes.bin`: `4cf3959ca6bced6fb10c049018619c62edce66863a55a245e893a206e375fd9a`.
+
+## How the game uses it
+
+See [game/body](../../game/body/README.md). A save holds the share code; sending the same code to other players would be enough to show
+them, and a server would run the same validation. In first person the head is not drawn and the hands and sleeves are the same body.
 
 ## What needs an artist or more work
 
 - **Hair**: brows and very short hair still show single strokes close up, the pony tail is a plain brush, curls, flat braids and
   locs are behind the straight styles, and hair does not move by itself. Volume does little to straight and braided styles, and
   length nothing to a bun.
-- **Clothes**: shoulders look a little square, folds are a pattern, not the result of a cut.
+- **Clothes**: folds are those of a person standing still; they turn with the bones and do not form anew when an arm lifts. Sleeves bunch
+  hard in the armpit. One hood, lying down; it cannot be worn up. A tailor's eye for the cut is still missing.
+  Rough close up: lapel points and the inner edge of coat fronts, the upper edge of the sole at the toes, the side folds of the cloak, trousers over
+  the boot top on heavy legs, the seam down the front of skirt and robe. Checks do not test hands against a cloak.
 - **Shapes**: some controls are quiet (ribcage width, back muscle, upper arm weight, back of the neck) and a few look alike
   (square jaw and wide chin). The edge of the underwear at the neckline is slightly jagged close up.
 - **Hands and feet** have few controls, because the source has few shapes for them; there are none for nails.

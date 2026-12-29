@@ -20,7 +20,7 @@ public static class Workshop
     private const int Kept = 2;
 
     private static readonly Lazy<BodyData> SharedBody = new(() => new BodyData(FileAccess.GetFileAsBytes("res://body/data/body.bin"), FileAccess.GetFileAsBytes("res://body/data/face.bin")));
-    private static readonly Lazy<IGarmentFitter> Tailor = new(() => new Tailor(Body));
+    private static readonly Lazy<IGarmentFitter> Tailor = new(() => new Wardrobe(Body, ClothPictures.Clothes));
     private static readonly Lazy<Hairdresser> Hairdresser = new(() => new Hairdresser(Body, Surfaces.HairStrips));
     private static readonly List<(string Code, Task<Made> Work)> Shelf = [];
     private static readonly object Bench = new();
@@ -48,6 +48,7 @@ public static class Workshop
         lock (Bench)
         {
             Surfaces.Read();
+            ClothPictures.Read();
             LivingFace.Read(Body.Face);
             return Make(record);
         }
@@ -65,7 +66,7 @@ public static class Workshop
         }
         var mesh = new ArrayMesh();
         foreach ((string name, MeshPart part) in new[] { ("skin", meshes.Skin), ("eyes", meshes.Eyes), ("cloth", meshes.Cloth), ("hair", meshes.Hair) }) GodotMesh.AddSurface(mesh, part, name);
-        var pose = new Pose(Body, meshes.Body, meshes.Cloth);
+        var pose = new Pose(Body, meshes.Body, meshes.Cloth, record);
         return new Made(record, meshes, mesh, skin, joints, pose, BuildOf(meshes, pose));
     }
 

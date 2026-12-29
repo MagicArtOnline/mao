@@ -175,11 +175,12 @@ public static class Schema
 
         // Numbers 1 to 98 are the entries of the first version, in its order. 110 to 199 body, 200 to 299 face, 300 to 499 the
         // right sides, 600 to 699 hair and skin surface,
-        // 700 to 799 the mix of faces and the resting look.
+        // 700 to 799 the mix of faces and the resting look, 800 to 899 standing and clothes.
         On("Build");
         Slide(1, "height", "Height", "145 cm", "210 cm", 83);
         Slide(2, "body_type", "Body type", "feminine", "masculine");
         Slide(3, "age", "Age", "young adult", "old", 20);
+        Choose(800, "stance", "Standing", [.. Stance.All.Select(s => s.Name)]);
         On("Build", true);
         Slide(4, "torso_muscle", "Torso muscle", "soft", "strong");
         Slide(5, "torso_weight", "Torso weight", "thin", "heavy", 90);
@@ -422,6 +423,8 @@ public static class Schema
 
         On("Shirt");
         Choose(66, "top", "Shirt", ["none", "worn", "worn with belt"], 1);
+        Choose(801, "top_cut", "Cut", ["shirt or tunic", "knitted jumper"]);
+        Choose(805, "pouch", "Pouch on the belt", ["none", "worn"]);
         Slide(67, "top_length", "Length", "hip", "ankle", 30);
         Slide(68, "top_sleeve", "Sleeves", "none", "full", 185);
         Slide(69, "top_fit", "Fit", "close", "loose", 90);
@@ -429,11 +432,13 @@ public static class Schema
         Cloth(71, "top", 0, 0, 5);
         On("Trousers");
         Choose(76, "legs_on", "Trousers", ["none", "worn"], 1);
+        Choose(802, "legs_cut", "Cut", ["trousers", "skirt"]);
         Slide(77, "legs_length", "Length", "knee", "ankle", 185);
         Slide(78, "legs_fit", "Fit", "close", "loose", 80);
         Cloth(79, "legs", 1, 3, 11);
         On("Coat");
         Choose(84, "coat", "Coat", ["none", "worn"], 0);
+        Choose(803, "coat_cut", "Cut", ["coat", "cloak with hood"]);
         Slide(85, "coat_length", "Length", "hip", "ankle", 110);
         Slide(86, "coat_sleeve", "Sleeves", "none", "full", 195);
         Slide(87, "coat_fit", "Fit", "close", "loose", 90);
@@ -442,6 +447,7 @@ public static class Schema
         Cloth(90, "coat", 4, 7, 3);
         On("Boots");
         Choose(95, "boots", "Boots", ["none", "worn"], 1);
+        Choose(804, "boots_cut", "Cut", ["laced boots", "low shoes"]);
         Slide(96, "boots_height", "Height", "ankle", "knee", 60);
         Choose(97, "boots_dye", "Colour", Dyes, 3);
         Slide(98, "boots_wear", "Wear", "new", "well travelled", 80);

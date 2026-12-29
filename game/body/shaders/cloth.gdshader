@@ -7,6 +7,9 @@ render_mode cull_disabled;
 uniform vec3 dye[8] : source_color;
 uniform vec3 dye2[8] : source_color;
 uniform vec4 kind[8]; // fabric, pattern, wear
+// for clothes that were sewn and draped: UV are metres on the garment's sheet; its picture holds the lean of the fine folds and the light in them
+uniform sampler2DArray folds : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec2 sheet[8]; // layer (below 0: none), metres
 varying flat int slot;
 varying vec3 home;
 varying float open_sky;
@@ -14,6 +17,17 @@ varying float open_sky;
 void vertex() {
 	slot = clamp(int(COLOR.r * 8.0), 0, 7);
 	home = CUSTOM0.xyz;
+}
+
+// how the surface runs across the weave, in view space
+void grain(vec3 at, vec2 uv, vec3 n, out vec3 t, out vec3 b) {
+	vec3 px = dFdx(at), py = dFdy(at);
+	vec2 ux = dFdx(uv), uy = dFdy(uv);
+	float turn = sign(ux.x * uy.y - ux.y * uy.x);
+	t = (px * uy.y - py * ux.y) * turn;
+	b = (py * ux.x - px * uy.x) * turn;
+	t = normalize(t - n * dot(t, n) + 1e-9);
+	b = normalize(b - n * dot(b, n) - t * dot(b, t) + 1e-9);
 }
 
 float line(float v, float width, float px) {
@@ -90,12 +104,18 @@ void fragment() {
 	px = min(px, 0.01);
 	vec4 k = kind[slot];
 	int fabric = int(k.x + 0.5);
-	float shade = 1.0, rough = 0.85, height = 0.0;
+	float shade = 1.0, rough = 0.85, height = 0.0, metal = 0.0;
 	vec3 c = dye[slot], c2 = dye2[slot];
 	float wear = k.z, blotch = noise3(home * 17.0) * 0.6 + noise3(home * 41.0) * 0.4;
 	if (slot == 0) {
 		rough = 0.85;
 		shade = 0.94 + 0.08 * noise3(home * 500.0);
+	} else if (slot == 7 && UV.x > 2.5) {
+		// buckles and clasps: old brass, darker where it is not rubbed
+		c = lin(vec3(0.62, 0.50, 0.30));
+		shade = 0.7 + 0.45 * noise3(home * 300.0);
+		rough = 0.38;
+		metal = 0.75;
 	} else if (slot == 7) {
 		// a turned wooden or horn button with four holes
 		vec2 h = abs(UV) - 0.20;
@@ -114,7 +134,7 @@ void fragment() {
 		c = mix(c, c2, second * 0.88);
 		// a turned hem with a line of stitches, and seams
 		float edge = UV2.x, thick = slot == 3 ? 0.018 : 0.011;
-		if (slot != 5 && COLOR.g < 0.3) {
+		if (slot != 5 && fabric != 3 && COLOR.g < 0.3) {
 			float fold = smoothstep(thick + 0.0012, thick - 0.0004, edge);
 			height += fold * 0.0009;
 			float stitch = line(edge - thick * 0.82, 0.0006, px) * step(0.35, fract((UV.x + UV.y) * 210.0));
@@ -134,10 +154,21 @@ void fragment() {
 	if (!FRONT_FACING) shade *= 0.35;
 	ALBEDO = c * shade;
 	ROUGHNESS = rough;
+	METALLIC = metal;
 	SPECULAR = fabric >= 4 || slot == 7 ? 0.45 : 0.22;
 	// short fibres catch light at the outline
-	RIM = fabric == 2 || fabric == 3 ? 0.30 : 0.05;
+	RIM = fabric == 2 || fabric == 3 ? 0.10 : 0.02;
 	RIM_TINT = 0.8;
-	NORMAL = bump(NORMAL, VERTEX, height);
+	vec3 n = NORMAL;
+	if (sheet[slot].x >= 0.0 && COLOR.g < 0.3 && COLOR.b < 0.01) {
+		vec3 fine = texture(folds, vec3(UV / sheet[slot].y, sheet[slot].x)).rgb, t, b;
+		// folds are drawn a little deeper than they are, as the coarse surface under them has lost some of its own shape
+		vec2 lean = clamp((fine.rg * 2.0 - 1.0) * 1.35, vec2(-0.9), vec2(0.9));
+		grain(VERTEX, UV, n, t, b);
+		n = normalize(t * lean.x + b * lean.y + n * sqrt(max(0.05, 1.0 - dot(lean, lean))));
+		AO = fine.b;
+		AO_LIGHT_AFFECT = 0.35;
+	}
+	NORMAL = bump(n, VERTEX, height);
 	AO *= open_air((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 }
