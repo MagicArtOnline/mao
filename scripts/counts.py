@@ -32,10 +32,8 @@ def block_re(kind: str) -> re.Pattern[str]:
 def render(kind: str) -> str:
     want_godot = kind == "godot"
     rows = ["| Suite | Command | Printed result |", "|---|---|---|"]
-    for step in run_all.STEPS:
-        if not step.in_counts or step.godot != want_godot:
-            continue
-        r = run_all.run_step(step)
+    for r in run_all.run_steps([s for s in run_all.STEPS if s.in_counts and s.godot == want_godot]):
+        step = r.step
         if r.rc != 0:
             sys.exit(f"counts: suite {step.name} failed (exit {r.rc}); fix it before generating counts")
         cell = "<br>".join(l.strip() for l in r.lines)

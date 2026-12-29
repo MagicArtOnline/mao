@@ -48,6 +48,9 @@ func _run() -> void:
 	await _hands()
 	await _seated()
 	await _settings()
+	lab.queue_free()
+	await _ticks(2)
+	await _far_away()
 	Settings.set_third_person(false)
 	lab.queue_free()
 	await _ticks(2)
@@ -336,14 +339,6 @@ func _feet() -> void:
 				slid = maxf(slid, _flat(_ball(side) - start[side]).length())
 		_release()
 		check(steps >= 3 and slid < 0.09, "%s: a foot on the ground stays there (%d steps, %.3f m)" % ["running" if run else "walking", steps, slid])
-	# the scene's origin moves far away under a walker: the feet come along
-	await _ticks(60)
-	var apart: float = lab.avatar.motion.FootAt(true).distance_to(lab.player.global_position)
-	lab.avatar._player.position += Vector3(500, 0, 0)
-	lab.avatar.advance(false, Vector3.FORWARD, false, 1.0 / 60.0)
-	check(absf(lab.avatar.motion.FootAt(true).distance_to(lab.player.global_position) - apart) < 0.3 or not lab.player.is_on_floor(), "a jump of the scene takes the feet along")
-	lab._reset()
-	await _ticks(40)
 
 func _hands() -> void:
 	await _view(true)
@@ -394,3 +389,40 @@ func _settings() -> void:
 	await _view(true)
 	lab.view.move_closer(1)
 	check(is_equal_approx(Settings.distance(), Settings.USUAL_DISTANCE - View.DISTANCE_STEP), "the wheel brings the camera closer")
+
+## In the open land the scene moves by 10 km at once when the player is far out. Nothing that is seen may notice.
+func _far_away() -> void:
+	OpenLand.forced = "open"
+	Settings.set_third_person(true)
+	lab = World.instantiate()
+	lab.set_script(Walked)
+	root.add_child(lab)
+	await _ticks(10)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	lab._toggle_fly()
+	lab.player.position = Vector3(7470, 300, 0)
+	lab.player.rotation.y = -PI / 2
+	Input.action_press(Controls.MOVE_FORWARD)
+	Input.action_press(Controls.RUN)
+	await _ticks(60)
+	var swept := 0.0
+	var limb := 0.0
+	var changed := 0.0
+	var shifts := 0
+	var last := {}
+	for i in 400:
+		await physics_frame
+		var at: Vector3 = lab.player.global_position
+		var now := {"camera": lab.camera.global_position - at, "hand": lab.avatar.hand() - at, "far": at.x, "arm": lab.view.boom.distance}
+		if not last.is_empty():
+			swept = maxf(swept, now.camera.distance_to(last.camera))
+			limb = maxf(limb, now.hand.distance_to(last.hand))
+			changed = maxf(changed, absf(now.arm - last.arm))
+			if absf(now.far - last.far) > 1000.0: shifts += 1
+		last = now
+		if shifts > 0 and at.x > -2450.0: break
+	_release()
+	check(shifts == 1, "flying out, the scene moves by its 10 km")
+	check(swept < 0.02 and changed < 0.02, "the camera moves with it and does not sweep (%.3f m)" % swept)
+	check(limb < 0.1, "and so does the character (%.3f m)" % limb)
+	OpenLand.forced = "closed"
