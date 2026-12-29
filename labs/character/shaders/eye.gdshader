@@ -64,10 +64,10 @@ void fragment() {
 	iris = mix(iris, vec3(0.003), hole);
 
 	// the white is not white: ivory, greyer near the iris, pink and full of small vessels towards the corners
-	vec3 white = lin(mix(vec3(0.775, 0.735, 0.705), vec3(0.735, 0.665, 0.575), age));
+	vec3 white = lin(mix(vec3(0.735, 0.685, 0.650), vec3(0.700, 0.625, 0.535), age));
 	float out_ = smoothstep(0.42, 0.98, length(UV * vec2(1.0, 0.9)));
 	float vein = texture(picture, vec2(UV.x, -UV.y) * 0.5 + 0.5).a;
-	white *= tint(pow(vec3(1.0, 0.70, 0.64), vec3(0.75 * out_ + vein * (0.9 + 0.8 * age))));
+	white *= tint(pow(vec3(1.0, 0.70, 0.64), vec3(0.95 * out_ + vein * (1.3 + 0.8 * age))));
 	white = mix(white, white * vec3(1.0, 0.62, 0.55), 0.60 * (1.0 - smoothstep(0.0, 0.16, above_lower)));
 	white *= mix(vec3(0.80, 0.84, 0.90), vec3(1.0), smoothstep(1.0, 1.35, r)); // the dark iris shows through its edge
 	float edge = smoothstep(0.86, 1.10, r + (noise3(vec3(dir * 6.0, 2.0)) - 0.5) * 0.07);

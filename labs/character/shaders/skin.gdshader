@@ -55,7 +55,7 @@ varying float glint; // how much light finds its way to this place
 const float AXIS = 0.045, LOW = 0.575, TOP = 0.855; // the unrolled head, as in tools/skin/surface.py
 const float EVEN = 0.3; // head_lines where there is no furrow
 // In shade much of the light has already been in skin once: shade is warmer than the air's own light would make it. Direct light takes this back.
-const vec3 SHADE_WARMTH = vec3(1.09, 0.98, 0.90);
+const vec3 SHADE_WARMTH = vec3(1.20, 0.96, 0.80);
 const vec3 REACH = vec3(0.0042, 0.0015, 0.0008); // metres light travels in skin, by colour
 
 void vertex() {
@@ -150,7 +150,7 @@ void fragment() {
 	float joints = hands.g + (0.30 * knee + 0.45 * toes) * (0.5 + mottle.r);
 	float inside = max(hands.b, foot ? smoothstep(-0.25, -0.75, toward.y) * smoothstep(-0.785, -0.80, p.y) : 0.0);
 	vec3 own = mix(skin, palm, inside * 0.80);
-	float red = flush * (0.72 * tone.r + joints + 0.35 * (head ? 0.0 : COLOR.b)) + (mottle.r - 0.5) * (0.16 + 0.34 * flush);
+	float red = flush * (0.72 * tone.r + joints + 0.35 * (head ? 0.0 : COLOR.b)) + (mottle.r - 0.5) * (0.22 + 0.36 * flush);
 	vec3 c = own * pow(blood / max(own, vec3(0.001)), vec3(clamp(red, -0.35, 1.2)));
 	float brown = (tone.g - 0.5) * 2.2 + (mottle.g - 0.5) * 0.45 + hands.g * 0.35 * (1.0 - inside) + 0.25 * knee;
 	c *= tint(pow(mix(vec3(0.68, 0.54, 0.44), vec3(0.56, 0.50, 0.47), darkness), vec3(brown)));
@@ -258,7 +258,7 @@ void fragment() {
 	AO = mix(0.25, 1.0, open_);
 	AO_LIGHT_AFFECT = 0.30;
 	ROUGHNESS = clamp(rough, 0.12, 1.0);
-	SPECULAR = 0.50;
+	SPECULAR = mix(0.50, 0.42, darkness);
 	glint = smoothstep(0.1, 0.85, open_) * (1.0 - 0.5 * min(1.0, grain.g * form.a));
 	spread = clamp(REACH * max(round_, 12.0), 0.02, 0.5);
 	soft_normal = normalize(NORMAL);
@@ -285,8 +285,8 @@ void light() {
 	}
 	float shade = mix(glint, seen, smoothstep(-0.06, 0.12, smooth_nl));
 	vec3 cast = vec3(mix(shade, sqrt(shade), 0.18), shade, shade);
-	cast = mix(cast, vec3(1.0), vec3(0.075, 0.030, 0.018)); // lit skin beside a shadow lends it some of its light, mostly red
-	float through = pow(clamp(dot(VIEW, -normalize(LIGHT + NORMAL * 0.35)), 0.0, 1.0), 4.0) * thin * 0.28;
+	cast = mix(cast, vec3(1.0), vec3(0.090, 0.034, 0.018)); // lit skin beside a shadow lends it some of its light, mostly red
+	float through = pow(clamp(dot(VIEW, -normalize(LIGHT + NORMAL * 0.35)), 0.0, 1.0), 4.0) * thin * 0.18;
 	soft *= cast * mix(0.20, 1.0, glint);
 	DIFFUSE_LIGHT += LIGHT_COLOR / PI * (soft * mix(vec3(1.0), 1.0 / tint(SHADE_WARMTH), smoothstep(0.0, 0.5, soft)) + vec3(0.9, 0.22, 0.12) * through * ATTENUATION);
 	vec3 h = normalize(VIEW + LIGHT);
