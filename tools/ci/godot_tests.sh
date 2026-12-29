@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the nineteen headless game tests and fail on anything that is not exactly the expected result.
+# Run the twenty headless game tests and fail on anything that is not exactly the expected result.
 #
 #   tools/ci/godot_tests.sh                   # addon optional
 #   tools/ci/godot_tests.sh --require-addon   # fail if the git-ignored Voxel Tools addon is absent
@@ -19,7 +19,7 @@ require_addon=0
 G="${GODOT_MONO:-godot-mono}"
 command -v "$G" >/dev/null 2>&1 || [[ -x "$G" ]] || { echo "godot binary not found: $G (set GODOT_MONO)" >&2; exit 2; }
 
-EXPECTED_WORLD=24 EXPECTED_MOVEMENT=16 EXPECTED_BRIDGE=61 EXPECTED_PERSIST=49 EXPECTED_WORKBENCH=115 EXPECTED_LOOKS=70 EXPECTED_HUD=27 EXPECTED_FX=89 EXPECTED_INSPECT=32 EXPECTED_FOCUS=46 EXPECTED_VIEW=73 EXPECTED_GROUND=23 EXPECTED_OBJECTS=171 EXPECTED_LAND=39 EXPECTED_SHELL=67 EXPECTED_CULTIVATION=72 EXPECTED_SOUND=46
+EXPECTED_WORLD=24 EXPECTED_MOVEMENT=16 EXPECTED_BRIDGE=61 EXPECTED_PERSIST=49 EXPECTED_WORKBENCH=115 EXPECTED_LOOKS=70 EXPECTED_HUD=27 EXPECTED_FX=89 EXPECTED_INSPECT=32 EXPECTED_FOCUS=46 EXPECTED_VIEW=75 EXPECTED_GROUND=23 EXPECTED_OBJECTS=171 EXPECTED_LAND=39 EXPECTED_SHELL=67 EXPECTED_SCREENS=42 EXPECTED_CULTIVATION=72 EXPECTED_SOUND=46
 EXPECTED_SKY_NO_ADDON=27 EXPECTED_SKY_ADDON=41
 EXPECTED_TERRAIN_NO_ADDON=85 EXPECTED_TERRAIN_ADDON=152
 
@@ -67,6 +67,7 @@ run test_open_land "$EXPECTED_LAND"
 run test_cultivation "$EXPECTED_CULTIVATION"
 run test_shell "$EXPECTED_SHELL"
 run test_sound "$EXPECTED_SOUND"
+run test_screens "$EXPECTED_SCREENS"
 run test_terrain_backends "$terrain"
 
 if [[ $failed -ne 0 ]]; then echo "godot_tests: $failed suite(s) FAILED"; exit 1; fi

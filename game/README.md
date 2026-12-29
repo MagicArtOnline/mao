@@ -12,6 +12,12 @@ Tools views), `tests/`. `scripts/lab.gd` and `chunk_view.gd` began as copies of 
 spikes in `labs/` and are the game's own now: nothing outside `labs/` and `tools/` may
 depend on `labs/`.
 
+## Levels and the game screen
+
+`scripts/learning.gd` tells the core what was done (`MagicModel.Learn`, DESIGN 3.10) and shows what it gave; it is awake only in a game the shell
+runs, so tests and measurements that start the world alone stay repeatable. `scripts/findings.gd` holds the pictures and words of each kind.
+`screens/` holds the pages; its [README](screens/README.md) says how to add one. `tests/test_screens.gd` covers all of it.
+
 ## The shell: title, loading, menu, settings
 
 `shell/shell.tscn` is the main scene. `shell/shell.gd` holds the one state the player is in (title, loading, playing, paused), starts and
@@ -98,7 +104,7 @@ This does not decide how the game represents terrain: the land is only seen and 
 - `view/view.gd` places the camera and says what is aimed at, in both views; `view/boom.gd` keeps the camera out of walls. Third person only
   moves the camera: looking, walking, reach and saves are the same. The crosshair finds the point, then a second ray from the character's
   eyes decides about reach and about what is in the way.
-- `view/view_settings.gd` holds the player's choices and, in `THIRD_PERSON_BY_DEFAULT`, the view a new player starts with.
+- `view/view_settings.gd` holds the player's choices and, in `THIRD_PERSON_BY_DEFAULT`, the view a new player starts with (third person; tests that place the camera by hand set `starts_in_third`).
 - `body/` is the character that is seen: see [body/README.md](body/README.md).
 - `tests/test_view.gd` checks the key, equal aim in both views, reach, walls, the camera in narrow places, feet, hands and settings.
 

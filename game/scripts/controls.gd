@@ -9,7 +9,7 @@ extends RefCounted
 ## undo, Ctrl+Shift+Z is the second redo binding and never undo.
 ##
 ## "scope" says where an action is read: lab (the walking lab, ignored while the workbench is open), world (only the
-## terrain-lab scene), workbench (only while the overlay is open), shell (always, menus included). It is documentation for PLAY.md, and it
+## terrain-lab scene), workbench (only while the overlay is open), screen (only while the game screen, game/screens/, is open), shell (always, menus included). It is documentation for PLAY.md, and it
 ## says which keys the player may change (can_rebind).
 const MOVE_FORWARD := "mao_move_forward"
 const MOVE_BACK := "mao_move_back"
@@ -45,6 +45,10 @@ const WORKBENCH_REDO_ALT := "mao_workbench_redo_alt"
 const WORKBENCH_CAST := "mao_workbench_cast"
 const WORKBENCH_CAST_PAD := "mao_workbench_cast_pad"
 const FULLSCREEN := "mao_fullscreen"
+const SCREEN_CHARACTER := "mao_screen_character"
+const SCREEN_SPELLS := "mao_screen_spells"
+const SCREEN_PREVIOUS := "mao_screen_previous"
+const SCREEN_NEXT := "mao_screen_next"
 
 ## action -> {scope, what, keys: [{key, ctrl?, shift?, alt?}]}. Order is the order PLAY.md lists them in.
 const BINDINGS := {
@@ -75,6 +79,10 @@ const BINDINGS := {
 	TIME_OF_DAY: {"scope": "lab", "what": "Change the time of day (visual only)", "keys": [{"key": KEY_T}]},
 	REDUCE_FLASHES: {"scope": "lab", "what": "Calmer spell effects (reduce flashes) on or off", "keys": [{"key": KEY_F4}]},
 	WORKBENCH_OPEN: {"scope": "lab", "what": "Open the spell workbench", "keys": [{"key": KEY_TAB}]},
+	SCREEN_CHARACTER: {"scope": "lab", "what": "Open the game screen at Character; again to close it", "keys": [{"key": KEY_I}]},
+	SCREEN_SPELLS: {"scope": "lab", "what": "Open the game screen at Spells; again to close it", "keys": [{"key": KEY_K}]},
+	SCREEN_PREVIOUS: {"scope": "screen", "what": "Game screen: the section to the left (gamepad: left shoulder)", "keys": [{"key": KEY_Q}]},
+	SCREEN_NEXT: {"scope": "screen", "what": "Game screen: the section to the right (gamepad: right shoulder)", "keys": [{"key": KEY_E}]},
 	WORKBENCH_CLOSE: {"scope": "workbench", "what": "Close the workbench", "keys": [{"key": KEY_ESCAPE}]},
 	WORKBENCH_UNDO: {"scope": "workbench", "what": "Undo a structural edit", "keys": [{"key": KEY_Z, "ctrl": true}]},
 	WORKBENCH_REDO: {"scope": "workbench", "what": "Redo", "keys": [{"key": KEY_Y, "ctrl": true}]},
@@ -94,7 +102,7 @@ const MODIFIER_KEYS := [KEY_SHIFT, KEY_CTRL]
 
 ## Pairs that share a key on purpose because they are read in different places (Esc releases the cursor in the lab
 ## and closes the overlay; the lab ignores everything while the overlay is open).
-const SHARED_KEYS := [[RELEASE_CURSOR, WORKBENCH_CLOSE]]
+const SHARED_KEYS := [[RELEASE_CURSOR, WORKBENCH_CLOSE], [TOGGLE_HEAT, SCREEN_PREVIOUS], [TOGGLE_PUSH, SCREEN_NEXT]]
 
 ## Names shorter than the engine's, for key caps.
 const SHORT_NAMES := {"Escape": "Esc"}

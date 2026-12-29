@@ -1,10 +1,10 @@
 extends Control
-## Mana as a measuring tube: a drop, a graduated tube and the number. A spend leaves a pale mark that drains after it, a
-## refill rises, and a refused cast turns the frame rust and swaps the drop for a cross for a moment. Mana coming in from the world is
-## a quiet light that runs up the tube, more often where more comes in. What training added lies beyond a small mark in the tube.
+## Mana as a tube of light: the tube, a drop and the number above it. A spend leaves a pale mark that drains after it, a
+## refill rises, and a refused cast turns the rim rust and swaps the drop for a cross for a moment. Mana coming in from the world is
+## a quiet light that runs up the tube, more often where more comes in. What was added since the start lies beyond a small mark in the tube.
 const Icons = preload("res://ui/icons.gd")
 const ThemeBuilder = preload("res://ui/theme_builder.gd")
-const TUBE := Rect2(34, 9, 246, 10)
+const TUBE := Rect2(3, 31, 230, 10)
 const FLASH_SECONDS := 0.9
 const GROW_SECONDS := 2.4
 ## Runs of light per second when hardly anything comes in and when the most does, and the rate (mana per second) of the most.
@@ -26,19 +26,14 @@ var _first_max := 0
 var _rate := 0.0
 var _next := 0.0
 var _run := 0.0
-var _plate: StyleBox
-var _alarm: StyleBox
+var _round := StyleBoxFlat.new()
 var _font: Font
 
 func _init(ui_tokens) -> void:
 	tokens = ui_tokens
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(356, 32)
-	_plate = ThemeBuilder.plate(tokens, tokens.ink, Color(tokens.line, 0.7), 0, 0)
-	_plate.shadow = 5
-	_alarm = ThemeBuilder.plate(tokens, tokens.ink, tokens.refused, 0, 0)
-	_alarm.line_width = 2.0
-	_font = ThemeBuilder.font(0.45)
+	custom_minimum_size = Vector2(236, 44)
+	_font = ThemeBuilder.display()
 	set_process(false)
 
 func set_mana(value: int, maximum: int) -> void:
@@ -90,30 +85,41 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var alarm := _flash > 0.0
-	draw_style_box(_alarm if alarm else _plate, Rect2(Vector2.ZERO, size))
-	draw_texture_rect(Icons.get_icon("refused" if alarm else "mana", 20, 1.9), Rect2(8, 6, 20, 20), false, tokens.refused if alarm else tokens.mana.lightened(0.25))
-	draw_rect(TUBE.grow(1.0), Color(tokens.line, 0.8), false, 1.0)
-	draw_rect(TUBE, tokens.desk.darkened(0.4))
+	var rim: Color = tokens.refused if alarm else tokens.text
+	_capsule(TUBE.grow(3.0), Color(tokens.ink, 0.72))
+	_capsule(TUBE.grow(1.0), Color(rim, 1.0 if alarm else 0.26))
+	_capsule(TUBE, tokens.desk.darkened(0.45))
 	var level := minf(_fill + _next / max_mana, 1.0)
 	var lit := Rect2(TUBE.position, Vector2(TUBE.size.x * level, TUBE.size.y))
-	if _trail > _fill:
-		draw_rect(Rect2(TUBE.position + Vector2(lit.size.x, 0), Vector2(TUBE.size.x * (_trail - _fill), TUBE.size.y)), Color(tokens.text, 0.75))
-	if lit.size.x > 0.0:
-		draw_rect(lit, tokens.mana)
-		draw_rect(Rect2(lit.position, Vector2(lit.size.x, 3)), tokens.mana.lightened(0.4))
-		draw_rect(Rect2(lit.position + Vector2(0, lit.size.y - 2), Vector2(lit.size.x, 2)), tokens.mana.darkened(0.3))
+	if _trail > _fill: _capsule(Rect2(TUBE.position, Vector2(TUBE.size.x * _trail, TUBE.size.y)), Color(tokens.text, 0.75))
+	if lit.size.x > 0.5:
+		_capsule(lit, tokens.mana)
+		_capsule(Rect2(lit.position + Vector2(2, 1.5), Vector2(maxf(lit.size.x - 4, 0), 3)), tokens.mana.lightened(0.5))
 		if _run > 0.0: _draw_run(lit)
-		draw_rect(Rect2(lit.end.x - 1.5, TUBE.position.y - 1, 2, TUBE.size.y + 2), tokens.text)
 	if max_mana > _first_max:
-		var from := TUBE.size.x * _first_max / max_mana
-		draw_rect(Rect2(TUBE.position + Vector2(from, 0), Vector2(TUBE.size.x - from, TUBE.size.y)), Color(tokens.accent, 0.16 + 0.5 * _grow / GROW_SECONDS))
-		draw_rect(Rect2(TUBE.position.x + from - 0.5, TUBE.position.y - 2, 1, TUBE.size.y + 4), tokens.accent)
-	if _grow > 0.0: draw_rect(TUBE.grow(2.0), Color(tokens.accent, _grow / GROW_SECONDS), false, 2.0)
-	for i in range(0, 11):
-		var x := roundf(TUBE.position.x + TUBE.size.x * i / 10.0) + 0.5
-		draw_line(Vector2(x, TUBE.end.y + 3), Vector2(x, TUBE.end.y + (8 if i % 5 == 0 else 5)), Color(tokens.accent, 0.8 if i % 5 == 0 else 0.45), 1.0)
-	draw_string(_font, Vector2(TUBE.end.x + 8, 22), str(maxi(mana, 0)), HORIZONTAL_ALIGNMENT_RIGHT, 32, 17, tokens.text)
-	draw_string(_font, Vector2(TUBE.end.x + 42, 22), "/%d" % max_mana, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, tokens.text_dim)
+		var from := roundf(TUBE.position.x + TUBE.size.x * _first_max / max_mana)
+		draw_rect(Rect2(from, TUBE.position.y, 1.5, TUBE.size.y), Color(tokens.accent, 0.9))
+	if _grow > 0.0:
+		_round.draw_center = false
+		_round.set_border_width_all(2)
+		_round.border_color = Color(tokens.accent, _grow / GROW_SECONDS)
+		_capsule(TUBE.grow(5.0), tokens.accent)
+		_round.draw_center = true
+		_round.set_border_width_all(0)
+	draw_texture_rect(Icons.get_icon("refused" if alarm else "mana", 18, 2.0), Rect2(1, 6, 18, 18), false, tokens.refused if alarm else tokens.mana.lightened(0.45))
+	var now := str(maxi(mana, 0))
+	_words(now, 23, 22, tokens.paper_raised)
+	_words("/ %d" % max_mana, 29 + _font.get_string_size(now, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x, 15, tokens.text)
+
+## Lettering straight on the world: a dark rim keeps it readable over sky and snow.
+func _words(text: String, x: float, height: int, tint: Color) -> void:
+	draw_string_outline(_font, Vector2(x, 22), text, HORIZONTAL_ALIGNMENT_LEFT, -1, height, 5, Color(tokens.ink, 0.7))
+	draw_string(_font, Vector2(x, 22), text, HORIZONTAL_ALIGNMENT_LEFT, -1, height, tint)
+
+func _capsule(rect: Rect2, tint: Color) -> void:
+	_round.bg_color = tint
+	_round.set_corner_radius_all(int(ceilf(minf(rect.size.x, rect.size.y) * 0.5)))
+	draw_style_box(_round, rect)
 
 ## The light of incoming mana: soft at both ends, brightest as it meets the level it is filling.
 func _draw_run(lit: Rect2) -> void:

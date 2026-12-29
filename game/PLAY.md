@@ -56,7 +56,7 @@ If it is still slow, lower **Render scale** next: the text stays sharp.
 | Space / Shift | Jump / run |
 | F | Lab flight on or off: W goes where you look, Space rises, Ctrl sinks (a lab tool, not a spell) |
 | C | Sit down and draw in mana; then hold it to breathe in, or just sit. Walking or jumping gets you up |
-| Shift + V | First or third person (kept for the next start, not part of a save); works while running, V alone does nothing |
+| Shift + V | First or third person; the game starts in third person (your choice is kept for the next start, not part of a save); works while running, V alone does nothing |
 | X / mouse wheel | Third person: look over the other shoulder / closer or further |
 | 1 / 2 / 3 | Heat / push / heat then push |
 | Q / E | Toggle heat / push in the recipe; insertion order is execution order |
@@ -67,16 +67,23 @@ If it is still slow, lower **Render scale** next: the text stays sharp.
 | Esc | End the closer look or close what is open, else open the game menu |
 | F11 / Alt+Enter | Full screen or window |
 | Tab | Open the spell workbench (see below) |
+| I / K | Open the game screen at Character / Spells; Q and E change the section, Esc or the same key closes it |
 | F1 | Show or hide the controls page (Esc closes it too) |
 | F3 | Show or hide the debug overlay (off by default) |
 | T | Change the time of day, dusk or clear morning (only the picture; not saved) |
 | F4 | Reduce flashes: calmer spell effects, no camera kick or zoom, no wave when you look closely, on or off (kept for the next start, not part of a save) |
 
-On screen: the mana gauge and the five action slots at the bottom (the open paper one is selected; a crossed-out one cannot
+On screen: your level and the mana gauge at the lower left (the ring round the number fills with experience), and the five action slots at
+the lower right (the light one is selected; a crossed-out one cannot
 work right now, for example Fill with no material), the material count beside them while a terrain tool is selected, and
 short messages above for what a cast did or why it was refused. The crosshair is a ring over a stone that is too far, and
 brackets over one in reach. Look steadily at a thing for a moment and its name appears, with the keys that work on it; nothing else is
 named, and nothing through a wall or from far away.
+
+**Level and experience.** What you do for the first time teaches the most: heating, pushing or feeling a new material, entering a new land,
+finding a strong place, coming to full calm. The same again gives half each time, soon nothing. A note at the side says what was new. Each level
+makes the mana store larger; there is no last level, and no level opens or closes anything. **I** shows your figure (drag to turn it), the level,
+what your store is made of and the list of what you found; **K** shows the spells with their price. Both are part of the save.
 
 **Heat** lands harder the hotter the thing already is: a few sparks while it stays cool, a burst and steam when it is warm, a fireball when
 it is hot; a hot thing keeps burning until it cools. The flames are only a picture of "hot": nothing is used up and nothing spreads. **Push** is a
@@ -140,6 +147,10 @@ wins. Players change the `lab` and `world` keys on the Controls page (Esc except
 | `mao_time_of_day` | T | lab | Change the time of day (visual only) |
 | `mao_reduce_flashes` | F4 | lab | Calmer spell effects (reduce flashes) on or off |
 | `mao_workbench_open` | Tab | lab | Open the spell workbench |
+| `mao_screen_character` | I | lab | Open the game screen at Character; again to close it |
+| `mao_screen_spells` | K | lab | Open the game screen at Spells; again to close it |
+| `mao_screen_previous` | Q | screen | Game screen: the section to the left (gamepad: left shoulder) |
+| `mao_screen_next` | E | screen | Game screen: the section to the right (gamepad: right shoulder) |
 | `mao_workbench_close` | Esc | workbench | Close the workbench |
 | `mao_workbench_undo` | Ctrl+Z | workbench | Undo a structural edit |
 | `mao_workbench_redo` | Ctrl+Y | workbench | Redo |

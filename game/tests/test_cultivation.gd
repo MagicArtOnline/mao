@@ -1,6 +1,7 @@
 extends SceneTree
 ## Mana coming in from the world, headless (scripts/cultivation.gd, scripts/breath.gd, scripts/mana_places.gd): how much arrives where and
 ## how, every way of sitting and getting up, both ways of concentrating, the larger store and its save. How it LOOKS is for tools/screenshot.
+const ViewSettings = preload("res://view/view_settings.gd")
 const World = preload("res://scenes/world.tscn")
 const Breath = preload("res://scripts/breath.gd")
 const Controls = preload("res://scripts/controls.gd")
@@ -31,6 +32,7 @@ func check(ok: bool, description: String) -> void:
 		push_error("FAIL " + description)
 
 func _initialize() -> void:
+	ViewSettings.starts_in_third = false  # this suite places the camera at the eyes
 	call_deferred("_run")
 
 func _run() -> void:

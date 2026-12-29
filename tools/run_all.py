@@ -3,7 +3,7 @@
 
     python tools/run_all.py            what CI runs: needs the .NET SDK 10 and Python 3.12+
     python tools/run_all.py --godot    also the Godot-dependent parts (parity --live, the game build, the
-                                       nineteen headless game tests, terrain backends live)
+                                       twenty headless game tests, terrain backends live)
 
 Suites that build into shared folders run first, one after another; then the labs and the game tests, a few
 at a time. Every suite runs even when an earlier one fails. One verdict line per suite is printed, followed by the
@@ -38,6 +38,10 @@ def godot_mono() -> str:
 
 def godot_std() -> str:
     return os.environ.get("GODOT") or "godot-std"
+
+
+# a game suite with one of these has failed whatever it counted; the same rule as tools/ci/godot_tests.sh
+GAME_TROUBLE = r"^(FAIL|SCRIPT ERROR)|ERROR: .*FAIL"
 
 
 @dataclass
@@ -86,7 +90,7 @@ def _steps() -> list[Step]:
         Step("game-build", "dotnet build game/MAO.WorldLab.csproj",
              [DOTNET, "build", "game/MAO.WorldLab.csproj", "-v", "q"], godot=True, in_counts=False),
     ]
-    for t in ("test_world", "test_movement", "test_graph_bridge", "test_graph_persist", "test_spell_workbench", "test_looks", "test_smooth_ground", "test_hud", "test_fx", "test_inspect", "test_focus", "test_view", "test_sky_light", "test_lab_objects", "test_open_land", "test_cultivation", "test_shell", "test_sound", "test_terrain_backends"):
+    for t in ("test_world", "test_movement", "test_graph_bridge", "test_graph_persist", "test_spell_workbench", "test_looks", "test_smooth_ground", "test_hud", "test_fx", "test_inspect", "test_focus", "test_view", "test_sky_light", "test_lab_objects", "test_open_land", "test_cultivation", "test_shell", "test_sound", "test_screens", "test_terrain_backends"):
         steps.append(Step(
             t, f"godot-mono --headless --path game --script res://tests/{t}.gd",
             [godot_mono(), "--headless", "--path", "game", "--script", f"res://tests/{t}.gd"],
@@ -153,6 +157,8 @@ def run_step(step: Step) -> Result:
     finally:
         if tmp:
             shutil.rmtree(tmp, ignore_errors=True)
+    if rc == 0 and step.temp_user_dir and re.search(GAME_TROUBLE, out, re.M):
+        rc = 1
     lines = out.splitlines()
     if step.keep == "last":
         kept = [l for l in lines if l.strip()][-1:]
@@ -184,7 +190,7 @@ def main(argv: list[str]) -> int:
             print(f"       {l}")
         if not ok:
             failed.append(step.name)
-            errs = [l for l in r.out.splitlines() if re.match(r"^(FAIL|Unhandled|.*error )", l)]
+            errs = [l for l in r.out.splitlines() if re.match(rf"{GAME_TROUBLE}|^(Unhandled|.*error )", l)]
             for l in (errs or r.out.splitlines()[-5:])[:8]:
                 print(f"       ! {l}")
         sys.stdout.flush()

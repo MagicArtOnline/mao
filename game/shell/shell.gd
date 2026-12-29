@@ -18,6 +18,7 @@ const LoadingScreen = preload("res://shell/loading_screen.gd")
 const SettingsPage = preload("res://shell/settings_page.gd")
 const ControlsPage = preload("res://shell/controls_page.gd")
 const CreditsPage = preload("res://shell/credits_page.gd")
+const GameScreen = preload("res://screens/game_screen.gd")
 const Question = preload("res://shell/question.gd")
 const InterfaceSounds = preload("res://sound/interface_sounds.gd")
 enum State {TITLE, LOADING, PLAYING, PAUSED}
@@ -45,6 +46,8 @@ var _loader: Loader
 ## What had the keyboard before each open page.
 var _focus_before: Array[Control] = []
 var _tip := 0
+## The section of the game screen that was open last.
+var _section := ""
 var _leaving := false
 
 func _ready() -> void:
@@ -93,7 +96,9 @@ func _adopt(made: Node3D) -> void:
 	world = made
 	apply.adopt(world)
 	sounds.adopt(world)
+	world.learning.awake = true
 	world.menu_wanted.connect(open_pause)
+	world.screen_wanted.connect(open_screen)
 	_watch_guests()
 
 func _on_loaded(made: Node3D, refused: String) -> void:
@@ -166,14 +171,28 @@ func show_title() -> void:
 
 func open_pause() -> void:
 	if state != State.PLAYING: return
-	# the same Esc must not reach the menu it opens
+	_stop_play()
+	_push(PauseScreen.new(_tokens, SaveFiles.exists(), {"resume": resume, "screen": open_screen.bind(""), "save": _save, "load": _ask_load, "settings": _open_settings, "controls": _open_controls,
+		"to_title": leave.bind(_to_title), "quit": leave.bind(_quit)}))
+
+## The game screen (screens/) at a section, over the standing world or over the game menu. No section: the one that was open last.
+func open_screen(section: String) -> void:
+	if not state in [State.PLAYING, State.PAUSED]: return
+	if state == State.PLAYING: _stop_play()
+	var screen := GameScreen.new(_tokens, world, section if section != "" else _section, not pages.is_empty())
+	screen.section_shown.connect(func(shown: String) -> void: _section = shown)
+	screen.left_for.connect(func(then: Callable) -> void:
+		resume()
+		then.call())
+	_push(screen)
+
+func _stop_play() -> void:
+	# the key that opens a page must not reach that page
 	get_viewport().set_input_as_handled()
 	state = State.PAUSED
 	set_paused(true)
 	world.hud.hide()
 	hold_mouse(false)
-	_push(PauseScreen.new(_tokens, SaveFiles.exists(), {"resume": resume, "save": _save, "load": _ask_load, "settings": _open_settings, "controls": _open_controls,
-		"to_title": leave.bind(_to_title), "quit": leave.bind(_quit)}))
 
 func resume() -> void:
 	if state != State.PAUSED: return
@@ -217,7 +236,9 @@ func _on_closed(page: MenuPage) -> void:
 	sounds.say("ui_close")
 	page.queue_free()
 	var before: Control = _focus_before.pop_back()
-	if pages.is_empty(): return
+	if pages.is_empty():
+		if state == State.PAUSED: _play_on()
+		return
 	pages.back().show()
 	if is_instance_valid(before) and before.is_visible_in_tree(): before.grab_focus()
 	else: pages.back().grab_first()

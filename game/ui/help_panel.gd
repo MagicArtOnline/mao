@@ -32,6 +32,9 @@ const COLUMNS := [
 		["help_cut", [Controls.TOOL_CUT]],
 		["help_fill", [Controls.TOOL_FILL]]]],
 	["help_group_pages", [
+		["screen_character", [Controls.SCREEN_CHARACTER]],
+		["screen_spells", [Controls.SCREEN_SPELLS]],
+		["help_sections", [Controls.SCREEN_PREVIOUS, Controls.SCREEN_NEXT]],
 		["workbench", [Controls.WORKBENCH_OPEN]],
 		["help_title", [Controls.HELP]],
 		["help_debug", [Controls.DEBUG]],
