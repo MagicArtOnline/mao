@@ -1,5 +1,5 @@
 extends RefCounted
-## The pictures of the things, by kind: the real shapes, rendered once by tools/icons/run.sh and kept in ui/items/. "" is the empty hand.
+## The pictures of the things, by kind: the real shapes, rendered by tools/screenshot/item_icons.gd and kept in ui/items/. "" is the empty hand.
 const FOLDER := "res://ui/items/%s.png"
 static var _cache := {}
 

@@ -46,6 +46,7 @@ func start(target: String, band: String, reason: String = "") -> void:
 	_age = 0.0
 	facts = {"title": lab._object_name(target), "material": Text.t("material_" + Materials.name_of(lab.bodies[target])), "band": band, "reason": _why_unknown(reason) if band == "" else "",
 		"beat": lab.model.beat(), "unknown": (["inspect_how_warm"] if band == "" else ["inspect_exact"]) + ["inspect_inside", "inspect_weight"]}
+	if band != "": lab.model.belongings.learn(lab.model.belongings.thing(target).get("kind", ""))
 	var body: Node3D = lab.bodies[target]
 	var box: AABB = lab.fx.box_of(body)
 	var touch: Vector3 = lab._contact_place(target).target

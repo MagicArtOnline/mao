@@ -147,8 +147,10 @@ func _build_cluster() -> void:
 	var chip := HBoxContainer.new()
 	material_chip.add_child(chip)
 	var icon := TextureRect.new()
-	icon.texture = Icons.get_icon("material", 20, tokens.icon_stroke)
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	icon.texture = preload("res://ui/item_pictures.gd").of("earth")
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.custom_minimum_size = Vector2(26, 20)
 	chip.add_child(icon)
 	_material_count = Label.new()
 	_material_count.theme_type_variation = "StrongLabel"

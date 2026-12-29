@@ -76,17 +76,8 @@ func gather() -> void:
 	if rooted: from.origin += from.basis.y * Shapes.size(kind, true).y * 0.2
 	_lab.avatar.act("pick_up")
 	_fly(kind, Shapes.variant(kind, id), from, taken.count)
-	_offer_quick(kind)
 	_changed()
 	EventLog.shared().record("item", {"outcome": "ok", "tool": "gather"})
-
-## The first things that can be used go to the free quick slots by themselves.
-func _offer_quick(kind: String) -> void:
-	if not (Belongings.can(kind, "throw") or Belongings.can(kind, "draw")) or kind in bag().quick(): return
-	for i in bag().quick().size():
-		if bag().quick()[i] == "":
-			bag().set_quick(i, kind)
-			return
 
 func _fly(kind: String, seed_value: int, from: Transform3D, count: int) -> void:
 	var node := ItemView.node(_lab.look, kind, seed_value, count, false, false)
@@ -157,7 +148,7 @@ func use_quick(slot: int) -> bool:
 	if kind == "": return _refuse("quick", "quick_empty")
 	var place := bag().place_of(kind)
 	if place < 0: return _refuse("quick", "quick_none_left", title(kind))
-	return _draw() if Belongings.can(kind, "draw") else _throw(kind, place)
+	return draw_mana() if Belongings.can(kind, "draw") else _throw(kind, place)
 
 func _throw(kind: String, place: int) -> bool:
 	if not _lab._at_lab(): return _refuse("throw", "put_down_far")
@@ -165,7 +156,7 @@ func _throw(kind: String, place: int) -> bool:
 	if result.status != "ok": return _refuse("throw", result.status)
 	_lab.cultivation.stand()
 	var direction: Vector3 = _lab.view.direction()
-	var from: Vector3 = _lab._hand("throw", direction) + direction * 0.15
+	var from: Vector3 = _lab._hand("push", direction) + direction * 0.15
 	# out of the hand only as far as the way is free
 	var eye: Vector3 = _lab.view.eye()
 	var wall: Dictionary = _lab._ray(eye, from + direction * 0.2, [_lab.player.get_rid()])
@@ -180,7 +171,8 @@ func _throw(kind: String, place: int) -> bool:
 	_changed()
 	return true
 
-func _draw() -> bool:
+## Takes the mana out of one splinter.
+func draw_mana() -> bool:
 	var before: int = _lab.model.mana
 	var status := bag().draw_splinter()
 	if status != "ok": return _refuse("draw", status)

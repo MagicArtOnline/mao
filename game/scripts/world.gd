@@ -176,7 +176,8 @@ func _work(cell: Vector3i, fill: bool, contact: bool) -> Dictionary:
 func _after_work(cell: Vector3i, result: Dictionary) -> Dictionary:
 	if result.status != "ok": return result
 	var middle := TERRAIN_ORIGIN + Vector3(cell) + Vector3.ONE * 0.5
-	if result.get("heap", "") != "": handling.loose.appear(result.heap, Transform3D(Basis.IDENTITY, middle))
+	if result.get("heap") == "": hud.gained("earth", 1, model.belongings.count("earth"))
+	elif result.has("heap"): handling.loose.appear(result.heap, Transform3D(Basis.IDENTITY, middle))
 	handling.loose.wake(middle)
 	return result
 

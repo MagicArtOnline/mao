@@ -65,7 +65,6 @@ func _give(kind: String, count: int) -> void:
 	for id in lab.handling.loose.ids():
 		if count > 0 and lab.model.belongings.thing(id).kind == kind:
 			lab.model.belongings.pick_up(id)
-			lab.handling._offer_quick(kind)
 			lab.handling.loose.refresh(id)
 			count -= 1
 	lab._update_hud()
