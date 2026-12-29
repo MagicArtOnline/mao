@@ -44,6 +44,12 @@ static class BodyChecks
         h.Check(LabBodies.All.Select(b => b.Id).Distinct().Count() == LabBodies.All.Count && LabBodies.All.All(b => !ThermalZones.IsZone(b.Id)) &&
                 extra.Any(b => b.Movable) && extra.Any(b => !b.Movable), "ids are unique, none is a thermal zone, and there are movable and fixed new bodies");
         h.Check(LabBodies.All.All(b => b.HeatCapacity >= 1 && b.HeatCapacity <= Tunables.HeatEnergy), "every capacity lets one heat change the temperature by at least one degree");
+        h.Check(LabBodies.TryGet("crate", out var first) && LabBodies.TryGet("crate_2", out var second) && !LabBodies.TryGet("crate_1", out _) && !LabBodies.TryGet("crate_6", out _) &&
+                first.HeatCapacity == second.HeatCapacity && first.Movable == second.Movable, "things of a kind are numbered from the second on and share their numbers");
+        var two = new MagicModel();
+        two.Cast(Heat, "crate_2", true);
+        h.Check(two.Snapshot().Bodies.Keys.Single() == "crate_2" && two.TryGetTarget("crate", out var still) && still.Temperature == Tunables.InitialTemperature,
+            "each of a kind is a body of its own: only the heated one is warm and saved");
         h.Check(LabBodies.TryGet("crate", out var found) && found.Id == "crate" && !LabBodies.TryGet("ghost", out _) && !LabBodies.TryGet(null, out _), "lookup by id; an unknown id is no body");
 
         // ---- every body answers all three verbs, through a recipe and through a graph
