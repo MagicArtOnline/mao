@@ -51,6 +51,10 @@ public sealed class MagicModel : IGraphWorld
     /// <summary>Thermal zones a heat has changed (DESIGN 3.6). Empty for every model that never heated a zone; an untouched zone is its default.</summary>
     private Dictionary<string, TargetState> _zones = new(StringComparer.Ordinal);
 
+    /// <summary>Things that lie about in the world and have an owner outside this model (<see cref="Belongings"/>). Spells act on them like on
+    /// any body; a snapshot leaves them out, because their owner saves them.</summary>
+    private readonly Dictionary<string, TargetState> _things = new(StringComparer.Ordinal);
+
     public MagicModel() : this(new ManaPool(MaxMana), SchedulerProfile.Boundary1) { }
 
     /// <summary>A model following the given scheduler profile (D141, D144, D147). The default constructor follows the approved boundary profile; the legacy profile is only ever asked for explicitly.</summary>
@@ -128,8 +132,33 @@ public sealed class MagicModel : IGraphWorld
 
     public bool TryGetTarget(string id, out TargetState state)
     {
-        if (_targets.TryGetValue(id, out state)) return true;
+        if (_targets.TryGetValue(id, out state) || _things.TryGetValue(id, out state)) return true;
         return _zones.TryGetValue(id, out state) || ThermalZones.TryDefault(id, out state);
+    }
+
+    private Dictionary<string, TargetState> StoreFor(string id) => ThermalZones.IsZone(id) ? _zones : _things.ContainsKey(id) ? _things : _targets;
+
+    /// <summary>A thing lies in the world from now on, or has changed there. False for an id the lab itself uses.</summary>
+    internal bool PlaceThing(string id, TargetState state)
+    {
+        if (_targets.ContainsKey(id) || ThermalZones.IsZone(id)) return false;
+        _things[id] = state;
+        return true;
+    }
+
+    /// <summary>The thing is no longer in the world. A spell that still runs for it finds no target, like for any other missing one.</summary>
+    internal bool RemoveThing(string id) => _things.Remove(id);
+
+    /// <summary>
+    /// Mana that came out of a thing goes into the store: all of it or none, so that nothing is lost without the player's knowledge.
+    /// A store that would be exactly full must not already hold a part of the next mana.
+    /// </summary>
+    internal bool TryTakeIn(int amount)
+    {
+        var after = _mana.Available + amount;
+        if (amount <= 0 || !_mana.Alive || after > Capacity || (after == Capacity && Remainder != 0)) return false;
+        _mana.Credit(amount);
+        return true;
     }
 
     /// <summary>Largest beat the model accepts; keeps beat + wait inside int range.</summary>
@@ -312,7 +341,7 @@ public sealed class MagicModel : IGraphWorld
         if (action == SpellAction.Heat)
         {
             var heated = new TargetState(target.Temperature + HeatEnergy / target.HeatCapacity, target.HeatCapacity, target.Movable);
-            if (ThermalZones.IsZone(targetId!)) _zones[targetId!] = heated; else _targets[targetId!] = heated;
+            StoreFor(targetId!)[targetId!] = heated;
             return new(action, CastStatus.Applied, cost, heatEnergy: HeatEnergy);
         }
         return new(action, CastStatus.Applied, cost, impulse: PushImpulse);
@@ -387,7 +416,7 @@ public sealed class MagicModel : IGraphWorld
         {
             TryGetTarget(pair.Key, out var t);
             var heated = new TargetState(t.Temperature + pair.Value, t.HeatCapacity, t.Movable);
-            if (ThermalZones.IsZone(pair.Key)) _zones[pair.Key] = heated; else _targets[pair.Key] = heated;
+            StoreFor(pair.Key)[pair.Key] = heated;
         }
         if (batch != null) _mana.Commit(batch, accepted, env.Loss);
 
