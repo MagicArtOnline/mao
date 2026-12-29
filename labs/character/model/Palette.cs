@@ -7,7 +7,7 @@ public static class Palette
 {
     private static Vector3 Hex(uint rgb) => new Vector3(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255) / 255f;
 
-    private static readonly Vector3[] SkinRamp = [Hex(0xE8C6B0), Hex(0xDDB49C), Hex(0xCDA089), Hex(0xB1836A), Hex(0x906651), Hex(0x6E4C3C), Hex(0x513830), Hex(0x3A2A25)];
+    private static readonly Vector3[] SkinRamp = [Hex(0xE6C0A6), Hex(0xDBAF92), Hex(0xCB9B80), Hex(0xB1836A), Hex(0x906651), Hex(0x6E4C3C), Hex(0x513830), Hex(0x3A2A25)];
 
     private static readonly Vector3[] Hair =
     [
@@ -17,9 +17,9 @@ public static class Palette
 
     private static readonly (Vector3 Outer, Vector3 Inner)[] Iris =
     [
-        (Hex(0x3B2416), Hex(0x55351D)), (Hex(0x5E3B20), Hex(0x7F5226)), (Hex(0x8A5A24), Hex(0xA87430)), (Hex(0x6B6A3C), Hex(0x8F6328)),
+        (Hex(0x452A19), Hex(0x654023)), (Hex(0x5E3B20), Hex(0x7F5226)), (Hex(0x8A5A24), Hex(0xA87430)), (Hex(0x6B6A3C), Hex(0x8F6328)),
         (Hex(0x616B3A), Hex(0x83803F)), (Hex(0x6B7F70), Hex(0x8E8A62)), (Hex(0x526B7A), Hex(0x74827C)), (Hex(0x6C8A9C), Hex(0x8E9FA3)),
-        (Hex(0x55616B), Hex(0x737C80)), (Hex(0x20150F), Hex(0x332115)),
+        (Hex(0x55616B), Hex(0x737C80)), (Hex(0x2A1B13), Hex(0x402A1B)),
     ];
 
     private static readonly Vector3[] Dyes =
@@ -49,12 +49,12 @@ public static class Palette
 
     public static Vector3 Lips(CharacterRecord r)
     {
-        Vector3 skin = Skin(r), natural = skin * Vector3.Lerp(new Vector3(0.88f, 0.62f, 0.60f), new Vector3(0.98f, 0.76f, 0.76f), r.Unit("tone"));
+        Vector3 skin = Skin(r), natural = skin * Vector3.Lerp(new Vector3(0.82f, 0.56f, 0.55f), new Vector3(0.96f, 0.73f, 0.74f), r.Unit("tone"));
         float deep = r.Centred("lip_colour");
         return deep < 0 ? Vector3.Lerp(natural, skin * new Vector3(0.98f, 0.86f, 0.84f), -deep) : Vector3.Lerp(natural, natural * new Vector3(0.80f, 0.55f, 0.58f), deep);
     }
 
-    public static Vector3 Palm(CharacterRecord r) => Vector3.Lerp(Skin(r), new Vector3(0.88f, 0.68f, 0.58f), 0.35f + 0.15f * r.Unit("tone"));
+    public static Vector3 Palm(CharacterRecord r) => Vector3.Lerp(Skin(r), new Vector3(0.88f, 0.68f, 0.58f), 0.40f + 0.20f * r.Unit("tone"));
 
     public static Vector3 HairBase(int colour) => Hair[colour];
 

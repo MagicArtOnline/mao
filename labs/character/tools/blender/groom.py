@@ -29,6 +29,21 @@ class Strip:
     light: np.ndarray = field(default_factory=lambda: np.ones(0))
 
 
+@dataclass
+class Lock:
+    """A strip to be: its path and the arguments of Groom.strip. Groom.lay draws locks together before it makes strips of them."""
+    path: np.ndarray
+    count: int
+    width: float
+    tile: str
+    shape: int = ARCH
+    rank: int = 1
+    roll: float = 0.0
+    root: float = 0.7
+    tip: float = 0.8
+    early: float = 1.0
+
+
 class Groom:
     """One style in the making."""
 
@@ -78,6 +93,25 @@ class Groom:
             if far < low:
                 path[i] = path[i] + n * (low - far)
         return path
+
+    def lay(self, locks: list[Lock], clumps: int, together: float) -> None:
+        """Makes strips of all locks. Towards their tips they draw to one of `clumps` leaders near them, by the share `together`."""
+        fine = np.array([self.resample(k.path, 28) for k in locks])
+        ask = np.concatenate([fine[:, 9], fine[:, 18], 0.6 * fine[:, 27]], axis=1)
+        chosen = [int(self.rng.integers(len(locks)))]
+        far = np.linalg.norm(ask - ask[chosen[0]], axis=1)
+        while len(chosen) < min(clumps, len(locks)):
+            chosen.append(int(far.argmax()))
+            far = np.minimum(far, np.linalg.norm(ask - ask[chosen[-1]], axis=1))
+        share = smooth(0.10, 0.85, np.linspace(0, 1, 28))[:, None] * together
+        for k, line, a in zip(locks, fine, ask):
+            leader = fine[chosen[int(np.linalg.norm(ask[chosen] - a, axis=1).argmin())]]
+            path = line + (leader - line) * share * self.rng.uniform(0.6, 1.2)
+            for i in range(3, len(path)):
+                at, n, off = self.head.near(path[i])
+                if off < 0.002 and not (n[1] < -0.45 and at[2] > JAW_BACK):
+                    path[i] += n * (0.002 - off)
+            self.strip(path, k.count, k.width, k.tile, k.shape, k.rank, k.roll, k.root, k.tip, k.early)
 
     @staticmethod
     def resample(path: np.ndarray, count: int, early: float = 1.0) -> np.ndarray:
@@ -147,8 +181,33 @@ class Groom:
                     if hit[0] is not None:
                         shut += 1 - 0.7 * hit[3] / reach
                 s.light[i] = 1 - shut / rays
-            if len(s.points) <= 3:  # short hair is one surface, not single leaves
-                s.light = 0.55 + 0.45 * np.full(len(s.points), s.light.mean())
+        self._even_long()
+        self._even_short()
+
+    def _even_long(self, reach: float = 0.009) -> None:
+        """Takes half of the difference away between neighbouring strips: a bright one over a black one looks cut out of paper."""
+        long = [s for s in self.strips if len(s.points) > 3 and s.shape != TUBE]
+        if not long:
+            return
+        at, own = np.concatenate([s.points for s in long]), np.concatenate([s.light for s in long])
+        first = 0
+        for s in long:
+            far = ((s.points[:, None] - at[None]) ** 2).sum(axis=2)
+            w = np.exp(-far / reach ** 2)
+            around = (w @ own) / w.sum(axis=1)
+            s.light = 0.28 + 0.72 * (0.4 * own[first:first + len(s.points)] + 0.6 * around)  # light also comes through hair
+            first += len(s.points)
+
+    def _even_short(self, reach: float = 0.007) -> None:
+        """Short hair is one surface, not single leaves: a card takes the light of its neighbourhood, darker at the root."""
+        short = [s for s in self.strips if len(s.points) <= 3]
+        if not short:
+            return
+        at, own = np.array([s.points.mean(axis=0) for s in short]), np.array([s.light.mean() for s in short])
+        for s, p in zip(short, at):
+            w = np.exp(-((at - p) ** 2).sum(axis=1) / reach ** 2)
+            low, root = (0.62, 1.0) if "coils" in s.tile else (0.85, 1.0) if s.tile == "baby" else (0.45, 0.92)
+            s.light = (low + (1 - low) * (w @ own) / w.sum()) * np.linspace(root, 1.0, len(s.points))
 
     @property
     def triangles(self) -> int:

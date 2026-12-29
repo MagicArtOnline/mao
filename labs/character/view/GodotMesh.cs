@@ -10,6 +10,8 @@ public static class GodotMesh
 {
     public static Vector3 ToGodot(this N.Vector3 v) => new(v.X, v.Y, v.Z);
 
+    public static Vector4 ToGodot(this N.Vector4 v) => new(v.X, v.Y, v.Z, v.W);
+
     public static Color ToColor(this N.Vector3 v, float a = 1) => new(v.X, v.Y, v.Z, a);
 
     /// <summary>Adds a finished surface to a mesh. The model winds triangles the other way round from Godot.</summary>
