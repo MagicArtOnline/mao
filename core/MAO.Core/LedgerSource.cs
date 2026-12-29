@@ -89,6 +89,14 @@ internal sealed class LedgerManaSource : IManaSource
         return granted;
     }
 
+    /// <summary>The ledger itself has no refill, so the committed state is carried onto a ledger with the larger balance, as a changed rate is.
+    /// What this beat has already reserved of the rate stays used.</summary>
+    public void Credit(int amount)
+    {
+        if (!_ledger.Alive) throw new InvalidOperationException("A source that no longer exists takes nothing in.");
+        _ledger = Rebuild(_ledger, _rate, amount);
+    }
+
     public void Restore(int balance) => throw new InvalidOperationException("A ledger-backed source is restored whole, never by balance.");
 
     private sealed class Held
@@ -152,8 +160,8 @@ internal sealed class LedgerManaSource : IManaSource
         _usedRate = held.Used + held.Batch!.Reserved;
     }
 
-    private Ledger Rebuild(Ledger from, long rate) =>
-        new(new CommittedState(CommittedState.CurrentVersion, from.Balance, rate, _connections, from.Cursor, from.LastWindow, from.Alive));
+    private Ledger Rebuild(Ledger from, long rate, long credit = 0) =>
+        new(new CommittedState(CommittedState.CurrentVersion, from.Balance + credit, rate, _connections, from.Cursor, from.LastWindow, from.Alive));
 
     public SourceSnapshot? Describe() =>
         new SourceSnapshot(_connections, _ledger.Cursor, _ledger.LastWindow, _ledger.Alive, _released, _usedBeat, _usedRate);

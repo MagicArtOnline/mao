@@ -15,6 +15,7 @@ internal sealed class RestoredState
     public int NextInstanceId = 1;
     /// <summary>The ledger-backed source a version 4 snapshot (or a mapped older one) describes; null for a pool model.</summary>
     public LedgerManaSource? Ledger;
+    public Absorption Absorption = new();
 }
 
 /// <summary>
@@ -29,16 +30,20 @@ internal static class SnapshotRestorer
     private const int SnapshotVersion3 = MagicModel.SnapshotVersion3;
     private const int SnapshotVersion4 = MagicModel.SnapshotVersion4;
     private const int SnapshotVersion5 = MagicModel.SnapshotVersion5;
+    private const int SnapshotVersion6 = MagicModel.SnapshotVersion6;
     private const int MaxBeat = MagicModel.MaxBeat;
 
     /// <param name="ledgerRate">The lab rate of a ledger-backed model, null for the pool. A source block is read only by a ledger model, and a
-    /// ledger model reads a snapshot without one (versions 1 to 3, or a pool's version 5) by mapping it onto a fresh ledger.</param>
+    /// ledger model reads a snapshot without one (versions 1 to 3, or a pool's version 5 or 6) by mapping it onto a fresh ledger.</param>
     internal static bool TryBuild(MagicSnapshot? snapshot, int? ledgerRate, out RestoredState restored)
     {
         restored = new RestoredState();
         if (snapshot is null || !VersionReadable(snapshot, ledgerRate is not null) ||
-            snapshot.Mana < 0 || snapshot.Mana > MagicModel.MaxMana || snapshot.CastCount < 0 || snapshot.CastCount > MagicModel.MaxCastCount)
+            snapshot.Mana < 0 || snapshot.CastCount < 0 || snapshot.CastCount > MagicModel.MaxCastCount)
             return false;
+        // The largest balance is that of the saved store: the plain one, or what training made of it (DESIGN 3.8).
+        var absorption = Absorption.TryRestore(snapshot.Absorption, snapshot.Mana);
+        if (absorption is null) return false;
         // `targets` holds exactly the bodies of every version; the others are untouched unless `bodies` names them (DESIGN 3.7).
         var candidate = LabBodies.NewStates();
         var first = 0;
@@ -94,19 +99,21 @@ internal static class SnapshotRestorer
             Instances = instances,
             Beat = beat,
             NextInstanceId = nextId,
-            Ledger = ledger
+            Ledger = ledger,
+            Absorption = absorption
         };
         return true;
     }
 
     /// <summary>A version this model reads, carrying exactly the sections that version has: a source block belongs to version 4 always and to
-    /// version 5 when a ledger wrote it; `bodies` is what makes a version 5, so it is never empty there and never present elsewhere.</summary>
+    /// version 5 when a ledger wrote it; `bodies` is what makes a version 5, so it is never empty there and never in an older one. The absorption block makes a version 6 in the same way.</summary>
     private static bool VersionReadable(MagicSnapshot snapshot, bool ledger) =>
-        snapshot.Version switch
+        (snapshot.Absorption is not null) == (snapshot.Version == SnapshotVersion6) && snapshot.Version switch
         {
             Version or SnapshotVersion or SnapshotVersion3 => snapshot.Source is null && snapshot.Bodies.Count == 0,
             SnapshotVersion4 => ledger && snapshot.Source is not null && snapshot.Bodies.Count == 0,
             SnapshotVersion5 => (ledger || snapshot.Source is null) && snapshot.Bodies.Count > 0,
+            SnapshotVersion6 => ledger || snapshot.Source is null,
             _ => false
         };
 

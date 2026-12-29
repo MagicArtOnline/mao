@@ -72,6 +72,10 @@ func site_changed(_cells: Array) -> void: pass
 ## What a terrain backend that draws plain cells itself should draw them with; null leaves the backend's own.
 func cell_material() -> Material: return null
 
+## The look's own material for the shared scenery of the strong places (look/strong_places.gd): "wood" (colour in the vertices), "rock" or
+## "leaf" (leaf cards, colours as mesh_kit.gd writes them). Null takes a plain one.
+func place_material(_kind: String) -> Material: return null
+
 ## Builds a prop under body: a physics body that already has the lab's own shapes and the meta "material" (stone, wood, metal, clay
 ## or cloth). The ids are those of scripts/lab_objects.gd; for one it does not know a look can fall back on plain_props.gd. Returns a
 ## handle that apply_heat receives. size is the box around the body.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the seventeen headless game tests and fail on anything that is not exactly the expected result.
+# Run the eighteen headless game tests and fail on anything that is not exactly the expected result.
 #
 #   tools/ci/godot_tests.sh                   # addon optional
 #   tools/ci/godot_tests.sh --require-addon   # fail if the git-ignored Voxel Tools addon is absent
@@ -8,8 +8,8 @@
 # and GODOT_MONO or godot-mono on PATH. Every test gets a throwaway XDG_DATA_HOME, so no save is touched.
 #
 # A suite passes only when it exits 0, prints no FAIL line, prints no "SCRIPT ERROR", and its final line
-# is exactly "RESULT N/N checks passed" with the N below. test_terrain_backends.gd runs 149 checks with
-# the addon and 84 without, test_sky_light.gd 41 and 27; the difference is announced as SKIPPED, never hidden behind a green run.
+# is exactly "RESULT N/N checks passed" with the N below. test_terrain_backends.gd runs 152 checks with
+# the addon and 85 without, test_sky_light.gd 41 and 27; the difference is announced as SKIPPED, never hidden behind a green run.
 # EXPECTED holds the numbers: change them here together with CLAUDE.md when a suite gains checks.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 2
@@ -19,9 +19,9 @@ require_addon=0
 G="${GODOT_MONO:-godot-mono}"
 command -v "$G" >/dev/null 2>&1 || [[ -x "$G" ]] || { echo "godot binary not found: $G (set GODOT_MONO)" >&2; exit 2; }
 
-EXPECTED_WORLD=24 EXPECTED_MOVEMENT=16 EXPECTED_BRIDGE=61 EXPECTED_PERSIST=49 EXPECTED_WORKBENCH=115 EXPECTED_LOOKS=70 EXPECTED_HUD=27 EXPECTED_FX=89 EXPECTED_INSPECT=32 EXPECTED_FOCUS=46 EXPECTED_VIEW=73 EXPECTED_GROUND=23 EXPECTED_OBJECTS=171 EXPECTED_LAND=38 EXPECTED_SHELL=66
+EXPECTED_WORLD=24 EXPECTED_MOVEMENT=16 EXPECTED_BRIDGE=61 EXPECTED_PERSIST=49 EXPECTED_WORKBENCH=115 EXPECTED_LOOKS=70 EXPECTED_HUD=27 EXPECTED_FX=89 EXPECTED_INSPECT=32 EXPECTED_FOCUS=46 EXPECTED_VIEW=73 EXPECTED_GROUND=23 EXPECTED_OBJECTS=171 EXPECTED_LAND=38 EXPECTED_SHELL=66 EXPECTED_CULTIVATION=72
 EXPECTED_SKY_NO_ADDON=27 EXPECTED_SKY_ADDON=41
-EXPECTED_TERRAIN_NO_ADDON=84 EXPECTED_TERRAIN_ADDON=149
+EXPECTED_TERRAIN_NO_ADDON=85 EXPECTED_TERRAIN_ADDON=152
 
 if [[ -d game/addons/zylann.voxel ]]; then
   mode="addon present"; terrain=$EXPECTED_TERRAIN_ADDON; sky=$EXPECTED_SKY_ADDON; skipped=0
@@ -64,6 +64,7 @@ run test_view "$EXPECTED_VIEW"
 run test_sky_light "$sky"
 run test_lab_objects "$EXPECTED_OBJECTS"
 run test_open_land "$EXPECTED_LAND"
+run test_cultivation "$EXPECTED_CULTIVATION"
 run test_shell "$EXPECTED_SHELL"
 run test_terrain_backends "$terrain"
 

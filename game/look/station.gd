@@ -14,10 +14,13 @@ const Earth = preload("res://look/station/earth.gd")
 const Stones = preload("res://look/station/stones.gd")
 const SkyLight = preload("res://look/station/sky_light.gd")
 const Objects = preload("res://look/station/objects.gd")
+const ManaPlaces = preload("res://scripts/mana_places.gd")
 const Daylight = preload("res://look/station/daylight.gd")
 ## How much of the meadow is planted: the full picture, and the lighter Compatibility one.
 const GRASS_FULL := 1.0
 const GRASS_LIGHT := 0.65
+
+const NO_FROST := Vector3(1.0e7, 1.0e7, 0.0)
 
 var sky_light := SkyLight.new(Earth.SIZE, Earth.GROUND)
 var paint := Paint.new({"sky_cells": sky_light.texture})
@@ -56,8 +59,17 @@ func own_ground() -> Rect2:
 func show_site(here: bool) -> void:
 	var corner := _sky_corner if here else Vector3.ONE * 1.0e7
 	paint.give("sky_corner", corner)
+	paint.give("frost", _frost() if here else NO_FROST)
 	for give in _lit(): give.call({"sky_corner": corner})
 	if daylight != null: daylight.show_site(here)
+
+## Grass in the frozen stain is white: middle and radius of the circle.
+func _frost() -> Vector3:
+	return Vector3(ManaPlaces.ROWS.frost.at.x, ManaPlaces.ROWS.frost.at.y, ManaPlaces.FROST_STAIN)
+
+func place_material(kind: String) -> Material:
+	if kind != "leaf": return paint.mat(kind)
+	return paint.mat("leaf", {"leaf_tex": Plants.Kit.leaf_texture(false), "dark": Color(0.19, 0.235, 0.165), "light": Color(0.40, 0.435, 0.31)})
 
 func build_ground(host: Node3D) -> Dictionary:
 	var out := {}
@@ -65,6 +77,7 @@ func build_ground(host: Node3D) -> Dictionary:
 	return out
 
 func ground_steps(host: Node3D) -> Array[Callable]:
+	paint.give("frost", _frost())
 	var built := {"nodes": [], "triangles": 0, "props": 0, "grass": 0}
 	var steps := land.build_steps(host, paint, built)
 	steps.append(_build_scenery.bind(host, built))
