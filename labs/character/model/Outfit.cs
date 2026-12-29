@@ -8,7 +8,6 @@ public sealed class CharacterMeshes
     public required ShapedBody Body { get; init; }
     public required MeshPart Skin { get; init; }
     public required MeshPart Eyes { get; init; }
-    public required MeshPart Lashes { get; init; }
     public required MeshPart Cloth { get; init; }
     public required MeshPart Hair { get; init; }
     /// <summary>How far the figure stands above the ground on its soles.</summary>
@@ -16,7 +15,7 @@ public sealed class CharacterMeshes
 
     public required IReadOnlyList<Garment> Outfit { get; init; }
 
-    public int Triangles => (Skin.Triangles.Count + Eyes.Triangles.Count + Lashes.Triangles.Count + Cloth.Triangles.Count + Hair.Triangles.Count) / 3;
+    public int Triangles => (Skin.Triangles.Count + Eyes.Triangles.Count + Cloth.Triangles.Count + Hair.Triangles.Count) / 3;
 
     public static CharacterMeshes Build(BodyData body, IGarmentFitter fitter, Hairdresser hairdresser, CharacterRecord record)
     {
@@ -30,7 +29,6 @@ public sealed class CharacterMeshes
             Outfit = outfit,
             Skin = BodyMeshes.Skin(body, shaped, p => outfit.Any(g => g.Hides(p))),
             Eyes = BodyMeshes.Eyes(body, shaped),
-            Lashes = BodyMeshes.Lashes(body, shaped),
             Cloth = cloth,
             Hair = hairdresser.Dress(shaped, cloth, record),
             Lift = record["boots"] == 1 ? SoleThickness : 0,

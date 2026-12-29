@@ -24,13 +24,23 @@ def unit(v: np.ndarray) -> np.ndarray:
 
 
 def scalp(p: np.ndarray) -> np.ndarray:
-    """The hairline of HairMap.Scalp (model/HairMap.cs): above 0 is scalp, growing inwards, in metres."""
+    """The hairline of FaceMap.Scalp (model/FaceMap.cs): above 0 is scalp, growing inwards, in metres."""
     x, y, z = np.abs(p[..., 0]), p[..., 1], p[..., 2]
     ways = [  # front angle from the middle of the forehead round to the nape, and the height of the line there
         (0.0, 0.7975), (0.30, 0.7985), (0.55, 0.7960), (0.75, 0.7880), (0.90, 0.7760), (1.00, 0.7600), (1.06, 0.7380), (1.12, 0.7120),
         (1.24, 0.7080), (1.30, 0.7380), (1.40, 0.7460), (1.75, 0.7460), (1.90, 0.7280), (2.05, 0.7080), (2.30, 0.6940), (2.80, 0.6860), (3.15, 0.6880)]
     turn = np.arctan2(x, z - SKULL[2])
     return y - np.interp(turn, [w[0] for w in ways], [w[1] for w in ways])
+
+
+def beard(p: np.ndarray) -> np.ndarray:
+    """1 where a beard grows, as FaceMap.Beard."""
+    x, y, z = np.abs(p[..., 0]), p[..., 1], p[..., 2]
+    cheek = 0.654 + 1.15 * np.maximum(0, x - 0.026)
+    jaw = (1 - smooth(-0.005, 0.005, y - cheek)) * smooth(0.606, 0.622, y - 0.22 * np.maximum(0, 0.105 - z)) * smooth(0.044, 0.060, z)
+    upper = (1 - smooth(0.024, 0.034, x)) * (1 - smooth(0.6825, 0.6865, y + 0.36 * x)) * smooth(0.646, 0.656, y) * smooth(0.12, 0.13, z)
+    lips = smooth(0.92, 1.12, np.sqrt((x / 0.0265) ** 2 + ((y - 0.6602) / 0.0125) ** 2))
+    return np.maximum(jaw, upper) * lips
 
 
 class Head:
@@ -63,7 +73,13 @@ class Head:
         head = self.triangles[(self.points[self.triangles][:, :, 1] > 0.58).all(axis=1) & (self.ears[self.triangles].max(axis=1) < 0.25)]
         self.scalp_triangles = head[(scalp(self.points[head]) > -0.004).any(axis=1) & (np.abs(self.points[head][:, :, 0]) < 0.11).all(axis=1)]
         self.beard_triangles = head[(self.points[head][:, :, 2] > 0.02).all(axis=1) & (self.points[head][:, :, 1] < 0.73).all(axis=1)]
+        self.beard_triangles = self.beard_triangles[[self._outside(t) for t in self.beard_triangles]]
         self.face_triangles = head[(self.points[head][:, :, 2] > 0.05).all(axis=1)]
+
+    def _outside(self, triangle: np.ndarray) -> bool:
+        """False for the inside of the mouth: from there a look outwards meets the cheek."""
+        p = self.points[triangle].mean(axis=0) + unit(self.normals[triangle].mean(axis=0)) * 0.0005
+        return self.tree.ray_cast(p.tolist(), unit(np.array([p[0], 0.0, p[2] - 0.03])).tolist(), 0.03)[0] is None
 
     def near(self, p: np.ndarray) -> tuple[np.ndarray, np.ndarray, float]:
         """Closest point of the skin, its outward normal, and the signed distance of p."""

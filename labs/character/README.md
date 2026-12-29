@@ -23,13 +23,15 @@ godot-mono --path labs/character res://shots.tscn -- out=DIR who=0,3,random:7 vi
 | `view/`, `shaders/` | the Godot side: meshes, materials, creator screen, picture taker |
 | `ui/` | a frozen copy of four files of `game/ui`, so that the screen looks like the game |
 | `data/body.bin` | the baked body |
+| `data/hair.bin`, `data/textures/` | hair as strips on the average head, and three small pictures: strands, skin, face |
 | `tools/bake_body.py` | makes `body.bin` from the source data |
+| `tools/blender/` | makes the hair and the pictures in Blender, by script |
 | `checks/` | console checks, also run by `tools/run_all.py` |
 
 One body (one topology, 53 bones and two eyes) is formed by blend shapes: height 155 to 195 cm, a continuous
 feminine to masculine axis, adult age, muscle and weight for torso, arms and legs, proportions, 21 face controls, three face bases and an
 unevenness that differs from person to person. Nothing is locked to a body type. Combinations that would look wrong are
-eased, and the creator says so. Skin, eyes, hair (seven styles, among them two coily ones and locs, or none), up to eight tattoos or scars from
+eased, and the creator says so. Skin, eyes, hair (21 styles from buzz cut to many braids, or none), eight beards, stubble, six brow shapes, up to eight tattoos or scars from
 built-in ornaments or an own drawing, and shirt or tunic, trousers, coat and boots are all made from parameters.
 
 **Adults only, and no undressed state.** The bake reads adult shapes only. Skin under the underwear does not exist in
@@ -49,6 +51,38 @@ built-in ornaments or an own drawing, and shirt or tunic, trousers, coat and boo
 Community packs for those tools carry other licences; none is used. Hair, clothes, eyes' surface detail, ornaments and
 all shaders are made here in code. No real person and no existing character was a model.
 
+## Hair, beards, brows, lashes, skin and eyes
+
+All of it is our own work, made by scripts in `tools/blender/` with Blender 5.3 (its licence does not cover what is made
+with it). No hair or skin pack, scan, photo or add-on was used; the only outside data is the CC0 head above.
+
+```sh
+cd labs/character
+blender -b --factory-startup -P tools/blender/hair_atlas.py            # data/textures/hair.png
+blender -b --factory-startup -P tools/blender/hair.py                  # data/hair.bin, all styles, a few minutes
+blender -b --factory-startup -P tools/blender/hair.py -- locs "bun"    # only these, the rest stays
+blender -b --factory-startup -P tools/blender/skin.py                  # data/textures/skin.png and face.png
+```
+
+| File | Bytes | SHA-256 |
+|---|---|---|
+| `data/hair.bin` | 1496464 | `e7d42843edfb064c6e6001fa055cbe51d585688370dc32f6786f00f974a532b7` |
+| `data/textures/hair.png` | 808602 | `902678b5528a8954dfe6ca067c07225b5d4fd7d0610847266334aad0859a3b13` |
+| `data/textures/skin.png` | 601318 | `c1df395bbef52da429a772f164f8b8ff51427949e0b26be163090f4ade8db406` |
+| `data/textures/face.png` | 162262 | `8b0e1acc6b8263b96494e82cc69eb652610c5c2487a97d9336a5d2284205dfc8` |
+
+- **Hair**: `styles.py` grows guide lines from the scalp of the average head and turns them into strips with a baked strand
+  picture. Fine hairs along the hairline soften the edge. `HairFit` lays the strips on the shaped head, keeps them out of
+  skin and lets long hair lie on clothes; `Hairdresser` makes the surface. Length, volume, colour, root colour and grey are
+  sliders. To change a style, edit its function in `styles.py` and run `hair.py` with its name.
+- **Beards and brows** (`face_hair.py`) are made the same way. Stubble is painted by the skin shader. On coily hair the
+  beard is coily too. **Lashes** (`model/Lashes.cs`) grow along the edge of the lids, whatever shape the eyes have.
+- One draw holds all four. `Hairdresser.Simpler` 1 leaves out the finest strips, 2 keeps only the closed layer, for distance.
+  Nothing chooses it by distance yet.
+- **Skin**: pores and fine lines computed at a high resolution and baked down to a repeating picture, a second picture for the
+  folds, blood and shine of a face, soft red light at the edge of shadows, and muscles as slopes that follow the sliders.
+- **Eyes**: an iris that lies behind a clear front, the shadow of the lids, and the line of tears.
+
 ## The record
 
 `MAOC1.` and URL-safe text: about 170 characters, under 700 with eight marks and a full drawing. JSON is the readable form.
@@ -58,13 +92,15 @@ only when the player agrees. Looks must never change strength or reach.
 
 ## Limits stated and checked
 
-- At most 80,000 triangles and 5 draws (skin, eyes, lashes, cloth, hair) for one character close up. **That is a close-up
-  budget.** There are no simpler versions for distance yet; many characters at once need them.
+- At most 80,000 triangles and 4 draws (skin, eyes, cloth, hair with beard, brows and lashes) for one character close up. **That is a close-up
+  budget.** Hair has a simpler version for distance, body and clothes do not; many characters at once need them.
 - Clothes cover the body: characters are drawn from eight sides without an engine, and pixels of skin, of a covered layer or
   of nothing are counted, at slider extremes in five outfits, standing and walking. The allowed remainders are a few pixels
   of 8 mm, chosen after measuring (`Limits` in `checks/Program.cs`). This finds faults; it does not prove a perfect
   fit. Not looked at: the lowest 12 cm of a long hem, what shows through the open front of a coat, and slider
   combinations outside the tested ones.
+- Every hair, beard and brow style is laid on extreme heads and faces, and points deep in the skin or before an eye are counted
+  (`checks/HairChecks.cs`). Not looked at: strips that cross each other, and hair in motion against cloth.
 - Standing hands are outside skirts and coats, outlines widen downwards without a step, muscle and weight each do the same
   whatever the other is set to, and the ends of both are clearly apart (all measured in `checks/`).
 - **Speed was not measured.** All pictures so far came from software rendering. The target (RTX 3050, 1080p, 60 pictures a
@@ -84,7 +120,7 @@ server would run the same validation. In first person the head is not drawn and 
 
 ## What needs an artist or more work
 
-- **Hair**: strips and shells read as thick locks close up, hairlines are a bit hard, beard edges a bit square.
+- **Hair**: short hair and beards are made of small cards that can be seen as cards very close up; hair does not move by itself.
 - **Clothes**: shoulders look a little square, folds are a pattern, not the result of a cut.
 - **Faces**: believable but related to each other, because all come from one source. There are no
   expressions, no blinking and no speech.

@@ -211,7 +211,9 @@ public sealed class HairFit
                 Vector3 close = skin + n * high + h.Rest, free = p + Move(p) + n * (high - h.High);
                 Vector3 q = Vector3.Lerp(close, free, FaceMap.Smooth(0.004f, 0.018f, MathF.Abs(h.High) + h.Rest.Length()));
                 float have = Vector3.Dot(q - skin, n), need = Math.Min(high, 0.03f) * 0.92f;
-                float cover = ClothOver(skin, n) * FaceMap.Smooth(0.690f, 0.665f, p.Y);
+                // short hair and beards go into a collar; longer hair lies over it
+                bool inside = h.High < 0.012f && p.Y > 0.655f || style.Group == "beard" && (h.High < 0.012f || Math.Abs(p.X) > 0.045f);
+                float cover = inside ? 0 : ClothOver(skin, n) * FaceMap.Smooth(0.690f, 0.665f, p.Y);
                 if (cover > 0) need = Math.Max(need, cover + 0.004f + Math.Min(h.High, 0.012f) * 0.5f);
                 push[i] = Math.Max(0, need - have);
                 clear[i] = Math.Max(have, need) - cover;

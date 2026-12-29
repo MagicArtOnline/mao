@@ -60,7 +60,8 @@ public static class Schema
     public static readonly string[] HairStyles = ["none", "cropped", "side part", "shoulder length", "tied back", "coily, round", "coily, short", "locs",
         "buzz cut", "short with fringe", "swept back", "shaved sides", "bob with fringe", "wavy, short", "wavy, long", "long, straight", "curly", "curly, short sides", "bun", "one braid", "flat braids", "many braids"];
     public static readonly string[] HairColours = ["black", "black brown", "dark brown", "chestnut", "warm brown", "ash brown", "auburn", "copper", "dark blond", "straw", "grey", "white", "dyed blue", "dyed moss", "dyed wine"];
-    public static readonly string[] Beards = ["none", "stubble", "short beard"];
+    public static readonly string[] Beards = ["none", "stubble", "short beard", "full beard", "long beard", "goatee", "moustache", "long moustache", "chin strap", "sideburns"];
+    public static readonly string[] BrowShapes = ["natural", "straight", "arched", "rounded", "bushy", "fine"];
     public static readonly string[] Fabrics = ["linen", "twill", "fulled wool", "knit", "waxed cloth", "leather"];
     public static readonly string[] Dyes = ["linen", "fleece", "grey wool", "brown wool", "root red", "rust", "weed yellow", "olive", "moss", "pale blue", "deep blue", "soot black"];
     public static readonly string[] Patterns = ["plain", "stripe", "check", "herringbone", "dots", "hem band"];
@@ -372,6 +373,7 @@ public static class Schema
         Slide(47, "freckles", "Freckles", "none", "many", 0);
         Slide(48, "shine", "Shine", "matt", "shiny", 80);
         Slide(49, "lines", "Lines", "none", "deep", 60);
+        Slide(603, "texture", "Skin texture", "smooth", "rough");
         Slide(50, "lip_colour", "Lip colour", "pale", "deep", 90);
 
         On("Eye colour");
@@ -392,6 +394,9 @@ public static class Schema
         Slide(63, "grey", "Grey hairs", "none", "all", 0);
         Slide(64, "brows", "Brow thickness", "thin", "thick");
         Choose(65, "beard", "Beard", Beards);
+        Slide(601, "beard_length", "Beard length", "short", "long");
+        Choose(602, "beard_colour", "Beard and brow colour", ["as the roots", .. HairColours]);
+        Choose(600, "brow_shape", "Brow shape", BrowShapes);
 
         void Cloth(int id, string prefix, int fabric, int dye, int dye2)
         {

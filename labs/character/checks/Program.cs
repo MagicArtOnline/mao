@@ -8,7 +8,8 @@ string file = args.FirstOrDefault(a => a.EndsWith(".bin")) ?? Find();
 bool report = args.Contains("--report");
 var body = new BodyData(File.ReadAllBytes(file));
 var tailor = new Tailor(body);
-var hairdresser = new Hairdresser(body, new HairData(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(file)!, "hair.bin"))));
+var hair = new HairData(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(file)!, "hair.bin")));
+var hairdresser = new Hairdresser(body, hair);
 int passed = 0;
 var failures = new List<string>();
 
@@ -148,6 +149,12 @@ foreach (int type in new[] { 0, 200 })
 extremes.Add(("widest", $"body_type:0 {Each(100, 200)}hips:200 bust:200 belly:200 waist:200 shoulders:200 neck:200 hands:200 height:0"));
 extremes.Add(("narrowest", $"body_type:200 {Each(20, 0)}hips:0 bust:0 belly:0 waist:0 shoulders:0 neck:0 hands:0 height:200 legs:200"));
 
+// every slider of the face at both ends, all together and one by one with its neighbours
+string[] faceKeys = [.. Schema.Fields.Where(f => f.Kind != FieldKind.Choice && Schema.Parts.Any(p => p.Name == f.Group && p.Section == "Face")).Select(f => f.Key)];
+var faces = new List<(string Name, string Changes)>();
+foreach ((string name, int first, int second) in new[] { ("all low face", 0, 0), ("all high face", 200, 200), ("mixed face", 0, 200), ("other mixed face", 200, 0) })
+    faces.Add((name, string.Join(' ', faceKeys.Select((k, i) => $"{k}:{(i % 2 == 0 ? first : second)}"))));
+
 foreach ((string name, CharacterRecord record) in people.Concat(random).Concat(extremes.Select(e => (e.Name, With(e.Changes)))))
 {
     ShapedBody shaped = Shaper.Build(body, record);
@@ -283,15 +290,19 @@ void Hang(string name, CharacterMeshes made, Pose pose)
     steepest = Math.Max(steepest, step);
     Check($"{name} outline has no shelf", step < Limits.OutlineSlope, $"steps out {step:0.00} m per metre down");
 }
+int hairMost = HairChecks.Run(Path.GetDirectoryName(file)!, body, hair, [.. extremes.Select(e => (e.Name, With(e.Changes))), .. faces.Select(f => (f.Name, With(f.Changes))), .. random.Take(10)], (name, good, detail) => Check(name, good, detail), report);
+if (args.Contains("--hair")) { foreach (string f in failures) Console.WriteLine("FAIL " + f); Console.WriteLine($"hair only: {passed} passed, {failures.Count} failed"); return failures.Count == 0 ? 0 : 1; }
 string largest = "";
+int mostOther = 0;
 int most = 0, mostHair = 0, worstSkin = 0, worstHoles = 0, worstLayers = 0;
 void Look(string name, CharacterRecord record, params (Motion Motion, float Time)[] poses)
 {
     CharacterMeshes made = CharacterMeshes.Build(body, tailor, hairdresser, record);
     if (made.Triangles > most) largest = $"{name}: skin {made.Skin.Triangles.Count / 3}, cloth {made.Cloth.Triangles.Count / 3}, hair {made.Hair.Triangles.Count / 3}";
     most = Math.Max(most, made.Triangles);
+    mostOther = Math.Max(mostOther, made.Triangles - made.Hair.Triangles.Count / 3);
     mostHair = Math.Max(mostHair, made.Hair.Triangles.Count / 3);
-    Check($"{name} mesh", new[] { made.Skin, made.Eyes, made.Lashes, made.Cloth, made.Hair }.All(m => m.Points.All(p => float.IsFinite(p.At.X + p.At.Y + p.At.Z + p.Normal.X + p.Normal.Y + p.Normal.Z)) && m.Triangles.All(i => i < m.Points.Count)));
+    Check($"{name} mesh", new[] { made.Skin, made.Eyes, made.Cloth, made.Hair }.All(m => m.Points.All(p => float.IsFinite(p.At.X + p.At.Y + p.At.Z + p.Normal.X + p.Normal.Y + p.Normal.Z)) && m.Triangles.All(i => i < m.Points.Count)));
     Check($"{name} underwear", made.Outfit[0].Slot == Slot.Underwear);
     MeshPart bare = BodyMeshes.Skin(body, made.Body, _ => false);
     var pose = new Pose(body, made.Body, made.Cloth);
@@ -309,13 +320,14 @@ void Look(string name, CharacterRecord record, params (Motion Motion, float Time
 }
 foreach ((string name, string changes) in extremes)
     foreach ((string outfit, string clothes) in outfits)
-        Look($"{name}, {outfit}", With($"{changes} {clothes} hair:{Math.Abs(name.Length + outfit.Length) % 8}"), (Motion.Idle, 0), (Motion.Walk, 0), (Motion.Walk, 0.25f), (Motion.Walk, 0.6f));
+        Look($"{name}, {outfit}", With($"{changes} {clothes} hair:{(name.Length + outfit.Length) % Schema.HairStyles.Length} beard:{name.Length % Schema.Beards.Length}"), (Motion.Idle, 0), (Motion.Walk, 0), (Motion.Walk, 0.25f), (Motion.Walk, 0.6f));
 foreach ((string name, CharacterRecord record) in people) Look(name, record, (Motion.Idle, 0), (Motion.Walk, 0.1f), (Motion.Walk, 0.25f), (Motion.Walk, 0.35f), (Motion.Walk, 0.75f));
 foreach ((string name, CharacterRecord record) in random) Look(name, record, (Motion.Idle, 0));
 Check("triangles in one character", most <= Limits.Triangles, $"{most}, {largest}");
+Check("triangles in the largest clothes with the largest hair and beard", mostOther + hairMost <= Limits.Triangles, $"{mostOther} and {hairMost}");
 
 foreach (string f in failures.Take(40)) Console.WriteLine("FAIL " + f);
-Console.WriteLine($"most triangles {most} (limit {Limits.Triangles}; {largest}), most hair {mostHair}, 5 surfaces; longest code {longest} characters, fullest {fullCode.Length}; steepest outline {steepest:0.00}, deepest hand {deepest * 1000:0} mm; worst view: {worstSkin} pixels of covered skin, {worstLayers} of a covered layer, {worstHoles} of nothing, in 8 views");
+Console.WriteLine($"most triangles {most} (limit {Limits.Triangles}; {largest}), most hair {mostHair}, any clothes with any hair and beard {mostOther + hairMost}, 4 surfaces; longest code {longest} characters, fullest {fullCode.Length}; steepest outline {steepest:0.00}, deepest hand {deepest * 1000:0} mm; worst view: {worstSkin} pixels of covered skin, {worstLayers} of a covered layer, {worstHoles} of nothing, in 8 views");
 Console.WriteLine($"character-checks: {passed} passed, {failures.Count} failed");
 return failures.Count == 0 ? 0 : 1;
 

@@ -116,6 +116,11 @@ public sealed class BodyData
         _shapeScale = Read<float>("shape_scale");
     }
 
+    private Lids? _lids;
+
+    /// <summary>The edges of the eyelids.</summary>
+    public Lids Lids => _lids ??= new Lids(this);
+
     /// <summary>The points on the middle of the two lips where they meet.</summary>
     public readonly int UpperLip, LowerLip;
 

@@ -1,4 +1,4 @@
-"""The hair styles, brows and beards. Every style is a function that fills a Groom; STYLES gives their names and groups.
+"""The hair styles. Every style is a function that fills a Groom; HAIR gives their names.
 Names are the options of the record (Schema)."""
 from __future__ import annotations
 
@@ -51,11 +51,11 @@ def parting(g: Groom, line: float, apart: float = 0.0045) -> tuple[np.ndarray, n
     return np.array(points), np.array(normals)
 
 
-def rooted(g: Groom, count: int, seed: int, keep, line: float | None):
+def rooted(g: Groom, count: int, seed: int, keep, line: float | None, apart: float = 0.0045):
     """Roots all over the scalp, and for the closed layer (line given) also along the parting."""
     p, n = g.head.spread(g.head.scalp_triangles, count, seed, keep)
     if line is not None:
-        p2, n2 = parting(g, line)
+        p2, n2 = parting(g, line, apart)
         p, n = np.concatenate([p, p2]), np.concatenate([n, n2])
     return zip(p, n)
 
@@ -154,15 +154,15 @@ def loose(g: Groom, line: float, end: float, lift: float, tiles: tuple[str, str,
 
 
 def shoulder(g: Groom) -> None:
-    loose(g, 0.012, 0.560, 0.013, ("dense", "middle", "wisp"))
+    loose(g, 0.012, 0.560, 0.013, ("dense", "middle", "wisp"), counts=(145, 195, 95))
 
 
 def long_straight(g: Groom) -> None:
-    loose(g, -0.022, 0.330, 0.013, ("dense", "middle", "wisp"), counts=(140, 200, 90), points=12, layers=0.05)
+    loose(g, -0.022, 0.330, 0.013, ("dense", "middle", "wisp"), counts=(135, 170, 80), points=11, layers=0.05)
 
 
 def long_wavy(g: Groom) -> None:
-    loose(g, 0.026, 0.350, 0.019, ("wavy dense", "wavy", "wavy wisp"), counts=(140, 200, 100), points=12, layers=0.09, curl=0.16)
+    loose(g, 0.026, 0.350, 0.019, ("wavy dense", "wavy", "wavy wisp"), counts=(135, 170, 85), points=11, layers=0.09, curl=0.16)
 
 
 def short_wavy(g: Groom) -> None:
@@ -196,7 +196,12 @@ def drawn_to(g: Groom, knot: np.ndarray, lift: float, keep=None, counts=(190, 20
             path = g.grow(p, n, way * 1.45, flow, lambda t: 0.001 + up * np.sin(min(1, t * 1.6) * 1.5708), hold=0.7, step=0.006, stop=lambda q: np.linalg.norm(q - knot) < 0.011)
             if len(path) >= 4:
                 g.strip(path, 7, (0.020, 0.016, 0.008)[layer], tiles[layer], ARCH if layer < 2 else FLAT, layer, g.rng.normal(0, 0.10), root=0.8, tip=0.55)
-    hairline(g, 120, 0.016, lambda q, t: knot - q)
+    # a closed row of roots along the edge, and fine hairs that run in with them
+    for p, n in zip(*g.head.spread(g.head.scalp_triangles, 110, 37, lambda p: (np.abs(scalp(p) - 0.003) < 0.0028) & (keep(p) if keep else True), 0.7)):
+        way = np.linalg.norm(knot - p)
+        path = g.grow(p, n, min(0.075, way), lambda q, t: unit(knot - q) + g.rng.normal(0, 0.03, 3), lambda t: 0.0012 + 0.6 * lift * smooth(0, 0.6, t), hold=0.7, step=0.005)
+        g.strip(path, 6, 0.017, "middle", ARCH, 1, 0, root=0.8, tip=0.7)
+    hairline(g, 170, 0.026, lambda q, t: knot - q, depth=0.006)
     g.cut = SHORTENS
 
 
@@ -367,8 +372,7 @@ def cornrows(g: Groom) -> None:
 
 def cords(g: Groom, count: int, size: float, tile: str, end: float, lift: float, line: float = 0.0, spread: float = 0.09, tied: bool = False, points: int = 12) -> None:
     """Locs or many small braids: round cords that hang from their own roots."""
-    roots, normals = g.head.spread(g.head.scalp_triangles, count, 53, lambda p: scalp(p) > 0.004, even=0.8)
-    for p, n in zip(roots, normals):
+    for p, n in rooted(g, count, 53, lambda p: (scalp(p) > 0.004) & ((np.abs(p[:, 0] - line) > 0.007) | (p[:, 1] < 0.80)), line, size * 1.15):
         chance, high, front = g.rng.random(), float(smooth(0.70, 0.845, p[1])), front_of(p)
         away = 1.0 if p[0] + (chance - 0.5) * 0.015 > line else -1.0
         off = g.rng.normal(0, spread, 3)
@@ -384,7 +388,10 @@ def cords(g: Groom, count: int, size: float, tile: str, end: float, lift: float,
         path = g.grow(p, n, 0.60, flow, lambda t: 0.001 + up * smooth(0, 0.12, t), hold=0.35, step=0.0085, guard=face_guard(away, 0.068 + 0.012 * chance), stop=lambda q: q[1] < stop_at)
         if len(path) < 4:
             continue
-        s = g.strip(path, points, size, tile, TUBE, 0 if chance < 0.6 else 1, root=0.8, tip=0.75)
+        for _ in range(12):
+            path[1:-1] = (path[:-2] + 2 * path[1:-1] + path[2:]) / 4
+        s = g.strip(g.relax(path, lambda t: size * 0.6), points, size, tile, TUBE, 0 if chance < 0.6 else 1, root=0.7, tip=0.85, early=1.25)
+        s.width[-1] *= 0.45  # round ends
     hairline(g, 120, 0.009, swirl_line, 0.0008)
 
 
@@ -393,17 +400,17 @@ def swirl_line(q, t=0.0):
 
 
 def locs(g: Groom) -> None:
-    cords(g, 118, 0.0105, "loc", 0.555, 0.018, points=11)
+    cords(g, 160, 0.0100, "loc", 0.590, 0.016, points=10)
 
 
 def small_braids(g: Groom) -> None:
-    cords(g, 135, 0.0080, "braid", 0.380, 0.014, line=0.02, spread=0.06, points=12)
+    cords(g, 132, 0.0084, "braid", 0.400, 0.012, line=0.02, spread=0.05, points=11)
 
 
 # --- curls and coils -------------------------------------------------------------------------------------------------
 
 
-def curls(g: Groom, end: float, lift: float, counts=(190, 330, 110), keep=None, tile: str = "ringlet", wide: float = 0.021, size: float | None = None, line: float | None = 0.015) -> None:
+def curls(g: Groom, end: float, lift: float, counts=(180, 295, 100), keep=None, tile: str = "ringlet", wide: float = 0.021, size: float | None = None, line: float | None = 0.015) -> None:
     """Ringlets that spring off the head, over a closed layer of waves."""
     where = lambda p: (scalp(p) > 0.002) & (keep(p) if keep else True)
     for layer, count in enumerate(counts):
@@ -454,7 +461,7 @@ def cloud(g: Groom, high: float, puffs: int, size: float, tile: str = "coils", k
             along = unit(np.cross(out, g.rng.normal(size=3)))
             tilt = g.rng.normal(0, (0.3, 0.5, 0.9)[shell])  # the outer tufts stand up more, so the rim is soft from every side
             along = unit(along + out * tilt)
-            long = size * wide * (0.60 + 0.40 * edge) * g.rng.uniform(0.85, 1.15)
+            long = size * wide * (0.42 + 0.58 * edge) * g.rng.uniform(0.85, 1.15)
             t = np.linspace(-0.5, 0.5, 3)[:, None]
             path = middle + along * long * t - out * long * 0.5 * t * t  # bends over the round shape
             s = g.strip(path, 3, long, tile, FLAT, min(2, shell), 0, root=1, tip=1)
@@ -463,12 +470,12 @@ def cloud(g: Groom, high: float, puffs: int, size: float, tile: str = "coils", k
 
 def coily_round(g: Groom) -> None:
     cloud(g, 0.058, 3000, 0.028, lumps=0.06)
-    hairline(g, 170, 0.008, swirl_line, 0.001, tile="small coils", width=0.012)
+    hairline(g, 420, 0.006, swirl_line, 0.001, tile="small coils", width=0.0075, depth=0.006)
 
 
 def coily_short(g: Groom) -> None:
     cloud(g, 0.016, 2700, 0.018, "small coils", lumps=0.03)
-    hairline(g, 170, 0.007, swirl_line, 0.0008, tile="small coils", width=0.010)
+    hairline(g, 420, 0.006, swirl_line, 0.0008, tile="small coils", width=0.0075, depth=0.006)
 
 
 # --- shaved sides, swept back ----------------------------------------------------------------------------------------
@@ -511,9 +518,7 @@ def fringe_short(g: Groom) -> None:
 
 HAIR = [
     ("cropped", cropped), ("side part", side_part), ("shoulder length", shoulder), ("tied back", tied_back), ("coily, round", coily_round, {"swell": True}),
-    ("coily, short", coily_short, {"swell": True}), ("locs", locs, {"cover": 0.75}), ("buzz cut", buzz, {"cover": 0.85}), ("short with fringe", fringe_short), ("swept back", swept_back), ("shaved sides", shaved_sides, {"cover": 0.85}),
+    ("coily, short", coily_short, {"swell": True}), ("locs", locs, {"cover": 1.0}), ("buzz cut", buzz, {"cover": 0.85}), ("short with fringe", fringe_short), ("swept back", swept_back), ("shaved sides", shaved_sides, {"cover": 0.85}),
     ("bob with fringe", bob), ("wavy, short", short_wavy), ("wavy, long", long_wavy), ("long, straight", long_straight), ("curly", curly),
-    ("curly, short sides", curly_top), ("bun", knot_high), ("one braid", one_braid), ("flat braids", cornrows, {"cover": 0.45}), ("many braids", small_braids, {"cover": 0.6}),
+    ("curly, short sides", curly_top), ("bun", knot_high), ("one braid", one_braid), ("flat braids", cornrows, {"cover": 0.45}), ("many braids", small_braids, {"cover": 0.95}),
 ]
-
-GROUPS = {"hair": HAIR}

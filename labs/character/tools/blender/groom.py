@@ -52,7 +52,7 @@ class Groom:
             if guard is not None:
                 q = guard(q)
             at, n, far = self.head.near(q)
-            if n[1] < -0.2 and at[2] > JAW_BACK:  # below the jaw hair hangs free
+            if n[1] < -0.45 and at[2] > JAW_BACK:  # below the jaw hair hangs free
                 n, far = unit(np.array([q[0], 0.0, q[2] - 0.03])), max(far, 0.02)
             want = max(0.0008, lift(t))
             if far < want:
@@ -72,7 +72,7 @@ class Groom:
             path[1:-1] = 0.25 * path[:-2] + 0.5 * path[1:-1] + 0.25 * path[2:]
         for i in range(1, len(path)):
             at, n, far = self.head.near(path[i])
-            if n[1] < -0.2 and at[2] > JAW_BACK:
+            if n[1] < -0.45 and at[2] > JAW_BACK:
                 continue
             low = max(0.0008, 0.7 * lift(i / (len(path) - 1)))
             if far < low:
@@ -90,6 +90,7 @@ class Groom:
               root: float = 0.7, tip: float = 0.8, early: float = 1.0) -> Strip:
         """Lays a strip along a path, flat on the head, turned by `roll` around its own length."""
         p = self.resample(path, count, early)
+        self.clear_between(p)
         way = unit(np.gradient(p, axis=0))
         out = np.array([self.outward(q) for q in p])
         if count > 3:
@@ -102,6 +103,15 @@ class Groom:
         s = Strip(p, side, width * profile, tile, shape, float(self.rng.random()), rank, self.cut)
         self.strips.append(s)
         return s
+
+    def clear_between(self, p: np.ndarray, least: float = 0.0009) -> None:
+        """Raises points where the straight line between two of them would cut into the round head."""
+        for _ in range(2):
+            for i in range(len(p) - 1):
+                at, n, far = self.head.near((p[i] + p[i + 1]) / 2)
+                if far < least and not (n[1] < -0.45 and at[2] > JAW_BACK):
+                    for k in (i, i + 1):
+                        p[k] += n * (least - far) * (0.6 if k == 0 else 1.0)
 
     def outward(self, p: np.ndarray) -> np.ndarray:
         """Away from the head: the skin's own direction near it, away from the skull's middle further out."""
@@ -142,4 +152,4 @@ class Groom:
 
     @property
     def triangles(self) -> int:
-        return sum((len(s.points) - 1) * {FLAT: 2, ARCH: 4, TUBE: 12}[s.shape] for s in self.strips)
+        return sum((len(s.points) - 1) * {FLAT: 2, ARCH: 4, TUBE: 10}[s.shape] for s in self.strips)

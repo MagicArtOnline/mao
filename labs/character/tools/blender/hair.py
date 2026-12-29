@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import face_hair  # noqa: E402
 import styles  # noqa: E402
 from groom import Groom  # noqa: E402
 from head import Head  # noqa: E402
@@ -62,7 +63,7 @@ def main() -> None:
     have = old() if wanted else {}
     head = Head()
     entries, blob = [], b""
-    for group, rows in styles.GROUPS.items():
+    for group, rows in {"hair": styles.HAIR, "beard": face_hair.BEARD, "brow": face_hair.BROW}.items():
         for number, (name, make, *more) in enumerate(rows):
             key = f"{group}/{name}"
             if wanted and name not in wanted and key in have:

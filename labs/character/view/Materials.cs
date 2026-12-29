@@ -6,13 +6,13 @@ namespace MAO.CharacterLab.View;
 /// <summary>The five materials of a character, set from its record.</summary>
 public sealed class Materials
 {
-    public readonly ShaderMaterial Skin = Make("skin"), Eyes = Make("eye"), Lashes = Make("lash"), Cloth = Make("cloth"), Hair = Make("hair");
+    public readonly ShaderMaterial Skin = Make("skin"), Eyes = Make("eye"), Cloth = Make("cloth"), Hair = Make("hair");
 
     private static ShaderMaterial Make(string name) => new() { Shader = GD.Load<Shader>($"res://shaders/{name}.gdshader") };
 
     public void Set(CharacterRecord r, BodyData body)
     {
-        Surfaces.Set(Skin, Eyes, Lashes, Hair, r);
+        Surfaces.Set(Skin, Eyes, Hair, r);
         SetMarks(r, body);
         SetCloth(r);
     }
@@ -20,7 +20,7 @@ public sealed class Materials
     /// <summary>In first person the head would hide the view, so its surfaces are left out.</summary>
     public void SetFirstPerson(bool on)
     {
-        foreach (ShaderMaterial m in new[] { Skin, Eyes, Lashes, Hair }) m.SetShaderParameter("first_person", on);
+        foreach (ShaderMaterial m in new[] { Skin, Eyes, Hair }) m.SetShaderParameter("first_person", on);
     }
 
     private void SetMarks(CharacterRecord r, BodyData body)

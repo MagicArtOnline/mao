@@ -24,27 +24,43 @@ public static class Surfaces
         return Pictures[name] = ImageTexture.CreateFromImage(image);
     }
 
-    public static void Set(ShaderMaterial skin, ShaderMaterial eyes, ShaderMaterial lashes, ShaderMaterial hair, CharacterRecord r)
+    /// <summary>Where the skin under a beard is painted dark: upper lip, chin, jaw, cheeks beside the ear.</summary>
+    private static Vector4 Shadow(string beard) => beard switch
+    {
+        "none" => default,
+        "stubble" => new(0.75f, 0.75f, 0.75f, 0.75f),
+        "goatee" => new(0.9f, 0.9f, 0, 0),
+        "moustache" or "long moustache" => new(0.9f, 0, 0, 0),
+        "chin strap" => new(0, 0.3f, 0.6f, 0.6f),
+        "sideburns" => new(0, 0, 0, 0.9f),
+        _ => new(0.9f, 0.9f, 0.9f, 0.9f),
+    };
+
+    public static void Set(ShaderMaterial skin, ShaderMaterial eyes, ShaderMaterial hair, CharacterRecord r)
     {
         float tone = r.Unit("tone"), grey = r.Unit("grey");
         HairData.Style? style = Hairdresser.HairOf(HairStrips, r);
         Color Aged(int colour) => N.Vector3.Lerp(Palette.HairBase(colour), new N.Vector3(0.50f, 0.49f, 0.47f), 0.45f * grey * grey).ToColor();
-        Color tips = Aged(r["hair_colour"]), roots = r["hair_roots"] == 0 ? tips : Aged(r["hair_roots"] - 1);
+        Color tips = Aged(r["hair_colour"]), roots = r["hair_roots"] == 0 ? tips : Aged(r["hair_roots"] - 1), beard = r["beard_colour"] == 0 ? roots : Aged(r["beard_colour"] - 1);
 
         skin.SetShaderParameter("skin", Palette.Skin(r).ToColor());
         skin.SetShaderParameter("blood", Palette.Blood(r).ToColor());
         skin.SetShaderParameter("lips", Palette.Lips(r).ToColor());
         skin.SetShaderParameter("palm", Palette.Palm(r).ToColor());
-        skin.SetShaderParameter("hair", roots);
+        var white = new Color(0.70f, 0.69f, 0.67f);
+        skin.SetShaderParameter("hair", roots.Lerp(white, 0.8f * grey));
+        skin.SetShaderParameter("beard", beard.Lerp(white, 0.8f * grey));
         skin.SetShaderParameter("flush", r.Unit("flush"));
         skin.SetShaderParameter("freckles", r.Unit("freckles"));
+        skin.SetShaderParameter("fine", Picture("skin"));
+        skin.SetShaderParameter("face", Picture("face"));
+        skin.SetShaderParameter("texture_depth", r.Unit("texture"));
         skin.SetShaderParameter("shine", r.Unit("shine"));
-        skin.SetShaderParameter("lines", r.Unit("lines") * (0.25f + 1.1f * r.Unit("age")));
+        skin.SetShaderParameter("lines", r.Unit("lines") * (0.25f + 1.6f * r.Unit("age")));
         skin.SetShaderParameter("muscle", Shaper.Definition(r).ToGodot());
         skin.SetShaderParameter("darkness", tone);
-        skin.SetShaderParameter("brow_thickness", 1 + 0.45f * r.Centred("brows"));
         skin.SetShaderParameter("scalp_cover", style?.Cover ?? 0.12f);
-        skin.SetShaderParameter("beard_cover", r["beard"] switch { 0 => 0f, 1 => 0.75f, _ => 1f });
+        skin.SetShaderParameter("beard_cover", Shadow(Schema.Beards[r["beard"]]));
 
         foreach (bool left in new[] { true, false })
         {
@@ -56,12 +72,11 @@ public static class Surfaces
         eyes.SetShaderParameter("ring", r.Unit("iris_ring"));
         eyes.SetShaderParameter("age", r.Unit("age"));
 
-        lashes.SetShaderParameter("reach", 0.35f + 0.65f * r.Unit("lashes"));
-
         hair.SetShaderParameter("strands", Picture("hair"));
         hair.SetShaderParameter("colour", tips);
         hair.SetShaderParameter("roots", roots);
-        hair.SetShaderParameter("beard", roots);
+        hair.SetShaderParameter("beard", beard);
+        hair.SetShaderParameter("lash", new Color(0.075f, 0.055f, 0.048f).Lerp(beard, 0.18f));
         hair.SetShaderParameter("root_length", r["hair_roots"] == 0 ? 0f : 0.06f * r.Unit("hair_root_length"));
         hair.SetShaderParameter("grey", grey);
         hair.SetShaderParameter("gloss", style is { Swell: true } ? 0.25f : 0.7f);
