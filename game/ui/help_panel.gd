@@ -13,6 +13,8 @@ const COLUMNS := [
 		["help_fly", [Controls.TOGGLE_FLY]],
 		["help_fly_down", [Controls.FLY_DOWN]],
 		["help_look", []],
+		["help_view", [Controls.TOGGLE_VIEW]],
+		["help_shoulder", [Controls.SWAP_SHOULDER]],
 		["help_cast", ["mouse_left"]],
 		["help_read", ["mouse_right"]],
 		["help_cursor", [Controls.RELEASE_CURSOR]]]],
@@ -32,6 +34,7 @@ const COLUMNS := [
 		["workbench", [Controls.WORKBENCH_OPEN]],
 		["help_title", [Controls.HELP]],
 		["help_debug", [Controls.DEBUG]],
+		["help_fullscreen", [Controls.FULLSCREEN]],
 		["help_reduce_flashes", [Controls.REDUCE_FLASHES]]]]],
 ]
 

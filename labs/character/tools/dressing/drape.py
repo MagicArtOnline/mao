@@ -31,6 +31,7 @@ class Cloth:
     bending: float = 0.02
     thick: float = 0.0035
     rough: float = 6
+    air: float = 0.02
     # how long it hangs until it is still
     frames: int = 48
     # metres kept free for the clothes worn below
@@ -49,7 +50,7 @@ FABRIC = {
     "shirt": Cloth(),
     "robe": Cloth(size=0.031, mass=0.0022, shear=7, bending=0.02, room=0.003, frames=80),
     "belted": Cloth(size=0.031, mass=0.0022, shear=7, bending=0.02, room=0.003, frames=80, belt=0.165),
-    "cloak": Cloth(size=0.046, mass=0.0050, tension=26, shear=8, bending=0.06, thick=0.005, room=0.012, frames=110, held=(("cape", "neck"),), over_arms=True),
+    "cloak": Cloth(size=0.046, mass=0.0050, tension=26, shear=8, bending=0.06, thick=0.005, room=0.012, frames=220, air=0.18, held=(("cape", "neck"),), over_arms=True),
     "jumper": Cloth(size=0.025, mass=0.0024, tension=14, shear=3, bending=0.16, thick=0.005, tied=("rib",)),
     "trousers": Cloth(size=0.026, mass=0.0024, tension=24, shear=10, bending=0.08, tied=("waistband",)),
     "skirt": Cloth(size=0.029, mass=0.0024, bending=0.02, frames=100, tied=("waistband",)),
@@ -87,15 +88,13 @@ def solid(name, points, tris, friction, thick=0.002):
     return ob
 
 
-def outside_of(form, hands):
+def outside_of(form):
     """The triangles that are the outside of the body."""
     tris = np.concatenate([form.cloth, form.skin])
     # the skin of neck, head and feet; hands would only catch in a hem. Elsewhere the closed cloth surface of the body is the outside
     keep = np.ones(len(tris), bool)
     home = form.home[form.skin].mean(1)
     keep[len(form.cloth):] = (home[:, 1] > 0.62) & (form.along[form.skin].max(1) < 0) | (home[:, 1] < -0.70)
-    if hands:
-        keep[len(form.cloth):] |= form.along[form.skin].min(1) > 0
     return tris[keep]
 
 
@@ -106,7 +105,7 @@ def stout(points, tris, room):
 
 def set_up(cloth, fabric):
     s, c = cloth.settings, cloth.collision_settings
-    s.quality, s.mass, s.air_damping = 5, fabric.mass, 0.02
+    s.quality, s.mass, s.air_damping = 5, fabric.mass, fabric.air
     s.bending_model = "ANGULAR"
     s.tension_stiffness = s.compression_stiffness = fabric.tension
     s.tension_stiffness_max = s.compression_stiffness_max = fabric.tension * 1.5
@@ -146,7 +145,7 @@ def drape(kind: str, number: int, cutters: dict):
     form = Form(number)
     garment = drafts.ALL[kind](form)
     cut = cutters[kind].cut(garment)
-    outside = outside_of(form, fabric.over_arms)
+    outside = outside_of(form)
     body = sew.Body(stout(form.body(1.0 if fabric.over_arms else 0.0), outside, fabric.room), outside)
     first = cut.coarse_count
     start, strain = sew.close(body.clear(cut.start[:first], 0.012), cut.flat[:first], cut.coarse, cut.sewn[(cut.sewn < first).all(1)], body, 0.008, 160)

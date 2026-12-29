@@ -19,43 +19,70 @@ Godot's Forward+ renderer). Without Vulkan it falls back to OpenGL 3.3 with a pl
 with `MAO-Lab.exe --rendering-method gl_compatibility`. No .NET install is needed: the runtime is in the data folder.
 The exe is **unsigned**, so SmartScreen may warn ("Windows protected your PC"): choose
 *More info*, then *Run anyway* if you trust the source of the zip.
-The land around the clearing is made while you walk or fly. If that is slow on your machine, start the lab without it:
-`MAO-Lab.exe -- --land=closed`.
+The land around the clearing is made while you walk or fly. If that is slow on your machine, choose **Closed** in Settings, World, or
+start the lab with `MAO-Lab.exe -- --land=closed`.
+`MAO-Lab.exe -- --play` skips the title and goes straight into a new world, `-- --continue` into the saved one.
 Press F3: the debug overlay should name the magic core **CSharp**. If the magic model cannot load, the lab fails visibly
 instead of falling back.
+
+## Title, game menu, settings
+
+The game starts at a title: **Continue** (when there is a save), **New world**, Settings, Controls, Credits and licences, Quit. A
+loading screen shows what is really being done; you get control when the ground around you is there. **Esc** first closes what is open
+(a closer look, the workbench, the F1 page) and then opens the game menu: Resume, Save, Load, Settings, Controls, Back to title, Quit. The world
+stands still while the menu is open, and also when you switch to another window. The mouse is held only while you play. Leaving,
+loading, or closing the window (Alt+F4 too) asks first when a cast or a dig since the last save would be lost; walking around does not count.
+
+Every menu works with the arrow keys, Tab, Enter and Esc. Settings take effect while you change them and are kept in
+`mao-settings.cfg` in the user data folder; delete that file to start over. The window can have any size from 960x540; its size,
+place and screen are remembered. **Controls** lists every key; choose one to change it. A key that is taken is swapped.
+
+| Quality | What it takes away from the full picture |
+|---|---|
+| High | Nothing: the look as it is made |
+| Medium | Reflections in water; shorter shadows, the land ends sooner |
+| Low | Also soft shading in corners, volumetric fog and the better edge smoothing; the land ends at 900 m |
+
+If it is still slow, lower **Render scale** next: the text stays sharp.
 
 ## Controls
 
 | Key | Action |
 |---|---|
-| WASD / mouse | Walk, look (click the window first to capture the mouse); looking up or down does not change where W walks |
+| WASD / mouse | Walk, look; looking up or down does not change where W walks |
 | Space / Shift | Jump / run |
 | F | Lab flight on or off: W goes where you look, Space rises, Ctrl sinks (a lab tool, not a spell) |
+| Shift + V | First or third person (kept for the next start, not part of a save); works while running, V alone does nothing |
+| X / mouse wheel | Third person: look over the other shoulder / closer or further |
 | 1 / 2 / 3 | Heat / push / heat then push |
 | Q / E | Toggle heat / push in the recipe; insertion order is execution order |
 | 4 / 5 | Experimental excavate / fill tools |
 | LMB / RMB | Execute selected action / look closely at the target (again to stop) |
 | F5 / F9 | Save / load the integrated world |
 | R | Reset the world (the existing save is kept) |
-| Esc | End the closer look, else release the cursor (closes the workbench when it is open) |
+| Esc | End the closer look or close what is open, else open the game menu |
+| F11 / Alt+Enter | Full screen or window |
 | Tab | Open the spell workbench (see below) |
 | F1 | Show or hide the controls page (Esc closes it too) |
 | F3 | Show or hide the debug overlay (off by default) |
 | T | Change the time of day, dusk or clear morning (only the picture; not saved) |
-| F4 | Reduce flashes: calmer spell effects, no camera kick or zoom, on or off (kept for the next start, not part of a save) |
+| F4 | Reduce flashes: calmer spell effects, no camera kick or zoom, no wave when you look closely, on or off (kept for the next start, not part of a save) |
 
 On screen: the mana gauge and the five action slots at the bottom (the open paper one is selected; a crossed-out one cannot
 work right now, for example Fill with no material), the material count beside them while a terrain tool is selected, and
 short messages above for what a cast did or why it was refused. The crosshair is a ring over a stone that is too far, and
-brackets over one in reach; names appear on what you aim at or stand next to.
+brackets over one in reach. Look steadily at a thing for a moment and its name appears, with the keys that work on it; nothing else is
+named, and nothing through a wall or from far away.
 
 **Heat** lands harder the hotter the thing already is: a few sparks while it stays cool, a burst and steam when it is warm, a fireball when
 it is hot; a hot thing keeps burning until it cools. The flames are only a picture of "hot": nothing is used up and nothing spreads. **Push** is a
 pressure front that throws dust, bends the grass and kicks the view a little. A cast that is refused fizzles out in grey.
 
-**Looking closely (RMB)**: the view leans in, the rest goes soft, and a panel beside the object says what it is made of, how warm it felt
-(cool, warm or hot, never a number), when, and what is not known. It is one reading, not a live gauge: look again for a new one. A thing out of
-reach is "unknown", with the reason. It ends on RMB, a cast, Esc, walking or turning away; the world does not stop.
+**Looking closely (RMB)**: the colour runs out of the world in a wave that starts at the thing, and only the thing keeps it and shows its
+finer detail. Rings mark the place you touched: one for cool, two for warm, three for hot, a broken one for unknown. A panel beside it
+says what it is made of, how warm it felt (cool, warm or hot, never a number), when, and what is not known; thin lines lead to the parts it speaks of. It is one reading, not a live gauge: look again for a new one. A thing out of
+reach is "unknown", with the reason. It ends on RMB, a cast, Esc, walking or turning away, and the
+colour flows back. Only the picture is grey: the world does not stop.
 
 The keys are actions defined in one table, `scripts/controls.gd` (see **Input actions** below).
 
@@ -71,7 +98,7 @@ one mana pool. Costs and tools are temporary engineering placeholders.
 Every key is an Input Map action with a stable name, defined in one place: the table in `scripts/controls.gd`
 (`BINDINGS`). Keys are physical positions (WASD stays WASD on other layouts). To rebind, edit that row, or define an action
 of the same name in `project.godot`: an action that already exists in the Input Map is left alone, so the project setting
-wins. There is no rebinding screen. Mouse buttons are not actions.
+wins. Players change the `lab` and `world` keys on the Controls page (Esc excepted); their choice wins over both. Mouse buttons are not actions.
 
 | Action | Default key | Scope | What it does |
 |---|---|---|---|
@@ -93,7 +120,9 @@ wins. There is no rebinding screen. Mouse buttons are not actions.
 | `mao_save` | F5 | lab | Save the world |
 | `mao_load` | F9 | lab | Load the saved world |
 | `mao_reset` | R | lab | Reset the world (the save is kept) |
-| `mao_release_cursor` | Esc | lab | Release the mouse cursor |
+| `mao_toggle_view` | Shift+V | lab | First or third person |
+| `mao_swap_shoulder` | X | lab | Third person: look over the other shoulder |
+| `mao_release_cursor` | Esc | lab | Close what is open, else the game menu |
 | `mao_help` | F1 | lab | Show or hide the controls page |
 | `mao_debug` | F3 | lab | Show or hide the debug overlay |
 | `mao_time_of_day` | T | lab | Change the time of day (visual only) |
@@ -105,6 +134,7 @@ wins. There is no rebinding screen. Mouse buttons are not actions.
 | `mao_workbench_redo_alt` | Ctrl+Shift+Z | workbench | Redo (second binding) |
 | `mao_workbench_cast` | Ctrl+Enter | workbench | Cast the open graph |
 | `mao_workbench_cast_pad` | Ctrl+Keypad Enter | workbench | Cast (keypad Enter) |
+| `mao_fullscreen` | F11, Alt+Enter | shell | Full screen or window |
 
 Ctrl and Shift are matched exactly: Ctrl+Z is undo and never Ctrl+Shift+Z. Esc is shared by two actions on purpose: the lab
 reads it only while the workbench is closed. A test checks that this list names every action in the table.

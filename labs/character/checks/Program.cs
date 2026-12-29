@@ -6,7 +6,7 @@ using MAO.CharacterLab.Model;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 string file = args.FirstOrDefault(a => a.EndsWith(".bin")) ?? Find();
 bool report = args.Contains("--report");
-var body = new BodyData(File.ReadAllBytes(file));
+var body = new BodyData(File.ReadAllBytes(file), File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(file)!, "face.bin")));
 if (Array.IndexOf(args, "--forms") is >= 0 and var formsAt) { FormExport.Write(args[formsAt + 1], body); return 0; }
 var tailor = new Wardrobe(body, new ClothesData(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(file)!, "clothes.bin"))));
 var hair = new HairData(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(file)!, "hair.bin")));
@@ -88,9 +88,16 @@ foreach (string v1 in Old.Codes)
     Check("an old code opens and is written anew", RecordFormat.ToCode(RecordFormat.FromCode(RecordFormat.ToCode(opened))) == RecordFormat.ToCode(opened) && RecordFormat.ToCode(opened).StartsWith(RecordFormat.CodeStart));
     Refused("a damaged old code", "", () => RecordFormat.FromCode(v1[..30] + (v1[30] == 'A' ? 'B' : 'A') + v1[31..]));
 }
+// starting faces and resting looks came later: an old record has none, everything else must be the same
+CharacterRecord WithoutFace(int preset)
+{
+    CharacterRecord record = People.Person(preset);
+    foreach (Field f in Schema.Fields.Where(f => f.Id is >= 700 and <= 711)) record[f.Key] = f.Default;
+    return record;
+}
 foreach ((int preset, int at) in new[] { (2, 0), (8, 1), (11, 2) })
-    Check($"old code of {People.All[preset].Name} is that person", RecordFormat.ToCode(RecordFormat.FromCode(Old.Codes[at])) == RecordFormat.ToCode(People.Person(preset)));
-Check("old json opens", RecordFormat.ToCode(RecordFormat.FromJson(Old.Json)) == RecordFormat.ToCode(People.Person(4)));
+    Check($"old code of {People.All[preset].Name} is that person", RecordFormat.ToCode(RecordFormat.FromCode(Old.Codes[at])) == RecordFormat.ToCode(WithoutFace(preset)));
+Check("old json opens", RecordFormat.ToCode(RecordFormat.FromJson(Old.Json)) == RecordFormat.ToCode(WithoutFace(4)));
 Refused("old json with a gap", "missing", () => RecordFormat.FromJson(Old.Json.Replace("\"tone\":140,", "")));
 foreach ((int metres, int stored) in new[] { (155, 0), (172, 100), (195, 200) }) Check($"old height {metres}", Math.Abs(Schema.Metres(RecordV1.Today("height", stored)) * 100 - metres) < 0.2f);
 CharacterRecord sides = With("eye_size:120");
@@ -159,7 +166,7 @@ foreach ((string name, int first, int second) in new[] { ("all low face", 0, 0),
 foreach ((string name, CharacterRecord record) in people.Concat(random).Concat(extremes.Select(e => (e.Name, With(e.Changes)))))
 {
     ShapedBody shaped = Shaper.Build(body, record);
-    float chin = Enumerable.Range(0, body.SkinCount).Where(i => Math.Abs(body.Reference[i].X) < 0.01f && body.Reference[i].Z > 0.11f && body.Reference[i].Y is > 0.60f and < 0.66f).Min(i => shaped.Points[i].Y);
+    float chin = body.SkinPoints.Where(i => Math.Abs(body.Reference[i].X) < 0.01f && body.Reference[i].Z > 0.11f && body.Reference[i].Y is > 0.60f and < 0.66f).Min(i => shaped.Points[i].Y);
     float heads = shaped.Height / (shaped.Height - chin);
     Check($"{name} body", shaped.Points.All(p => float.IsFinite(p.X + p.Y + p.Z)) && shaped.Height is >= Schema.ShortestMetres - 0.01f and <= Schema.TallestMetres + 0.01f, $"{shaped.Height:0.00} m");
     Check($"{name} is an adult", heads is > 6.2f and < 9.2f, $"{heads:0.0} heads tall");
@@ -181,18 +188,19 @@ for (int t = 0; t < body.SkinTriangles.Length; t++)
 int open = edges.Count(e => e.Value == 1 && plan.Arm(body.Reference[e.Key.Item1]) > 0.2f && plan.Arm(body.Reference[e.Key.Item2]) > 0.2f);
 Check("arms and hands have no holes", open == 0, $"{open} open edges");
 
-Check("no hair field below the head", Enumerable.Range(0, body.SkinCount).All(i => body.Reference[i].Y > 0.55f || (FaceMap.Scalp(body.Reference[i]) < -0.05f && FaceMap.Beard(body.Reference[i]) <= 0)));
+Check("no hair field below the head", body.SkinPoints.All(i => body.Reference[i].Y > 0.55f || (FaceMap.Scalp(body.Reference[i]) < -0.05f && FaceMap.Beard(body.Reference[i]) <= 0)));
 
 // every shape control must do something that can be seen, on its own part of the body, and on its own side
-Vector3[] Raw(CharacterRecord r) => body.Shape(Shaper.Weights(r, []));
+Vector3[] Raw(CharacterRecord r) => FaceShaper.Build(body, r, body.Shape(Shaper.Weights(r, []))).Points;
 var controls = Schema.Fields.Where(f => f.Kind == FieldKind.Slider && (Schema.PartOf(f.Group).Section is "Body" or "Face") && f.Key != "height").ToList();
 foreach (Field f in controls)
 {
     var (low, high) = (new CharacterRecord { [f.Key] = 0 }, new CharacterRecord { [f.Key] = f.Max });
     if (f.Key.StartsWith("face_") && f.Key.Length == 6) foreach (string other in new[] { "face_a", "face_b", "face_c" }) if (other != f.Key) high[other] = 60;
+    if (f.Key is "face_mix" or "face_strength") foreach (CharacterRecord r in new[] { low, high }) (r["face_one"], r["face_two"]) = (4, 9);
     Vector3[] a = Raw(low), b = Raw(high);
     float biggest = 0, elsewhere = 0, otherSide = 0;
-    for (int i = 0; i < body.SkinCount; i++)
+    foreach (int i in body.SkinPoints)
     {
         float moved = Vector3.Distance(a[i], b[i]);
         biggest = Math.Max(biggest, moved);
@@ -218,7 +226,7 @@ foreach (int cm in new[] { 145, 160, 172, 190, 210 })
     // the mean distance of a band of skin from its own middle
     float Around(Func<Vector3, bool> band)
     {
-        Vector3[] at = [.. Enumerable.Range(0, body.SkinCount).Where(i => band(body.Reference[i])).Select(i => b.Points[i])];
+        Vector3[] at = [.. body.SkinPoints.Where(i => band(body.Reference[i])).Select(i => b.Points[i])];
         Vector3 middle = at.Aggregate(Vector3.Zero, (a, p) => a + p) / at.Length;
         return at.Average(p => Vector3.Distance(p, middle));
     }
@@ -292,8 +300,13 @@ void Hang(string name, CharacterMeshes made, Pose pose)
     steepest = Math.Max(steepest, step);
     Check($"{name} outline has no shelf", step < Limits.OutlineSlope, $"steps out {step:0.00} m per metre down");
 }
-int hairMost = HairChecks.Run(Path.GetDirectoryName(file)!, body, hair, [.. extremes.Select(e => (e.Name, With(e.Changes))), .. faces.Select(f => (f.Name, With(f.Changes))), .. random.Take(10)], (name, good, detail) => Check(name, good, detail), report);
+(string Name, CharacterRecord Record)[] headed = [.. extremes.Select(e => (e.Name, With(e.Changes))), .. faces.Select(f => (f.Name, With(f.Changes))), .. random.Take(10)];
+FaceChecks.Run(Path.Combine(Path.GetDirectoryName(file)!, "..", "shaders"), body, headed, (name, good, detail) => Check(name, good, detail), report);
+if (args.Contains("--face")) { foreach (string f in failures) Console.WriteLine("FAIL " + f); Console.WriteLine($"face only: {passed} passed, {failures.Count} failed"); return failures.Count == 0 ? 0 : 1; }
+int hairMost = HairChecks.Run(Path.GetDirectoryName(file)!, body, hair, headed, (name, good, detail) => Check(name, good, detail), report);
 if (args.Contains("--hair")) { foreach (string f in failures) Console.WriteLine("FAIL " + f); Console.WriteLine($"hair only: {passed} passed, {failures.Count} failed"); return failures.Count == 0 ? 0 : 1; }
+// over the limit the light head is drawn; what clothes cover of the body is already left out
+int lightSkin(CharacterMeshes made) => BodyMeshes.Skin(body, made.Body, p => made.Outfit.Any(g => g.Hides(p)), light: true).Triangles.Count / 3;
 string largest = "";
 int mostOther = 0;
 int most = 0, mostHair = 0, worstSkin = 0, worstHoles = 0, worstLayers = 0;
@@ -302,7 +315,7 @@ void Look(string name, CharacterRecord record, params (Motion Motion, float Time
     CharacterMeshes made = CharacterMeshes.Build(body, tailor, hairdresser, record);
     if (made.Triangles > most) largest = $"{name}: skin {made.Skin.Triangles.Count / 3}, cloth {made.Cloth.Triangles.Count / 3}, hair {made.Hair.Triangles.Count / 3}";
     most = Math.Max(most, made.Triangles);
-    mostOther = Math.Max(mostOther, made.Triangles - made.Hair.Triangles.Count / 3);
+    mostOther = Math.Max(mostOther, (made.Cloth.Triangles.Count + made.Eyes.Triangles.Count) / 3 + lightSkin(made));
     mostHair = Math.Max(mostHair, made.Hair.Triangles.Count / 3);
     Check($"{name} mesh", new[] { made.Skin, made.Eyes, made.Cloth, made.Hair }.All(m => m.Points.All(p => float.IsFinite(p.At.X + p.At.Y + p.At.Z + p.Normal.X + p.Normal.Y + p.Normal.Z)) && m.Triangles.All(i => i < m.Points.Count)));
     Check($"{name} underwear", made.Outfit[0].Slot == Slot.Underwear);

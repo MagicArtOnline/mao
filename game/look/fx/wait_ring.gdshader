@@ -1,6 +1,7 @@
 // The waiting ring beside a target: the caster's own trace layer. One notch for each beat left, one dot for each repeat left.
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform, shadows_disabled;
+#include "res://look/reading/dead.gdshaderinc"
 
 uniform vec3 center;
 uniform float size = 0.3;        // half the quad's edge, metres
@@ -43,6 +44,6 @@ void fragment() {
 	vec2 dot_at = 0.86 * vec2(sin(slot * step_d), cos(slot * step_d));
 	float bead = length(p - dot_at);
 	if (dots > 0) { shape = max(shape, ink(bead, 0.05)); under = max(under, ink(bead, 0.09)); color = mix(color, core_color.rgb, ink(bead, 0.05) * 0.75); }
-	ALBEDO = mix(rim_color.rgb, mix(color, core_color.rgb, 0.25), shape);
+	ALBEDO = drained(mix(rim_color.rgb, mix(color, core_color.rgb, 0.25), shape), MAGIC_KEEP);
 	ALPHA = max(shape, under * 0.6) * strength;
 }

@@ -4,6 +4,8 @@ namespace MAO.CharacterLab.Model;
 public sealed class CharacterMeshes
 {
     public const float SoleThickness = 0.022f;
+    /// <summary>From here on the head is drawn with fewer triangles: long coats and long hair have taken the room.</summary>
+    public const int MostTriangles = 80_000;
 
     public required ShapedBody Body { get; init; }
     public required MeshPart Skin { get; init; }
@@ -23,14 +25,18 @@ public sealed class CharacterMeshes
         IReadOnlyList<Garment> outfit = fitter.Dress(shaped, record);
         var cloth = new MeshPart();
         for (int i = 0; i < outfit.Count; i++) cloth.Append(Uncovered(outfit[i], [.. outfit.Skip(i + 1)]));
+        MeshPart eyes = BodyMeshes.Eyes(body, shaped), hair = hairdresser.Dress(shaped, cloth, record);
+        MeshPart Skin(bool light) => BodyMeshes.Skin(body, shaped, p => outfit.Any(g => g.Hides(p)), hairdresser.BrowShade(record), light);
+        MeshPart skin = Skin(false);
+        if ((skin.Triangles.Count + eyes.Triangles.Count + cloth.Triangles.Count + hair.Triangles.Count) / 3 > MostTriangles) skin = Skin(true);
         return new CharacterMeshes
         {
             Body = shaped,
             Outfit = outfit,
-            Skin = BodyMeshes.Skin(body, shaped, p => outfit.Any(g => g.Hides(p))),
-            Eyes = BodyMeshes.Eyes(body, shaped),
+            Skin = skin,
+            Eyes = eyes,
             Cloth = cloth,
-            Hair = hairdresser.Dress(shaped, cloth, record),
+            Hair = hair,
             Lift = record["boots"] == 1 ? SoleThickness : 0,
         };
     }

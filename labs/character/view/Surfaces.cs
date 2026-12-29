@@ -60,6 +60,7 @@ public static class Surfaces
         skin.SetShaderParameter("muscle", Shaper.Definition(r).ToGodot());
         skin.SetShaderParameter("darkness", tone);
         skin.SetShaderParameter("scalp_cover", style?.Cover ?? 0.12f);
+        skin.SetShaderParameter("brow_cover", 0.55f + 0.45f * r.Unit("brows"));
         skin.SetShaderParameter("beard_cover", Shadow(Schema.Beards[r["beard"]]));
 
         foreach (bool left in new[] { true, false })

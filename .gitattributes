@@ -11,6 +11,7 @@
 *.md text eol=lf
 
 # Binary files git must never convert (this keeps them safe).
+*.scn binary
 *.png binary
 *.jpg binary
 *.jpeg binary

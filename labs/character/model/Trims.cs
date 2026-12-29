@@ -64,7 +64,8 @@ public static class Trims
         List<SewnCloth.Point> ring = [.. chain.Select(i => cloth.Points[i]).Where(p => p.Home.Y > 0.44f && Math.Abs(p.Home.X) < 0.12f)];
         if (ring.Count < 8) return;
         ring = [.. ring.OrderBy(p => (neck.Turn(p.At) + MathF.Tau) % MathF.Tau)];
-        bool split = kind != 0 || openFront;
+        // a shirt's band meets in front, and only the fall of a folded collar is parted
+        int whole = openFront ? 0 : kind == 3 ? 4 : 99;
         (float Up, float Off, float Point)[] rows = Rows(kind);
         float grow = slot == Slot.Coat ? 1.3f : 1, room = slot == Slot.Coat ? 0.012f : 0.0045f, along = 0;
         int first = part.Points.Count, wide = rows.Length;
@@ -74,7 +75,7 @@ public static class Trims
             if (c > 0) along += Vector3.Distance(p.At, ring[c - 1].At);
             float turn = neck.Turn(p.At), front = FaceMap.Smooth(1.3f, 0.12f, MathF.Abs(turn));
             // the corner at the front is cut round
-            float end = split ? FaceMap.Smooth(0.02f, 0.22f, MathF.Abs(turn)) : 1;
+            float end = openFront ? FaceMap.Smooth(0.02f, 0.22f, MathF.Abs(turn)) : 1;
             foreach ((float up, float off, float tip) in rows)
             {
                 float lift = up * grow * (kind is 1 or 2 ? 0.55f + 0.45f * end : 1);
@@ -91,9 +92,10 @@ public static class Trims
             }
         }
         var own = new List<int>();
-        for (int c = 0; c + (split ? 1 : 0) < ring.Count; c++)
+        for (int c = 0; c < ring.Count; c++)
             for (int k = 0; k + 1 < wide; k++)
             {
+                if (c == ring.Count - 1 && k >= whole) continue;
                 int d = (c + 1) % ring.Count, a = first + c * wide + k, b = first + d * wide + k;
                 if (Vector3.Distance(part.Points[a].At, part.Points[b].At) < 0.06f) own.AddRange([a, b, b + 1, a, b + 1, a + 1]);
             }

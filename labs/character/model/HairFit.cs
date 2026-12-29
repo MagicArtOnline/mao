@@ -16,6 +16,8 @@ public sealed class HairFit
 
     private readonly BodyData _body;
     private readonly int[] _points;
+    /// <summary>Fewer points, for the coarse grid of moves.</summary>
+    private readonly int[] _sparse;
     private readonly int[][] _around;
     private readonly int[] _triangles;
     private readonly Vector3[] _normals;
@@ -29,8 +31,10 @@ public sealed class HairFit
     {
         _body = body;
         bool Near(int i) => body.Reference[i].Y > LowEnd && Math.Abs(body.Reference[i].X) < Wide;
-        _triangles = [.. body.SkinTriangles.Concat(body.UnderwearTriangles).Chunk(3).Where(t => t.All(Near)).SelectMany(t => t)];
+        bool Inside(int i) => i >= body.FaceFirst && body.Face.Kind[i - body.FaceFirst] != 0;
+        _triangles = [.. body.SkinTriangles.Concat(body.UnderwearTriangles).Chunk(3).Where(t => t.All(p => Near(p) && !Inside(p))).SelectMany(t => t)];
         _points = [.. _triangles.Distinct()];
+        _sparse = [.. body.Face.BodyTriangles.Concat(body.Face.Far.Where(p => !Inside(p))).Concat(body.UnderwearTriangles).Distinct().Where(Near)];
         var around = new Dictionary<int, List<int>>();
         for (int t = 0; t < _triangles.Length; t++)
         {
@@ -64,7 +68,7 @@ public sealed class HairFit
     private (int, float)[] Around(Vector3 place)
     {
         const int most = 20;
-        var near = _points.Select(p => (Point: p, Far: Vector3.DistanceSquared(place, _body.Reference[p]))).OrderBy(p => p.Far).Take(most).ToArray();
+        var near = _sparse.Select(p => (Point: p, Far: Vector3.DistanceSquared(place, _body.Reference[p]))).OrderBy(p => p.Far).Take(most).ToArray();
         float first = near[0].Far, sum = 0;
         var shares = new (int, float)[most];
         for (int i = 0; i < most; i++)
@@ -233,6 +237,14 @@ public sealed class HairFit
             }
             (outward, above) = (away, clear);
             return result;
+        }
+
+        /// <summary>The point of the face that carries a place on the average head, or -1 below the face.</summary>
+        public int FacePoint(HairData.Style style, int point)
+        {
+            Hold h = _fit._holds[style][point];
+            int most = h.U > h.V ? (h.U > 1 - h.U - h.V ? h.B : h.A) : h.V > 1 - h.U - h.V ? h.C : h.A;
+            return Math.Max(-1, most - _fit._body.FaceFirst);
         }
 
         public Bind BindAt(Vector3 p)

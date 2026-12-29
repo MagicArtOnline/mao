@@ -1,9 +1,12 @@
 shader_type spatial;
 render_mode cull_disabled, alpha_to_coverage;
 #include "common.gdshaderinc"
+#include "face.gdshaderinc"
 // All hair in one draw. UV = place in the strand picture (data/textures/hair.png: height, chance, lean, cover).
 // UV2 = metres from the root, -1 if the strip is mirrored. COLOR = chance per strip, part (0 hair, 0.5 beard, 0.75 lashes, 1 brow), place
-// along the strip, open sky. CUSTOM0 = place on the average head. TANGENT = along the strands.
+// along the strip, open sky. CUSTOM0.w = 1 + the point of the
+// face that carries a strip (0: none). A lash hangs between two: CUSTOM0 = its root on this person's resting head, UV2.x = the
+// second point and how near it is to that one, COLOR.a = a third of the lid's share of a blink. TANGENT = along the strands.
 uniform sampler2D strands : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool first_person = false;
 uniform vec3 colour : source_color = vec3(0.2, 0.14, 0.1);
@@ -17,6 +20,22 @@ varying vec3 way;
 varying float open_sky;
 varying float shift;
 varying float flat_part; // brows and lashes hardly shine
+
+void vertex() {
+	if (CUSTOM0.w > 0.5) {
+		int point = int(CUSTOM0.w - 0.5);
+		vec3 rest = (head_back * vec4(VERTEX, 1.0)).xyz, moved;
+		if (COLOR.g > 0.6 && COLOR.g < 0.9) {
+			vec3 root = CUSTOM0.xyz, move = mix(face_move(point, COLOR.a * 3.0), face_move(int(UV2.x), COLOR.a * 3.0), fract(UV2.x));
+			vec3 now = over_eye(root, root + move), centre = eye_ball[eye_at(root)].xyz;
+			// it turns with the lid round the eye
+			float a = atan(root.y - centre.y, root.z - centre.z) - atan(now.y - centre.y, now.z - centre.z), cs = cos(a), sn = sin(a);
+			vec3 hair_ = rest - root;
+			moved = now + vec3(hair_.x, hair_.y * cs - hair_.z * sn, hair_.y * sn + hair_.z * cs);
+		} else moved = rest + face_move(point, 1.0);
+		VERTEX += mat3(head_now) * (moved - rest);
+	}
+}
 
 void fragment() {
 	if (first_person) discard;
@@ -38,7 +57,7 @@ void fragment() {
 	float white = step(1.0 - grey, strand);
 	white = mix(white, grey, smoothstep(0.8, 2.2, blur));
 	if (COLOR.g < 0.6 || COLOR.g > 0.9) c = mix(c, lin(vec3(0.74, 0.73, 0.71)) * mix(0.8, 1.1, s.g), white * 0.85);
-	open_sky = COLOR.g > 0.4 && COLOR.g < 0.6 ? mix(COLOR.a, 1.0, 0.45) : COLOR.a; // short beard hairs hardly shade each other
+	open_sky = COLOR.g > 0.6 && COLOR.g < 0.9 ? 1.0 : COLOR.g > 0.4 && COLOR.g < 0.6 ? mix(COLOR.a, 1.0, 0.45) : COLOR.a; // short beard hairs hardly shade each other
 	flat_part = COLOR.g > 0.6 ? 0.25 : 1.0;
 	// between the strands of a lock it is darker, less so in light hair, which passes light on
 	float pale = clamp(dot(c, vec3(0.3, 0.6, 0.1)) * 3.0, 0.0, 1.0);

@@ -10,9 +10,11 @@ const FOLLOW := 18.0
 
 var camera: Camera3D: set = _set_camera
 var still := false
+## 0..1, the player's own setting: how much of the kick is shown.
+var strength := 1.0
 ## 0..1 from scripts/inspect.gd: how far the player has leaned in on something.
 var closer := 0.0
-var closer_degrees := 13.0
+var closer_degrees := 6.0
 var _fov := 75.0
 var _draw := 0.0
 var _kick := 0.0
@@ -22,6 +24,11 @@ var _side := 1.0
 func _set_camera(value: Camera3D) -> void:
 	camera = value
 	if camera != null: _fov = camera.fov
+
+## The field of view everything here starts from and returns to.
+func set_base_fov(degrees: float) -> void:
+	_fov = degrees
+	if is_instance_valid(camera): camera.fov = degrees
 
 ## Mana is being drawn: seconds until it leaves.
 func gather(seconds: float) -> void:
@@ -42,7 +49,7 @@ func advance(delta: float) -> void:
 	_draw = maxf(_draw - delta, 0.0)
 	_age += delta
 	if camera == null or not is_instance_valid(camera): return
-	var push := 0.0 if still else _kick * envelope(_age)
+	var push := 0.0 if still else _kick * strength * envelope(_age)
 	var drawn := 0.0 if still or _draw <= 0.0 else DRAW_IN
 	var lens := _fov - drawn + push * KICK_BACK - (0.0 if still else closer * closer_degrees)
 	# the closer look has its own easing; only the small motions are smoothed here

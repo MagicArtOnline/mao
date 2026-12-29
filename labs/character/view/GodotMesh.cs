@@ -39,9 +39,9 @@ public static class GodotMesh
             (bones[4 * i], bones[4 * i + 1], bones[4 * i + 2], bones[4 * i + 3]) = (p.Bind.A, p.Bind.B, p.Bind.C, p.Bind.D);
             (weights[4 * i], weights[4 * i + 1], weights[4 * i + 2], weights[4 * i + 3]) = (p.Bind.Wa, p.Bind.Wb, p.Bind.Wc, p.Bind.Wd);
         }
-        var index = new int[part.Triangles.Count];
-        for (int t = 0; t < index.Length; t += 3)
-            (index[t], index[t + 1], index[t + 2]) = (part.Triangles[t], part.Triangles[t + 2], part.Triangles[t + 1]);
+        int[] index = Turned(part.Triangles);
+        var farther = new Godot.Collections.Dictionary();
+        foreach ((float error, int[] triangles) in part.Farther) farther[error] = Turned(triangles);
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = at;
@@ -55,8 +55,16 @@ public static class GodotMesh
         arrays[(int)Mesh.ArrayType.Weights] = weights;
         arrays[(int)Mesh.ArrayType.Index] = index;
         var format = (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift);
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, null, null, format);
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, null, farther, format);
         mesh.SurfaceSetName(mesh.GetSurfaceCount() - 1, name);
         mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
+    }
+
+    private static int[] Turned(IReadOnlyList<int> triangles)
+    {
+        var index = new int[triangles.Count];
+        for (int t = 0; t < index.Length; t += 3)
+            (index[t], index[t + 1], index[t + 2]) = (triangles[t], triangles[t + 2], triangles[t + 1]);
+        return index;
     }
 }

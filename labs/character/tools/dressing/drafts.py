@@ -274,13 +274,13 @@ def fan(inner, wide, angle, count=41):
 def cloak(f: Form):
     """Most of a circle hung from the neck, with a hood that lies on the back."""
     t = Tape(f)
-    neck, angle, hood_angle = 0.47, 4.5, 4.3
+    neck, angle, hood_angle = 0.47, 3.3, 4.3
     y0, z0 = t.neck_side + 0.010, 0.5 * sum(t.neck_z)
     long = y0 - f.level(-0.56) + 0.03
 
     def spread(p, inner, angle):
         far = np.linalg.norm(p, axis=1) - inner
-        return far, np.pi - np.arctan2(p[:, 0], -p[:, 1]) / (angle / 2) * np.pi * 0.965
+        return far, np.pi - np.arctan2(p[:, 0], -p[:, 1]) / (angle / 2) * np.pi * 0.88
 
     def shape(p):
         far, turn = spread(p, neck / angle, angle)
