@@ -85,7 +85,7 @@ func refresh_keys() -> void:
 	_show_keys()
 
 func _show_keys() -> void:
-	_intro.show_prompts([{"key": Controls.label(Controls.HELP), "text": Text.t("help_title")}, {"key": Controls.label(Controls.WORKBENCH_OPEN), "text": Text.t("workbench")}])
+	_intro.show_prompts([{"key": Controls.label(Controls.SCREEN_CHARACTER), "text": Text.t("screen_character")}, {"key": Controls.label(Controls.HELP), "text": Text.t("help_title")}, {"key": Controls.label(Controls.WORKBENCH_OPEN), "text": Text.t("workbench")}])
 	help = HelpPanel.new(tokens)
 	add_child(help)
 
