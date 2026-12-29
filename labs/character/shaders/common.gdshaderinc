@@ -21,11 +21,13 @@ float noise3(vec3 p) {
 		mix(mix(hash13(i + vec3(0, 0, 1)), hash13(i + vec3(1, 0, 1)), f.x), mix(hash13(i + vec3(0, 1, 1)), hash13(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 
-// Bends a normal by the slope of a height in metres, without tangents or textures. Fades out where a pixel covers too much.
-vec3 bump(vec3 normal, vec3 vertex, float height) {
+// Bends a normal by the slope of a height in metres, without tangents. The slopes are given per screen pixel, across and down.
+vec3 bump_by(vec3 normal, vec3 vertex, float across, float down) {
 	vec3 dx = dFdx(vertex), dy = dFdy(vertex);
 	vec3 r1 = cross(dy, normal), r2 = cross(normal, dx);
 	float det = dot(dx, r1);
-	vec3 grad = sign(det) * (dFdx(height) * r1 + dFdy(height) * r2);
+	vec3 grad = sign(det) * (across * r1 + down * r2);
 	return normalize(max(abs(det), 1e-9) * normal - grad);
 }
+
+vec3 bump(vec3 normal, vec3 vertex, float height) { return bump_by(normal, vertex, dFdx(height), dFdy(height)); }

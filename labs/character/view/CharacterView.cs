@@ -28,7 +28,7 @@ public partial class CharacterView : Node3D
     {
         _body = body;
         _tailor = new Tailor(body);
-        _hairdresser = new Hairdresser(body);
+        _hairdresser = new Hairdresser(body, Surfaces.HairStrips);
         AddChild(Skeleton);
         Skeleton.AddChild(_mesh);
         for (int i = 0; i < body.Bones.Length; i++) Skeleton.AddBone(body.Bones[i]);
@@ -41,7 +41,7 @@ public partial class CharacterView : Node3D
     private static readonly HashSet<string> Paint =
     [
         "tone", "undertone", "flush", "freckles", "shine", "lines", "lip_colour", "iris_left", "iris_right", "iris_pattern", "iris_light", "iris_ring",
-        "lashes", "hair_colour", "hair_roots", "hair_root_length", "grey", "brows", "boots_dye", "boots_wear",
+        "hair_colour", "hair_roots", "hair_root_length", "grey", "beard_colour", "texture", "boots_dye", "boots_wear",
         .. new[] { "top", "legs", "coat" }.SelectMany(k => new[] { "_fabric", "_dye", "_dye2", "_pattern", "_wear" }.Select(e => k + e)),
     ];
 
@@ -106,7 +106,6 @@ public partial class CharacterView : Node3D
         var mesh = new ArrayMesh();
         GodotMesh.AddSurface(mesh, made.Skin, "skin", _materials.Skin);
         GodotMesh.AddSurface(mesh, made.Eyes, "eyes", _materials.Eyes);
-        GodotMesh.AddSurface(mesh, made.Lashes, "lashes", _materials.Lashes);
         GodotMesh.AddSurface(mesh, made.Cloth, "cloth", _materials.Cloth);
         GodotMesh.AddSurface(mesh, made.Hair, "hair", _materials.Hair);
         _mesh.Mesh = mesh;

@@ -180,7 +180,8 @@ public partial class Creator
         "iris_left" => Iris,
         "iris_right" => i => i == 0 ? Iris(_record["iris_left"]) : Iris(i - 1),
         "hair_colour" => i => Palette.HairBase(i).ToColor(),
-        "hair_roots" or "beard_colour" => i => Palette.HairBase(i == 0 ? _record["hair_colour"] : i - 1).ToColor(),
+        "hair_roots" => i => Palette.HairBase(i == 0 ? _record["hair_colour"] : i - 1).ToColor(),
+        "beard_colour" => i => i == 0 ? ColourOf(Schema.Fields[Schema.Index("hair_roots")])!(_record["hair_roots"]) : Palette.HairBase(i - 1).ToColor(),
         _ when f.Key.EndsWith("_dye") || f.Key.EndsWith("_dye2") => i => Palette.Dye(i).ToColor(),
         _ => null,
     };

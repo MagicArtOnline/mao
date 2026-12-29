@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace MAO.CharacterLab.Model;
 
-/// <summary>The surfaces that belong to the body itself: skin, underwear, eyes and lashes.</summary>
+/// <summary>The surfaces that belong to the body itself: skin, underwear and eyes.</summary>
 public static class BodyMeshes
 {
     public const int EyeLeftBone = 0, EyeRightBone = 1;
@@ -42,31 +42,6 @@ public static class BodyMeshes
         return Compact(part);
     }
 
-    /// <summary>The lash strips. Uv = place along the lid and from lid to tips, Uv2.x = 1 on the upper lid.</summary>
-    public static MeshPart Lashes(BodyData body, ShapedBody shaped)
-    {
-        const float root = 0.0152f;
-        var part = new MeshPart();
-        var index = new Dictionary<int, int>();
-        foreach (int p in body.LashTriangles)
-        {
-            if (!index.TryGetValue(p, out int i))
-            {
-                Vector3 home = body.Reference[p] with { X = Math.Abs(body.Reference[p].X) }, d = home - new Vector3(FaceMap.EyeX, FaceMap.EyeHeight, 0.1245f);
-                bool upper = d.Y > -0.0005f;
-                float turn = MathF.Atan2(Math.Abs(d.Y) * 1.6f + 0.004f, d.X) / MathF.PI;
-                index[p] = i = part.Add(new MeshPoint
-                {
-                    At = shaped.Points[p], Uv = new Vector2(1 - turn, Math.Clamp((d.Length() - root) / (upper ? 0.0060f : 0.0046f), 0, 1)), Uv2 = new Vector2(upper ? 1 : 0, 0),
-                    Place = new Vector4(body.Reference[p], 1), Bind = Bind.One(body.Bone("head")),
-                });
-            }
-            part.Triangles.Add(i);
-        }
-        part.SetNormals();
-        return part;
-    }
-
     public static (Vector3 Centre, float Radius) Eye(BodyData body, ShapedBody shaped, bool left)
     {
         int[] ring = left ? body.EyeLeft : body.EyeRight;
@@ -76,7 +51,8 @@ public static class BodyMeshes
         return (centre, ring.Average(p => Vector3.Distance(centre, shaped.Points[p])));
     }
 
-    /// <summary>Two eyeballs with a raised clear front. Uv is the place on the front in eye radii, Uv2.x says which eye.</summary>
+    /// <summary>Two eyeballs with a raised clear front. Uv is the place on the front in eye radii, Uv2.x says which eye. Uv2.y and Place.w: how
+    /// far below the upper and above the lower lid's edge a point lies, in eye radii.</summary>
     public static MeshPart Eyes(BodyData body, ShapedBody shaped)
     {
         const int rings = 15, sides = 28;
@@ -84,6 +60,7 @@ public static class BodyMeshes
         foreach (bool left in new[] { true, false })
         {
             (Vector3 centre, float radius) = Eye(body, shaped, left);
+            Lids.Lid upper = body.Lids.Of(left, true), lower = body.Lids.Of(left, false);
             int first = part.Points.Count;
             for (int r = 0; r <= rings; r++)
             {
@@ -99,8 +76,8 @@ public static class BodyMeshes
                     {
                         At = centre + way * radius * bulge,
                         Uv = new Vector2(way.X, way.Y),
-                        Uv2 = new Vector2(left ? 0 : 1, 0),
-                        Place = new Vector4(way, 1),
+                        Uv2 = new Vector2(left ? 0 : 1, Lids.Height(shaped, upper, centre, radius, way.X) - way.Y),
+                        Place = new Vector4(way, way.Y - Lids.Height(shaped, lower, centre, radius, way.X)),
                         Bind = Bind.One(body.Bones.Length + (left ? EyeLeftBone : EyeRightBone)),
                     });
                 }

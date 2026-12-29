@@ -55,6 +55,14 @@ public partial class Creator
         Replace(People.Person(1));
         Open("Coat");
         await Shoot("08_coat");
+        _record["hair_roots"] = 7;
+        _record["beard"] = 3;
+        Commit("");
+        Open("Hair");
+        _scroll.ScrollVertical = 10_000;
+        await Settle();
+        _scroll.ScrollVertical = 10_000;
+        await Shoot("13_hair_beard");
         Replace(People.Person(4));
         Open("Marks");
         await Shoot("09_marks");

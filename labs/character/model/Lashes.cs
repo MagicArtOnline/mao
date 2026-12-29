@@ -1,0 +1,68 @@
+using System.Numerics;
+
+namespace MAO.CharacterLab.Model;
+
+/// <summary>Lashes: small curved cards of a few hairs along both lids, and the dark line where they grow. They belong to the hair surface.</summary>
+public static class Lashes
+{
+    /// <summary>What the hair material reads from Paint.y.</summary>
+    public const float Part = 0.75f;
+    private const int Upper = 30, Lower = 18;
+
+    public static void Add(MeshPart part, BodyData body, ShapedBody shaped, HairData.Tile tile, HairData.Tile full, float length)
+    {
+        Bind head = Bind.One(body.Bone("head"));
+        foreach (Lids.Lid lid in body.Lids.All)
+        {
+            int count = lid.Upper ? Upper : Lower;
+            for (int i = 0; i < count; i++)
+            {
+                float from = lid.Upper ? 0.14f : 0.34f, t = from + (0.97f - from) * (i + 0.5f) / count, chance = MathF.Abs(MathF.Sin(i * 12.9898f + 4)) * 43.7f % 1;
+                // they grow from the front edge of the lid, a little before the eyeball
+                Vector3 low = Lids.Along(shaped, lid.Roots, t), high = Lids.Along(shaped, lid.Tips, t), root = Vector3.Lerp(low, high, lid.Upper ? 0.42f : 0.50f), way = Vector3.Normalize(high - low);
+                Vector3 along = Vector3.Normalize(Lids.Along(shaped, lid.Roots, t + 0.04f) - Lids.Along(shaped, lid.Roots, t - 0.04f));
+                // longest towards the outer corner, and there they lean outwards
+                float size = (lid.Upper ? 0.0068f + 0.0034f * MathF.Sin(MathF.Min(1, t * 1.15f) * 2.2f) : 0.0040f) * (0.45f + 0.9f * length) * (0.8f + 0.4f * chance);
+                way = Vector3.Normalize(way + along * (0.9f * (t - 0.42f)) + new Vector3(0, lid.Upper ? -0.75f : 0.45f, 0.75f));
+                Vector3 up = new(0, lid.Upper ? 1 : -1, 0);
+                Card(part, head, tile, root, way, up * (lid.Upper ? 1.05f : 0.45f), along, size, lid.Upper ? 0.0040f : 0.0030f, chance);
+            }
+            Line(part, head, full, shaped, lid);
+        }
+    }
+
+    private static void Card(MeshPart part, Bind bind, HairData.Tile tile, Vector3 root, Vector3 way, Vector3 curl, Vector3 along, float size, float width, float chance)
+    {
+        const int steps = 3;
+        int first = part.Points.Count;
+        for (int k = 0; k <= steps; k++)
+        {
+            float t = k / (float)steps;
+            Vector3 p = root + way * size * t + curl * size * t * t * 0.6f, dir = Vector3.Normalize(way + curl * t * 1.2f), n = Vector3.Normalize(Vector3.Cross(along, dir));
+            foreach (float x in new[] { -0.5f, 0.5f })
+                part.Add(new MeshPoint
+                {
+                    At = p + along * x * width * (1 + 0.25f * t), Normal = n, Along = dir, Bind = bind, Uv2 = new Vector2(t * size, 1),
+                    Uv = new Vector2(float.Lerp(tile.From.X, tile.To.X, x + 0.5f), float.Lerp(tile.From.Y, tile.To.Y, 0.12f + 0.88f * t)), Paint = new Vector4(chance, Part, t, 1), Place = new Vector4(root, 0),
+                });
+        }
+        for (int k = 0; k < steps; k++) part.Quad(first + 2 * k, first + 2 * k + 1, first + 2 * k + 3, first + 2 * k + 2);
+    }
+
+    /// <summary>The dark edge the lashes stand on.</summary>
+    private static void Line(MeshPart part, Bind bind, HairData.Tile full, ShapedBody shaped, Lids.Lid lid)
+    {
+        if (!lid.Upper) return;
+        const int steps = 14;
+        int first = part.Points.Count;
+        var uv = new Vector2((full.From.X + full.To.X) * 0.5f, float.Lerp(full.From.Y, full.To.Y, 0.3f));
+        for (int k = 0; k <= steps; k++)
+        {
+            float t = 0.06f + 0.94f * k / steps, thick = 0.0011f * MathF.Sin(MathF.PI * Math.Clamp(0.12f + 0.80f * k / steps, 0, 1));
+            Vector3 low = Lids.Along(shaped, lid.Roots, t), high = Lids.Along(shaped, lid.Tips, t), root = Vector3.Lerp(low, high, 0.30f), way = Vector3.Normalize(high - low), along = Vector3.Normalize(Lids.Along(shaped, lid.Roots, t + 0.05f) - Lids.Along(shaped, lid.Roots, t - 0.05f));
+            foreach (float x in new[] { 0f, 1f })
+                part.Add(new MeshPoint { At = root + new Vector3(0, -0.0002f, 0) + (way * 0.6f + new Vector3(0, 0.45f, 0.5f)) * thick * x, Normal = Vector3.UnitZ, Along = along, Bind = bind, Uv = uv, Uv2 = Vector2.UnitY, Paint = new Vector4(0.5f, Part, 0, 1), Place = new Vector4(root, 0) });
+        }
+        for (int k = 0; k < steps; k++) part.Quad(first + 2 * k, first + 2 * k + 1, first + 2 * k + 3, first + 2 * k + 2);
+    }
+}
