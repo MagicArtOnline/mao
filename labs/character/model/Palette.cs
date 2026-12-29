@@ -54,7 +54,7 @@ public static class Palette
         return deep < 0 ? Vector3.Lerp(natural, skin * new Vector3(0.98f, 0.86f, 0.84f), -deep) : Vector3.Lerp(natural, natural * new Vector3(0.80f, 0.55f, 0.58f), deep);
     }
 
-    public static Vector3 Palm(CharacterRecord r) => Vector3.Lerp(Skin(r), new Vector3(0.88f, 0.68f, 0.58f), 0.35f + 0.15f * r.Unit("tone"));
+    public static Vector3 Palm(CharacterRecord r) => Vector3.Lerp(Skin(r), new Vector3(0.88f, 0.68f, 0.58f), 0.40f + 0.20f * r.Unit("tone"));
 
     public static Vector3 HairBase(int colour) => Hair[colour];
 

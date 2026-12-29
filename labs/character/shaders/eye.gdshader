@@ -54,6 +54,8 @@ void fragment() {
 	iris = mix(iris, inner * mix(0.50, 1.45, thread), collar * 0.75);
 	if (pattern >= 2) iris = mix(iris, inner * 1.15, (pattern == 2 ? wave * 0.35 : wave * 0.7) * (1.0 - collar));
 	iris *= 1.0 - 0.55 * drawn.b;
+	iris = mix(vec3(dot(iris, vec3(0.3, 0.6, 0.1))), iris, 0.80);
+	iris *= mix(1.5, 0.85, smoothstep(0.02, 0.14, dot(base, vec3(0.3, 0.6, 0.1)))); // threads are grey between the colour
 	iris *= 1.0 - (0.40 + 0.45 * ring) * smoothstep(0.72, 1.0, r);
 	// light that enters above gathers on the far side of the bowl
 	iris *= mix(1.40, 0.50, smoothstep(-0.75, 0.55, (q.y + 0.25 * q.x) / IRIS));
@@ -108,4 +110,8 @@ void light() {
 	}
 	float f = 0.025 + 0.975 * pow(1.0 - clamp(dot(VIEW, h), 0.0, 1.0), 5.0);
 	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * lit * min(sum * f, 6.0) * SPECULAR_AMOUNT;
+	// the glint of life: real lamps and skies are large, and some bright edge of them is always mirrored in the upper half of the eye
+	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, bright = normalize(VIEW * 0.9 + LIGHT * 0.45 + up * 0.50);
+	float mirrored = smoothstep(0.945, 0.985, dot(reflect(-VIEW, NORMAL), bright));
+	SPECULAR_LIGHT += LIGHT_COLOR * mirrored * 0.055 * open * clear_ * mix(0.35, 1.0, ATTENUATION);
 }

@@ -24,7 +24,7 @@ public static class Surfaces
         return Pictures[name] = ImageTexture.CreateFromImage(image);
     }
 
-    private static readonly string[] SkinPictures = ["skin_fine", "skin_grain", "skin_mottle", "head_tone", "head_form", "head_lines"];
+    private static readonly string[] SkinPictures = ["skin_fine", "skin_grain", "skin_mottle", "head_tone", "head_form", "head_lines", "hand"];
 
     /// <summary>Moves patches, freckles and moles. Taken from entries of the face, so a face keeps its own when only colours change.</summary>
     private static Vector3 PatchesOf(CharacterRecord r)

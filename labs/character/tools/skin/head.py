@@ -3,7 +3,7 @@ lines (furrows of forehead, frown, eyes, smile). Numbers of places are read from
 from __future__ import annotations
 
 import numpy as np
-from scipy.ndimage import distance_transform_edt, gaussian_filter
+from scipy.ndimage import distance_transform_edt, gaussian_filter, minimum_filter
 
 from noise import space_noise
 from paint import Canvas
@@ -74,7 +74,11 @@ def form(c: Canvas, s: Unrolled, lips: np.ndarray) -> np.ndarray:
     curve = blur(filled(s.curve, s.here), 4)
     # strength of light that comes round an edge: 1 / radius, kept as a root for more steps near flat skin
     bend = np.sqrt(np.clip(blur(np.abs(curve), 9) / 250, 0, 1))
-    shade = filled(s.sky, s.here) * (1 - 0.35 * np.clip(-curve / 260, 0, 1))
+    sky = filled(s.sky, s.here)
+    sky = np.maximum(sky, sky[:, ::-1])  # the inside of one nostril shows through the wing; the other side is right
+    wings = c.spot(0.0095, 0.6862, 0.0075, 0.0045)  # little light turns the corner at the edge of a nostril
+    sky = sky + smooth(0.35, 0.7, wings) * (blur(minimum_filter(sky, 13), 2) - sky)
+    shade = sky * (1 - 0.35 * np.clip(-curve / 260, 0, 1)) * (1 - 0.5 * c.spot(0.0262, 0.6603, 0.0028, 0.0022))
     pits = np.clip(c.spot(0, 0.700, 0.022, 0.018) + c.spot(0.036, 0.699, 0.020, 0.018) + 0.6 * c.spot(0, 0.632, 0.022, 0.012) + 0.35 * c.spot(0, 0.775, 0.04, 0.02), 0, 1)
     return np.stack([0.5 + relief, bend, blur(shade, 1), pits], axis=2)
 
@@ -110,9 +114,9 @@ def lines(c: Canvas) -> np.ndarray:
     draw(2, [(0.0215, 0.7180), (0.0280, 0.7142), (0.0360, 0.7132), (0.0450, 0.7158)], 0.00050, 0.26)
     draw(2, [(0.0400, 0.7180), (0.0470, 0.7178), (0.0540, 0.7200)], 0.00045, 0.35)
     # smile: from the wing of the nose past the mouth, a second one outside for a wide smile, and below the corners of the mouth
-    draw(3, [(0.0192, 0.6975), (0.0232, 0.6900), (0.0282, 0.6790), (0.0325, 0.6680), (0.0340, 0.6580)], 0.00135, 1.0)
-    draw(3, [(0.0400, 0.6850), (0.0440, 0.6750), (0.0450, 0.6640), (0.0430, 0.6540)], 0.00105, 0.45)
-    draw(3, [(0.0292, 0.6590), (0.0308, 0.6520), (0.0312, 0.6440), (0.0300, 0.6370)], 0.00095, 0.7)
+    draw(3, [(0.0192, 0.6975), (0.0232, 0.6900), (0.0282, 0.6790), (0.0325, 0.6680), (0.0340, 0.6580)], 0.00150, 0.80)
+    draw(3, [(0.0400, 0.6850), (0.0440, 0.6750), (0.0450, 0.6640), (0.0430, 0.6540)], 0.00130, 0.36)
+    draw(3, [(0.0292, 0.6590), (0.0308, 0.6520), (0.0312, 0.6440), (0.0300, 0.6370)], 0.00125, 0.42)
     draw(3, [(-0.0125, 0.6432), (0, 0.6447), (0.0125, 0.6432)], 0.00130, 0.4, False)
     return NOTHING + (1 - NOTHING) * fields
 

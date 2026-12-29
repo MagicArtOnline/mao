@@ -3,6 +3,7 @@ render_mode cull_back;
 #include "common.gdshaderinc"
 #include "muscle.gdshaderinc"
 #include "face.gdshaderinc"
+#include "hand.gdshaderinc"
 // Skin. CUSTOM0 = place on the average body (m) and open sky; COLOR = lips, nails (on the head: wet edge of the lids), ears, arm; UV = scalp field (m), beard field (below 0: brow).
 // Every painted detail is placed by CUSTOM0.xyz, so it follows all body shapes and movement. Pictures (tools/bake_skin.py):
 // skin_* repeat over the whole body: fine = slopes of the net of furrows and of pores, grain = hollows of both, freckles, shaved
@@ -68,6 +69,8 @@ void vertex() {
 		if (kind < 0.5) moved = over_eye(rest, moved);
 		VERTEX += mat3(head_now) * (moved - rest);
 		NORMAL = normalize(NORMAL + mat3(head_now) * face_turn(point));
+		// teeth are rounder than their few points: half of the direction comes from the arch they stand in
+		if (kind > 2.5) NORMAL = normalize(NORMAL + mat3(head_now) * normalize(vec3(home.x, 0.0, home.z - 0.095)) * 1.2);
 	}
 	facing = NORMAL;
 }
@@ -93,10 +96,11 @@ void fragment() {
 	if (first_person && p.y > 0.60 && abs(p.x) < 0.11) discard;
 	if (kind > 0.5) {
 		bool tooth = kind > 2.5;
-		float spots = noise3(p * 900.0), front = smoothstep(0.116, 0.146, p.z);
+		float spots = noise3(p * 900.0), front = smoothstep(0.112, 0.148, p.z);
 		vec3 wet_skin = mix(blood, vec3(0.45, 0.11, 0.10), 0.5) * mix(0.85, 1.08, spots) * mix(vec3(0.95), vec3(1.45, 1.45, 1.40), smoothstep(1.0, 2.0, kind));
+		if (kind < 1.5) wet_skin *= mix(1.0, 0.30, smoothstep(0.014, 0.024, abs(p.x))); // the walls behind the corners of the mouth
 		// light that reaches the side teeth has come off red flesh
-		ALBEDO = (tooth ? mix(vec3(0.42, 0.24, 0.20), vec3(1.0), front) * lin(vec3(0.95, 0.89, 0.79)) * mix(0.95, 1.03, spots) : wet_skin) * mix(0.10, 1.0, smoothstep(0.0, 0.75, sky)) * mix(0.12, 1.0, smoothstep(0.080, 0.125, p.z)); // the throat is dark
+		ALBEDO = (tooth ? mix(vec3(0.42, 0.24, 0.20), vec3(1.0), front) * lin(vec3(0.88, 0.80, 0.67)) * mix(0.95, 1.03, spots) : wet_skin) * mix(0.10, 1.0, smoothstep(0.0, 0.75, sky)) * mix(0.12, 1.0, smoothstep(0.080, 0.125, p.z)); // the throat is dark
 		AO = sky * mix(0.12, 1.0, front);
 		AO_LIGHT_AFFECT = 0.7;
 		ROUGHNESS = tooth ? 0.30 : 0.38;
@@ -137,15 +141,22 @@ void fragment() {
 	}
 	float round_ = form.g * form.g * 250.0, open_ = min(sky, form.b), height = 0.0;
 
-	// blood near the surface: cheeks, nose, ears, lids, chin, and the joints of hands, elbows and knees
-	float joints = head ? 0.0 : smoothstep(0.42, 0.47, abs(p.x)) * (0.20 + 0.5 * mottle.r);
+	// blood near the surface: cheeks, nose, ears, lids, chin, knuckles and fingertips, knees and toes
+	vec3 toward = normalize(facing);
+	vec4 hands = vec4(0.5, 0.0, 0.0, 0.0);
+	if (!head && p.y < 0.36 && p.y > 0.0) hands = hand_paint(p, toward, px, bent);
+	bool foot = p.y < -0.70;
+	float knee = head ? 0.0 : smoothstep(0.06, 0.02, abs(p.y + 0.37)) * smoothstep(0.1, 0.7, toward.z), toes = foot ? smoothstep(0.10, 0.17, p.z) : 0.0;
+	float joints = hands.g + (0.30 * knee + 0.45 * toes) * (0.5 + mottle.r);
+	float inside = max(hands.b, foot ? smoothstep(-0.25, -0.75, toward.y) * smoothstep(-0.785, -0.80, p.y) : 0.0);
+	vec3 own = mix(skin, palm, inside * 0.80);
 	float red = flush * (0.72 * tone.r + joints + 0.35 * (head ? 0.0 : COLOR.b)) + (mottle.r - 0.5) * (0.16 + 0.34 * flush);
-	vec3 c = skin * pow(blood / max(skin, vec3(0.001)), vec3(clamp(red, -0.35, 1.2)));
-	float brown = (tone.g - 0.5) * 2.2 + (mottle.g - 0.5) * 0.45;
+	vec3 c = own * pow(blood / max(own, vec3(0.001)), vec3(clamp(red, -0.35, 1.2)));
+	float brown = (tone.g - 0.5) * 2.2 + (mottle.g - 0.5) * 0.45 + hands.g * 0.35 * (1.0 - inside) + 0.25 * knee;
 	c *= pow(mix(vec3(0.68, 0.54, 0.44), vec3(0.56, 0.50, 0.47), darkness), vec3(brown));
 
 	if (freckles > 0.0) {
-		float where = head ? 0.35 + 0.65 * smoothstep(0.66, 0.70, p.y) * smoothstep(0.775, 0.735, p.y) * smoothstep(0.08, 0.11, p.z) : 0.55 * smoothstep(0.35, 0.6, mottle.g);
+		float where = head ? 0.35 + 0.65 * smoothstep(0.66, 0.70, p.y) * smoothstep(0.775, 0.735, p.y) * smoothstep(0.08, 0.11, p.z) : 0.55 * smoothstep(0.35, 0.6, mottle.g) * (1.0 - inside);
 		float rank = all_round(skin_grain, q * 13.0, w).b, first = 0.95 - 0.95 * freckles * where;
 		float spots = smoothstep(first, first + 0.45, rank) * (0.35 + 0.65 * rank);
 		c *= mix(vec3(1.0), mix(vec3(0.62, 0.42, 0.30), vec3(0.60, 0.52, 0.47), darkness), spots * 0.85);
@@ -153,7 +164,7 @@ void fragment() {
 	{ // a few moles, different on every person
 		vec3 cell = floor(q * 48.0), centre = vec3(hash13(cell + 5.0), hash13(cell + 15.0), hash13(cell + 27.0)) * 0.7 + 0.15;
 		float big = 0.022 + 0.040 * pow(hash13(cell + 37.0), 2.0), far = length(fract(q * 48.0) - centre) + (mottle.g - 0.5) * 0.02;
-		float mole = step(0.945, hash13(cell + 45.0)) * (1.0 - smoothstep(big * 0.55, big, far)) * (1.0 - COLOR.r);
+		float mole = step(0.945, hash13(cell + 45.0)) * (1.0 - smoothstep(big * 0.55, big, far)) * (1.0 - COLOR.r) * (1.0 - inside);
 		c = mix(c, c * mix(vec3(0.42, 0.27, 0.20), vec3(0.45, 0.40, 0.38), darkness), mole * 0.85);
 		height += mole * 0.00012;
 	}
@@ -176,11 +187,13 @@ void fragment() {
 		c = mix(c, l, lip * 0.86);
 		rough = mix(rough, 0.36 + 0.14 * fold + (mottle.g - 0.5) * 0.16, lip);
 	}
-	float nail = head ? 0.0 : smoothstep(0.45, 0.6, COLOR.g), wet_edge = head ? COLOR.g : 0.0;
+	float nail = foot ? smoothstep(0.45, 0.6, COLOR.g) : smoothstep(0.15, 0.45, hands.a), wet_edge = head ? COLOR.g : 0.0;
 	c = mix(c, mix(c, blood, 0.5), wet_edge);
 	rough = mix(rough, 0.18, wet_edge * wet_edge);
-	c = mix(c, mix(c, palm, 0.7) * 1.06, nail);
-	rough = mix(rough, 0.28, nail);
+	// a nail shows the blood of its bed; the moon at its base and the end that has grown out are pale
+	vec3 bed = mix(palm, palm * pow(blood / max(palm, vec3(0.001)), vec3(0.28)), foot ? 0.8 : smoothstep(0.0, 0.4, hands.g));
+	c = mix(c, mix(bed, lin(vec3(0.86, 0.80, 0.72)), smoothstep(0.70, 0.95, hands.a) * 0.6), nail * 0.85);
+	rough = mix(rough, 0.34, nail);
 
 	// lumps of a millimetre or two are what breaks up the shine at arm's length; the net of furrows and the pores show only near
 	// where the skin of the head is sewn to the body it is stretched over the pictures; there they would show as stripes
@@ -280,9 +293,9 @@ void light() {
 	// two shines: the dry skin itself, broad, and the thin film of oil on it, sharper
 	float lit = clamp(nl, 0.0, 1.0), sum = 0.0;
 	for (int i = 0; i < 2; i++) {
-		float a = ROUGHNESS * ROUGHNESS * (i == 0 ? 1.25 : 0.42), a2 = a * a;
+		float a = ROUGHNESS * ROUGHNESS * (i == 0 ? 1.25 : 0.50), a2 = a * a;
 		float d = a2 / (PI * pow(nh * nh * (a2 - 1.0) + 1.0, 2.0)), g = 0.25 / mix(max(lit * nv, 0.05), 1.0, a);
-		sum += (i == 0 ? 0.72 : 0.28) * d * g;
+		sum += (i == 0 ? 0.78 : 0.22) * d * g;
 	}
 	float f = 0.028 + 0.972 * pow(1.0 - clamp(dot(VIEW, h), 0.0, 1.0), 5.0);
 	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * lit * min(sum * f, 4.0) * SPECULAR_AMOUNT * glint;
