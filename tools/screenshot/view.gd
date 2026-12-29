@@ -140,10 +140,13 @@ func _blocked() -> void:
 	lab.terrain.edit_box(Vector3i(9, 2, 14), Vector3i(9, 4, 14), true)
 	lab.objects.amber.position = Vector3(2.05, 0.7, -4.5)
 	await _wait(0.8)
-	_place(Vector3(1.75, 0.95, -2.7), 0)
-	await _wait(0.2)
-	await _look_at(lab.objects.amber.global_position + Vector3(0.05, 0.25, 0.0))
-	await _wait(0.8)
+	for i in 14:
+		_place(Vector3(1.75 - i * 0.05, 0.95, -2.7), 0)
+		await _wait(0.4)
+		await _look_at(lab.objects.amber.global_position + Vector3(0.05, 0.25, 0.0))
+		await _wait(0.4)
+		if lab.view.aimed.blocked and lab.view.aimed.id == "amber": return
+	push_warning("no such place found")
 
 func _pose(name: String, angle: String) -> void:
 	await _state(name)
