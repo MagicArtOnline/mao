@@ -12,6 +12,8 @@ const SHADERS := {
 	"grass": preload("res://look/station/shaders/grass.gdshader"),
 	"ground": preload("res://look/station/shaders/ground.gdshader"),
 	"heat_skin": preload("res://look/station/shaders/heat_skin.gdshader"),
+	"land": preload("res://look/station/shaders/land.gdshader"),
+	"land_fading": preload("res://look/station/shaders/land_fading.gdshader"),
 	"leaf": preload("res://look/station/shaders/leaf.gdshader"),
 	"rock": preload("res://look/station/shaders/rock.gdshader"),
 	"shingle": preload("res://look/station/shaders/shingle.gdshader"),

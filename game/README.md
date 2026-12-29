@@ -51,6 +51,22 @@ the lab's mana/material transaction (lab rules, not terrain rules), and `ridge_g
 hybrid's base boxes use it). The table comes from `contracts/terrain/baseline-field-lab-v1.json`, which C# generates;
 `tools/terrain/check_baseline.py` (run by CI through `compare.py`) and the Godot test (every cell against the port) fail on a drift.
 
+## Open land around the lab (experiment)
+
+The start argument `-- --land=closed`, else `MAO_LAND`, else the project setting `mao/land/name`, else `DEFAULT` in
+`scripts/open_land.gd` chooses: `open` (the default) shows generated land in every direction, `closed` the scenery of the look
+alone. Open land draws more and has not been measured on a graphics card yet; `closed` is there to compare. A look that cannot dress land always has closed scenery.
+This does not decide how the game represents terrain: the land is only seen and walked on. It cannot be dug, and it is not saved.
+
+- **The land** is seed 16 of [MAO.WorldGen](../labs/worldgen/README.md); the lab is a `Site` of that world, so its floor and
+  hill keep their place. The editable 16x8x16 site, its rules and its saves are unchanged.
+- **The stream** (`land/LandStream.cs`) makes chunks on a few worker threads, nearest first, then what the camera faces and what
+  lies ahead of the movement. A set of chunks is handed over hidden and in small steps, about 2 ms a frame, then shown at once and
+  faded in over the old set, so there is no hole while it loads. Fast flight gets coarser land first.
+- **Collision** exists only near the player. If it is not ready where the player is about to go, the player is held in place.
+- **Far away** the scene stays near its own origin: beyond 7.5 km everything moves by whole steps of 10 km. Saves hold places relative to the lab.
+- `tests/test_open_land.gd` flies 3 km straight and in circles and checks ground, holes, hand-over, limits, saves and the shift.
+
 ## Spell workbench
 
 Tab opens an in-lab editor for Magic Graph spells (controls and limits in [PLAY.md](PLAY.md)). It is split so the rules stay in

@@ -7,6 +7,7 @@ working assumption of the experiments, not an approved decision.
 ```
 core/       MAO.Core, MAO.Terrain, MAO.SourceLedger (+ their *.Checks): rules, engine-free, .NET Standard 2.1. One allowed edge inside core/: MAO.Core uses MAO.SourceLedger
             (the opt-in source adapter, [SOURCE-SEAM](magic-graph/SOURCE-SEAM.md)); the ledger itself depends on nothing (R5)
+            MAO.WorldGen (+ .Checks): the world generator experiment, engine-free, .NET 10, depends on nothing (R5)
 contracts/  language-neutral data: scenarios, golden files (each folder has a README)
 game/       the Godot .NET project; adapters/ implement core's ports
 tools/      parity runner, terrain comparator, source-queue fixture oracle, run_all.py
@@ -39,14 +40,14 @@ and exits 1.
 | Rule | Fails when |
 |---|---|
 | R1 | any `.cs` under `core/` (including the checks) uses `Godot`, `UnityEngine` or another engine namespace |
-| R2 | `core/MAO.Core`, `core/MAO.Terrain` or `core/MAO.SourceLedger` uses `System.IO`, `DateTime(Offset).Now/UtcNow/Today`, `Stopwatch`, `Environment.TickCount`, `new Random()` without a seed, `Random.Shared` or `Guid.NewGuid` (the `*.Checks` test hosts may read files) |
+| R2 | `core/MAO.Core`, `core/MAO.Terrain`, `core/MAO.SourceLedger` or `core/MAO.WorldGen` uses `System.IO`, `DateTime(Offset).Now/UtcNow/Today`, `Stopwatch`, `Environment.TickCount`, `new Random()` without a seed, `Random.Shared` or `Guid.NewGuid` (the `*.Checks` test hosts may read files) |
 | R3 | any `core/**/*.csproj` has a `<PackageReference>`, or a `<ProjectReference>` that leaves `core/` |
 | R4 | a code, project, script, data or workflow file outside `labs/` and `tools/` mentions `labs/` (Markdown may link to it) |
-| R5 | `core/MAO.SourceLedger` has any `<ProjectReference>` (it depends on nothing, not even another core project) |
+| R5 | `core/MAO.SourceLedger` or `core/MAO.WorldGen` has any `<ProjectReference>` (each depends on nothing, not even another core project) |
 
 C# comments are ignored. The check is textual, so it is a tripwire, not a proof: review still decides
 whether an adapter holds rules. `python3 scripts/checks/architecture.py --selftest` (CI runs it too) proves the rules
-fire: it copies `core/`, plants one violation of each rule in each of `MAO.Core`, `MAO.Terrain` and `MAO.SourceLedger`
+fire: it copies `core/`, plants one violation of each rule in each library of `core/`
 (an engine `using`, `System.IO`, the clock, an unseeded `Random`, a `PackageReference`, a `ProjectReference` that leaves
 `core/`, a `labs/` mention) and fails unless every one is reported. `scripts/checks/links.py` is the companion check for Markdown links.
 

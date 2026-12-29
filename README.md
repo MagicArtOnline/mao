@@ -13,11 +13,11 @@ product decision: engine, language and terrain choices are working assumptions u
 
 | Folder | What it is |
 |---|---|
-| [`core/`](core/MAO.Core/README.md) | `MAO.Core` (the magic model and Magic Graph), `MAO.Terrain` (the Terrain port and our delta list, [readme](core/MAO.Terrain/README.md)) and `MAO.SourceLedger` (the magic source ledger), .NET Standard 2.1, no Godot, no NuGet, each with its `*.Checks` |
+| [`core/`](core/MAO.Core/README.md) | `MAO.Core` (the magic model and Magic Graph), `MAO.Terrain` (the Terrain port and our delta list, [readme](core/MAO.Terrain/README.md)), `MAO.SourceLedger` (the magic source ledger), .NET Standard 2.1, and `MAO.WorldGen` (.NET 10, the [world generator experiment](labs/worldgen/README.md)); no Godot, no NuGet, each with its `*.Checks` |
 | [`contracts/`](contracts/README.md) | language-neutral data: spell-graph scenarios, terrain contract and goldens, parity scenarios, [source-queue scenarios](contracts/source-queue/README.md); each folder states owner, version and consumers |
 | [`game/`](game/README.md) | the integrated Godot .NET lab (magic + terrain, one save) as a real Godot project; it references `core/` by `ProjectReference`; adapters in `game/adapters` |
 | [`tools/`](tools/parity/README.md) | the parity runner (C# core vs the GDScript reference model), the terrain contract comparator, the source-queue fixture oracle (`tools/source-queue`), the `run_all` check runner |
-| [`labs/`](labs/terrain-voxeltools/README.md) | frozen spikes: `magic-sandbox` (GDScript reference model), `terrain-sandbox`, `terrain-voxeltools` (backends + evaluation; addon is git-ignored, `setup.sh` fetches it); [`render-bench`](labs/render-bench/README.md): Windows render benchmark; [`creatures`](labs/creatures/README.md): engine-free creature-life experiment; [`worldgen`](labs/worldgen/README.md): world generator experiment |
+| [`labs/`](labs/terrain-voxeltools/README.md) | frozen spikes: `magic-sandbox` (GDScript reference model), `terrain-sandbox`, `terrain-voxeltools` (backends + evaluation; addon is git-ignored, `setup.sh` fetches it); [`render-bench`](labs/render-bench/README.md): Windows render benchmark; [`creatures`](labs/creatures/README.md): engine-free creature-life experiment; [`worldgen`](labs/worldgen/README.md): notes and preview tool of the world generator experiment |
 | [`docs/`](docs/ARCHITECTURE.md) | engineering docs: the architecture and its dependency rule, the [spell-graph design](docs/magic-graph/README.md) |
 | `scripts/` | `checks/architecture.py` (the dependency rule) and `checks/links.py` (Markdown links), both run in CI; `counts.py` (generated check counts); `build-windows.sh` |
 

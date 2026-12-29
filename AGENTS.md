@@ -5,7 +5,7 @@
 - **Do not record decisions here.** Engine, language, terrain representation and numbers are working
   assumptions of experiments. Never present Godot, C#, Voxel Tools or any prototype constant as approved
   without a D-record in `mao-plan`. Prototype costs, thermal capacities and similar are lab-only knobs.
-- Keep the **core engine-independent** (`core/`, enforced by `scripts/checks/architecture.py`): `MAO.Core` / `MAO.Terrain` target .NET Standard 2.1, no Godot, no I/O,
+- Keep the **core engine-independent** (`core/`, enforced by `scripts/checks/architecture.py`): `MAO.Core` / `MAO.Terrain` target .NET Standard 2.1 (`MAO.WorldGen`, an experiment, .NET 10), no Godot, no I/O,
   no clock, no NuGet. Adapters (Godot, Voxel Tools, storage) implement ports; they hold no rules. Nothing outside
   `labs/` and `tools/` depends on `labs/`.
 - **Contracts as data.** A behaviour with two implementations has a language-neutral scenario file and a runner

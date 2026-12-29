@@ -62,13 +62,28 @@ internal sealed class Mesher
     private readonly ChunkId _id;
     private readonly uint _coarser;
     private readonly ColumnGrid _columns;
-    private readonly float[] _raw = new float[Side * Side * Side];
+    private readonly float[] _raw;
     private float[] _density; // raw, except where a border has to match a coarser neighbour
 
-    private readonly Dictionary<int, int> _vertices = [];
-    private readonly List<float> _positions = [], _normals = [];
-    private readonly List<byte> _materials = [];
-    private readonly List<int> _indices = [];
+    private readonly Dictionary<int, int> _vertices;
+    private readonly List<float> _positions, _normals;
+    private readonly List<byte> _materials;
+    private readonly List<int> _indices;
+
+    /// <summary>
+    /// Working memory that each thread uses again for every chunk. Chunks are made by the thousand while someone travels, and memory
+    /// thrown away on the worker threads stops the whole program, the picture included, when it is collected.
+    /// </summary>
+    private sealed class Scratch
+    {
+        public readonly float[] Raw = new float[Side * Side * Side], Density = new float[Side * Side * Side];
+        public readonly Dictionary<int, int> Vertices = [];
+        public readonly List<float> Positions = [], Normals = [];
+        public readonly List<byte> Materials = [];
+        public readonly List<int> Indices = [];
+    }
+
+    [ThreadStatic] private static Scratch? _scratch;
 
     /// <summary>World coordinate of sample i (counted with the margin). Samples are cell centres; level L uses every 2^L-th of level 0.</summary>
     public static double At(int chunk, int i, int level) => (((long)chunk * Cells + i - Margin) << level) + 0.5;
@@ -81,6 +96,13 @@ internal sealed class Mesher
         _id = id;
         _coarser = coarser;
         _columns = columns;
+        var own = _scratch ??= new Scratch();
+        (_raw, _vertices, _positions, _normals, _materials, _indices) = (own.Raw, own.Vertices, own.Positions, own.Normals, own.Materials, own.Indices);
+        _vertices.Clear();
+        _positions.Clear();
+        _normals.Clear();
+        _materials.Clear();
+        _indices.Clear();
         _density = _raw;
     }
 
@@ -114,8 +136,8 @@ internal sealed class Mesher
         }
         var (water, waterIndices) = mesher.Water();
         cancel.ThrowIfCancellationRequested();
-        return Simplifier.Run(new ChunkMesh(
-            id, [.. mesher._positions], [.. mesher._normals], [.. mesher._materials], [.. mesher._indices], water, waterIndices));
+        if (mesher._indices.Count == 0) return new ChunkMesh(id, [], [], [], [], water, waterIndices);
+        return Simplifier.Run(id, mesher._positions, mesher._normals, mesher._materials, mesher._indices, water, waterIndices);
     }
 
     private void Sample(World world, CancellationToken cancel)
@@ -160,7 +182,8 @@ internal sealed class Mesher
     private void MatchCoarserNeighbours()
     {
         if (_coarser == 0) return;
-        _density = (float[])_raw.Clone();
+        _density = _scratch!.Density;
+        _raw.CopyTo(_density, 0);
         for (var k = Margin; k <= Cells + Margin; k++)
             for (var j = Margin; j <= Cells + Margin; j++)
                 for (var i = Margin; i <= Cells + Margin; i++)
@@ -308,12 +331,20 @@ internal sealed class Mesher
         return (ai - Margin + (bi - ai) * t, aj - Margin + (bj - aj) * t, ak - Margin + (bk - ak) * t);
     }
 
+    // AddRange with a list in brackets would make an array each time.
+    private static void Add(List<float> to, float x, float y, float z)
+    {
+        to.Add(x);
+        to.Add(y);
+        to.Add(z);
+    }
+
     private void Emit(int a, int b, int stride)
     {
         var values = stride == 2 ? _raw : _density;
         var t = Crossing(values[a], values[b]);
         var (x, y, z) = Point(a, b, t);
-        _positions.AddRange([(float)(x * _id.Step), (float)(y * _id.Step), (float)(z * _id.Step)]);
+        Add(_positions, (float)(x * _id.Step), (float)(y * _id.Step), (float)(z * _id.Step));
 
         // The normal points down the density. It is measured at the scale of the edge, so both sides of a border agree on it.
         double Fall(int axis)
@@ -324,7 +355,7 @@ internal sealed class Mesher
         double nx = Fall(1), ny = Fall(Side), nz = Fall(Side * Side);
         var length = Math.Sqrt(nx * nx + ny * ny + nz * nz);
         if (length == 0) (ny, length) = (1, 1);
-        _normals.AddRange([(float)(nx / length), (float)(ny / length), (float)(nz / length)]);
+        Add(_normals, (float)(nx / length), (float)(ny / length), (float)(nz / length));
 
         Span<double> weights = stackalloc double[Materials.Count];
         weights.Clear();

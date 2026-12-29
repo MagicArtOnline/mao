@@ -9,6 +9,6 @@
   <ItemGroup>
     <ProjectReference Include="../MAO.WorldGen/MAO.WorldGen.csproj" />
     <!-- Only this test host uses it, to prove that saved changes fit the real terrain port. -->
-    <ProjectReference Include="../../../core/MAO.Terrain/MAO.Terrain.csproj" />
+    <ProjectReference Include="../MAO.Terrain/MAO.Terrain.csproj" />
   </ItemGroup>
 </Project>

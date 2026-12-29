@@ -12,39 +12,50 @@ namespace MAO.WorldGen;
 internal sealed class Simplifier
 {
     private const int Rounds = 4;
-    private const float OutOfPlane = 0.05f;   // in cells
-    private const float SameDirection = 0.985f;
-    private const int SameMaterial = 40;      // largest difference of one weight, of 255
-    private const float LongestEdge = 5f;     // in cells
+    private const float OutOfPlane = 0.2f;   // in cells
+    private const float SameDirection = 0.9f;
+    private const int SameMaterial = 80;      // largest difference of one weight, of 255
+    private const float LongestEdge = 7f;     // in cells
 
-    private readonly Vector3[] _positions, _normals;
-    private readonly byte[] _materials;
-    private readonly int[] _indices;          // a dropped triangle has -1 in its first place
-    private readonly List<int>[] _around;     // triangles at each vertex
-    private readonly float _cell;
+    // Kept by each thread for its next chunk, for the same reason as the mesher's; they may be longer than this chunk needs.
+    private Vector3[] _positions = [], _normals = [];
+    private byte[] _materials = [];
+    private int[] _indices = [];              // a dropped triangle has -1 in its first place
+    private int[] _place = [];
+    private readonly List<List<int>> _around = []; // triangles at each vertex
+    private readonly List<int> _near = new(8), _nearOther = new(8);
+    private float _cell;
+    private int _vertices, _corners;
 
-    private Simplifier(float[] positions, float[] normals, byte[] materials, int[] indices, float cell)
+    [ThreadStatic] private static Simplifier? _own;
+
+    private void Take(List<float> positions, List<float> normals, List<byte> materials, List<int> indices, float cell)
     {
-        _positions = Vectors(positions);
-        _normals = Vectors(normals);
-        _materials = materials;
-        _indices = indices;
-        _cell = cell;
-        _around = new List<int>[_positions.Length];
-        for (var v = 0; v < _around.Length; v++) _around[v] = [];
-        for (var i = 0; i < indices.Length; i++) _around[indices[i]].Add(i / 3);
+        (_vertices, _corners, _cell) = (positions.Count / 3, indices.Count, cell);
+        Copy(MemoryMarshal.Cast<float, Vector3>(CollectionsMarshal.AsSpan(positions)), ref _positions);
+        Copy(MemoryMarshal.Cast<float, Vector3>(CollectionsMarshal.AsSpan(normals)), ref _normals);
+        Copy(CollectionsMarshal.AsSpan(materials), ref _materials);
+        Copy(CollectionsMarshal.AsSpan(indices), ref _indices);
+        while (_around.Count < _vertices) _around.Add(new(8));
+        for (var v = 0; v < _vertices; v++) _around[v].Clear();
+        for (var i = 0; i < _corners; i++) _around[_indices[i]].Add(i / 3);
     }
 
-    private static Vector3[] Vectors(float[] values) => MemoryMarshal.Cast<float, Vector3>(values).ToArray();
+    private static void Copy<T>(Span<T> from, ref T[] to)
+    {
+        if (to.Length < from.Length) to = new T[from.Length + from.Length / 2];
+        from.CopyTo(to);
+    }
 
     /// <summary>The same surface with fewer triangles; vertices that are no longer used are removed.</summary>
-    public static ChunkMesh Run(ChunkMesh mesh)
+    public static ChunkMesh Run(ChunkId id, List<float> positions, List<float> normals, List<byte> materials, List<int> indices, float[] water, int[] waterIndices)
     {
-        var work = new Simplifier(mesh.Positions, mesh.Normals, mesh.Materials, (int[])mesh.Indices.Clone(), mesh.Id.Step);
+        var work = _own ??= new Simplifier();
+        work.Take(positions, normals, materials, indices, id.Step);
         for (var round = 0; round < Rounds; round++)
-            for (var v = 0; v < work._around.Length; v++)
-                if (work._around[v].Count > 0 && !work.IsOnBorder(v, mesh.Id.Size)) work.TryDrop(v);
-        return work.Pack(mesh);
+            for (var v = 0; v < work._vertices; v++)
+                if (work._around[v].Count > 0 && !work.IsOnBorder(v, id.Size)) work.TryDrop(v);
+        return work.Pack(id, water, waterIndices);
     }
 
     private bool IsOnBorder(int v, float size)
@@ -57,7 +68,7 @@ internal sealed class Simplifier
     {
         var best = -1;
         var least = float.MaxValue;
-        var neighbours = Neighbours(v);
+        var neighbours = Neighbours(v, _near);
         foreach (var u in neighbours)
         {
             var distance = Square(_positions[v] - _positions[u]);
@@ -86,9 +97,9 @@ internal sealed class Simplifier
     private static Vector3 Cross(Vector3 a, Vector3 b) => new(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X);
 
     /// <summary>The vertices joined to v by an edge, in the order they are met.</summary>
-    private List<int> Neighbours(int v)
+    private List<int> Neighbours(int v, List<int> found)
     {
-        var found = new List<int>(8);
+        found.Clear();
         foreach (var t in _around[v])
             for (var c = 0; c < 3; c++)
                 if (_indices[t * 3 + c] is var u && u != v && !found.Contains(u)) found.Add(u);
@@ -105,7 +116,7 @@ internal sealed class Simplifier
 
         // The two ends of an edge may share only the two vertices beside it, or the surface would be pinched.
         var shared = 0;
-        foreach (var n in Neighbours(u))
+        foreach (var n in Neighbours(u, _nearOther))
             if (neighbours.Contains(n)) shared++;
         if (shared != 2) return false;
 
@@ -119,32 +130,37 @@ internal sealed class Simplifier
             if (Math.Max(Square(toA), Square(toB)) > LongestEdge * LongestEdge * _cell * _cell) return false;
             // Triangles are stored clockwise, so the cross product points into the ground.
             var normal = Cross(toB, toA);
-            if (Dot(normal, _normals[v]) <= 0.9f * MathF.Sqrt(Square(normal)) || Square(normal) < 1e-6f * _cell * _cell * _cell * _cell) return false;
+            if (Dot(normal, _normals[v]) <= 0.7f * MathF.Sqrt(Square(normal)) || Square(normal) < 1e-6f * _cell * _cell * _cell * _cell) return false;
         }
         return true;
     }
 
-    private ChunkMesh Pack(ChunkMesh mesh)
+    private ChunkMesh Pack(ChunkId id, float[] water, int[] waterIndices)
     {
-        var place = new int[_positions.Length];
-        Array.Fill(place, -1);
-        var positions = new List<float>();
-        var normals = new List<float>();
-        var materials = new List<byte>();
-        var indices = new List<int>();
-        for (var i = 0; i < _indices.Length; i++)
+        if (_place.Length < _vertices) _place = new int[_vertices + _vertices / 2];
+        Array.Fill(_place, -1);
+        int vertices = 0, corners = 0;
+        for (var i = 0; i < _corners; i++)
         {
             if (_indices[i - i % 3] < 0) continue;
-            var v = _indices[i];
-            if (place[v] < 0)
-            {
-                place[v] = positions.Count / 3;
-                positions.AddRange(mesh.Positions.AsSpan(v * 3, 3));
-                normals.AddRange(mesh.Normals.AsSpan(v * 3, 3));
-                materials.AddRange(mesh.Materials.AsSpan(v * Materials.Count, Materials.Count));
-            }
-            indices.Add(place[v]);
+            corners++;
+            ref var place = ref _place[_indices[i]];
+            if (place < 0) place = vertices++;
         }
-        return mesh with { Positions = [.. positions], Normals = [.. normals], Materials = [.. materials], Indices = [.. indices] };
+        var positions = new float[vertices * 3];
+        var normals = new float[vertices * 3];
+        var materials = new byte[vertices * Materials.Count];
+        var indices = new int[corners];
+        for (var v = 0; v < _vertices; v++)
+        {
+            if (_place[v] is not (>= 0 and var to)) continue;
+            _positions[v].CopyTo(positions, to * 3);
+            _normals[v].CopyTo(normals, to * 3);
+            _materials.AsSpan(v * Materials.Count, Materials.Count).CopyTo(materials.AsSpan(to * Materials.Count));
+        }
+        corners = 0;
+        for (var i = 0; i < _corners; i++)
+            if (_indices[i - i % 3] >= 0) indices[corners++] = _place[_indices[i]];
+        return new ChunkMesh(id, positions, normals, materials, indices, water, waterIndices);
     }
 }
