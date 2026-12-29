@@ -22,6 +22,8 @@ const OPEN_HZ := 20000.0
 const GREY_HZ := 260.0
 const GREY_DB := -38.0
 const WATER_HZ := 420.0
+## Milliseconds the end of the game waits for the sound thread at most.
+const SETTLE_MOST := 250
 enum {FILTER, ROOM}
 
 static func ensure() -> void:
@@ -72,3 +74,15 @@ static func set_air(grey: float, under_water: float, closed: float) -> void:
 	(AudioServer.get_bus_effect(at, FILTER) as AudioEffectLowPassFilter).cutoff_hz = clampf(open, 60.0, OPEN_HZ)
 	(AudioServer.get_bus_effect(at, ROOM) as AudioEffectReverb).wet = 0.30 * closed * closed
 	AudioServer.set_bus_volume_db(at, GREY_DB * grey)
+
+## Waits until the sound thread has let go of what was just stopped; for the very end of the game. The thread takes a stopped sound out in
+## its next round, and the engine does not wait for it: what it still holds then is reported as lost.
+static func settle() -> void:
+	var until := Time.get_ticks_msec() + SETTLE_MOST
+	var rounds := 0
+	var since := AudioServer.get_time_since_last_mix()
+	while rounds < 2 and Time.get_ticks_msec() < until:
+		OS.delay_msec(1)
+		var now := AudioServer.get_time_since_last_mix()
+		if now < since: rounds += 1
+		since = now

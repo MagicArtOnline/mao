@@ -55,6 +55,9 @@ static func _placed_player() -> AudioStreamPlayer3D:
 	player.panning_strength = 0.8
 	return player
 
+func _exit_tree() -> void:
+	for voice in _voices: voice.player.stop()
+
 ## Starts a sound at a place. db and pitch come on top of the table's. False when it was not started.
 func play(sound: String, at: Vector3, db: float = 0.0, pitch: float = 1.0) -> bool:
 	return _start(sound, at, db, pitch) != null
