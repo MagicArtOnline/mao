@@ -171,7 +171,9 @@ func _backend(name: String) -> void:
 	check(scene._work(Vector3i(7, 2, 10), true, true).status == "ok" and scene.model.mana == 0, tag + "exactly enough mana for a fill")
 	check(scene._work(Vector3i(7, 2, 9), true, true).status == "insufficient_mana" and scene.site_work.material == 3, tag + "unfunded fill consumes no material")
 	snap.mana = 100
-	scene.model.restore(snap)
+	# a full store holds no part of the next mana
+	if snap.has("absorption"): snap.absorption.remainder = 0
+	check(scene.model.restore(snap), tag + "setup: the store is full again")
 	# save, change, load
 	await until(func(): return scene.terrain.idle())
 	scene._save()
