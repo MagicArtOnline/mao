@@ -27,6 +27,8 @@ var _coming: Array = []
 var _calm := 0.0
 var _store := 0
 var _breathing := ""
+## What is looked at closely, or was a moment ago.
+var _read := ""
 
 func _init(lab, voices) -> void:
 	_lab = lab
@@ -73,11 +75,14 @@ static func _louder(amount: float, usual: float) -> float:
 
 ## Everything that burns now, as loud as its flames are high. What is looked at closely is heard past the silent world.
 func _fires() -> Dictionary:
+	# until the world is all back, or the fire would be gone for a moment
+	if _lab.inspect.id != "": _read = _lab.inspect.id
+	elif _lab.inspect.amount == 0.0: _read = ""
 	var out := {}
 	for slot in _lab.fx.blaze.slots:
 		if slot.level <= 0.0 or not is_instance_valid(_lab.objects.get(slot.id)): continue
 		out["fire:" + slot.id] = {"sound": "fire_small", "level": slot.level, "at": _lab.objects[slot.id].to_global(slot.spot),
-			"pitch": lerpf(FIRE_PITCH.x, FIRE_PITCH.y, clampf(slot.size, 0.0, 1.0)), "bus": Buses.WORLD if slot.id == _lab.inspect.id else Buses.AIR}
+			"pitch": lerpf(FIRE_PITCH.x, FIRE_PITCH.y, clampf(slot.size, 0.0, 1.0)), "bus": Buses.WORLD if slot.id == _read else Buses.AIR}
 	return out
 
 func _cultivate() -> void:

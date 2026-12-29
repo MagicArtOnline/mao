@@ -14,8 +14,8 @@ const PLACES := {
 ## Metres above the station, and above the ground when flying, at which the wind is as strong as it gets.
 const HIGH := 110.0
 const ALOFT := 45.0
-## Flying speed that is wind in the ears by itself.
-const FAST := 26.0
+## Speeds between which moving is wind in the ears by itself; the slower one is faster than anybody runs.
+const FAST := Vector2(8.0, 26.0)
 ## Seconds between birds, least and most, by the time of day.
 const BIRDS := {"morning": Vector2(3.0, 9.0), "dusk": Vector2(14.0, 34.0)}
 const OWLS := Vector2(45.0, 100.0)
@@ -47,7 +47,7 @@ func step(delta: float, closed: float) -> void:
 		_wait = LOOK_AGAIN
 		_look_round()
 	var open := 1.0 - 0.75 * closed
-	var windy := clampf(maxf(_exposed, _lab.player.velocity.length() / FAST), 0.0, 1.0) * open
+	var windy := clampf(maxf(_exposed, inverse_lerp(FAST.x, FAST.y, _lab.player.velocity.length())), 0.0, 1.0) * open
 	var night := 1.0 if _dusk() else 0.0
 	_voices.hold("air", {
 		"wind_low": {"sound": "wind_low", "level": lerpf(0.55, 0.95, windy) * open},
@@ -101,8 +101,10 @@ func _birds(delta: float, open: float) -> void:
 	_owl -= delta
 	_creak -= delta
 	var here: Vector3 = _lab.player.global_position
+	var pause: Vector2 = BIRDS.dusk if _dusk() else BIRDS.morning
+	_bird = minf(_bird, pause.y) # the morning may have come in between
 	if _bird <= 0.0:
-		_bird = _between(BIRDS.dusk if _dusk() else BIRDS.morning)
+		_bird = _between(pause)
 		if _voices.random.randf() < _place.birds * open: _voices.play("tit" if not _dusk() and _voices.random.randf() < 0.45 else "blackbird", here + _somewhere())
 	if _owl <= 0.0:
 		_owl = _between(OWLS)

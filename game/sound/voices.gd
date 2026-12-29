@@ -1,6 +1,9 @@
 extends Node
 ## Plays the sounds of sound_table.gd by name. It keeps the number of sounds at once in bounds, never starts the same sound twice in one
 ## moment, never plays the same variation twice in a row, and lets a sound that has to go fade instead of cutting it off.
+## A sound has begun; for tests and for tools/sound/tour.gd.
+signal started(sound: String, placed: bool)
+
 const Table = preload("res://sound/sound_table.gd")
 const Buses = preload("res://sound/buses.gd")
 ## Players kept free for what starts while a sound that was pushed out still fades.
@@ -8,6 +11,8 @@ const SPARE := 4
 ## Seconds a sound takes to go when it is pushed out.
 const GIVE_WAY := 0.05
 const SILENT := -80.0
+## A held sound begins above this level.
+const FAINT := 0.03
 ## The most a held sound may change its pitch in a second, as a share.
 const BEND := 1.2
 
@@ -47,7 +52,6 @@ func _init(placed: int, flat: int) -> void:
 
 static func _placed_player() -> AudioStreamPlayer3D:
 	var player := AudioStreamPlayer3D.new()
-	player.max_db = 6.0
 	player.panning_strength = 0.8
 	return player
 
@@ -75,7 +79,7 @@ func hold(group: String, wanted: Dictionary) -> void:
 		_groups[group][key] = true
 		var voice: Voice = _loops.get(key)
 		if voice == null:
-			if want.level < 0.01: continue
+			if want.level < FAINT: continue
 			voice = _start(want.sound, want.get("at", Vector3.INF), 0.0, want.get("pitch", 1.0), true)
 			if voice == null: continue
 			_loops[key] = voice
@@ -128,6 +132,7 @@ func _start(sound: String, at: Vector3, db: float, pitch: float, held: bool = fa
 	# two fires must not burn in step
 	voice.player.play(random.randf() * stream.get_length() if held else 0.0)
 	_voices.append(voice)
+	started.emit(sound, placed)
 	return voice
 
 ## Whether one more may start, pushing out the least important if that one matters less.
@@ -165,7 +170,10 @@ func _process(_delta: float) -> void:
 		_voices.remove_at(i)
 
 func _tell(voice: Voice) -> void:
-	voice.player.volume_db = SILENT if voice.level <= 0.0 else voice.db + linear_to_db(voice.level * voice.level)
+	var db := SILENT if voice.level <= 0.0 else voice.db + linear_to_db(voice.level * voice.level)
+	voice.player.volume_db = db
+	# nothing grows beyond its row by being close
+	if voice.placed: voice.player.max_db = db
 
 func _clock_now() -> float:
 	return Time.get_ticks_msec() / 1000.0

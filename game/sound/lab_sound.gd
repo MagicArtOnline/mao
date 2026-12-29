@@ -17,6 +17,8 @@ const READ_PITCH := {"stone": 0.75, "wood": 1.0, "cloth": 1.125, "clay": 1.25, "
 ## Something of the lab that the interface answers to: "save", "load", "refused_io".
 signal told(what: String)
 
+## Nothing begins while this is set: the loading screen shows every spell once (shell/warm_up.gd).
+var deaf := false
 var voices := Voices.new(24, 10)
 var body: BodySounds
 var spells: SpellSounds
@@ -46,6 +48,7 @@ func _exit_tree() -> void:
 	Buses.set_air(0.0, 0.0, 0.0)
 
 func step(delta: float) -> void:
+	if deaf: return
 	var camera: Camera3D = _lab.camera
 	ears.global_transform = Transform3D(camera.global_basis.orthonormalized(), _lab.view.eye().lerp(camera.global_position, EARS))
 	body.step(delta)
@@ -56,6 +59,7 @@ func step(delta: float) -> void:
 	_read()
 
 func play(events: Array) -> void:
+	if deaf: return
 	if events.any(func(e: Dictionary) -> bool: return e.kind != "read"): body.reach_out()
 	spells.play(events)
 

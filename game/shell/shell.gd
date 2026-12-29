@@ -77,7 +77,6 @@ func start(resume: bool) -> void:
 	_close_pages()
 	_end_world()
 	state = State.LOADING
-	sounds.title(false)
 	if Book.available("land"): ProjectSettings.set_setting("mao/land/name", book.value("land"))
 	loading = LoadingScreen.new(_tokens, _tip)
 	_tip += 1
@@ -108,6 +107,7 @@ func _on_loaded(made: Node3D, refused: String) -> void:
 		else: ask("ask_no_load", Text.t("ask_no_load_words", [Text.reason(refused)]), [])
 		return
 	_fade_out(loading)
+	sounds.title(false)
 	state = State.PLAYING
 	if apply.away: open_pause()
 	else: _play_on()

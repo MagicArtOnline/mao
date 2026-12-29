@@ -37,6 +37,9 @@ Every menu works with the arrow keys, Tab, Enter and Esc. Settings take effect w
 `mao-settings.cfg` in the user data folder; delete that file to start over. The window can have any size from 960x540; its size,
 place and screen are remembered. **Controls** lists every key; choose one to change it. A key that is taken is swapped.
 
+**Sound** has a volume for everything, the world, magic and the interface, one sound for both ears, and a switch for the breath you hear
+while you sit. Nothing is told by sound alone: whatever you hear can also be seen. There is no music yet.
+
 | Quality | What it takes away from the full picture |
 |---|---|
 | High | Nothing: the look as it is made |
@@ -215,6 +218,7 @@ world loads and that spell stays asleep (dormant) and is kept, not erased, when 
 **The interface has only been looked at in screenshots** from a software renderer (`tools/screenshot`), at 1280x720, 1920x1080
 and 2560x1440. Mouse feel, motion, the cursor release/capture and real GPUs are unchecked. You connect steps with dropdowns;
 the lines only show the result, and cards cannot be dragged (the model stores positions, the view works out its own).
+The sound has been measured (loudness, clicks, timing), but nobody has listened to it yet.
 What is tested headless: the model, the control tree driven by the signals the controls emit (button pressed, option
 selected, key events), the lab wiring, and the saves.
 
@@ -225,7 +229,7 @@ mouse capture and performance are untested. Expect rough edges.
 
 ## Known limits
 
-The workbench is a lab tool: one running spell at a time (a world save with several is loaded, and the first one drives the overlay), graphs in their own file, no sound. No production spell graph, no infinite terrain, no multiplayer, no sound. Terrain is the
+The workbench is a lab tool: one running spell at a time (a world save with several is loaded, and the first one drives the overlay), graphs in their own file. No production spell graph, no infinite terrain, no multiplayer, no music. Terrain is the
 temporary Godot/GDScript layer. Unsigned exe; the zip is about 100 MB because it bundles
 the Godot engine and the .NET runtime.
 

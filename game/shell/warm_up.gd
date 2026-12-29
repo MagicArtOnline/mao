@@ -17,6 +17,7 @@ const HOT := 400
 
 ## The parts to run one after another, each with a wait of its own: a loading screen counts them.
 static func run(world: Node3D, tree: SceneTree, step: Callable) -> void:
+	world.sound.deaf = true
 	var camera: Camera3D = world.camera
 	var view := camera.transform
 	var hidden := tree.get_nodes_in_group(GROUP).filter(func(node: Node) -> bool: return world.is_ancestor_of(node) and not node.visible)
@@ -38,6 +39,7 @@ static func run(world: Node3D, tree: SceneTree, step: Callable) -> void:
 	world.fx.feel.reset()
 	for id in world.objects: world._look_thermal(id, world.model.target(id).temperature)
 	world._refresh_waits()
+	world.sound.deaf = false
 
 static func _show_spells(world: Node3D, tree: SceneTree) -> void:
 	var id: String = world.objects.keys()[0]

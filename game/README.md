@@ -102,6 +102,22 @@ This does not decide how the game represents terrain: the land is only seen and 
 - `body/` is the character that is seen: see [body/README.md](body/README.md).
 - `tests/test_view.gd` checks the key, equal aim in both views, reach, walls, the camera in narrow places, feet, hands and settings.
 
+## Sound
+
+`sound/lab_sound.gd` is called once each physics step and with the same plain events as the spell effects; nothing comes back from it, nothing is saved.
+
+- **`sound/sound_table.gd`** has a row for every sound: files, bus, loudness, spread, distance, importance. Level changes belong there.
+- **`sound/voices.gd`** plays them: a limited number at once, never the same one twice in a moment, no two equal variations in a row, a fade
+  instead of a cut. **`sound/buses.gd`** has the buses (World with the Air in it, Magic, Interface) and a limiter. There is no music and so no bus for it.
+- What is heard when: `body_sounds.gd` (steps by ground, landing, cloth), `spell_sounds.gd`, `thing_sounds.gd` (knocks, rolling), `air_sounds.gd`
+  (wind, animals, stream, fire, the strong places), `surroundings.gd` (closed places, under water, the grey world). `footfall()` is the one place
+  that turns a step into a sound; when the avatar has a signal `footstep` it is used, otherwise the gait is watched.
+- The ears are between the character's head and the camera, turned like the camera.
+- **Files** are made by `tools/sound/make.py`; `sound/SOURCES.json` says for each whether it was made by script or comes from a recording, with
+  link, author, licence and SHA-256. `tools/sound/check.py` measures them, `tools/sound/tour.gd` records a walk through the game and
+  `tools/sound/listen.py` measures that. Numbers can find clicks and wrong levels, not whether it sounds good: that needs an ear.
+- `tests/test_sound.gd` covers the table, the buses, the limits of the voices and that things sound when they happen.
+
 ## Spell workbench
 
 Tab opens an in-lab editor for Magic Graph spells (controls and limits in [PLAY.md](PLAY.md)). It is split so the rules stay in

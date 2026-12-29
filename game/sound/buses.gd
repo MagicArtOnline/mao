@@ -15,6 +15,8 @@ const MASTER := "Master"
 const PARENTS := {WORLD: MASTER, AIR: WORLD, MAGIC: MASTER, INTERFACE: MASTER}
 ## No single place may be louder than this, whatever comes together (decibels, full scale).
 const CEILING := -1.5
+## Decibels the whole mix is raised by; the rows of sound_table.gd are set against each other, this against other games.
+const LIFT := 4.0
 ## Hearing everything: the filter is open above what an ear can hear.
 const OPEN_HZ := 20000.0
 const GREY_HZ := 260.0
@@ -49,13 +51,14 @@ static func ensure() -> void:
 	var limiter := AudioEffectHardLimiter.new()
 	limiter.ceiling_db = CEILING
 	AudioServer.add_bus_effect(0, limiter)
+	set_volume(MASTER, 1.0)
 
 ## How loud the player wants a part, 0 to 1. The ear hears steps of loudness, not of power, so the middle of the slider is about half as loud.
 static func set_volume(bus: String, share: float) -> void:
 	ensure()
 	var at := AudioServer.get_bus_index(bus)
 	AudioServer.set_bus_mute(at, share <= 0.0)
-	AudioServer.set_bus_volume_db(at, linear_to_db(maxf(share, 0.001) ** 1.7))
+	AudioServer.set_bus_volume_db(at, linear_to_db(maxf(share, 0.001) ** 1.7) + (LIFT if bus == MASTER else 0.0))
 
 ## Both ears get the same, for whoever hears with one.
 static func set_mono(on: bool) -> void:
