@@ -57,7 +57,7 @@ What CI runs (no Godot):
 | architecture | `python3 scripts/checks/architecture.py` | architecture: 0 violation(s) |
 | architecture-selftest | `python3 scripts/checks/architecture.py --selftest` | architecture selftest: 22/22 planted violations caught |
 | links | `python3 scripts/checks/links.py` | 0 broken |
-| core-checks | `dotnet run --project core/MAO.Core.Checks/MAO.Core.Checks.csproj -c Release` | RESULT 24/24 checks passed<br>LEGACY-GOLDEN 4480/4480 rows equal<br>GRAPH-VALIDATOR 75/75 checks passed<br>GRAPH-RUNTIME 48/48 checks passed<br>GRAPH-REPEAT-MEMORY 58/58 checks passed<br>GRAPH-EDITOR 103/103 checks passed<br>GRAPH-PERSIST 74/74 checks passed<br>GRAPH-BODIES 42/42 checks passed<br>SCENARIOS 68/68 passed |
+| core-checks | `dotnet run --project core/MAO.Core.Checks/MAO.Core.Checks.csproj -c Release` | RESULT 24/24 checks passed<br>LEGACY-GOLDEN 4480/4480 rows equal<br>GRAPH-VALIDATOR 75/75 checks passed<br>GRAPH-RUNTIME 48/48 checks passed<br>GRAPH-REPEAT-MEMORY 58/58 checks passed<br>GRAPH-EDITOR 103/103 checks passed<br>GRAPH-PERSIST 74/74 checks passed<br>GRAPH-BODIES 74/74 checks passed<br>SCENARIOS 68/68 passed |
 | terrain-checks | `dotnet run --project core/MAO.Terrain.Checks/MAO.Terrain.Checks.csproj -c Release` | RESULT 115/115 checks passed |
 | character-checks | `dotnet run --project labs/character/checks/CharacterModel.Checks.csproj -c Release` | character-checks: 2153 passed, 0 failed |
 | source-ledger-checks | `dotnet run --project core/MAO.SourceLedger.Checks/MAO.SourceLedger.Checks.csproj -c Release -- contracts/source-queue/source-queue.json` | PASS 9 scenarios, 15 windows, 26 rejection checks |
@@ -85,7 +85,7 @@ With Godot 4.8 (the .NET build), without the Voxel Tools addon (with the addon `
 | test_fx | `godot-mono --headless --path game --script res://tests/test_fx.gd` | RESULT 89/89 checks passed |
 | test_inspect | `godot-mono --headless --path game --script res://tests/test_inspect.gd` | RESULT 32/32 checks passed |
 | test_sky_light | `godot-mono --headless --path game --script res://tests/test_sky_light.gd` | RESULT 27/27 checks passed |
-| test_lab_objects | `godot-mono --headless --path game --script res://tests/test_lab_objects.gd` | RESULT 80/80 checks passed |
+| test_lab_objects | `godot-mono --headless --path game --script res://tests/test_lab_objects.gd` | RESULT 171/171 checks passed |
 | test_terrain_backends | `godot-mono --headless --path game --script res://tests/test_terrain_backends.gd` | RESULT 84/84 checks passed |
 <!-- counts:godot:end -->
 

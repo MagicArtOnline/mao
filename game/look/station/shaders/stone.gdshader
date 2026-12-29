@@ -7,6 +7,7 @@ shader_type spatial;
 uniform vec3 base : source_color = vec3(0.5);
 uniform vec3 vein : source_color = vec3(0.6);
 uniform float layered = 0.0;
+uniform vec3 bed = vec3(0.0, 1.0, 0.0); // across the layers
 uniform float heat = 0.0;
 uniform vec3 touch = vec3(0.0, 0.1, 0.35);
 varying vec3 op;
@@ -31,7 +32,7 @@ void fragment() {
 	vec3 n = normalize(on);
 	float a = tri_noise(op, n, 0.55);
 	float b = tri_noise(op, n, 1.9);
-	float bands = texture(noise_tex, vec2(op.y * mix(0.9, 2.6, layered) + a * 0.22, 0.31)).r;
+	float bands = texture(noise_tex, vec2(dot(op, bed) * mix(0.9, 2.6, layered) + a * 0.22, 0.31)).r;
 	vec3 col = mix(base * 0.78, vein, smoothstep(0.36, 0.66, bands)) * (0.80 + 0.40 * a + 0.22 * (b - 0.5));
 	col = mix(col, vein * 1.18, smoothstep(0.35, 0.95, COLOR.r + (b - 0.5) * 0.6) * 0.55);
 	col *= mix(0.62, 1.0, smoothstep(0.0, 0.35, COLOR.g));
