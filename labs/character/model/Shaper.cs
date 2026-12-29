@@ -18,7 +18,9 @@ public sealed class ShapedBody
 public static class Shaper
 {
     public const float ShortestMetres = 1.55f, AverageMetres = 1.72f, TallestMetres = 1.95f;
-    private const float FaceBudget = 2.7f, LimbWeightGap = 0.3f, LimbMuscleGap = 0.42f;
+    private const float FaceBudget = 3.0f, LimbWeightGap = 0.3f, LimbMuscleGap = 0.42f;
+    /// <summary>How much of the source's strongest and fullest builds the end of a slider takes.</summary>
+    private const float FullMuscle = 1.7f, FullWeight = 1.0f;
 
     /// <summary>Face sliders: shapes pulled by a slider and how far a full slider goes.</summary>
     private static readonly (string Key, float Less, float More, (string Shape, float Share)[] Shapes)[] Face =
@@ -77,6 +79,13 @@ public static class Shaper
         return new ShapedBody { Points = at, Height = top - floor, Softened = softened };
     }
 
+    /// <summary>How clearly muscles are drawn on the skin of torso, arms and legs: strong ones under little fat, 0 to 1.</summary>
+    public static Vector3 Definition(CharacterRecord r)
+    {
+        float Of(string part) => (0.10f + 0.90f * FaceMap.Smooth(0.45f, 0.95f, r.Unit(part + "_muscle"))) * FaceMap.Smooth(1.0f, 0.25f, r.Unit(part + "_weight")) * (1 - 0.35f * r.Unit("age"));
+        return new Vector3(Of("torso"), Of("arm"), Of("leg"));
+    }
+
     private static (float Floor, float Top) Extent(BodyData body, Vector3[] at)
     {
         float low = float.MaxValue, high = float.MinValue;
@@ -104,18 +113,45 @@ public static class Shaper
         float Weight(float v) => 0.12f + 0.84f * v;
         float[] muscle = [Muscle(torsoMuscle), Muscle(armMuscle), Muscle(legMuscle), 0.5f + 0.4f * (Muscle(torsoMuscle) - 0.5f)];
         float[] weight = [Weight(torsoWeight), Weight(armWeight), Weight(legWeight), 0.5f + 0.75f * (Weight(torsoWeight) - 0.5f)];
-        // the source keeps a full figure under low muscle, so added weight also softens; below, strong builds are pushed further
-        for (int i = 0; i < 4; i++) muscle[i] -= (i == 3 ? 0.12f : 0.42f) * Math.Max(0, 2 * weight[i] - 1) * Math.Min(muscle[i], 1 - 0.75f * muscle[i]);
-        string[] steps = ["min", "average", "max"];
-        static float Step(float v, int step) => Math.Max(0, 1 - Math.Abs(v * 2 - step));
+        // Muscle and weight are added, not mixed: each slider makes the same change wherever the other one stands. (Mixing the
+        // source's nine builds would couple them; there, weight hardly shows on a body with average muscle.)
         foreach ((string sex, float s) in new[] { ("female", 1 - male), ("male", male) })
             foreach ((string age, float a) in new[] { ("young", 1 - old), ("old", old) })
-                for (int i = 0; i < 3; i++)
-                    for (int j = 0; j < 3; j++)
-                    {
-                        float Part(int region) => s * a * Step(muscle[region], i) * Step(weight[region], j) * (i == 2 && region < 3 ? 1.45f : 1);
-                        all.Add(new($"build.{sex}.{age}.{steps[i]}.{steps[j]}", Part(0), Part(1), Part(2), Part(3)));
-                    }
+            {
+                void Add(string build, Func<int, float> share) => all.Add(new($"build.{sex}.{age}.{build}", s * a * share(0), s * a * share(1), s * a * share(2), s * a * share(3)));
+                float More(float[] of, int region) => Math.Max(0, 2 * of[region] - 1);
+                float Less(float[] of, int region) => Math.Max(0, 1 - 2 * of[region]);
+                float Full(int region) => More(weight, region) * (region == 3 ? 0.7f : FullWeight);
+                float Thin(int region) => Less(weight, region);
+                Add("min.max", Full);
+                Add("min.average", region => Less(muscle, region) - Full(region) - 0.5f * Thin(region));
+                Add("min.min", region => 0.5f * Thin(region));
+                Add("average.min", region => 0.5f * Thin(region));
+                Add("max.average", region => More(muscle, region) * (region == 3 ? 1 : FullMuscle));
+            }
+        // the source's own shapes for single parts carry the two ends further than its whole builds do
+        void Region(string shape, float torso, float arms, float legs)
+        {
+            foreach (string way in new[] { "-", "+" })
+            {
+                float Way(float v) => Math.Max(0, way == "-" ? -v : v);
+                if (Way(torso) + Way(arms) + Way(legs) > 0) all.Add(new(shape + way, Way(torso), Way(arms), Way(legs), 0));
+            }
+        }
+        float[] strong = [.. muscle.Select(v => 2 * v - 1)], heavy = [.. weight.Select(v => 2 * v - 1)];
+        // the shoulder belongs to the torso and to the arm, so its shape is given to both alike
+        float shoulder = 0.5f * (strong[0] + strong[1]);
+        Region("muscle.shoulder", 0.95f * shoulder, 0.95f * shoulder, 0);
+        Region("muscle.upperarm", 1.1f * strong[1], 1.1f * strong[1], 0);
+        Region("muscle.forearm", 0, 0.9f * strong[1], 0);
+        Region("muscle.chest", 0.6f * strong[0], 0.6f * strong[0], 0);
+        Region("muscle.back", 0.8f * strong[0], 0.8f * strong[0], 0);
+        Region("muscle.thigh", 0.7f * strong[2], 0, 0.7f * strong[2]);
+        Region("muscle.calf", 0, 0, 0.8f * strong[2]);
+        Region("fat.upperarm", 0.5f * heavy[1], 0.5f * heavy[1], 0);
+        Region("fat.forearm", 0, 0.4f * heavy[1], 0);
+        Region("fat.thigh", 0.4f * heavy[2], 0, 0.4f * heavy[2]);
+        Region("fat.calf", 0, 0, 0.5f * heavy[2]);
 
         // three source faces, freely mixed; the body below the neck keeps their even mix
         float[] mix = [.. new[] { "face_a", "face_b", "face_c" }.Select(k => MathF.Pow(r.Unit(k), 3))];
@@ -144,7 +180,9 @@ public static class Shaper
         if (belly > 0 && torsoWeight < 0.3f) { belly *= torsoWeight / 0.3f; softened.Add("belly kept in line with the thin torso"); }
         Both("belly", belly * 0.8f);
         Both("legs", r.Centred("legs") * 0.5f);
+        Both("head_fat", 0.45f * Math.Clamp(2 * weight[0] - 1, -0.5f, 1));
         Both("neck", r.Centred("neck") * 0.6f);
+        all.Add(new("mouth_shut+", 0.5f));
         Both("hands", r.Centred("hands") * 0.45f);
         Both("feet", r.Centred("hands") * 0.3f);
         float bust = r.Centred("bust") * (bust0(male));

@@ -23,6 +23,8 @@ public sealed class Materials
         Skin.SetShaderParameter("freckles", r.Unit("freckles"));
         Skin.SetShaderParameter("shine", r.Unit("shine"));
         Skin.SetShaderParameter("lines", r.Unit("lines") * (0.25f + 1.1f * r.Unit("age")));
+        System.Numerics.Vector3 drawn = Shaper.Definition(r);
+        Skin.SetShaderParameter("muscle", new Vector3(drawn.X, drawn.Y, drawn.Z));
         Skin.SetShaderParameter("darkness", tone);
         Skin.SetShaderParameter("brow_thickness", 1 + 0.45f * r.Centred("brows"));
         Skin.SetShaderParameter("scalp_cover", r["hair"] == 0 ? 0.12f : 1f);

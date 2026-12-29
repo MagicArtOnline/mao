@@ -73,6 +73,18 @@ def shape_list() -> dict[str, list[str]]:
     scaled("waist", "torso/measure-waist-circ")
     scaled("seat", "buttocks/buttocks-volume")
     scaled("belly", "stomach/stomach-tone", less="incr", more="decr")
+    # muscle and fat of single parts, so that the two can be set without each other
+    for part, path in {"upperarm": "arms/{}-upperarm", "forearm": "arms/{}-lowerarm", "thigh": "legs/{}-upperleg",
+                       "calf": "legs/{}-lowerleg"}.items():
+        for kind in ("muscle", "fat"):
+            pair(f"{kind}.{part}", [path.format(side) + f"-{kind}-decr" for side in "lr"],
+                 [path.format(side) + f"-{kind}-incr" for side in "lr"])
+    pair("muscle.shoulder", [f"arms/{side}-upperarm-shoulder-muscle-decr" for side in "lr"],
+         [f"arms/{side}-upperarm-shoulder-muscle-incr" for side in "lr"])
+    scaled("muscle.chest", "torso/torso-muscle-pectoral")
+    scaled("muscle.back", "torso/torso-muscle-dorsi")
+    pair("mouth_shut", ["mouth/mouth-lowerlip-middle-down", "mouth/mouth-upperlip-middle-up"],
+         ["mouth/mouth-lowerlip-middle-up", "mouth/mouth-upperlip-middle-down"])
     scaled("neck", "neck/neck-scale-horiz")
     scaled("neck_length", "neck/neck-scale-vert")
     pair("legs", ["legs/upperlegs-height-decr", "legs/lowerlegs-height-decr"],
