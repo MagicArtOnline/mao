@@ -101,12 +101,15 @@ This does not decide how the game represents terrain: the land is only seen and 
 
 ## View and character
 
-- `view/view.gd` places the camera and says what is aimed at, in both views; `view/boom.gd` keeps the camera out of walls. Third person only
+- `view/view.gd` places the camera and says what is aimed at, in both views; `view/boom.gd` keeps the camera out of walls, `view/follow.gd` lets it come a
+  little after a run, a stop and a landing (off with calm effects, less with less camera shake). Third person only
   moves the camera: looking, walking, reach and saves are the same. The crosshair finds the point, then a second ray from the character's
   eyes decides about reach and about what is in the way.
 - `view/view_settings.gd` holds the player's choices and, in `THIRD_PERSON_BY_DEFAULT`, the view a new player starts with (third person; tests that place the camera by hand set `starts_in_third`).
 - `body/` is the character that is seen: see [body/README.md](body/README.md).
-- `tests/test_view.gd` checks the key, equal aim in both views, reach, walls, the camera in narrow places, feet, hands and settings.
+- `tests/test_view.gd` checks the key, equal aim in both views, reach, walls, the camera in narrow places, feet, hands, settings and how the camera follows.
+- `tests/test_motion.gd` plays every move of the character on a bare floor (`motion_stage.gd`) and measures feet, joints and jumps between frames;
+  `MOTION_TABLE=1` prints the numbers.
 
 ## Sound
 
@@ -227,7 +230,7 @@ GDScript mode existed; it was removed once the parity checks passed.)
 
 | Key | Action |
 |---|---|
-| WASD / mouse | Move, look |
+| WASD / mouse | Move, look; edges up to 0.25 m are walked over (`scripts/steps.gd`) |
 | 1 / 2 / 3 | Heat / push / heat then push |
 | Q / E | Toggle heat / push in recipe; insertion order determines execution |
 | 4 / 5 | Experimental excavate / fill tools |

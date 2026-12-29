@@ -9,6 +9,8 @@ func _init(ui_tokens) -> void:
 	shade()
 	var parts := sheet(Text.t("menu_credits"))
 	label(parts[0], Text.t("credits_game"), "BodyLabel", true)
+	label(parts[0], Text.t("credits_people_head"), "CapsLabel")
+	label(parts[0], Text.t("credits_people"), "BodyLabel", true)
 	label(parts[0], Text.t("credits_font_head"), "CapsLabel")
 	label(parts[0], Text.t("credits_font"), "BodyLabel", true)
 	label(parts[0], Text.t("credits_engine_head"), "CapsLabel")

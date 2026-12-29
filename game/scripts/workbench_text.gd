@@ -164,6 +164,7 @@ const S := {
 	"credits_font_head": "LETTERING", "credits_font": "Titles and numbers are set in Seshat by Sora Sagano (dotcolon.net), given to everyone under CC0 1.0.",
 	"credits_engine_head": "ENGINE", "credits_engine": "This game uses Godot Engine %s, available under the following licence:",
 	"credits_parts_head": "PARTS OF THE ENGINE", "credits_parts": "Godot Engine contains software by others. These are their notices and licences:",
+	"credits_people_head": "THE TRAVELLER", "credits_people": "His hands and the measures of his body come from the base mesh of the MakeHuman community (MPFB2, makehumancommunity.org), which it gives to everyone under CC0 1.0. Everything else on him is made by the game's team.",
 	"credits_dotnet_head": "RUNTIME", "credits_dotnet": "The rules of the world run on .NET, copyright (c) .NET Foundation and Contributors, under the MIT licence (the same text as Godot's, above).",
 }
 

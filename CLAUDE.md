@@ -59,7 +59,6 @@ What CI runs (no Godot):
 | links | `python3 scripts/checks/links.py` | 0 broken |
 | core-checks | `dotnet run --project core/MAO.Core.Checks/MAO.Core.Checks.csproj -c Release` | RESULT 24/24 checks passed<br>LEGACY-GOLDEN 4480/4480 rows equal<br>GRAPH-VALIDATOR 75/75 checks passed<br>GRAPH-RUNTIME 48/48 checks passed<br>GRAPH-REPEAT-MEMORY 58/58 checks passed<br>GRAPH-EDITOR 103/103 checks passed<br>GRAPH-PERSIST 74/74 checks passed<br>GRAPH-BODIES 74/74 checks passed<br>SCENARIOS 68/68 passed |
 | terrain-checks | `dotnet run --project core/MAO.Terrain.Checks/MAO.Terrain.Checks.csproj -c Release` | RESULT 115/115 checks passed |
-| character-checks | `dotnet run --project labs/character/checks/CharacterModel.Checks.csproj -c Release` | character-checks: 7014 passed, 0 failed |
 | source-ledger-checks | `dotnet run --project core/MAO.SourceLedger.Checks/MAO.SourceLedger.Checks.csproj -c Release -- contracts/source-queue/source-queue.json` | PASS 9 scenarios, 15 windows, 26 rejection checks |
 | source-queue-fixtures | `python3 tools/source-queue/check_fixtures.py` | PASS 9 scenarios, 15 windows; 6 invalid fixture mutations rejected (Python oracle only) |
 | parity | `python3 tools/parity/run.py` | PARITY OK: 0 unexpected difference(s), 3 known divergence(s) |
@@ -75,7 +74,7 @@ With Godot 4.8 (the .NET build), without the Voxel Tools addon (with the addon `
 |---|---|---|
 | parity-live | `python3 tools/parity/run.py --live --bridge` | PARITY OK: 0 unexpected difference(s), 3 known divergence(s) |
 | test_world | `godot-mono --headless --path game --script res://tests/test_world.gd` | RESULT 24/24 checks passed |
-| test_movement | `godot-mono --headless --path game --script res://tests/test_movement.gd` | RESULT 16/16 checks passed |
+| test_movement | `godot-mono --headless --path game --script res://tests/test_movement.gd` | RESULT 45/45 checks passed |
 | test_graph_bridge | `godot-mono --headless --path game --script res://tests/test_graph_bridge.gd` | RESULT 61/61 checks passed |
 | test_graph_persist | `godot-mono --headless --path game --script res://tests/test_graph_persist.gd` | RESULT 49/49 checks passed |
 | test_spell_workbench | `godot-mono --headless --path game --script res://tests/test_spell_workbench.gd` | RESULT 115/115 checks passed |
@@ -85,14 +84,16 @@ With Godot 4.8 (the .NET build), without the Voxel Tools addon (with the addon `
 | test_fx | `godot-mono --headless --path game --script res://tests/test_fx.gd` | RESULT 89/89 checks passed |
 | test_inspect | `godot-mono --headless --path game --script res://tests/test_inspect.gd` | RESULT 32/32 checks passed |
 | test_focus | `godot-mono --headless --path game --script res://tests/test_focus.gd` | RESULT 46/46 checks passed |
-| test_view | `godot-mono --headless --path game --script res://tests/test_view.gd` | RESULT 75/75 checks passed |
+| test_view | `godot-mono --headless --path game --script res://tests/test_view.gd` | RESULT 82/82 checks passed |
+| test_motion | `godot-mono --headless --path game --script res://tests/test_motion.gd` | RESULT 173/173 checks passed |
+| test_traveller | `godot-mono --headless --path game --script res://tests/test_traveller.gd` | RESULT 69/69 checks passed |
 | test_sky_light | `godot-mono --headless --path game --script res://tests/test_sky_light.gd` | RESULT 27/27 checks passed |
 | test_lab_objects | `godot-mono --headless --path game --script res://tests/test_lab_objects.gd` | RESULT 171/171 checks passed |
 | test_open_land | `godot-mono --headless --path game --script res://tests/test_open_land.gd` | RESULT 39/39 checks passed |
 | test_cultivation | `godot-mono --headless --path game --script res://tests/test_cultivation.gd` | RESULT 72/72 checks passed |
 | test_shell | `godot-mono --headless --path game --script res://tests/test_shell.gd` | RESULT 69/69 checks passed |
 | test_sound | `godot-mono --headless --path game --script res://tests/test_sound.gd` | RESULT 51/51 checks passed |
-| test_screens | `godot-mono --headless --path game --script res://tests/test_screens.gd` | RESULT 42/42 checks passed |
+| test_screens | `godot-mono --headless --path game --script res://tests/test_screens.gd` | RESULT 43/43 checks passed |
 | test_terrain_backends | `godot-mono --headless --path game --script res://tests/test_terrain_backends.gd` | RESULT 85/85 checks passed |
 <!-- counts:godot:end -->
 

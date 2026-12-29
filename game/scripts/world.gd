@@ -139,7 +139,7 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 	cultivation.stand()
 	if terrain_hit.is_empty():
 		_report(Text.reason("no_terrain"), "refused")
-		hud.refuse()
+		_show_refused()
 		sound.spells.refuse(avatar.hand())
 		EventLog.shared().record("terrain", {"outcome": "refused", "code": "no_terrain", "tool": tool})
 		return [{"status": "out_of_contact", "cost": 0}]
@@ -151,7 +151,7 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 		_report(Text.t("action_done", [action, result.cost]), "ok")
 	else:
 		_report(Text.t("refused_plain", [action, Text.reason(str(result.status))]), "refused")
-		hud.refuse()
+		_show_refused()
 		sound.spells.refuse(avatar.hand())
 	if result.status == "ok":
 		unsaved = true

@@ -9,8 +9,8 @@ const TURN_SPEED := 2.4
 const DRAG := 0.009
 ## Share of the distance to the wished angle that is left after a second: the figure follows softly.
 const SOFTNESS := 0.0004
-const EYE := Vector3(0.0, 1.02, 4.5)
-const LOOK_AT := Vector3(0.0, 0.80, 0.0)
+const EYE := Vector3(0.0, 1.10, 4.7)
+const LOOK_AT := Vector3(0.0, 0.90, 0.0)
 const OPENING := 25.5
 
 var turn := REST_TURN
@@ -78,7 +78,7 @@ func _light(mana: Color) -> void:
 	air.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	_view.add_child(air)
 	# a warm lamp in front, the sky from the other side, and mana as the edge that lifts the figure off the dark
-	for row in [[Vector3(-38, -42, 0), Color(1.0, 0.88, 0.72), 0.62, true], [Vector3(-12, 62, 0), Color(0.60, 0.72, 1.0), 0.28, false], [Vector3(-20, 155, 0), mana.lightened(0.35), 1.0, false]]:
+	for row in [[Vector3(-38, -42, 0), Color(1.0, 0.88, 0.72), 0.44, true], [Vector3(-12, 62, 0), Color(0.60, 0.72, 1.0), 0.28, false], [Vector3(-20, 155, 0), mana.lightened(0.35), 1.0, false]]:
 		var lamp := DirectionalLight3D.new()
 		lamp.rotation_degrees = row[0]
 		lamp.light_color = row[1]
@@ -111,3 +111,4 @@ func _process(_delta: float) -> void:
 	turn = lerpf(turn, _wished, 1.0 - pow(SOFTNESS, step))
 	_table.rotation.y = turn
 	_motion.Advance(Vector3.ZERO, Vector3.ZERO, true, false, Vector3.BACK, false, step)
+	_motion.Hang(step)
