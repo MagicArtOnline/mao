@@ -14,6 +14,7 @@ extends SceneTree
 const World = preload("res://scenes/world.tscn")
 const ShellScene = preload("res://shell/shell.tscn")
 const Controls = preload("res://scripts/controls.gd")
+const ViewSettings = preload("res://view/view_settings.gd")
 const LookRegistry = preload("res://look/look_registry.gd")
 const NAMES := ["lab_idle", "lab_aimed", "lab_heat", "lab_inspect", "lab_push", "lab_refused", "lab_carve", "lab_help", "lab_debug", "wb_empty", "wb_keepwarm", "wb_wires", "wb_dropdown", "wb_cast_trace", "wb_refused", "title", "loading", "pause", "settings"]
 ## States of the game around the world (shell/); they need a start of their own.
@@ -136,6 +137,7 @@ func _pick_example(example_name: String) -> void:
 	await _press_button("example_load")
 
 func _run() -> void:
+	ViewSettings.starts_in_third = false  # these pictures look out of the eyes; view.gd shows third person
 	_draw(false)
 	var looks: Array = LookRegistry.names()
 	if OS.get_environment("SHOT_LOOKS") != "": looks = Array(OS.get_environment("SHOT_LOOKS").split(","))

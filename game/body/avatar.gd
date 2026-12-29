@@ -26,6 +26,7 @@ func _init(player: CharacterBody3D) -> void:
 	body.reshaped.connect(_take_skeleton)
 
 func _ready() -> void:
+	global_position = _player.global_position + Vector3.DOWN * FEET
 	_take_skeleton()
 
 func _take_skeleton() -> void:

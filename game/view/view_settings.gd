@@ -3,14 +3,16 @@ extends RefCounted
 ## display settings (look/fx/fx_settings.gd); never part of a save, and no rule reads it.
 const FILE := "user://mao-display.cfg"
 const SECTION := "view"
-## What a player who never chose gets. The owner wants third person here in the end (D161): change this one word.
-const THIRD_PERSON_BY_DEFAULT := false
+## What a player who never chose gets (D161).
+const THIRD_PERSON_BY_DEFAULT := true
+## The same for tests and pictures that place the camera by hand: they set it to false, and no player's file is touched.
+static var starts_in_third := THIRD_PERSON_BY_DEFAULT
 ## Metres from the shoulder to the camera.
 const MIN_DISTANCE := 1.0
-const MAX_DISTANCE := 2.4
-const USUAL_DISTANCE := 1.5
+const MAX_DISTANCE := 4.5
+const USUAL_DISTANCE := 2.8
 
-static func third_person() -> bool: return _read("third_person", THIRD_PERSON_BY_DEFAULT)
+static func third_person() -> bool: return _read("third_person", starts_in_third)
 static func set_third_person(on: bool) -> void: _write("third_person", on)
 
 static func distance() -> float: return clampf(_read("distance", USUAL_DISTANCE), MIN_DISTANCE, MAX_DISTANCE)
