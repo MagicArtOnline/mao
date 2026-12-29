@@ -136,6 +136,9 @@ public partial class CharacterView : Node3D
         Skeleton.SetBonePosePosition(pelvis, Skeleton.GetBoneRest(pelvis).Origin + _pose.PelvisShift.ToGodot());
     }
 
+    /// <summary>The place a page of the creator looks at, in the scene, for the person as it stands now.</summary>
+    public Vector3 PlaceOf(Part part) => Skeleton.GlobalTransform * (Skeleton.GetBoneGlobalPose(Skeleton.FindBone(part.Bone)) * (part.Look - _body.Reference[_body.Joint(part.Bone)]).ToGodot());
+
     /// <summary>Where a bone is now, in the scene.</summary>
     public Vector3 BonePlace(string bone) => Skeleton.GlobalTransform * Skeleton.GetBoneGlobalPose(Skeleton.FindBone(bone)).Origin;
 }
