@@ -8,7 +8,7 @@ extends SceneTree
 const World = preload("res://scenes/world.tscn")
 const Controls = preload("res://scripts/controls.gd")
 const LookRegistry = preload("res://look/look_registry.gd")
-const STATES := ["stand", "walk", "run", "jump", "fly", "hover", "heat", "push", "read", "wall", "hut", "tunnel", "up", "down", "blocked", "left", "slope", "first", "help"]
+const STATES := ["stand", "walk", "run", "jump", "fly", "hover", "heat", "push", "read", "wall", "hut", "tunnel", "up", "down", "blocked", "first", "left", "slope", "fall", "land", "dig", "press", "sit", "strafe", "help"]
 const ANGLES := {"back": 180.0, "side": -90.0, "front": 0.0, "quarter": 35.0}
 const STRIP := 8
 var lab: Node
@@ -101,6 +101,18 @@ func _state(name: String) -> void:
 			var hut: Node3D = lab.objects.wall
 			_place(hut.global_transform * Vector3(0.6, 0.0, 2.35) + Vector3.UP * 0.3, rad_to_deg(hut.rotation.y) + (0.0 if name == "hut" else 180.0))
 			await _wait(0.8)
+		"sit":
+			lab.avatar.sit(true)
+			await _wait(1.2)
+		"land": await _hold([Controls.JUMP], 0.05); Input.action_release(Controls.JUMP); await _wait(1.02)
+		"fall":
+			_place(Vector3(0, 9, 1), 0)
+			await _wait(0.8)
+		"dig", "press":
+			_press(Controls.TOOL_CUT)
+			lab.avatar.act("cut" if name == "dig" else "fill")
+			await _wait(0.25)
+		"strafe": await _hold([Controls.MOVE_RIGHT], 0.7)
 		"tunnel": await _tunnel()
 		"up": _place(lab.player.position, 0, 55); await _wait(0.8)
 		"down": _place(lab.player.position, 0, -65); await _wait(0.8)
@@ -115,7 +127,6 @@ func _state(name: String) -> void:
 			await _wait(0.6)
 		"help": _press(Controls.HELP); await _wait(0.2)
 		"blocked": await _blocked()
-	print("DBG ", name, " camera %.2f m behind, shoulder %.2f, seen %.2f" % [lab.view.boom.distance, lab.view.boom.side, lab.avatar.body._surface.mesh.surface_get_material(0).get_shader_parameter("seen")])
 
 ## A way two cells high dug into the site, and the character in it.
 func _tunnel() -> void:
@@ -124,13 +135,15 @@ func _tunnel() -> void:
 	_place(Vector3(0.5, 0.95, -10.0), 0)
 	await _wait(1.0)
 
+## A pillar of earth with a stone behind it: the camera sees the stone past the pillar, the character cannot reach it.
 func _blocked() -> void:
-	lab.terrain.edit_box(Vector3i(8, 2, 12), Vector3i(8, 3, 15), false)
+	lab.terrain.edit_box(Vector3i(9, 2, 14), Vector3i(9, 4, 14), true)
+	lab.objects.amber.position = Vector3(2.05, 0.7, -4.5)
+	await _wait(0.8)
+	_place(Vector3(1.75, 0.95, -2.7), 0)
 	await _wait(0.2)
-	_place(Vector3(2.4, 0.95, 3.4), 0)
-	_press(Controls.TOOL_CUT)
-	await _look_at(lab.objects.amber.global_position)
-	await _wait(0.3)
+	await _look_at(lab.objects.amber.global_position + Vector3(0.05, 0.25, 0.0))
+	await _wait(0.8)
 
 func _pose(name: String, angle: String) -> void:
 	await _state(name)

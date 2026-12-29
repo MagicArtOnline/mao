@@ -73,4 +73,8 @@ func _free(space: PhysicsDirectSpaceState3D, from: Vector3, way: Vector3) -> flo
 	if way.length_squared() < 0.0001: return 1.0
 	_query.transform = Transform3D(Basis.IDENTITY, from)
 	_query.motion = way
-	return space.cast_motion(_query)[0]
+	var share: float = space.cast_motion(_query)[0]
+	# a ball that already touches something when it starts may pass through it; a line does not
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + way, 0xFFFFFFFF, _query.exclude))
+	if hit.is_empty(): return share
+	return minf(share, maxf(from.distance_to(hit.position) - RADIUS, 0.0) / way.length())

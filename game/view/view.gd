@@ -20,6 +20,8 @@ const LENGTH := 12.0
 const CHANGE_SECONDS := 0.32
 const SWAP_SECONDS := 0.28
 const DISTANCE_STEP := 0.15
+## Turning towards a point also moves the camera round the character, so the turn is corrected this often.
+const AIM_ROUNDS := 8
 ## The character fades while the camera is between these distances from its head or back.
 const FADE := Vector2(0.42, 0.78)
 ## Two hits this close are the same place.
@@ -29,6 +31,8 @@ const SMALL_THING := 0.5
 ## A step of the ground is this much slower for the camera than for the feet.
 const STEP_RATE := 13.0
 const STEP_MOST := 0.4
+## The camera goes this far down with a character that sits.
+const SEATED_DOWN := 0.55
 
 ## 0 first person .. 1 third person, and the shoulder: 1 right .. -1 left. Both on the way to what the settings say.
 var amount := 0.0
@@ -43,6 +47,8 @@ var _third := false
 var _right := true
 var _distance := 0.0
 var _low := 0.0
+## How far from the eyes the aimed point was when a change of view began; 0 while nothing changes.
+var _depth := 0.0
 var _last_height := INF
 
 func _init(lab) -> void:
@@ -83,16 +89,20 @@ func advance(delta: float) -> void:
 	_soften_steps(delta)
 	if amount == 0.0 and wanted == 0.0:
 		shoulder = side
+		_depth = 0.0
 		return  # in pure first person the camera is nobody's business
 	var changing := amount != wanted or shoulder != side
+	if not changing: _depth = 0.0
+	elif _depth == 0.0: _depth = LENGTH if aimed.is_empty() else clampf(eye().distance_to(aimed.point), 1.0, LENGTH)
 	var meant := _meant() if changing else Vector3.ZERO
 	amount = move_toward(amount, wanted, delta / CHANGE_SECONDS)
 	shoulder = move_toward(shoulder, side, 2.0 * delta / SWAP_SECONDS)
-	boom.advance(_space(), _not_in_the_way(), eye(), _to_shoulder(), _lab.camera.global_basis.orthonormalized(), _distance, delta)
+	boom.advance(_space(), _not_in_the_way(), eye() + Vector3.UP * _down(), _to_shoulder(), _lab.camera.global_basis.orthonormalized(), _distance, delta)
 	place()
 	if changing:
-		_look_at(meant)
-		place()
+		for i in AIM_ROUNDS:
+			_look_at(meant)
+			place()
 	_fade()
 
 ## Puts the camera where it belongs for the way the player looks now. Also called by the mouse, so that the view turns at once.
@@ -101,8 +111,12 @@ func place() -> void:
 		if not _third: _lab.camera.position = EYE
 		return
 	var pitch := Basis(Vector3.RIGHT, _lab.camera.rotation.x)
-	var third := EYE + Vector3.UP * _low + Vector3(_side(), SHOULDER.y, 0) * boom.side + pitch.z * boom.distance
+	var third := EYE + Vector3.UP * _down() + Vector3(_side(), SHOULDER.y, 0) * boom.side + pitch.z * boom.distance
 	_lab.camera.position = EYE.lerp(third, smoothstep(0.0, 1.0, amount))
+
+## How far the camera is from the height of the eyes, up or down.
+func _down() -> float:
+	return _low - SEATED_DOWN * smoothstep(0.0, 1.0, _lab.avatar.seated())
 
 func _side() -> float:
 	return SHOULDER.x * smoothstep(-1.0, 1.0, shoulder) * 2.0 - SHOULDER.x
@@ -118,11 +132,13 @@ func _soften_steps(delta: float) -> void:
 	if _lab.player.is_on_floor() and absf(moved) < STEP_MOST: _low = clampf(_low - moved, -STEP_MOST, STEP_MOST)
 	_low = lerpf(_low, 0.0, 1.0 - exp(-STEP_RATE * delta))
 
-## The point under the crosshair, which stays under it while the camera moves to its new place.
+## The point under the crosshair, which stays under it while the camera moves to its new place: as far from the eyes as the thing that was
+## aimed at when the change began. The mouse still moves it.
 func _meant() -> Vector3:
-	var from: Vector3 = _lab.camera.global_position
+	var from: Vector3 = _lab.camera.global_position - eye()
 	var ahead: Vector3 = -_lab.camera.global_basis.z
-	return from + ahead * maxf((aimed.get("point", from + ahead * LENGTH) - from).dot(ahead), 1.0)
+	var along := from.dot(ahead)
+	return eye() + from + ahead * (sqrt(maxf(along * along - from.length_squared() + _depth * _depth, 0.0)) - along)
 
 func _look_at(point: Vector3) -> void:
 	var way: Vector3 = point - _lab.camera.global_position
@@ -178,7 +194,9 @@ func aim() -> Dictionary:
 	if hit.collider.has_meta("target_id"): aimed.id = hit.collider.get_meta("target_id")
 	if amount > 0.0:
 		var between := _ray(from, aimed.point, exclude)
-		if not between.is_empty() and between.collider != hit.collider and between.position.distance_to(aimed.point) > SAME_PLACE:
+		# another side of the same thing is that thing; another part of the ground is in the way
+		var other: bool = not between.is_empty() and (between.collider != hit.collider or aimed.id == "")
+		if other and between.position.distance_to(aimed.point) > SAME_PLACE:
 			aimed.blocked = true
 			aimed.block_point = between.position
 	aimed.in_reach = not aimed.blocked and aimed.distance <= Model.TOUCH_RANGE

@@ -56,6 +56,12 @@ state directly.
 `MAO_LAND=open SHOT_DRIVER=land SHOT_RENDERER=forward_plus tools/screenshot/run.sh` renders the land around the lab: each direction, 200 m,
 1 km and 3 km out, each region, and a flight. `MAO_LAND=closed` renders the start views without it. The normal states use whatever `MAO_LAND` says.
 
+## The character and third person
+
+`SHOT_DRIVER=view tools/screenshot/run.sh` renders what the player sees in third person: poses, casts, near a wall, in a tunnel. A name like
+`run@side` (or `front`, `back`, `quarter`, degrees) shows the character from another camera, `run@strip` eight moments of it.
+`SHOT_TIME=morning` or `dusk` sets the light. The names are in [view.gd](view.gd).
+
 ## What it does not prove
 
 This is software rendering (Mesa llvmpipe or lavapipe), not a real GPU. Colours, shadow filtering, antialiasing, text hinting and

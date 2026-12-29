@@ -175,6 +175,7 @@ func _reticle() -> int:
 
 func _prompts() -> Array:
 	if tool == "spell" or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: return super._prompts()
+	if _aims_at_something() and view.aimed.blocked: return [{"text": Text.t("something_between")}]
 	if terrain_hit.is_empty(): return [{"text": Text.t("prompt_approach")}]
 	return [{"icon": "mouse_left", "text": Text.t("action_" + tool)}]
 
