@@ -6,8 +6,9 @@ extends RefCounted
 ## moves to them; the lab then lies outside the scene, so it is hidden and stands still until they come back.
 const LandStream = preload("res://land/LandStream.cs")
 const CHOICES := ["open", "closed"]
-## The land when nothing asks for another one.
-const DEFAULT := "open"
+## The land when nothing asks for another one. Closed until a real graphics card has shown that open land is fast enough:
+## it draws more than the closed scenery.
+const DEFAULT := "closed"
 ## The world everybody gets. Proposed, not decided.
 const SEED := 16
 ## Set by a test before the world is built.
