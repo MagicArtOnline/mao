@@ -38,7 +38,7 @@ func _make(text: String, kind: String) -> Control:
 	var tint: Color = {"ok": tokens.good, "refused": tokens.refused}.get(kind, tokens.accent)
 	var toast := PanelContainer.new()
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	toast.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	toast.size_flags_horizontal = Control.SIZE_SHRINK_END
 	var plate := ThemeBuilder.plate(tokens, tokens.ink, Color(tint, 0.8 if kind == "refused" else 0.4), 12, 6)
 	plate.shadow = 4
 	toast.add_theme_stylebox_override("panel", plate)

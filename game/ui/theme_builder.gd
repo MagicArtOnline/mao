@@ -4,6 +4,7 @@ extends RefCounted
 ## SmallLabel, DimLabel; PrimaryButton is the page's one main action and FlatButton a quiet one.
 const Icons = preload("res://ui/icons.gd")
 const Plate = preload("res://ui/plate_style.gd")
+const DISPLAY = preload("res://ui/fonts/seshat.otf")
 enum { INK, PAPER }
 
 static func plate(tokens, fill: Color, border: Color, margin_x: float = 10.0, margin_y: float = 5.0) -> Plate:
@@ -31,6 +32,14 @@ static func font(embolden: float = 0.0, spacing: int = 0) -> Font:
 	var f := FontVariation.new()
 	f.base_font = ThemeDB.fallback_font
 	f.variation_embolden = embolden
+	f.spacing_glyph = spacing
+	return f
+
+## The lettering of titles and large numbers (ui/fonts/); what it does not have comes from the plain font.
+static func display(spacing: int = 0) -> Font:
+	var f := FontVariation.new()
+	f.base_font = DISPLAY
+	f.fallbacks = [ThemeDB.fallback_font]
 	f.spacing_glyph = spacing
 	return f
 

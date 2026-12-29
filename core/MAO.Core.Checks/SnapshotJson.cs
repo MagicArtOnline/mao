@@ -44,7 +44,7 @@ static class SnapshotJson
             targets[kv.Key] = new TargetState(temp, cap, mv.GetValue<bool>());
         }
         if (!TryStates(o["zones"], out var zones) || !TryStates(o["bodies"], out var bodies)) return null;
-        if (version is < 2 or > 6) return new MagicSnapshot(version, mana, casts, targets, 0, 1, null, zones, null, bodies);
+        if (version is < 2 or > 7) return new MagicSnapshot(version, mana, casts, targets, 0, 1, null, zones, null, bodies);
         if (!TryInt(o["beat"], out var beat) || !TryInt(o["next_instance_id"], out var next)) return null;
         var instances = new List<InstanceInfo>();
         if (o["instances"] is JsonArray ia)
@@ -67,7 +67,25 @@ static class SnapshotJson
             absorption = ParseAbsorption(o["absorption"]);
             if (absorption is null) return null;
         }
-        return new MagicSnapshot(version, mana, casts, targets, beat, next, instances, zones, source, bodies, absorption);
+        GrowthSnapshot? growth = null;
+        if (o["growth"] is not null)
+        {
+            growth = ParseGrowth(o["growth"]);
+            if (growth is null) return null;
+        }
+        return new MagicSnapshot(version, mana, casts, targets, beat, next, instances, zones, source, bodies, absorption, growth);
+    }
+
+    static GrowthSnapshot? ParseGrowth(JsonNode? n)
+    {
+        if (n is not JsonObject o || o["deeds"] is not JsonObject rows) return null;
+        var deeds = new Dictionary<string, Deed>(StringComparer.Ordinal);
+        foreach (var kv in rows)
+        {
+            if (kv.Value is not JsonObject d || !TryInt(d["count"], out var count) || !TryLong(d["when"], out var when) || Str(d["where"]) is not { } where) return null;
+            deeds[kv.Key] = new Deed(count, when, where);
+        }
+        return new GrowthSnapshot(deeds);
     }
 
     /// <summary>An optional section of changed states (zones, bodies); a missing one is empty, a malformed one is no snapshot.</summary>
@@ -199,6 +217,12 @@ static class SnapshotJson
             var taken = new JsonObject();
             foreach (var kv in a.Taken) taken[kv.Key] = kv.Value;
             o["absorption"] = new JsonObject { ["remainder"] = a.Remainder, ["capacity_gain"] = a.CapacityGain, ["progress"] = a.Progress, ["calm"] = a.Calm, ["taken"] = taken };
+        }
+        if (s.Growth is { } g)
+        {
+            var deeds = new JsonObject();
+            foreach (var kv in g.Deeds) deeds[kv.Key] = new JsonObject { ["count"] = kv.Value.Count, ["when"] = kv.Value.When, ["where"] = kv.Value.Where };
+            o["growth"] = new JsonObject { ["deeds"] = deeds };
         }
         if (s.Version >= 2)
         {
