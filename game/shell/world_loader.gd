@@ -50,6 +50,8 @@ func start(host: Node, resume: bool, prepare: Callable = Callable()) -> void:
 	await _warm(world)
 	finished.emit(world, refused)
 
+## The threaded load leaves a few empty objects of the engine behind that Godot 4.8 warns about on exit ("ObjectDB instances were leaked");
+## the same happens without any code of the game, and a plain load, which has none, would freeze the window.
 func _open() -> PackedScene:
 	_tell("load_open", 0.0)
 	if ResourceLoader.load_threaded_request(SCENE) != OK: return null

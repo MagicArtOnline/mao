@@ -87,6 +87,7 @@ def _steps() -> list[Step]:
         steps.append(Step(
             t, f"godot-mono --headless --path game --script res://tests/{t}.gd",
             [godot_mono(), "--headless", "--path", "game", "--script", f"res://tests/{t}.gd"],
+            keep=r"^RESULT ",  # the engine may still write warnings after it, while it closes
             godot=True, temp_user_dir=True, beside=True, needs_addon_free=(t in ("test_sky_light", "test_terrain_backends"))))
     steps.append(Step("terrain-backends", "tools/terrain/run_all.sh", ["__terrain_backends__"],
                       godot=True, in_counts=False))
