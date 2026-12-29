@@ -36,6 +36,17 @@ public sealed class Hairdresser(BodyData body, HairData data)
     /// <summary>The style a record asks for; none for bare heads.</summary>
     public static HairData.Style? HairOf(HairData data, CharacterRecord r) => r["hair"] == 0 ? null : data.Find("hair", Schema.HairStyles[r["hair"]]);
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<HairData.Style, float[]> _shades = new();
+
+    /// <summary>The fine hairs and the shade between the drawn strips of a brow, 0 to 1 per point of the head. Painted on the skin, it gives the brow a soft edge.</summary>
+    public float[] BrowShade(CharacterRecord r) => data.Find("brow", Schema.BrowShapes[r["brow_shape"]]) is not { } brow ? [] : _shades.GetOrAdd(brow, _ =>
+    {
+        const float reach = 0.0026f;
+        var middles = brow.Strips.Select(s => brow.Points[s.First + s.Count / 2].At).ToArray();
+        return [.. body.Face.Home.Select((p, i) => body.Face.Kind[i] != 0 || Math.Abs(p.Y - FaceMap.EyeHeight - 0.02f) > 0.03f || p.Z < 0.08f ? 0
+            : 1 - MathF.Exp(-0.42f * middles.Sum(m => MathF.Exp(-Vector3.DistanceSquared(m, p) / (reach * reach)))))];
+    });
+
     private readonly Dictionary<string, HairData.Style> _coily = [];
 
     /// <summary>The same beard with springs instead of hairs on its short strips.</summary>
@@ -84,6 +95,8 @@ public sealed class Hairdresser(BodyData body, HairData data)
         bool mirror = s.Seed * 97 % 1 > 0.5f && !woven;
         float run = 0;
         Vector3 last = default;
+        // a hair goes where its root goes
+        int carrier = kind == HairPart ? 0 : 1 + head.FacePoint(style, s.First);
         for (int k = 0; k < s.Count; k++)
         {
             float t = k / (s.Count - 1f), place = t * cut * (s.Count - 1);
@@ -131,7 +144,7 @@ public sealed class Hairdresser(BodyData body, HairData data)
                 {
                     At = place3, Normal = normal, Bind = bind, Along = way,
                     Uv = woven ? new Vector2(float.Lerp(tile.From.X, tile.To.X, u), v) : new Vector2(float.Lerp(tile.From.X, tile.To.X, u), float.Lerp(tile.From.Y, tile.To.Y, v)),
-                    Uv2 = new Vector2(s.Cut == StripCut.Rides ? 0.3f : run, mirror ? -1 : 1), Paint = new Vector4(s.Seed, kind, t, light), Place = new Vector4(a.At, 0),
+                    Uv2 = new Vector2(s.Cut == StripCut.Rides ? 0.3f : run, mirror ? -1 : 1), Paint = new Vector4(s.Seed, kind, t, light), Place = new Vector4(a.At, carrier),
                 });
             }
         }

@@ -39,6 +39,8 @@ public sealed class MeshPart
 {
     public readonly List<MeshPoint> Points = [];
     public readonly List<int> Triangles = [];
+    /// <summary>Fewer triangles over the same points, for a greater distance, each with its largest error in metres.</summary>
+    public readonly List<(float Error, int[] Triangles)> Farther = [];
 
     public int Add(in MeshPoint p) { Points.Add(p); return Points.Count - 1; }
 
