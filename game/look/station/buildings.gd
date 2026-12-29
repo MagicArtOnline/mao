@@ -2,6 +2,8 @@ extends "res://look/station/piece.gd"
 ## The two built landmarks of the station: the hut and the instrument mast.
 ## The glowing panes and the lantern flame; the time of day turns them up and down.
 var window: StandardMaterial3D
+## The hut's timber, which a spell can heat (objects.gd).
+var timber_work: MeshInstance3D
 var _at: Transform3D
 
 ## A one-room hut of thick, slightly crooked timber under a sagging shingle roof; door, two lit windows, chimney, lantern.
@@ -90,7 +92,7 @@ func hut() -> void:
 				if k > 0:
 					b.beam(prev, p, 0.09, 0.24, dark, 0.02)
 				prev = p
-	add(b.mesh(), paint.mat("wood"), _at)
+	timber_work = add(b.mesh(), paint.mat("wood"), _at)
 	# shingles
 	var r := Kit.new(8)
 	var rows := 15
@@ -110,7 +112,7 @@ func hut() -> void:
 				if up.y < 0.0:
 					up = -up
 				var bas := Basis(dir, up, dir.cross(up)) * Basis(Vector3.BACK, -0.10) * Basis(Vector3.UP, r.rng.randf_range(-0.05, 0.05))
-				r.box(Transform3D(bas, (p0 + p1) * 0.5 + up * r.rng.randf_range(0.03, 0.055)), Vector3(0.36 + r.rng.randf_range(-0.03, 0.06), 0.045, sw - 0.012), 0.012, slate[r.rng.randi() % 4], 0.006)
+				r.plate(Transform3D(bas, (p0 + p1) * 0.5 + up * r.rng.randf_range(0.03, 0.055)), Vector3(0.36 + r.rng.randf_range(-0.03, 0.06), 0.045, sw - 0.012), 0.008, slate[r.rng.randi() % 4])
 				z += sw
 	var prev := Vector3.ZERO
 	for k in 9:
@@ -154,7 +156,7 @@ func hut() -> void:
 	for k in 4:
 		var a := TAU * k / 4 + 0.4
 		lan.rod(lt + Vector3(cos(a) * 0.085, -0.11, sin(a) * 0.085), lt + Vector3(cos(a) * 0.085, 0.10, sin(a) * 0.085), 0.008, Color("4a4038"), 4)
-	add(lan.mesh(), paint.mat("wood", {"grain": 0.0, "rough": 0.5, "metal": 0.6}), _at)
+	add(lan.mesh(), paint.mat("wood", {"grain": 0.0, "rough": 0.5, "metal": 0.6}), _at, false)
 	var bulb := SphereMesh.new()
 	bulb.radius = 0.05
 	bulb.height = 0.13
@@ -219,7 +221,7 @@ func mast() -> void:
 	m.ring(Transform3D(Basis(Vector3.BACK, 0.95) * Basis(Vector3.RIGHT, 0.3), head), 0.53, 0.022, bronze)
 	m.lathe(Transform3D(Basis(), head), PackedVector2Array([Vector2(0, 0.13), Vector2(0.09, 0.09), Vector2(0.13, 0), Vector2(0.09, -0.09), Vector2(0, -0.13)]), 12, bronze)
 	m.rod(head - Vector3.UP * 0.55, head + Vector3.UP * 0.75, 0.02, bronze)
-	add(m.mesh(), paint.mat("wood", {"grain": 0.0, "rough": 0.42, "metal": 0.75}))
+	add(m.mesh(), paint.mat("wood", {"grain": 0.0, "rough": 0.42, "metal": 0.75}), Transform3D.IDENTITY, false)
 	# spinning cups on the middle yard, wind vane on the lower one
 	var spinner := Node3D.new()
 	spinner.position = base + Vector3(0.08, 8.35, 0.04) + Vector3(cos(2.1), 0, sin(2.1)) * -1.12
@@ -233,7 +235,7 @@ func mast() -> void:
 		cups.rod(Vector3.ZERO, e, 0.012, bronze, 5)
 		cups.lathe(Transform3D(Basis(Vector3(cos(a), 0, sin(a)), PI * 0.5), e), PackedVector2Array([Vector2(0.0, -0.10), Vector2(0.07, -0.07), Vector2(0.10, 0.0), Vector2(0.09, 0.0), Vector2(0.0, -0.08)]), 10, bronze)
 	var metal := paint.mat("wood", {"grain": 0.0, "rough": 0.42, "metal": 0.75})
-	add(cups.mesh(), metal, Transform3D(), true, spinner)
+	add(cups.mesh(), metal, Transform3D(), false, spinner)
 	var vane := Node3D.new()
 	vane.position = base + Vector3(0.08, 5.65, 0.04) + Vector3(cos(0.5), 0, sin(0.5)) * -1.42
 	root.add_child(vane)
@@ -243,7 +245,7 @@ func mast() -> void:
 	va.rod(Vector3(-0.55, 0, 0), Vector3(0.5, 0, 0), 0.016, bronze)
 	va.box(Transform3D(Basis(), Vector3(0.52, 0.02, 0)), Vector3(0.34, 0.26, 0.015), 0.004, bronze)
 	va.lathe(Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(-0.55, 0, 0)), PackedVector2Array([Vector2(0.06, 0), Vector2(0.0, 0.18)]), 8, bronze)
-	add(va.mesh(), metal, Transform3D(), true, vane)
+	add(va.mesh(), metal, Transform3D(), false, vane)
 	# two long streamers show the shared wind
 	for c in [[10.75, 0.34, 2.3, "8f5f48"], [8.5, 0.24, 1.5, "b7a27c"]]:
 		var s := Kit.new(1)
@@ -253,5 +255,5 @@ func mast() -> void:
 		for i in 24:
 			for j in 3:
 				s.idx.append_array([i * 4 + j, i * 4 + j + 1, i * 4 + j + 5, i * 4 + j, i * 4 + j + 5, i * 4 + j + 4])
-		var mi := add(s.mesh(), paint.mat("cloth", {"base": Color(c[3]), "cloth_length": c[2]}), Transform3D(Basis(), base + Vector3(0.1, c[0], 0.03)))
+		var mi := add(s.mesh(), paint.mat("cloth", {"base": Color(c[3]), "cloth_length": c[2]}), Transform3D(Basis(), base + Vector3(0.1, c[0], 0.03)), false)
 		mi.custom_aabb = AABB(Vector3(-3, -3, -3), Vector3(6, 6, 6))

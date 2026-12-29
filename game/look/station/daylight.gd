@@ -1,8 +1,9 @@
 extends Node3D
 ## Sky, sun and air of the station at each time of day, and the slow life of the scene (firelight, cups, vane).
-## Purely visual: nothing here is saved or read by a rule. Forward+ gets volumetric fog, ambient occlusion, indirect light and
+## Purely visual: nothing here is saved or read by a rule. Forward+ gets volumetric fog, ambient occlusion and
 ## contact shadows; the Compatibility renderer has none of those, so it gets denser distance fog and a stronger sky fill.
 const Paint = preload("res://look/station/paint.gd")
+const SkyLight = preload("res://look/station/sky_light.gd")
 const TIMES := {
 	"dusk": {
 		"sun_from": Vector3(-0.80, 0.27, -0.52), "sun": Color(1.0, 0.74, 0.57), "sun_energy": 1.5, "sun_fog": 1.0,
@@ -21,10 +22,12 @@ const TIMES := {
 			"sun_tint": Color(1.0, 0.92, 0.78), "sun_glow": 0.6, "energy": 1.0, "stars": 0.0, "cover": 0.50},
 	},
 }
+var sky_light: SkyLight
 var environment := Environment.new()
 var world_environment := WorldEnvironment.new()
 var sun := DirectionalLight3D.new()
-## The open sky opposite the sun: without it whatever turns away from the sun is flat. No shadow, no highlight.
+## The open sky opposite the sun: without it whatever turns away from the sun is flat. No shadow and no
+## highlight; by the missing highlight shaders/sky_light.gdshaderinc knows it, and keeps it out of closed places.
 var fill := DirectionalLight3D.new()
 var rich := false
 var now := ""
@@ -45,7 +48,8 @@ static func strength() -> float:
 static func full_quality() -> bool:
 	return RenderingServer.get_current_rendering_method() == "forward_plus" and RenderingServer.get_rendering_device() != null
 
-func build(paint: Paint) -> void:
+func build(paint: Paint, a_sky_light: SkyLight) -> void:
+	sky_light = a_sky_light
 	rich = full_quality()
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.04
@@ -85,14 +89,8 @@ func _enrich() -> void:
 	environment.ssao_enabled = true
 	environment.ssao_radius = 1.1
 	environment.ssao_intensity = 2.0
-	environment.ssil_enabled = true
-	environment.ssil_radius = 4.0
-	environment.ssil_intensity = 0.9
 	environment.ssr_enabled = true
 	environment.ssr_max_steps = 48
-	# Off unless asked for: it keeps lighting a hole as if the earth were still there until it is switched off and on.
-	environment.sdfgi_enabled = bool(ProjectSettings.get_setting("mao/look/sdfgi", false))
-	environment.sdfgi_use_occlusion = true
 	environment.volumetric_fog_enabled = true
 	environment.volumetric_fog_length = 90.0
 	environment.volumetric_fog_detail_spread = 2.0
@@ -152,6 +150,7 @@ func show_time(time: String) -> void:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	sky_light.advance(delta)
 	for row in _moving:
 		if row.has("spin"): row.node.rotation.y += delta * row.spin
 		else: row.node.rotation.y = row.vane + sin(_clock * 0.9) * 0.14

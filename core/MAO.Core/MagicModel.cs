@@ -27,6 +27,11 @@ public sealed class MagicModel : IGraphWorld
     /// An older version restores into a ledger model by mapping onto a fresh ledger (SOURCE-SEAM).
     /// </summary>
     public const int SnapshotVersion4 = 4;
+    /// <summary>
+    /// Version 5 is version 3 (or, from a ledger-backed model, version 4) plus <see cref="MagicSnapshot.Bodies"/>: the bodies beyond the first
+    /// three that differ from untouched (DESIGN 3.7). Written only when there is such a body, so everything else keeps its old version.
+    /// </summary>
+    public const int SnapshotVersion5 = 5;
     public const int MaxMana = Tunables.MaxMana;
     public const int HeatCost = Tunables.HeatCost;
     public const int PushCost = Tunables.PushCost;
@@ -35,14 +40,8 @@ public sealed class MagicModel : IGraphWorld
     public const float PushImpulse = Tunables.PushImpulse;
     public const int MaxCastCount = Tunables.MaxCastCount;
 
-    internal static Dictionary<string, TargetState> NewTargets() => new(StringComparer.Ordinal)
-    {
-        ["amber"] = new(Tunables.InitialTemperature, Tunables.AmberHeatCapacity, true),
-        ["slate"] = new(Tunables.InitialTemperature, Tunables.SlateHeatCapacity, true),
-        ["bench"] = new(Tunables.InitialTemperature, Tunables.BenchHeatCapacity, false)
-    };
-
-    private Dictionary<string, TargetState> _targets = NewTargets();
+    /// <summary>Every body of the catalogue (DESIGN 3.7), untouched ones included.</summary>
+    private Dictionary<string, TargetState> _targets = LabBodies.NewStates();
     /// <summary>Thermal zones a heat has changed (DESIGN 3.6). Empty for every model that never heated a zone; an untouched zone is its default.</summary>
     private Dictionary<string, TargetState> _zones = new(StringComparer.Ordinal);
 
@@ -384,13 +383,24 @@ public sealed class MagicModel : IGraphWorld
     {
         var saved = new List<InstanceInfo>();
         foreach (var i in _instances) if (i.Status != InstanceStatus.Done) saved.Add(Info(i));
+        var first = new Dictionary<string, TargetState>(StringComparer.Ordinal);
+        var bodies = new Dictionary<string, TargetState>(StringComparer.Ordinal);
+        foreach (var body in LabBodies.All)
+        {
+            var state = _targets[body.Id];
+            if (body.InEverySnapshot) first.Add(body.Id, state);
+            else if (state.Temperature != Tunables.InitialTemperature) bodies.Add(body.Id, state);
+        }
+        // A changed body beyond the first three is state every older reader would drop or refuse, so it is version 5 only (DESIGN 3.7).
+        if (bodies.Count > 0)
+            return new MagicSnapshot(SnapshotVersion5, Mana, CastCount, first, _beat, _nextInstanceId, saved, _zones, _mana.Batched ? _mana.Describe() : null, bodies);
         // A ledger-backed model always saves its source state: the cursor and the connections cannot be rebuilt from the instances alone.
-        if (_mana.Batched) return new MagicSnapshot(SnapshotVersion4, Mana, CastCount, _targets, _beat, _nextInstanceId, saved, _zones, _mana.Describe());
-        if (_beat == 0 && saved.Count == 0 && _zones.Count == 0) return new MagicSnapshot(Version, Mana, CastCount, _targets);
+        if (_mana.Batched) return new MagicSnapshot(SnapshotVersion4, Mana, CastCount, first, _beat, _nextInstanceId, saved, _zones, _mana.Describe());
+        if (_beat == 0 && saved.Count == 0 && _zones.Count == 0) return new MagicSnapshot(Version, Mana, CastCount, first);
         // A changed thermal zone is state a version 1 or 2 reader would silently drop, so it is version 3 only (DESIGN 3.6, 10.2).
         var v3 = _zones.Count > 0;
         foreach (var i in saved) if (UsesSnapshot3(i.Graph)) v3 = true;
-        return new MagicSnapshot(v3 ? SnapshotVersion3 : SnapshotVersion, Mana, CastCount, _targets, _beat, _nextInstanceId, saved, _zones);
+        return new MagicSnapshot(v3 ? SnapshotVersion3 : SnapshotVersion, Mana, CastCount, first, _beat, _nextInstanceId, saved, _zones);
     }
 
     private static bool UsesSnapshot3(SpellGraph graph)

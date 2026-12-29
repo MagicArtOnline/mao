@@ -22,6 +22,8 @@ var backend := "handmade"
 var requested := "auto"
 var fallback_reason := ""
 var view: Node3D
+## Cells the rules have changed, after the view has followed. For whoever shows more than the ground itself.
+signal changed(cells: Array)
 
 static func voxel_addon_present() -> bool:
 	return ClassDB.class_exists("VoxelTerrain") and ClassDB.can_instantiate("VoxelTerrain")
@@ -111,8 +113,10 @@ func material_balance() -> int:
 	for c in edit_cells(): total += -1 if is_solid(c) else 1
 	return total
 
-func _follow(changed: Array) -> void:
-	if view != null and not changed.is_empty(): view.apply(changed)
+func _follow(cells: Array) -> void:
+	if cells.is_empty(): return
+	if view != null: view.apply(cells)
+	changed.emit(cells)
 
 func is_terrain_hit(hit: Dictionary) -> bool:
 	return view != null and view.is_terrain_hit(hit)

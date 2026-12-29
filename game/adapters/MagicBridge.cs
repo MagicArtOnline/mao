@@ -20,27 +20,25 @@ public partial class MagicBridge : RefCounted
     public int GetCastCount() => _model.CastCount;
     public bool TrySpend(int amount) => _model.TrySpend(amount);
 
+    /// <summary>Every body of the core's catalogue (DESIGN 3.7), untouched ones included: {id: {temperature, capacity, movable}}.</summary>
     public GDictionary GetTargets()
     {
         var dict = new GDictionary();
-        foreach (var pair in _model.Snapshot().Targets)
-        {
-            var target = pair.Value;
-            dict[pair.Key] = new GDictionary
-            {
-                ["temperature"] = target.Temperature,
-                ["capacity"] = target.HeatCapacity,
-                ["movable"] = target.Movable
-            };
-        }
+        foreach (var body in LabBodies.All)
+            if (_model.TryGetTarget(body.Id, out var state)) dict[body.Id] = TargetRow(state);
         return dict;
     }
 
-    /// <summary>Thermal zones a heat has changed (DESIGN 3.6), same row shape as GetTargets. Empty until one is heated; the three bodies are never in it.</summary>
-    public GDictionary GetZones()
+    /// <summary>One body or thermal zone, in the row shape of GetTargets; an untouched zone too. Empty for an id the core does not know.</summary>
+    public GDictionary GetTarget(string id) => _model.TryGetTarget(id, out var state) ? TargetRow(state) : new GDictionary();
+
+    /// <summary>Thermal zones a heat has changed (DESIGN 3.6), same row shape as GetTargets. Empty until one is heated; a body is never in it.</summary>
+    public GDictionary GetZones() => TargetRows(_model.Snapshot().Zones);
+
+    private static GDictionary TargetRows(IEnumerable<KeyValuePair<string, TargetState>> states)
     {
         var dict = new GDictionary();
-        foreach (var pair in _model.Snapshot().Zones) dict[pair.Key] = TargetRow(pair.Value);
+        foreach (var pair in states) dict[pair.Key] = TargetRow(pair.Value);
         return dict;
     }
 
@@ -105,7 +103,7 @@ public partial class MagicBridge : RefCounted
 
     /// <summary>
     /// The model's committed state as plain data. With no running spell this is the old version 1 shape, unchanged; otherwise it is
-    /// the core snapshot (DESIGN 10.1 version 2 or 3) with the instance list, so a save carries pending ticks, cells and the beat.
+    /// the core snapshot (DESIGN 10.1 version 2, 3 or 5) with the instance list, so a save carries pending ticks, cells and the beat.
     /// </summary>
     public GDictionary Snapshot()
     {
@@ -115,9 +113,10 @@ public partial class MagicBridge : RefCounted
             ["version"] = s.Version,
             ["mana"] = _model.Mana,
             ["cast_count"] = _model.CastCount,
-            ["targets"] = GetTargets()
+            ["targets"] = TargetRows(s.Targets)
         };
-        if (s.Zones.Count > 0) d["zones"] = GetZones();
+        if (s.Zones.Count > 0) d["zones"] = TargetRows(s.Zones);
+        if (s.Bodies.Count > 0) d["bodies"] = TargetRows(s.Bodies);
         if (s.Version < MagicModel.SnapshotVersion) return d;
         d["beat"] = s.Beat;
         d["next_instance_id"] = s.NextInstanceId;
@@ -202,38 +201,13 @@ public partial class MagicBridge : RefCounted
     public bool Restore(GDictionary data)
     {
         if (!ReadInt(data, "version", out int version) || !ReadInt(data, "mana", out int mana)
-            || !ReadInt(data, "cast_count", out int casts) || !data.ContainsKey("targets")
-            || data["targets"].VariantType != Variant.Type.Dictionary)
+            || !ReadInt(data, "cast_count", out int casts) || !data.ContainsKey("targets"))
             return false;
-        var input = data["targets"].AsGodotDictionary();
-        var targets = new System.Collections.Generic.Dictionary<string, TargetState>(StringComparer.Ordinal);
-        if (input.Count != 3) return false;
-        foreach (var id in new[] { "amber", "slate", "bench" })
-        {
-            if (!input.ContainsKey(id) || input[id].VariantType != Variant.Type.Dictionary) return false;
-            var row = input[id].AsGodotDictionary();
-            if (!ReadInt(row, "temperature", out int temp) || !ReadInt(row, "capacity", out int capacity)
-                || !row.ContainsKey("movable") || row["movable"].VariantType != Variant.Type.Bool)
-                return false;
-            targets[id] = new TargetState(temp, capacity, row["movable"].AsBool());
-        }
-        // Thermal zones (DESIGN 3.6): an optional section of the same row shape; the core judges which zones, versions and values are allowed.
-        var zones = new System.Collections.Generic.Dictionary<string, TargetState>(StringComparer.Ordinal);
-        if (data.ContainsKey("zones"))
-        {
-            if (!ReadDict(data, "zones", out var zoneData) || zoneData.Count > 8) return false;
-            foreach (var key in zoneData.Keys)
-            {
-                if (key.VariantType != Variant.Type.String || key.AsString().Length > GraphLimits.MaxTextLength ||
-                    zoneData[key].VariantType != Variant.Type.Dictionary) return false;
-                var row = zoneData[key].AsGodotDictionary();
-                if (!ReadInt(row, "temperature", out int zt) || !ReadInt(row, "capacity", out int zc) ||
-                    !row.ContainsKey("movable") || row["movable"].VariantType != Variant.Type.Bool) return false;
-                zones[key.AsString()] = new TargetState(zt, zc, row["movable"].AsBool());
-            }
-        }
+        // The core judges which ids, versions and values each section may hold; zones (DESIGN 3.6) and bodies (3.7) are optional.
+        if (!ReadStates(data, "targets", out var targets) || !ReadStates(data, "zones", out var zones) || !ReadStates(data, "bodies", out var bodies))
+            return false;
         if (version < MagicModel.SnapshotVersion && !data.ContainsKey("beat") && !data.ContainsKey("instances"))
-            return _model.TryRestore(new MagicSnapshot(version, mana, casts, targets, 0, 1, null, zones));
+            return _model.TryRestore(new MagicSnapshot(version, mana, casts, targets, 0, 1, null, zones, null, bodies));
         // Any runtime part is parsed strictly; a version 1 that carries one is handed on so the core refuses it by name.
         if (!ReadInt(data, "beat", out int beat) || !ReadInt(data, "next_instance_id", out int next)
             || !data.ContainsKey("instances") || data["instances"].VariantType != Variant.Type.Array)
@@ -248,7 +222,25 @@ public partial class MagicBridge : RefCounted
             if (inst is null) return false;
             instances.Add(inst);
         }
-        return _model.TryRestore(new MagicSnapshot(version, mana, casts, targets, beat, next, instances, zones));
+        return _model.TryRestore(new MagicSnapshot(version, mana, casts, targets, beat, next, instances, zones, null, bodies));
+    }
+
+    /// <summary>A section of saved states, {id: {temperature, capacity, movable}}; a missing one is empty. Bounded before anything is copied.</summary>
+    private static bool ReadStates(GDictionary data, string section, out System.Collections.Generic.Dictionary<string, TargetState> states)
+    {
+        states = new System.Collections.Generic.Dictionary<string, TargetState>(StringComparer.Ordinal);
+        if (!data.ContainsKey(section)) return true;
+        if (!ReadDict(data, section, out var rows) || rows.Count > LabBodies.All.Count) return false;
+        foreach (var key in rows.Keys)
+        {
+            if (key.VariantType != Variant.Type.String || key.AsString().Length > GraphLimits.MaxTextLength ||
+                rows[key].VariantType != Variant.Type.Dictionary) return false;
+            var row = rows[key].AsGodotDictionary();
+            if (!ReadInt(row, "temperature", out int temperature) || !ReadInt(row, "capacity", out int capacity) ||
+                !row.ContainsKey("movable") || row["movable"].VariantType != Variant.Type.Bool) return false;
+            states[key.AsString()] = new TargetState(temperature, capacity, row["movable"].AsBool());
+        }
+        return true;
     }
 
     /// <summary>A string no longer than the core's text bound (GraphLimits.MaxTextLength); longer text is refused before it is copied into a model.</summary>

@@ -1,8 +1,9 @@
 extends "res://look/look.gd"
 ## Look #3 and the default: the measuring station. Simplified, designed shapes under believable light (D151): quiet world
 ## colours, no drawn outlines, strong colour only for fire, heat and magic. All procedural and original; no asset files.
-## The parts are in look/station/: land, buildings, camp, plants (scenery), earth (the editable site), stones (the objects and
-## their heat), daylight (sky, sun, air, times of day), paint (materials and the one wind), mesh_kit (geometry).
+## The parts are in look/station/: land, buildings, camp, plants (scenery), earth (the editable site), stones (the test stones, the
+## bench and their heat), objects (the other things a spell can act on), daylight (sky, sun, air, times of day), sky_light
+## (how much sky reaches a dug or closed place), paint (materials and the one wind), mesh_kit (geometry).
 const Paint = preload("res://look/station/paint.gd")
 const Land = preload("res://look/station/land.gd")
 const Buildings = preload("res://look/station/buildings.gd")
@@ -10,15 +11,21 @@ const Camp = preload("res://look/station/camp.gd")
 const Plants = preload("res://look/station/plants.gd")
 const Earth = preload("res://look/station/earth.gd")
 const Stones = preload("res://look/station/stones.gd")
+const SkyLight = preload("res://look/station/sky_light.gd")
+const Objects = preload("res://look/station/objects.gd")
 const Daylight = preload("res://look/station/daylight.gd")
-## Grass clumps tried over the 64 m square: the full picture, and the lighter Compatibility one.
-const GRASS_FULL := 90000
-const GRASS_LIGHT := 45000
+## How much of the meadow is planted: the full picture, and the lighter Compatibility one.
+const GRASS_FULL := 1.0
+const GRASS_LIGHT := 0.65
 
-var paint := Paint.new()
-var earth := Earth.new(paint)
+var sky_light := SkyLight.new(Earth.SIZE, Earth.GROUND)
+var paint := Paint.new({"sky_cells": sky_light.texture})
+var land := Land.new()
+var earth := Earth.new(paint, land)
 var daylight: Daylight
-var land: Land
+var _solid := Callable()
+## Scenery that is also a target, by id: the mesh its heat shows on.
+var drawn := {}
 
 func id() -> String: return "station"
 func title() -> String: return "Measuring station (designed shapes, real light; procedural)"
@@ -26,13 +33,12 @@ func title() -> String: return "Measuring station (designed shapes, real light; 
 func build_environment(host: Node3D, _camera_node: Node3D) -> Dictionary:
 	daylight = Daylight.new()
 	daylight.name = "daylight"
-	daylight.build(paint)
+	daylight.build(paint, sky_light)
 	host.add_child(daylight)
 	set_time_of_day(wanted_time_of_day())
 	return {"sun": daylight.sun, "nodes": [daylight, daylight.sun, daylight.world_environment]}
 
 func build_ground(host: Node3D) -> Dictionary:
-	land = Land.new()
 	var built := land.build(host, paint)
 	var scenery := Node3D.new()
 	scenery.name = "scenery"
@@ -42,6 +48,7 @@ func build_ground(host: Node3D) -> Dictionary:
 	buildings.mast()
 	var camp := Camp.new(scenery, paint, land)
 	camp.build()
+	drawn = {"wall": buildings.timber_work, "rock": camp.split_rock, "potside": camp.pot}
 	var plants := Plants.new(scenery, paint, land)
 	plants.trees()
 	var grass := plants.grass(GRASS_FULL if Daylight.full_quality() else GRASS_LIGHT)
@@ -51,8 +58,25 @@ func build_ground(host: Node3D) -> Dictionary:
 func site_chunk(solid: Callable, x0: int, x1: int, z0: int, z1: int, size_y: int, original: Callable = Callable()) -> Dictionary:
 	return earth.build(solid, original, x0, x1, z0, z1, size_y)
 
+func prepare_site(solid: Callable, chunks: Array[Rect2i], size_y: int, original: Callable = Callable()) -> void:
+	earth.prepare(solid, original, chunks, size_y)
+
+func watch_site(solid: Callable, _size: Vector3i, corner: Vector3) -> void:
+	_solid = solid
+	paint.give("sky_corner", corner + sky_light.cells.Corner())
+	sky_light.read(solid)
+
+func site_changed(cells: Array) -> void:
+	if _solid.is_valid(): sky_light.change(_solid, cells)
+
+func cell_material() -> Material: return paint.shared("cells")
+
 func build_prop(body: Node3D, prop_id: String, size: Vector3) -> Object:
-	return Stones.build(paint, body, prop_id, size)
+	if prop_id in ["amber", "slate", "bench"]: return Stones.build(paint, body, prop_id, size)
+	return Objects.build(paint, body, prop_id, size, drawn.get(prop_id))
+
+func site_margin() -> int: return Earth.MARGIN
+func has_own_ground() -> bool: return true
 
 ## The number is ignored on purpose: the picture may not say more than the band does.
 func apply_heat(handle: Object, body: Node3D, _temperature: int, band: String) -> void:
@@ -60,7 +84,7 @@ func apply_heat(handle: Object, body: Node3D, _temperature: int, band: String) -
 
 ## The colour of loose ground, for whatever lifts it as dust: pale trodden earth, greener and darker where turf covers it.
 func ground_tint(at: Vector3) -> Color:
-	var bare := land.cover_at(at.x, at.z).a if land != null else 1.0
+	var bare := land.cover_at(at.x, at.z).a
 	return Color(0.45, 0.42, 0.31).lerp(Color(0.55, 0.47, 0.38), bare)
 
 func times_of_day() -> Array: return Daylight.TIMES.keys()

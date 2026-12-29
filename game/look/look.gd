@@ -26,15 +26,37 @@ func build_environment(_host: Node3D, _camera_node: Node3D) -> Dictionary: retur
 func build_ground(_host: Node3D) -> Dictionary: return {}
 
 ## Turns one chunk of the editable site into a mesh. solid(Vector3i) -> bool answers from the Terrain port; the chunk covers
-## columns x0..x1-1, z0..z1-1 and layers 0..size_y-1. Returns {"mesh": ArrayMesh or null, "faces": int}. The same mesh is used
-## for collision, so it must follow the exposed cell faces (a look may soften shading and colour, not the cells).
-## Optional keys: "drawn", a mesh shown in place of "mesh" (never used for collision); "dressing", a Node3D of loose things on the
-## chunk (grass, clods) that must not hold a collider. original(Vector3i) -> bool, when valid, says whether the cell was solid
-## before anybody edited the site, so a look can tell a fresh cut or loose fill from old ground.
+## columns x0..x1-1, z0..z1-1 and layers 0..size_y-1. Returns {"mesh": ArrayMesh or null, "faces": int}. What is seen is what is
+## touched: the mesh is the collision too, whether it follows the cell faces or rounds them. A look that rounds them must keep
+## every solid cell visible and solid, keep every empty cell open, and stay within CellPick.REACH of the cells.
+## Optional keys: "shapes", the same surface as ready collision shapes (an Array of Shape3D, of which unchanged ones may be handed over again); "dressing", a Node3D of loose things on the chunk (grass,
+## clods) that must not hold a collider. original(Vector3i) -> bool, when valid, says whether the cell was solid before anybody
+## edited the site, so a look can tell a fresh cut or loose fill from old ground.
 func site_chunk(_solid: Callable, _x0: int, _x1: int, _z0: int, _z1: int, _size_y: int, _original: Callable = Callable()) -> Dictionary: return {"mesh": null, "faces": 0}
 
-## Builds a prop ("amber", "slate", "bench") under body (a physics body whose shape is the lab's own). Returns a handle that
-## apply_heat receives. size is the collision box.
+## Told before several chunks are built one after the other (Rect2i of columns each), so a look may work on them at the same time.
+## It may do nothing: site_chunk has to give the same answer either way.
+func prepare_site(_solid: Callable, _chunks: Array[Rect2i], _size_y: int, _original: Callable = Callable()) -> void: pass
+
+## How many cells away from an edit site_chunk can change; chunks nearer than that are built again.
+func site_margin() -> int: return 1
+
+## True when the look's ground is more than cubes, so that a terrain backend which draws its own should not be picked by default.
+func has_own_ground() -> bool: return false
+
+## The editable site as the look may read it: solid(Vector3i) -> bool from the Terrain port, its size in cells and the world position
+## of its low corner. Called once, when the site stands; site_changed then follows every change, whatever terrain backend draws it.
+func watch_site(_solid: Callable, _size: Vector3i, _corner: Vector3) -> void: pass
+
+## These cells (Vector3i) may have changed. For what a look works out from the cells besides their mesh, such as light.
+func site_changed(_cells: Array) -> void: pass
+
+## What a terrain backend that draws plain cells itself should draw them with; null leaves the backend's own.
+func cell_material() -> Material: return null
+
+## Builds a prop under body: a physics body that already has the lab's own shapes and the meta "material" (stone, wood, metal, clay
+## or cloth). The ids are those of scripts/lab_objects.gd; for one it does not know a look can fall back on plain_props.gd. Returns a
+## handle that apply_heat receives. size is the box around the body.
 func build_prop(_body: Node3D, _id: String, _size: Vector3) -> Object: return null
 
 ## Shows a stone's heat. temperature is the model's, band the coarse category "cool" | "warm" | "hot" (the lab's own, the same

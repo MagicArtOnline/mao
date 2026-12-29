@@ -19,6 +19,8 @@ func ray(scene: Node3D, from: Vector3, to: Vector3) -> Dictionary:
 	return scene.get_world_3d().direct_space_state.intersect_ray(query)
 
 func _run() -> void:
+	# The plain look draws the cells as they are, so the exact faces can be measured; test_smooth_ground.gd holds the smooth ground.
+	preload("res://look/look_registry.gd").forced = "voxel_placeholder"
 	var scene = World.instantiate()
 	# This suite checks the hand-made view's meshes and colliders; the other backends have their own suite.
 	scene.requested_backend = "handmade"
@@ -27,7 +29,7 @@ func _run() -> void:
 	await physics_frame
 	check(scene.model.backend_name() == ProjectSettings.get_setting("mao/backend/name"), "requested backend actually loaded")
 	check(scene.model.max_mana() == load("res://adapters/magic_model.gd").MAX_MANA, "wrapper MAX_MANA matches MAO.Core")
-	check(scene.objects.size() == 3 and scene.terrain_view.meshes.size() == 4, "one scene contains magic targets and terrain")
+	check(scene.objects.size() == scene.LabObjects.ids().size() and scene.objects.has_all(["amber", "slate", "bench"]) and scene.terrain_view.meshes.size() == 4, "one scene contains magic targets and terrain")
 	scene.recipe = []
 	scene._toggle_action("push")
 	scene._toggle_action("heat")

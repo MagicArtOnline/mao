@@ -2,6 +2,7 @@ extends "res://scripts/lab.gd"
 
 const TerrainPort = preload("res://adapters/terrain_port.gd")
 const SiteWork = preload("res://scripts/site_work.gd")
+const CellPick = preload("res://scripts/cell_pick.gd")
 const WORLD_SAVE := "user://world-lab-v1.save"
 ## Save versions. 1: the lab's private GDScript terrain snapshot (Vector3i-keyed dictionary). 2: our delta list as text.
 ## 1 is read and migrated; anything newer than 2 is refused by name. Saves are always written as 2. The lab state
@@ -21,9 +22,14 @@ var environment_nodes: Dictionary = {}
 var ground_info: Dictionary = {}
 
 func _ready() -> void:
-	terrain = TerrainPort.create(requested_backend)
+	terrain = TerrainPort.create(_backend_to_ask_for())
 	if terrain.fallback_reason != "": push_warning("Terrain backend: " + terrain.fallback_reason)
 	super._ready()
+
+## The addon draws its own cubes, so with "auto" a look that has its own surface for the ground gets the view that shows it.
+func _backend_to_ask_for() -> String:
+	var asked := TerrainPort.requested_name(requested_backend)
+	return "handmade" if asked == "auto" and LookRegistry.create().has_own_ground() else asked
 
 func _new_model() -> RefCounted:
 	return Model.new()
@@ -42,20 +48,19 @@ func _build_room() -> void:
 	add_child(terrain_view)
 	terrain_view.position = TERRAIN_ORIGIN
 	terrain_view.rebuild_all()
+	look.watch_site(terrain.is_solid, TerrainPort.SIZE, TERRAIN_ORIGIN)
+	terrain.changed.connect(look.site_changed)
 	ground_info = look.build_ground(self)
-	spawn_positions = {"amber": Vector3(-0.8, 0.45, -0.5), "slate": Vector3(0.8, 0.45, -0.5), "bench": Vector3(2.8, 0.5, 2)}
-	_make_target("amber", Vector3(0.7, 0.7, 0.7), Color("#b4906a"), 2.0)
-	_make_target("slate", Vector3(0.7, 0.7, 0.7), Color("#7297b3"), 4.0)
-	_make_target("bench", Vector3(2.0, 1.0, 0.9), Color("#576e63"), 0.0)
+	_build_targets()
 	target_marker = MeshInstance3D.new()
-	var cube := BoxMesh.new()
-	cube.size = Vector3.ONE * 1.015
-	target_marker.mesh = cube
-	var marker_material := StandardMaterial3D.new()
-	marker_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	marker_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	marker_material.albedo_color = Color(1, 0.7, 0.3, 0.25)
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE * 1.8
+	target_marker.mesh = box
+	var marker_material := ShaderMaterial.new()
+	marker_material.shader = preload("res://scripts/cell_mark.gdshader")
+	marker_material.render_priority = 1
 	target_marker.material_override = marker_material
+	target_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(target_marker)
 	target_marker.visible = false
 
@@ -90,14 +95,20 @@ func _aim() -> void:
 	query.exclude = [player.get_rid()]
 	var found := get_world_3d().direct_space_state.intersect_ray(query)
 	if not found.is_empty() and terrain.is_terrain_hit(found):
-		terrain_hit = found
 		var cell := _surface_cell(found.position, found.normal, tool == "fill")
+		if cell == CellPick.NONE: return
+		terrain_hit = found
 		target_marker.global_position = TERRAIN_ORIGIN + Vector3(cell) + Vector3.ONE * 0.5
 		target_marker.visible = true
 
+## The cell a hit on the terrain means: the nearest one to dig, or to fill (scripts/cell_pick.gd).
 func _surface_cell(at: Vector3, normal: Vector3, fill: bool) -> Vector3i:
-	var point := at - TERRAIN_ORIGIN + normal * (0.01 if fill else -0.01)
-	return Vector3i(floori(point.x), floori(point.y), floori(point.z))
+	return CellPick.pick(_ground_at, at - TERRAIN_ORIGIN, normal, fill)
+
+## Solidity for picking: the site's cells, and around them the land up to the lab floor. That land is never dug: a touch on it
+## picks a cell outside the site, which the terrain rules refuse.
+func _ground_at(cell: Vector3i) -> bool:
+	return terrain.is_solid(cell) if terrain.contains(cell) else cell.y < -int(TERRAIN_ORIGIN.y)
 
 func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 	if tool == "spell":

@@ -9,6 +9,7 @@ extends Control
 ## (tests/test_spell_workbench.gd); tools/screenshot renders it.
 const Text = preload("res://scripts/workbench_text.gd")
 const Controls = preload("res://scripts/controls.gd")
+const LabObjects = preload("res://scripts/lab_objects.gd")
 const EventLog = preload("res://scripts/event_log.gd")
 const EditorModel = preload("res://adapters/magic_editor_model.gd")
 const UiTokens = preload("res://ui/ui_tokens.gd")
@@ -412,10 +413,10 @@ func _on_order_move(consumer: String, index: int) -> void:
 func _fill_targets() -> void:
 	var keep: String = _target.get_selected_metadata() if _target.selected >= 0 else ""
 	_target.clear()
-	var ids: Array = host.model.targets.keys()
+	var ids: Array = LabObjects.ids()
 	ids.sort()
 	for id in ids:
-		_target.add_item(Text.S.get("object_" + id, id))
+		_target.add_item(LabObjects.title(id))
 		_target.set_item_metadata(_target.item_count - 1, id)
 	if _target.item_count > 0: _target.select(maxi(ids.find(keep), 0))
 

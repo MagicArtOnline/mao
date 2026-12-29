@@ -11,6 +11,8 @@ const Z_OFF := 8
 const REGIONS := 2
 enum S { BASE, AWAIT_MESH, APPLIED, LIVE }
 var port
+## The active look, set by the world: it may give the cells a material.
+var look
 var terrain: VoxelTerrain
 var viewer: VoxelViewer
 var tool: VoxelTool
@@ -32,8 +34,10 @@ static func region_aabb(r: int) -> AABB:
 	return AABB(Vector3(0, 0, Z_OFF + r * 8), Vector3(16, 8, 8))
 
 func _build_base() -> void:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color("#728c5e")
+	var material: Material = look.cell_material() if look != null else null
+	if material == null:
+		material = StandardMaterial3D.new()
+		material.albedo_color = Color("#728c5e")
 	for r in REGIONS:
 		var body := StaticBody3D.new()
 		body.collision_layer = 1
@@ -76,6 +80,7 @@ func _ensure_terrain() -> void:
 	mesher.library = library
 	terrain = VoxelTerrain.new()
 	terrain.mesher = mesher
+	if look != null: terrain.material_override = look.cell_material()
 	terrain.generator = Generator.new()
 	terrain.generate_collisions = true
 	terrain.collision_layer = 1 | Terrain.LAYER_PROBE

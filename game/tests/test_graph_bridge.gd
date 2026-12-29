@@ -117,7 +117,8 @@ func _thermal() -> void:
 	# One zone is heated; the model records that zone only, in a version 3 snapshot, and restores it.
 	var h = JSON.parse_string('{"schema":"mao.spellgraph/1","nodes":[{"id":"start","kind":"start@1"},{"id":"f","kind":"find@1","params":{"id":"potside"}},{"id":"h","kind":"heat@1"}],"edges":[{"from":"start.out","to":"h.in"},{"from":"f.target","to":"h.target"}]}')
 	var heated: Dictionary = m.cast_graph(h, "amber", true)
-	check(heated.rows[0].status == "ok" and m.zones.keys() == ["potside"] and m.zones.potside.temperature == 26 and m.targets.size() == 3,
+	check(heated.rows[0].status == "ok" and m.zones.keys() == ["potside"] and m.zones.potside.temperature == 26 and not m.targets.has("potside")
+		and m.targets.values().all(func(t: Dictionary) -> bool: return t.temperature == 20) and m.snapshot().targets.size() == 3 and not m.snapshot().has("bodies"),
 		"a heat lands on one zone: 20 + 20 / 3, the other zones and the bodies are not recorded or changed")
 	var water = JSON.parse_string('{"schema":"mao.spellgraph/1","nodes":[{"id":"start","kind":"start@1"},{"id":"f","kind":"find@1","params":{"id":"water"}},{"id":"h","kind":"heat@1"}],"edges":[{"from":"start.out","to":"h.in"},{"from":"f.target","to":"h.target"}]}')
 	var mana: int = m.mana
