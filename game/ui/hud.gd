@@ -143,6 +143,11 @@ func set_state(state: Dictionary) -> void:
 	_material_count.text = str(maxi(state.material, 0))
 	_place_chip.call_deferred()
 
+## Marks the place where something stands in the way of the character's hand, a point in the world; Vector3.INF for no mark.
+func set_block(place: Vector3, camera: Camera3D) -> void:
+	var seen := place.is_finite() and not camera.is_position_behind(place)
+	reticle.set_block(camera.unproject_position(place) - get_viewport_rect().size * 0.5 if seen else Vector2.INF)
+
 ## What the player is looking at: a Reticle state and the prompts that apply right now (KeyPrompts.show_prompts).
 func set_aim(reticle_state: int, prompt_list: Array) -> void:
 	reticle.set_state(reticle_state)

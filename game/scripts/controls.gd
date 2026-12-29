@@ -29,6 +29,8 @@ const TOOL_FILL := "mao_tool_fill"
 const SAVE := "mao_save"
 const LOAD := "mao_load"
 const RESET := "mao_reset"
+const TOGGLE_VIEW := "mao_toggle_view"
+const SWAP_SHOULDER := "mao_swap_shoulder"
 const RELEASE_CURSOR := "mao_release_cursor"
 const HELP := "mao_help"
 const DEBUG := "mao_debug"
@@ -63,6 +65,8 @@ const BINDINGS := {
 	SAVE: {"scope": "lab", "what": "Save the world", "keys": [{"key": KEY_F5}]},
 	LOAD: {"scope": "lab", "what": "Load the saved world", "keys": [{"key": KEY_F9}]},
 	RESET: {"scope": "lab", "what": "Reset the world (the save is kept)", "keys": [{"key": KEY_R}]},
+	TOGGLE_VIEW: {"scope": "lab", "what": "First or third person", "keys": [{"key": KEY_V, "shift": true}]},
+	SWAP_SHOULDER: {"scope": "lab", "what": "Third person: look over the other shoulder", "keys": [{"key": KEY_X}]},
 	RELEASE_CURSOR: {"scope": "lab", "what": "Close what is open, else the game menu", "keys": [{"key": KEY_ESCAPE}]},
 	HELP: {"scope": "lab", "what": "Show or hide the controls page", "keys": [{"key": KEY_F1}]},
 	DEBUG: {"scope": "lab", "what": "Show or hide the debug overlay", "keys": [{"key": KEY_F3}]},
@@ -112,6 +116,7 @@ static func _key_event(row: Dictionary) -> InputEventKey:
 
 ## True when event is a fresh press (not a key repeat) of the action. Works for real key events and for
 ## InputEventAction, so a test can drive an action without naming a key. EXACT_SCOPES says where modifiers must match exactly.
+## Elsewhere a key's own modifiers are needed and further ones ignored: Shift+V also works while Shift is held to run, V alone does nothing.
 static func pressed(event: InputEvent, action: String) -> bool:
 	if not (event is InputEventKey or event is InputEventAction): return false
 	if not event.is_pressed() or event.is_echo(): return false
