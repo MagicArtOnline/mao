@@ -52,6 +52,10 @@ func hold(player: CharacterBody3D, camera: Camera3D) -> bool:
 	stream.Follow(player.global_position, -camera.global_basis.z, player.velocity)
 	return stream.Holds(player.global_position, player.velocity)
 
+## True when the player is deeper than any cave, which only a fault can bring about.
+func fell_out(player: Node3D) -> bool:
+	return Engine.get_physics_frames() % 30 == 0 and player.position.y < stream.HeightAt(player.position.x, player.position.z) - 120.0
+
 ## The place of the player at the lab's own coordinates, for whatever is saved. Far away that is too coarse to stand on, and a save
 ## brings the player back to the lab anyway, so there it is the start.
 func place_to_save(player: CharacterBody3D, start: Transform3D) -> Transform3D:

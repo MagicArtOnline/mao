@@ -51,6 +51,11 @@ click to cast, actions by name from `scripts/controls.gd`), the workbench's own 
 as `tests/test_spell_workbench.gd` does) and public lab fields to read positions. It never writes model, terrain or body
 state directly.
 
+## The open land
+
+`SHOT_DRIVER=land SHOT_RENDERER=forward_plus tools/screenshot/run.sh` renders the land around the lab: each direction, 200 m,
+1 km and 3 km out, each region, and a flight. `MAO_LAND=closed` renders the start views without it. The normal states use whatever `MAO_LAND` says.
+
 ## What it does not prove
 
 This is software rendering (Mesa llvmpipe or lavapipe), not a real GPU. Colours, shadow filtering, antialiasing, text hinting and

@@ -152,7 +152,8 @@ func workbench_env(id: String) -> Dictionary:
 
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
-	if open_land == null and player.position.y < LOST_PLAYER:
+	if player.position.y < LOST_PLAYER if open_land == null else open_land.fell_out(player):
+		if open_land != null: open_land.return_to_lab()
 		player.transform = START
 		player.velocity = Vector3.ZERO
 		recoil = Vector3.ZERO

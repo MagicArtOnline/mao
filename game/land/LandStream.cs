@@ -70,7 +70,6 @@ public partial class LandStream : Node3D
     private bool _failed;
 
     private int _frames, _late, _swaps, _shifts, _held;
-    private readonly Dictionary<string, (int Count, double Sum, double Most)> _costs = [];
     private double _worst, _spent, _worstStep, _worstPlan;
 
     /// <summary>
@@ -293,8 +292,6 @@ public partial class LandStream : Node3D
             var took = clock.Elapsed.TotalMilliseconds - now;
             if (size > 200) _sizeCost += (Math.Min(took / size, _sizeCost * 4) - _sizeCost) * 0.05; // a hiccup of the machine says nothing
             _worstStep = Math.Max(_worstStep, took);
-            var cost = _costs.GetValueOrDefault(act.Method.Name);
-            _costs[act.Method.Name] = (cost.Count + 1, cost.Sum + took, Math.Max(cost.Most, took));
         }
         while (_leaving.Count > 0 && clock.Elapsed.TotalMilliseconds < Budget)
         {
@@ -493,7 +490,8 @@ public partial class LandStream : Node3D
             ["frames"] = _frames, ["late"] = _late, ["mean_ms"] = _spent / Math.Max(_frames, 1), ["worst_ms"] = _worst, ["worst_step_ms"] = _worstStep, ["worst_plan_ms"] = _worstPlan,
             ["job_ms"] = _workers!.BusyMilliseconds / Math.Max(_workers.Finished, 1), ["jobs"] = _workers.Finished, ["cancelled"] = _workers.Cancelled, ["pending"] = _workers.Pending, ["threads"] = _workers.Count,
             ["pictures"] = _swaps, ["shifts"] = _shifts, ["held"] = _held, ["shown"] = _shown.Count(p => p.Value != null), ["solid"] = _solid.Count, ["nodes"] = nodes, ["cached"] = _world.CachedItems,
-            ["state"] = string.Join("; ", _costs.Select(c => $"{c.Key} n {c.Value.Count} mean {c.Value.Sum / c.Value.Count:0.00} most {c.Value.Most:0.0}")) + $" gc {GC.CollectionCount(0)} {GC.CollectionCount(1)} {GC.CollectionCount(2)} pause {GC.GetTotalPauseDuration().TotalMilliseconds:0} plan {_nextPlan?.Chunks.Count} finest {_finest} planned in {_planSeconds:0.0} s, fade {_fade} ready {_ready.Count} half {_ready.Values.Count(p => p?.Missing > 0)} lacking {_nextPlan?.Chunks.Count(r => !_shown.ContainsKey(r) && !_ready.ContainsKey(r))} steps {_steps.Count} {_urgentSteps.Count} leaving {_leaving.Count}",
+            ["finest"] = _finest,
+            ["gc_pause_ms"] = GC.GetTotalPauseDuration().TotalMilliseconds,
             ["failed"] = _workers.Failure?.ToString() ?? "",
         };
     }

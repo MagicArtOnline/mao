@@ -109,7 +109,6 @@ func _travel(place: Callable, metres: float) -> Dictionary:
 	var stats: Dictionary = stream.Stats()
 	print("TRAVEL %d m at %d m/s: held %d of %d frames; hand-over mean %.2f ms, worst %.1f ms, over 4 ms in %d of %d frames; %.1f ms a job; %d jobs, %d cancelled; most nodes %d" %
 		[metres, SPEED, out.held, out.frames, stats.mean_ms, stats.worst_ms, stats.late, stats.frames, stats.job_ms, stats.jobs, stats.cancelled, out.most_nodes])
-	print("  ", stats.state)
 	out.late = float(stats.late) / maxf(stats.frames, 1.0)
 	return out
 
@@ -185,6 +184,10 @@ func _test_saves() -> void:
 	lab.mover.set_flying(player, false)
 	for i in 90: await physics_frame
 	check(player.is_on_floor() and absf(player.position.y - 0.9) < 0.1, "who stands on the lab floor")
+
+	player.position = Vector3(5000, stream.HeightAt(5000, 0) - 200.0, 0)
+	for i in 40: await physics_frame
+	check(player.position.length() < 3.0, "whoever falls out of the world comes back to the lab")
 
 func _test_closed() -> void:
 	OpenLand.forced = "closed"

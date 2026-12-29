@@ -44,8 +44,8 @@ void fragment() {
 		w = max(w + (fract(float(i) * 0.37 + 0.2) < 0.5 ? 1.0 : -1.0) * (mid * 0.6 + fine * 0.4 - 0.5) * 0.9 * min(w, 1.0 - w) * 2.0, 0.001);
 		w *= w;
 		float ledges = traits[i].y;
-		vec3 c = mix(lin(low[i]), lin(high[i]), mix(dry, smoothstep(0.30, 0.70, ledge), ledges)) * (0.86 + 0.28 * fine);
-		c *= mix(1.0, mix(0.80, 1.05, smoothstep(0.36, 0.52, ledge)), ledges);
+		vec3 c = mix(lin(low[i]), lin(high[i]), mix(dry, smoothstep(0.22, 0.78, ledge), ledges)) * (0.86 + 0.28 * fine);
+		c *= mix(1.0, mix(0.90, 1.03, smoothstep(0.36, 0.52, ledge)), ledges);
 		col += c * w;
 		trait += traits[i] * w;
 		all += w;
