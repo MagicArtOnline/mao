@@ -74,7 +74,7 @@ func gather() -> void:
 	if _lab.inspect.id == id: _lab.inspect.drop()
 	loose.refresh(id)
 	if rooted: from.origin += from.basis.y * Shapes.size(kind, true).y * 0.2
-	_lab.avatar.act("gather")
+	_lab.avatar.act("pick_up")
 	_fly(kind, Shapes.variant(kind, id), from, taken.count)
 	_offer_quick(kind)
 	_changed()
@@ -121,7 +121,7 @@ func put_down(place: int, count: int) -> bool:
 	var kind: String = rows[place].kind
 	var result := bag().put_down(place, count)
 	if result.status != "ok": return _refuse("put", result.status)
-	_lab.avatar.act("put")
+	_lab.avatar.act("fill")
 	for i in result.ids.size(): loose.appear(result.ids[i], _in_front(kind, i))
 	_check_hand()
 	_changed()
