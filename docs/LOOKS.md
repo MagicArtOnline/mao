@@ -43,6 +43,7 @@ A look extends `look.gd` and implements:
 | `watch_site(solid, size, corner)`, `site_changed(cells)` | optional: read the cells of the editable site once, then hear which changed, whatever backend draws them; for what a look works out besides the mesh, such as light |
 | `cell_material()` | optional: what a backend that draws plain cells itself draws them with |
 | `dress_land(around)`, `own_ground()`, `show_site(here)` | optional: an object that dresses the streamed land around the lab (`game/land/ILandDress.cs`); the rectangle the look still draws itself; hear when the lab itself is out of view. Without `dress_land()` the look keeps its closed scenery |
+| `dress_character(give)` | optional: the player's character stands in this look's light. `give(values)` hands shader values to all its materials (`sky_known`, `sky_cells`, `sky_corner`) |
 | `ui_tokens()` | the interface tokens for this look: a changed copy of `game/ui/ui_tokens.gd` (see below) |
 | `times_of_day()`, `time_of_day()`, `set_time_of_day(time)` | optional: the times this look can show, the first is its default |
 
