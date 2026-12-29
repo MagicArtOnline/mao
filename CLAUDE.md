@@ -59,6 +59,7 @@ What CI runs (no Godot):
 | links | `python3 scripts/checks/links.py` | 0 broken |
 | core-checks | `dotnet run --project core/MAO.Core.Checks/MAO.Core.Checks.csproj -c Release` | RESULT 24/24 checks passed<br>LEGACY-GOLDEN 4480/4480 rows equal<br>GRAPH-VALIDATOR 75/75 checks passed<br>GRAPH-RUNTIME 48/48 checks passed<br>GRAPH-REPEAT-MEMORY 58/58 checks passed<br>GRAPH-EDITOR 103/103 checks passed<br>GRAPH-PERSIST 74/74 checks passed<br>GRAPH-BODIES 74/74 checks passed<br>SCENARIOS 68/68 passed |
 | terrain-checks | `dotnet run --project core/MAO.Terrain.Checks/MAO.Terrain.Checks.csproj -c Release` | RESULT 115/115 checks passed |
+| character-checks | `dotnet run --project labs/character/checks/CharacterModel.Checks.csproj -c Release` | character-checks: 6394 passed, 0 failed |
 | source-ledger-checks | `dotnet run --project core/MAO.SourceLedger.Checks/MAO.SourceLedger.Checks.csproj -c Release -- contracts/source-queue/source-queue.json` | PASS 9 scenarios, 15 windows, 26 rejection checks |
 | source-queue-fixtures | `python3 tools/source-queue/check_fixtures.py` | PASS 9 scenarios, 15 windows; 6 invalid fixture mutations rejected (Python oracle only) |
 | parity | `python3 tools/parity/run.py` | PARITY OK: 0 unexpected difference(s), 3 known divergence(s) |
