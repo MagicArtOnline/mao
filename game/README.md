@@ -102,6 +102,21 @@ This does not decide how the game represents terrain: the land is only seen and 
 - `body/` is the character that is seen: see [body/README.md](body/README.md).
 - `tests/test_view.gd` checks the key, equal aim in both views, reach, walls, the camera in narrow places, feet, hands and settings.
 
+## Things, bag and tools
+
+The rules are in the core (`core/MAO.Core/Items/`, DESIGN 3.9): what kinds there are, the bag, what lies about, and that nothing is created or
+lost. The scene asks and shows.
+
+- `adapters/belongings.gd` wraps the bridge (`MagicBridge.Items.cs`); every model has its own as `model.belongings`.
+- `items/handling.gd` takes, puts down, throws, uses and changes the tool; `loose_things.gd` keeps one body for each thing that lies about;
+  `held_tool.gd` gives the tool to the character (`body/avatar.gd`, `give`); `item_spots.gd` says where the first things lie; `item_rules.gd` holds the scene's own numbers.
+- `look/item_shapes.gd` draws the things, `look/item_view.gd` gives them a look's surfaces, `look/item_stage.gd` shows one on its own.
+- `ui/items/` holds their pictures, rendered from those shapes by `tools/screenshot/item_icons.gd`; run it again after changing a shape.
+- `screens/bag/` is the bag page; `ui/tool_row.gd`, `ui/tool_wheel.gd` and `ui/gain_notes.gd` belong to the display in play.
+- `scripts/site_work.gd` digs and fills: earth goes into the bag and comes out of it. The terrain rules are unchanged.
+
+A new kind: a row in `ItemKinds.cs`, its name and an `about_` line in `scripts/workbench_text.gd`, a shape, a picture. `tests/test_items.gd` finds what is missing.
+
 ## Spell workbench
 
 Tab opens an in-lab editor for Magic Graph spells (controls and limits in [PLAY.md](PLAY.md)). It is split so the rules stay in

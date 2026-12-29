@@ -49,6 +49,8 @@ look prints `RENDERINFO` with its draw calls and primitives (software renderer n
 | `settings` | the first page of the settings |
 
 `SHOT_PAGES=1` adds the other pages of the shell (more settings, controls, credits, a question) when one of its four states is asked for.
+`SHOT_DRIVER=items` shows things, tools and the tool wheel in play, `SHOT_DRIVER=screens` the game screen with the bag, and
+`SHOT_DRIVER=item_icons` with `game/ui/items` as the folder makes the pictures of the things themselves.
 `SHOT_DRIVER=shell_art` makes the title picture, the boot picture and the icon themselves (see `shell_art.gd`).
 
 ## How states are reached
