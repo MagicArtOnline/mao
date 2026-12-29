@@ -28,6 +28,8 @@ public partial class LandStream : Node3D
     private const double ShiftAt = 7_500;
     /// <summary>The player walks into land this near, and it is kept until it is this far away.</summary>
     private const float SolidNear = 44, SolidFar = 76;
+    /// <summary>Metres below a body where the ground has to be there, and from the edge of the drawn land where a body waits.</summary>
+    private const float GroundBelow = 8, EdgeMargin = 100;
     private const float CloseNear = 16, CloseFar = 28;
     /// <summary>The picture is planned anew when the viewer is this far from the middle of the last plan, and a plan is given up at this.</summary>
     private const double Stale = 12, Lost = 220;
@@ -176,12 +178,20 @@ public partial class LandStream : Node3D
 
     private void Put(LandPiece piece) => piece.Root.Position = new Vector3((float)(piece.X - _originX), (float)(piece.Y - _level), (float)(piece.Z - _originZ));
 
-    /// <summary>True while the ground that a body at this place could touch in the next moment is not there yet.</summary>
+    /// <summary>
+    /// True while the ground that a body at this place could touch in the next moment, or that lies just below it, is not there yet, and
+    /// at the edge of the land that is drawn. However slow the machine is, nobody gets ahead of the world; they wait for it.
+    /// </summary>
     public bool Holds(Vector3 at, Vector3 velocity)
     {
-        var box = new Aabb(at - new Vector3(1, 1.6f, 1), new Vector3(2, 3.2f, 2)).Expand(at + velocity * 0.15f);
+        var box = new Aabb(at - new Vector3(1, 1.6f, 1), new Vector3(2, 3.2f, 2)).Expand(at + velocity * 0.15f).Expand(at + Vector3.Down * GroundBelow);
         var ground = new Rect2(box.Position.X + _originX, box.Position.Z + _originZ, box.Size.X, box.Size.Z);
         if (_hole.Encloses(ground)) return false;
+        if (_shownPlan is { } shown && Math.Max(Math.Abs(at.X + _originX - shown.X), Math.Abs(at.Z + _originZ - shown.Z)) > shown.Reach - EdgeMargin)
+        {
+            _held++;
+            return true;
+        }
         foreach (var id in Around(box.Position, box.End))
         {
             if (_solid.TryGetValue(id, out var piece) && (piece == null || (piece.Missing == 0 && (piece.Since == ulong.MaxValue || Engine.GetPhysicsFrames() >= piece.Since + 2)))) continue;
@@ -381,10 +391,12 @@ public partial class LandStream : Node3D
         double x = _viewer.X + (double)_originX, y = _viewer.Y + _level, z = _viewer.Z + (double)_originZ;
         // where the viewer will be when the next picture is ready
         var ahead = _velocity * (float)Math.Clamp(_planSeconds, 0.5, 3);
-        if (_nextPlan != null && Far(_nextPlan) > Lost)
+        // the coarsest picture is only given up when the viewer would leave it: starting it over again and again would never end
+        if (_nextPlan != null && Far(_nextPlan) > (_nextPlan.Finest == Coarsest ? Reach / 2 : Lost))
         {
-            // too fast for this much detail: what is made already is kept, and the next picture is a coarser one
-            _finest = Math.Min(_finest + 1, Coarsest);
+            // too fast for this much detail: what is made already is kept, and the next picture is a coarser one; far too fast, the
+            // coarsest at once, because every picture given up on the way costs land that the old one still has ahead
+            _finest = _velocity.Length() * _planSeconds > Lost * 2 ? Coarsest : Math.Min(_finest + 1, Coarsest);
             _nextPlan = null;
         }
         if (_nextPlan != null && _nextPlan.Reach != Reach) _nextPlan = null; // another reach was asked for while running

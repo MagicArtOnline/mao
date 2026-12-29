@@ -9,8 +9,11 @@ const SCENE := "res://scenes/world.tscn"
 const WEIGHTS := {"load_open": 700, "load_sky": 50, "load_site": 150, "load_land": 3000, "load_things": 100, "load_player": 50, "load_effects": 100, "load_screen": 200, "load_save": 100, "load_settle": 4000, "load_warm": 1500}
 ## Milliseconds a frame the land may use while nobody plays.
 const LAND_BUDGET := 12.0
-## The land is asked again and again; if it has not arrived by then, play starts and the land holds the player until it has.
+## Seconds until a slow machine starts to play in the coarse picture of the land, the finer one then comes during play; and until play starts
+## whatever is missing: the land holds the player as long as there is no ground.
+const COARSE_ENOUGH_AFTER := 20.0
 const SETTLE_LIMIT := 60.0
+const COARSE_PICTURE := 0.1
 ## The physics engine takes new ground in with its next step; only then can the ground be asked for its height.
 const PHYSICS_FRAMES := 2
 
@@ -81,8 +84,9 @@ func _settle(world: Node3D) -> void:
 		var began := Time.get_ticks_msec()
 		stream.process_mode = Node.PROCESS_MODE_ALWAYS
 		stream.Budget = LAND_BUDGET
-		world.open_land.hold(world.player, world.camera)
-		while not stream.Settled() and Time.get_ticks_msec() - began < SETTLE_LIMIT * 1000.0:
+		while world.open_land.hold(world.player, world.camera) or not stream.Settled():
+			var waited := (Time.get_ticks_msec() - began) / 1000.0
+			if waited > SETTLE_LIMIT or (waited > COARSE_ENOUGH_AFTER and stream.Arrived() >= COARSE_PICTURE and not world.open_land.hold(world.player, world.camera)): break
 			_tell("load_settle", stream.Arrived())
 			await _frame()
 		stream.Budget = budget

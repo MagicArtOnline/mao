@@ -182,7 +182,7 @@ func _load_section() -> void:
 	var forward := true
 	for i in range(1, told.size()): forward = forward and told[i][0] >= told[i - 1][0] - 0.0001
 	check(forward and absf(told.back()[0] - 1.0) < 0.001, "the bar only goes forward and ends full")
-	check(told.map(func(t): return t[1]).has("load_warm") and shell.world.open_land.stream.Settled(), "the spells were warmed up and the land around the player is there")
+	check(told.map(func(t): return t[1]).has("load_warm") and not shell.world.open_land.hold(shell.world.player, shell.world.camera) and shell.world.open_land.stream.Arrived() >= 0.1, "the spells were warmed up and the land around the player is there")
 	await _frames(3)
 	check(shell.world.model.beat() < 30 and shell.world.fx.blaze.lit() == 0 and not shell.world.unsaved, "the warm-up left nothing behind")
 	check(shell.world.objects.keys().all(func(id): return shell.world.objects[id].is_inside_tree()) and shell.world.player.global_position.distance_to(shell.world.START.origin) < 1.0, "the player stands at the start")
