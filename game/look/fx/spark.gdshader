@@ -2,6 +2,7 @@
 // go out. INSTANCE_CUSTOM: ground, heat at birth (0..1; 0 is a dead grey spark, below 0 a mote of mana in its own colour), bounce, trail in seconds.
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, skip_vertex_transform, shadows_disabled, fog_disabled;
+#include "res://look/reading/dead.gdshaderinc"
 #include "motes.gdshaderinc"
 uniform float gain = 1.0;
 varying flat float hot;
@@ -36,10 +37,10 @@ void fragment() {
 	vec3 glow = mix(vec3(0.45, 0.03, 0.005), vec3(1.0, 0.20, 0.02), smoothstep(0.05, 0.42, heat));
 	glow = mix(glow, vec3(1.0, 0.52, 0.12), smoothstep(0.38, 0.66, heat));
 	glow = mix(glow, vec3(1.0, 0.88, 0.62), smoothstep(0.62, 0.95, heat));
-	vec3 dead = vec3(0.10, 0.09, 0.105);
+	vec3 spent = vec3(0.10, 0.09, 0.105);
 	float lit = step(0.01, hot);
 	float out_now = 1.0 - smoothstep(0.75, 1.0, age01);
 	if (hot < 0.0) { glow = COLOR.rgb; heat = 0.6 + 0.4 * body; lit = 1.0; }
-	ALBEDO = mix(dead, glow * (0.8 + 1.2 * heat) * gain, lit) * body * out_now;
+	ALBEDO = drained(mix(spent, glow * (0.8 + 1.2 * heat) * gain, lit) * body * out_now, MAGIC_KEEP);
 	ALPHA = body * out_now * mix(0.8, 0.75, lit);
 }

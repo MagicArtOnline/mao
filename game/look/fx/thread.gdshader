@@ -2,6 +2,7 @@
 // Unlike stream.gdshader it has no head and no force. The strip always turns to the camera and covers the path from tail to head.
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, skip_vertex_transform, shadows_disabled, fog_disabled;
+#include "res://look/reading/dead.gdshaderinc"
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 p0;
 uniform vec3 p1;
@@ -47,6 +48,6 @@ void fragment() {
 	float body = pow(max(1.0 - side, 0.0), 2.2) * mix(0.55, 1.0, smoothstep(0.35, 0.65, n));
 	float line = smoothstep(0.20, 0.0, side) * smoothstep(0.40, 0.62, n);
 	float a = ends * strength * near_fade;
-	ALBEDO = (body_color.rgb * body * 1.05 + mix(body_color.rgb, core_color.rgb, 0.55) * line * 0.6) * a * gain;
+	ALBEDO = drained((body_color.rgb * body * 1.05 + mix(body_color.rgb, core_color.rgb, 0.55) * line * 0.6) * a * gain, MAGIC_KEEP);
 	ALPHA = clamp(body * 0.55 + line * 0.25, 0.0, 1.0) * a;
 }

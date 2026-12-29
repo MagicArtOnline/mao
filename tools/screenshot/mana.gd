@@ -4,9 +4,9 @@ extends "res://../tools/screenshot/driver.gd"
 ## roots_far, roots, roots_sit, frost_station, frost_far, frost, frost_sit, gauge_empty, gauge_grown. MAO_TIME_OF_DAY picks dusk or morning.
 const ManaPlaces = preload("res://scripts/mana_places.gd")
 
-const OWN := ["open_walk", "open_sit", "open_deep", "roots_far", "roots", "roots_sit", "frost_station", "frost_far", "frost", "frost_sit", "gauge_empty", "gauge_grown"]
-
-func _names() -> Array: return OWN
+## Title and menu are driver.gd's own pictures.
+func _shell_states() -> void:
+	pass
 
 func _states() -> void:
 	root.size = size

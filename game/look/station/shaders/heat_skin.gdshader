@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never;
+#include "res://look/reading/dead.gdshaderinc"
 // Heat over any surface: the same mesh drawn once more on top of its own material, and only while it is warm. What the surface does
 // follows what the thing is made of. heat follows the coarse band only (0 cool, about 0.4 warm, 1 hot).
 #include "surface.gdshaderinc"
@@ -9,6 +10,8 @@ render_mode blend_mix, depth_draw_never;
 // smouldering line between
 uniform int kind = 0;
 uniform float heat = 0.0;
+// 1 on the one thing that is being read: it keeps its colour while the world goes grey
+uniform float keep = 0.0;
 // where the heat came in, in the mesh's own space, and how far it spreads from there
 uniform vec3 touch = vec3(0.0);
 uniform float reach = 0.4;
@@ -82,11 +85,11 @@ void fragment() {
 		ember = mix(ember, vec3(1.0, 0.36, 0.05), smoothstep(0.50, 0.85, q)) * 0.62;
 	}
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	EMISSION = ember * q * 1.8;
+	EMISSION = drained(ember * q * 1.8, keep);
 #else
-	EMISSION = ember * q * (kind == 2 ? 0.8 : mix(1.6, 2.4, heat));
+	EMISSION = drained(ember * q * (kind == 2 ? 0.8 : mix(1.6, 2.4, heat)), keep);
 #endif
-	ALBEDO = skin;
+	ALBEDO = drained(skin, keep);
 	ROUGHNESS = rough;
 	AO = sky_ambient(sky);
 	lit_sky = sky;

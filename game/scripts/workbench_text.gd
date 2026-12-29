@@ -27,7 +27,7 @@ const S := {
 	"action_done": "%s applied (-%d mana)",
 	"in_reach": "in reach", "out_of_reach": "out of reach, move closer", "something_between": "something is in the way",
 	"band_cool": "cool", "band_warm": "warm", "band_hot": "hot",
-	"read_out_of_reach": "%s: move closer to read",
+	"read_out_of_reach": "%s: move closer to read", "read_blocked": "Something is in the way of the hand",
 	"prompt_sit": "Sit and breathe", "prompt_breathe": "Hold as you breathe in, or just sit", "prompt_stand": "Stand up", "sit_on_ground": "You can only sit down on the ground.",
 	"store_grew": "You can hold a little more mana: %d", "help_cultivate": "Sit and draw in mana", "prompt_look": "Click to look around", "prompt_cast": "Cast %s", "prompt_read": "Look closely", "prompt_read_end": "Look away", "prompt_approach": "Approach an exposed terrain face",
 	"material_stone": "stone", "material_wood": "wood", "material_metal": "metal", "material_clay": "clay", "material_cloth": "cloth",

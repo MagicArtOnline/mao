@@ -16,7 +16,7 @@ var still := false
 var strength := 1.0
 ## 0..1 from scripts/inspect.gd: how far the player has leaned in on something.
 var closer := 0.0
-var closer_degrees := 13.0
+var closer_degrees := 6.0
 ## 0..1 from scripts/cultivation.gd: how far the player has settled, and how full their breath is.
 var calm := 0.0
 var breath := 0.0

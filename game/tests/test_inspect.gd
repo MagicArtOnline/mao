@@ -6,6 +6,7 @@ const Controls = preload("res://scripts/controls.gd")
 const FxSettings = preload("res://look/fx/fx_settings.gd")
 const LookRegistry = preload("res://look/look_registry.gd")
 const Text = preload("res://scripts/workbench_text.gd")
+const Rules = preload("res://scripts/focus_rules.gd")
 const STEP := 1.0 / 60.0
 var checks := 0
 var failures := 0
@@ -30,7 +31,7 @@ func _run() -> void:
 			await _look_at("amber", 1.7)
 			await _click()
 			_run_for(0.3)
-			check(lab.inspect.active() and lab.inspect.lens.visible and Text.t("band_cool") in _words(), id + ": the closer look works the same")
+			check(lab.inspect.active() and lab.inspect.grey.veil.visible and Text.t("band_cool") in _words(), id + ": the closer look works the same")
 		lab.queue_free()
 		await process_frame
 	print("RESULT %d/%d checks passed" % [checks - failures, checks])
@@ -70,28 +71,27 @@ func _story() -> void:
 	var inspect = lab.inspect
 	var panel = lab.hud.inspect_panel
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	check(not inspect.active() and not inspect.lens.visible and not panel.visible, "nothing is inspected at the start: no blur pass, no panel")
+	check(not inspect.active() and not inspect.grey.veil.visible and not panel.visible, "nothing is inspected at the start: no grey pass, no panel")
 	await _look_at("amber", 1.7)
 	var before: Dictionary = lab.model.snapshot()
 	await _click()
 	check(inspect.active() and inspect.id == "amber" and lab.model.snapshot() == before, "RMB on a stone in reach looks at it and changes nothing in the model")
 	_run_for(STEP * 3)
-	check(inspect.amount > 0.0 and inspect.amount < 1.0 and inspect.lens.visible, "the view eases in")
-	_run_for(0.25)
-	check(inspect.amount == 1.0 and panel.visible and lab.camera.fov < 70.0, "and has settled a quarter of a second later, a little closer")
+	check(inspect.amount > 0.0 and inspect.amount < 1.0 and inspect.grey.veil.visible, "the view eases in")
+	_run_for(Rules.DRAIN)
+	check(inspect.amount == 1.0 and inspect.attention == 1.0 and panel.visible and lab.camera.fov < 70.0, "and has settled when the wave has run out, a little closer")
 	var words := _words()
 	check(lab._object_name("amber") in words and "stone" in words and Text.t("band_cool") in words and "touch" in words and Text.t("inspect_now", [lab.model.beat()]) in words, "the panel says name, material, warmth, how and when")
 	check(Text.t("inspect_exact") in words and Text.t("inspect_inside") in words, "and what is not known")
 	check(lab.hud.reticle.modulate.a == 0.0 and lab.hud._tag_layer.modulate.a == 0.0, "crosshair and name tags step back")
-	var count: int = inspect.lens.material.get_shader_parameter("count")
 	var middle: Vector2 = lab.camera.unproject_position(lab.objects.amber.global_position)
-	check(count >= 4 and count <= inspect.MAX_CORNERS and Geometry2D.is_point_in_polygon(middle, inspect._outline), "the sharp part is the stone's own outline (%d corners)" % count)
+	check(inspect.grey.parts.size() > 0 and inspect._outline.size() >= 4 and Geometry2D.is_point_in_polygon(middle, inspect._outline), "the stone's own meshes keep their colour, and its outline places the panel")
 	check(not Rect2(panel.plate.position, panel.plate.size).has_point(middle), "the panel does not cover the stone")
 
 	# only what the reading gave: never the number, and not what changed since
 	lab.model.cast(["heat"], "amber", true, true)
 	lab.model.cast(["heat"], "amber", true, true)
-	_run_for(3.2)
+	_run_for(3.3 - Rules.DRAIN)
 	var actual: int = lab.model.targets.amber.temperature
 	check(Text.t("band_cool") in _words() and Text.t("inspect_ago", [3, inspect.facts.beat]) in _words(), "a reading is what was felt then: it ages and does not follow the stone by itself")
 	check(actual >= 35 and not str(actual) in _words() and not str(inspect.facts).contains(str(actual)) and not "35" in _words(), "neither the exact temperature nor the limits of the bands are on it")
@@ -100,8 +100,8 @@ func _story() -> void:
 
 	await _click()
 	check(not inspect.active(), "RMB again ends it")
-	_run_for(0.3)
-	check(inspect.amount == 0.0 and not inspect.lens.visible and not panel.visible and lab.hud.reticle.modulate.a == 1.0, "the blur pass is off again a quarter of a second later")
+	_run_for(Rules.RETURN)
+	check(inspect.amount == 0.0 and not inspect.grey.veil.visible and not panel.visible and lab.hud.reticle.modulate.a == 1.0, "the grey pass is off again when the colour is back")
 	_run_for(0.5)
 	check(absf(lab.camera.fov - 75.0) < 0.1, "and the lens is back")
 	await _click()
@@ -134,7 +134,7 @@ func _story() -> void:
 	lab.workbench.close()
 	await _click()
 	lab._reset()
-	check(not inspect.active() and inspect.amount == 0.0 and not inspect.lens.visible, "a reset ends it at once")
+	check(not inspect.active() and inspect.amount == 0.0 and not inspect.grey.veil.visible, "a reset ends it at once")
 
 	# the mark of the digging tools
 	await _look_at("bench", 1.9)
@@ -146,7 +146,7 @@ func _story() -> void:
 	var marked: bool = lab.target_marker.visible
 	lab.inspect.amount = 0.5
 	for i in 2: await physics_frame
-	check(marked and not lab.target_marker.visible and not lab.terrain_hit.is_empty(), "the ground mark is not left blurred behind a closer look")
+	check(marked and not lab.target_marker.visible and not lab.terrain_hit.is_empty(), "the ground mark does not lie in colour on the grey ground of a closer look")
 	lab.inspect.amount = 0.0
 	lab.tool = "spell"
 
@@ -186,7 +186,7 @@ func _story() -> void:
 	_run_for(0.2)
 	await _click()
 	_run_for(0.4)
-	check(inspect.lens.visible and is_equal_approx(lab.camera.fov, 75.0), "with reduce flashes on the view does not zoom")
+	check(inspect.grey.veil.visible and is_equal_approx(lab.camera.fov, 75.0), "with reduce flashes on the view does not zoom")
 	lab.fx.limiter.reduce = false
 	inspect.drop()
 	var saved: Dictionary = lab._capture_state()

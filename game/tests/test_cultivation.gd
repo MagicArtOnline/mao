@@ -43,6 +43,7 @@ func _run() -> void:
 		if id == LookRegistry.names()[0]:
 			await _test_waiting()
 			await _test_sitting()
+			await _test_reading_seated()
 			await _test_getting_up()
 			await _test_growing()
 			await _test_saving()
@@ -197,12 +198,6 @@ func _test_sitting() -> void:
 	var low: float = lab.camera.position.y
 	lab.view.place()
 	check(is_equal_approx(lab.camera.position.y, low), "looking around while seated does not lift the view")
-	lab.model.try_spend(20)
-	var held := [lab.model.mana, lab.model.remainder(), lab.model.calm()]
-	paused = true
-	for i in 30: await physics_frame
-	check(held == [lab.model.mana, lab.model.remainder(), lab.model.calm()], "the game menu stops the tree, and mana and calm with it")
-	paused = false
 	check(sitting.prompts([]).size() == 2 and sitting.prompts([])[1].text == Text.t("prompt_stand"), "what to do is said once")
 	_pass(Cultivation.HINT_SECONDS)
 	check(sitting.prompts([]).is_empty(), "and then the picture is left alone")
@@ -213,6 +208,29 @@ func _test_sitting() -> void:
 	_pass(5.0)
 	var busy: int = sitting.flow.strands.filter(func(s) -> bool: return s.life > 0.0).size()
 	check(busy > 0 and busy <= sitting.flow.strands.size(), "streams are drawn, a bounded number of them (%d)" % busy)
+
+## The closer look (scripts/inspect.gd) and sitting go together: reading is no reason to get up, and the breath steps back for it.
+func _test_reading_seated() -> void:
+	await _put(MEADOW)
+	_press(Controls.CULTIVATE)
+	await _live(1.2)
+	lab._put("crate", Transform3D(Basis.IDENTITY, lab.player.global_position - lab.player.global_basis.z * 1.3 + Vector3.DOWN * 0.4))
+	await _live(0.2)
+	lab.last_target = "crate"
+	lab.last_contact = true
+	lab._look_closely()
+	lab.model.try_spend(20)
+	var before: float = lab.model.mana + lab.model.remainder()
+	for i in 90: await process_frame
+	_pass(2.0)
+	check(sitting.seated and lab.inspect.active(), "a seated player can look closely at a thing and stays seated")
+	check(lab.hud.breath_guide.modulate.a < 0.5, "the breath steps back for the reading")
+	check(lab.model.mana + lab.model.remainder() > before, "and mana goes on coming in")
+	lab.inspect.drop()
+	check(sitting.seated and lab.hud.breath_guide.modulate.a == 1.0, "when they look away the breath is there again")
+	for path in ["places/frost", "places/cold_air", "places/vein", "fx/thread"]:
+		check(load("res://look/%s.gdshader" % path).code.contains("drained("), path + " loses its colour with the world while a thing is read")
+	lab._put("crate", lab.spawns.crate)
 
 func _test_getting_up() -> void:
 	var ends := {

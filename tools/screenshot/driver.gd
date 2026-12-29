@@ -62,9 +62,6 @@ func _frames(n: int) -> void:
 func _wait(seconds: float) -> void:
 	await _frames(int(seconds * 60.0) + 2)
 
-## The pictures this driver can make; one that extends it names its own.
-func _names() -> Array: return NAMES
-
 func _wanted(name: String) -> bool:
 	return only.is_empty() or name in only
 
@@ -141,9 +138,8 @@ func _run() -> void:
 		current_look = look_name
 		LookRegistry.forced = look_name
 		root.size = size
-		var names := _names().filter(_wanted)
-		if names.any(func(name: String) -> bool: return name in SHELL_NAMES): await _shell_states()
-		if names.all(func(name: String) -> bool: return name in SHELL_NAMES): continue
+		if SHELL_NAMES.any(_wanted): await _shell_states()
+		if not only.is_empty() and Array(only).all(func(name: String) -> bool: return name in SHELL_NAMES): continue
 		lab = World.instantiate()
 		root.add_child(lab)
 		await _frames(2)

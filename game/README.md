@@ -124,7 +124,12 @@ step). `tests/test_fx.gd` covers the mapping, refusals, order against commits, l
 a fixed point low in the view, there is no body or hand model; flames on a hot thing are a picture of its band, not a burning rule; a heated zone without a body in the lab shows nothing.
 
 RMB opens the closer look (`scripts/inspect.gd`, `ui/inspect_panel.gd`): one reading by touch, kept as it was felt, shown as a coarse band and never as a
-number. `tests/test_inspect.gd` covers what it says, what it calls unknown and every way it ends.
+number. `tests/test_inspect.gd` covers what it says, what it calls unknown and every way it ends. The grey world around it is
+`look/reading/` ([docs/LOOKS.md](../docs/LOOKS.md)).
+
+One name at a time: `lab.gd` asks `view.aim()` once per physics step what is under the crosshair (`view/view.gd`, with a small
+tolerance from `near_aim.gd`), and `scripts/gaze.gd` names it only after a steady look. Name, key prompt, crosshair, reading and cast
+all use that one answer. Every time, distance and angle, for names and for the reading, is in `scripts/focus_rules.gd`. `tests/test_focus.gd` covers both.
 
 ## Mana from the world
 

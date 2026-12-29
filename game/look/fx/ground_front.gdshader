@@ -1,6 +1,7 @@
 // The foot of a pressure front: a low roll of the ground's own dust that runs out over whatever ground is there. Lit by the scene.
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, depth_test_disabled, cull_front, specular_disabled, diffuse_lambert_wrap, shadows_disabled;
+#include "res://look/reading/dead.gdshaderinc"
 #include "surface.gdshaderinc"
 #include "matter_light.gdshaderinc"
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
@@ -38,6 +39,6 @@ void fragment() {
 	low *= smoothstep(0.40, 0.75, abs(lie.y) / max(length(lie), 1e-7));
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	LIGHT_VERTEX = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
-	ALBEDO = body_color.rgb * (0.85 + 0.3 * fine);
+	ALBEDO = drained(body_color.rgb * (0.85 + 0.3 * fine), 0.0);
 	ALPHA = clamp((roll * (0.45 + 0.8 * fine) + streaks) * fan * low * strength, 0.0, 0.85);
 }

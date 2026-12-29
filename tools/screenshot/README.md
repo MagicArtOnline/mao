@@ -68,6 +68,11 @@ after training (`mana.gd` lists the names for `SHOT_ONLY`). Use `SHOT_LOOKS`, `S
 `MAO_LAND=open SHOT_DRIVER=land SHOT_RENDERER=forward_plus tools/screenshot/run.sh` renders the land around the lab: each direction, 200 m,
 1 km and 3 km out, each region, and a flight. `MAO_LAND=closed` renders the start views without it. The normal states use whatever `MAO_LAND` says.
 
+## Names and the closer look
+
+`SHOT_DRIVER=focus` renders things before and while they are read, steps of the wave, a hot thing, a thing out of reach, calm effects and the
+dug tunnel; `focus.gd` has the names for `SHOT_ONLY`. `MAO_TIME_OF_DAY=morning` changes the light, `SHOT_VIEW=third` looks over the shoulder.
+
 ## The character and third person
 
 `SHOT_DRIVER=view tools/screenshot/run.sh` renders what the player sees in third person: poses, casts, near a wall, in a tunnel. A name like

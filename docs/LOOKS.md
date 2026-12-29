@@ -167,6 +167,30 @@ shaders are in `game/look/places/`. They are lab scenery with colliders, outside
 few motes drift toward the nearest strong place, which is how it is found. Grass leans toward a seated player through the shader global
 `mao_draw`, read in the station's `wind.gdshaderinc`. Nothing in it is quicker than a breath, and "reduce flashes" makes it fainter still.
 
+## Looking closely (`game/look/reading/`)
+
+While one thing is read, the world loses its colour and the thing keeps it. All looks share this. `grey_world.gd` runs it, `dead.gdshaderinc`
+holds the grey, `scripts/focus_rules.gd` the times and strengths.
+
+How it works: Godot copies the finished solid world before it draws anything see-through. `grey_world.gdshader` paints that copy back in
+grey as one quad over the screen, with a wave measured in metres from the depth texture. Then the meshes of the thing are drawn once more
+with the copy as it was (`read_surface.gdshader`), and the depth test cuts them to what is really visible. So the edge is the thing's own, also
+behind grass, without a mask, a second view or a halo; both renderers do it, and nothing is drawn while nothing is read.
+
+Ways not taken: the stencil buffer is marked experimental in Godot; a second viewport draws the scene twice and still has to find out
+what hides the thing; compositor effects need Forward+ or Mobile; a saturation setting in every material touches every shader and every look.
+
+What a look has to do:
+
+- `parts_of(id, body)` returns the meshes that show a body. The default is every mesh under it; a look that draws a body elsewhere overrides it.
+- Solid things must be solid to Godot: a shader that writes `ALPHA` is drawn after the copy, keeps its colour and cannot be read.
+- See-through shaders ask for their own colour: `#include "res://look/reading/dead.gdshaderinc"` and wrap the result in
+  `drained(colour, keep)`; `MAGIC_KEEP` for magic, whose traces stay faintly visible, `0.0` for everything else. A big see-through
+  surface that is lit gets colour back from the light; `places/frost.gdshader` shows how it takes its brightness from the picture behind it instead.
+
+Colour is never the only sign: the world is darker too, the thing is lit, the number of rings says the warmth, and lines lead to it. The view
+leans in only a little, and with "reduce flashes" it does not move and the whole picture changes slowly at once.
+
 ## The interface (`game/ui/`)
 
 There is **one** HUD and one workbench, shared by every look. A look does not draw them; it only returns tokens, and
@@ -180,7 +204,7 @@ plates with a brass hairline over the world, paper cards on the workbench. It is
 | `theme_builder.gd` | builds the one Godot `Theme` from tokens, on ink or on paper, with its label and button roles |
 | `plate_style.gd` | the shared surface: fill, soft shadow, grain, hairline, corner ticks |
 | `icons.gd` | every icon, written as SVG in this project and rasterised by the engine |
-| `inspect_panel.gd`, `inspect_lens.gdshader` | the closer look: the panel beside the object, and the one full-screen pass that softens and dims the rest (hidden, so free, when nothing is inspected). `scripts/inspect.gd` runs it |
+| `inspect_panel.gd`, `warmth_scale.gd` | the closer look: the panel beside the object, its lines to the parts it speaks of, and the three steps of warmth. `scripts/inspect.gd` runs it; the grey world is `look/reading/` |
 | `hud.gd` | puts the HUD together; the lab hands it state, it reads no model |
 | `breath_guide.gd`, `calm_veil.gdshader`, `mana_gauge.gd`, `spell_slot.gd`, `reticle.gd`, `name_tag.gd`, `toast_stack.gd`, `key_prompts.gd`, `key_cap.gd`, `help_panel.gd`, `debug_overlay.gd` | the HUD's parts |
 | `step_book.gd`, `spell_card.gd`, `spell_board.gd`, `trace_timeline.gd` | the workbench's parts |
