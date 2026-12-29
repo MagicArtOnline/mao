@@ -28,9 +28,9 @@ public static class RecordV1
     private static readonly Dictionary<string, (float Less, float More)> Reach = new()
     {
         ["face_width"] = (0.692f, 0.692f), ["face_length"] = (0.75f, 0.75f), ["brow_height"] = (0.7f, 0.6f), ["brow_angle"] = (0.7f, 0.7f),
-        ["brow_ridge"] = (0.625f, 0.778f), ["eye_size"] = (0.5f, 0.563f), ["eye_tilt"] = (0.458f, 0.542f), ["eye_spacing"] = (0.4f, 0.563f),
+        ["brow_ridge"] = (0.625f, 1f), ["eye_size"] = (0.5f, 0.563f), ["eye_tilt"] = (0.458f, 0.542f), ["eye_spacing"] = (0.4f, 0.563f),
         ["eye_fold"] = (0.857f, 0.75f), ["nose_width"] = (0.706f, 0.765f), ["nose_length"] = (0.688f, 0.688f), ["nose_bridge"] = (0.7f, 0.75f),
-        ["nose_tip"] = (0.786f, 0.6f), ["mouth_width"] = (0.625f, 0.625f), ["lips"] = (0.722f, 0.667f), ["jaw"] = (0.722f, 0.722f),
+        ["nose_tip"] = (1f, 0.6f), ["mouth_width"] = (0.625f, 0.625f), ["lips"] = (0.722f, 0.667f), ["jaw"] = (0.722f, 0.722f),
         ["chin"] = (0.706f, 0.8f), ["cheekbones"] = (0.7f, 0.833f), ["cheeks"] = (0.706f, 0.765f), ["ears"] = (0.667f, 0.667f), ["ears_out"] = (0.667f, 0.667f),
     };
 

@@ -32,7 +32,7 @@ public sealed class Tailor : IGarmentFitter
     private readonly int[] _triangles;
     /// <summary>For every point of the underwear, the drawn skin beside it on the average body.</summary>
     private readonly int[][] _skinBeside;
-    /// <summary>For the band under the chest, the skin just below it.</summary>
+    /// <summary>For the band under the chest the skin just below it, and for the waistband the skin just above it.</summary>
     private readonly int[][] _bandSkin;
 
     public Tailor(BodyData body)
@@ -49,7 +49,8 @@ public sealed class Tailor : IGarmentFitter
         int[] drawn = [.. body.SkinTriangles.Distinct()];
         _skinBeside = [.. Enumerable.Range(body.UnderwearFirst, body.PointCount - body.UnderwearFirst).Select(u => drawn.Where(s => Vector3.DistanceSquared(body.Reference[u], body.Reference[s]) < 0.0016f).ToArray())];
         int[] below = [.. drawn.Where(s => body.Reference[s].Y is > 0.22f and < 0.285f && _plan.Arm(body.Reference[s]) < 0)];
-        _bandSkin = [.. Enumerable.Range(body.UnderwearFirst, body.PointCount - body.UnderwearFirst).Select(u => body.Reference[u].Y is < 0.2f or > 0.40f ? [] : below.OrderBy(s => Vector3.DistanceSquared(body.Reference[u], body.Reference[s])).Take(6).ToArray())];
+        int[] above = [.. drawn.Where(s => body.Reference[s].Y is > 0.13f and < 0.18f && _plan.Arm(body.Reference[s]) < 0)];
+        _bandSkin = [.. Enumerable.Range(body.UnderwearFirst, body.PointCount - body.UnderwearFirst).Select(u => HemHold(body.Reference[u].Y) <= 0 ? [] : (body.Reference[u].Y > 0.2f ? below : above).OrderBy(s => Vector3.DistanceSquared(body.Reference[u], body.Reference[s])).Take(6).ToArray())];
     }
 
     public IReadOnlyList<Garment> Dress(ShapedBody shaped, CharacterRecord r)
@@ -69,6 +70,9 @@ public sealed class Tailor : IGarmentFitter
         return made;
     }
 
+    /// <summary>How closely the underwear follows the skin beside its two middle hems, by height on the average body.</summary>
+    private static float HemHold(float y) => y > 0.2f ? FaceMap.Smooth(0.40f, 0.27f, y) : FaceMap.Smooth(0.03f, 0.13f, y);
+
     // --- the cuts ----------------------------------------------------------------------------------------------------
 
     private Garment Underwear(ShapedBody shaped)
@@ -82,8 +86,8 @@ public sealed class Tailor : IGarmentFitter
         for (int i = 0; i < part.Points.Count; i++)
         {
             Vector3 home = _body.Reference[first + i];
-            float held = FaceMap.Smooth(0.40f, 0.27f, home.Y);
-            if (held <= 0 || home.Y < 0.2f || _bandSkin[i].Length == 0) continue;
+            float held = HemHold(home.Y);
+            if (held <= 0 || _bandSkin[i].Length == 0) continue;
             float sum = 0, all = 0;
             foreach (int s in _bandSkin[i])
             {
@@ -106,7 +110,7 @@ public sealed class Tailor : IGarmentFitter
             {
                 Vector3 to = shaped.Points[s] - p.At;
                 float d = Vector3.Dot(to, p.Normal);
-                if ((to - p.Normal * d).LengthSquared() < 0.00012f) lift[i] = Math.Clamp(d + 0.0018f, lift[i], 0.012f);
+                if ((to - p.Normal * d).LengthSquared() < 0.0003f) lift[i] = Math.Clamp(d + 0.0018f, lift[i], 0.030f);
             }
         }
         for (int round = 0; round < 6; round++)
@@ -154,7 +158,7 @@ public sealed class Tailor : IGarmentFitter
             {
                 Vector3 skin = _skinBeside[i].Select(s => shaped.Points[s]).MinBy(s => Vector3.DistanceSquared(s, at));
                 float d = Vector3.Dot(at - skin, normal);
-                if (d is > 0.006f and < 0.05f) to = at - normal * (d + 0.005f);
+                if (d is > 0.002f and < 0.05f) to = at - normal * (d + 0.005f);
             }
             part.Add(part.Points[i] with { At = to });
         }
@@ -165,7 +169,7 @@ public sealed class Tailor : IGarmentFitter
     private Garment Trousers(ClothMesh whole, CharacterRecord r, float? bootTop, List<(ClothMesh.Point Point, bool Skirt)> worn)
     {
         float hem = BodyPlan.Knee - 0.03f + (BodyPlan.Ankle - BodyPlan.Knee + 0.02f) * r.Unit("legs_length");
-        if (bootTop is { } top) hem = Math.Max(hem, top - 0.05f);
+        if (bootTop is { } top) hem = Math.Max(hem, top - 0.08f);
         float loose = r.Unit("legs_fit");
         ClothMesh cut = whole.Cut(p => _plan.Arm(p) > 0 ? -1 : Math.Min(BodyPlan.Waist - p.Y, p.Y - hem));
         Drape(cut, p =>

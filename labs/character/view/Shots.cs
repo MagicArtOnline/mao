@@ -73,9 +73,8 @@ public partial class Shots : Node3D
         {
             Part part = Schema.PartOf(angle[5..].Replace('_', ' '));
             view.FirstPerson = false;
-            view.Rotation = Vector3.Zero;
-            // the page turns the person; here the camera goes round instead, so that the light stays where it is
-            Vector3 at = view.PlaceOf(part), from = new Vector3(-Mathf.Sin(part.Turn), 0.05f, Mathf.Cos(part.Turn)) * part.Far;
+            view.Rotation = new Vector3(0, part.Turn, 0);
+            Vector3 at = view.PlaceOf(part), from = new Vector3(0, 0.05f, 1) * part.Far;
             camera.Fov = Mathf.RadToDeg(2 * MathF.Atan(part.High / 2 / part.Far));
             camera.LookAtFromPosition(at + from, at);
             return;

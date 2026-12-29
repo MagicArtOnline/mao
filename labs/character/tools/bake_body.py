@@ -99,7 +99,6 @@ def shape_list() -> dict[str, list[str]]:
     }.items():
         scaled(name, path)
     scaled("waist_height", "hip/hip-waist", less="down", more="up")
-    scaled("navel", "stomach/stomach-navel", less="down", more="up")
     scaled("head_carry", "head/head-trans", less="backward", more="forward")
     for name, path in {"hands": "hands/hand-scale", "finger_length": "hands/hand-fingers-length",
                        "finger_girth": "hands/hand-fingers-diameter", "feet": "feet/foot-scale",

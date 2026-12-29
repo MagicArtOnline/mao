@@ -205,7 +205,6 @@ public static class Schema
         Slide(14, "belly", "Belly", "flat", "round");
         On("Belly and waist", true);
         Slide(121, "waist_height", "Waist height", "low", "high");
-        Slide(122, "navel", "Navel", "low", "high");
         On("Hips and bottom");
         Slide(11, "hips", "Hips", "narrow", "wide");
         Slide(123, "seat", "Bottom", "flat", "full");
