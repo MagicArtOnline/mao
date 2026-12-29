@@ -29,7 +29,7 @@ public partial class Creator : Node3D
 
     public override async void _Ready()
     {
-        _body = new BodyData(Godot.FileAccess.GetFileAsBytes("res://data/body.bin"));
+        _body = new BodyData(Godot.FileAccess.GetFileAsBytes("res://data/body.bin"), Godot.FileAccess.GetFileAsBytes("res://data/face.bin"));
         _view = new CharacterView(_body);
         _history = new History(_record);
         AddChild(_stage);

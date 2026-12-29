@@ -119,7 +119,7 @@ def brow(g: Groom, rise: float = 0.0068, peak: float = 0.64, fall: float = 0.002
             t = (i + 0.5) / count + g.rng.normal(0, 0.008)
             t = float(np.clip(t, 0, 1))
             bow = np.sin(np.pi * 0.5 * t / peak) if t < peak else np.cos(np.pi * 0.5 * (t - peak) / (1 - peak) * 0.8)
-            y = 0.7530 + drop + rise * bow - fall * t
+            y = 0.7440 + drop + rise * bow - fall * t
             half = (thick + (thin - thick) * t ** 1.5) * smooth(-0.16, 0.22, t)
             row = (i % 3 - 1) * 0.55 + g.rng.normal(0, 0.12)  # lower, middle, upper hairs
             x = 0.0125 + 0.0425 * t

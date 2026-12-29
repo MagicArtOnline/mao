@@ -59,7 +59,7 @@ internal static partial class HairChecks
             }
             foreach (Lids.Lid lid in body.Lids.All)
             {
-                (Vector3 centre, float radius) = BodyMeshes.Eye(body, shaped, lid.Left);
+                (Vector3 centre, float radius) = BodyMeshes.Eye(shaped, lid.Left);
                 check($"{name} lashes stand on the lid", lid.Roots.All(p => Vector3.Distance(shaped.Points[p], centre) is float d && d > radius * 0.8f && d < radius * 1.5f), "a root is off the eye");
             }
         }
@@ -88,7 +88,7 @@ internal static partial class HairChecks
     {
         foreach (bool left in new[] { true, false })
         {
-            (Vector3 centre, float radius) = BodyMeshes.Eye(body, shaped, left);
+            (Vector3 centre, float radius) = BodyMeshes.Eye(shaped, left);
             if (p.Z > centre.Z && Math.Abs(p.X - centre.X) < radius && Math.Abs(p.Y - centre.Y) < radius * 0.6f) return true;
         }
         return false;
@@ -104,7 +104,7 @@ internal static partial class HairChecks
         public Skin(BodyData body, ShapedBody shaped)
         {
             _at = shaped.Points;
-            _normals = MeshPart.Normals(_at.Length, i => _at[i], body.SkinTriangles);
+            _normals = BodyMeshes.Normals(body, shaped);
             foreach (int p in body.SkinTriangles.Distinct().Where(i => body.Reference[i].Y > 0.45f))
                 (_near.TryGetValue(Key(_at[p]), out List<int>? list) ? list : _near[Key(_at[p])] = []).Add(p);
         }

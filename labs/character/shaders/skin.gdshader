@@ -2,7 +2,8 @@ shader_type spatial;
 render_mode cull_back;
 #include "common.gdshaderinc"
 #include "muscle.gdshaderinc"
-// Skin. CUSTOM0 = place on the average body (m) and open sky; COLOR = lips, nails, ears, arm; UV = scalp field (m), beard field.
+#include "face.gdshaderinc"
+// Skin. CUSTOM0 = place on the average body (m) and open sky; COLOR = lips, nails (on the head: wet edge of the lids), ears, arm; UV = scalp field (m), beard field (below 0: brow).
 // Every painted detail is placed by CUSTOM0.xyz, so it follows all body shapes and movement. Pictures (tools/blender/skin.py):
 // "fine" repeats every 4 cm (slope across, slope down, hollow); "face" is the front of the average face (creases, blood, oil,
 // pores or the folds of the lips).
@@ -22,6 +23,7 @@ uniform float lines = 0.3;
 uniform float darkness = 0.3;
 uniform float scalp_cover = 0.0; // 1: hair colour on the scalp under the hair, 0: bare
 uniform vec4 beard_cover = vec4(0.0); // painted shade of the beard on the upper lip, chin, jaw, and beside the ear
+uniform float brow_cover = 0.8;
 uniform bool first_person = false; // hides the head
 // marks: up to 8 pictures wrapped round a limb. Placed by model/MarkPlacer.cs.
 uniform sampler2DArray designs : filter_linear_mipmap, repeat_disable;
@@ -34,11 +36,20 @@ varying float sky;
 varying vec3 facing; // the average body's own direction, roughly: which way to lay the repeating picture
 varying vec3 soft_normal; // without pores and lines: light inside the skin does not see them
 varying float thin; // ears let light through
+varying flat float kind; // 0 skin, 1 gums and walls of the mouth, 2 teeth, 3 tongue
 
 void vertex() {
 	home = CUSTOM0.xyz;
 	sky = CUSTOM0.w;
 	thin = COLOR.b;
+	kind = max(UV2.y, 0.0);
+	if (UV2.x >= 0.0) {
+		int point = int(UV2.x + 0.5);
+		vec3 rest = (head_back * vec4(VERTEX, 1.0)).xyz, moved = rest + face_move(point, UV2.y < 0.0 ? -UV2.y : 1.0);
+		if (kind < 0.5) moved = over_eye(rest, moved);
+		VERTEX += mat3(head_now) * (moved - rest);
+		NORMAL = normalize(NORMAL + mat3(head_now) * face_turn(point));
+	}
 	facing = NORMAL;
 }
 
@@ -54,6 +65,17 @@ vec4 fine_skin(vec3 p) {
 void fragment() {
 	vec3 p = home;
 	if (first_person && p.y > 0.60 && abs(p.x) < 0.11) discard;
+	if (kind > 0.5) {
+		bool tooth = kind > 1.5 && kind < 2.5;
+		float spots = noise3(p * 900.0);
+		vec3 wet_skin = mix(blood, vec3(0.45, 0.11, 0.10), 0.5) * mix(0.75, 1.1, spots) * (kind > 2.5 ? vec3(1.12, 0.95, 0.95) : vec3(0.95));
+		ALBEDO = (tooth ? lin(vec3(0.80, 0.75, 0.66)) * mix(0.92, 1.05, spots) : wet_skin) * mix(0.10, 1.0, smoothstep(0.0, 0.75, sky)) * mix(0.12, 1.0, smoothstep(0.085, 0.140, p.z)); // the throat is dark
+		AO = sky;
+		AO_LIGHT_AFFECT = 0.7;
+		ROUGHNESS = tooth ? 0.22 : 0.34;
+		SPECULAR = 0.5 * sky;
+		soft_normal = normalize(NORMAL);
+	} else {
 	float px = max(length(dFdx(p)), length(dFdy(p)));
 	bool head = p.y > 0.60 && abs(p.x) < 0.10;
 	float cloud = noise3(p * 38.0) * 0.6 + noise3(p * 95.0) * 0.4, wide_cloud = noise3(p * 17.0 + 3.0);
@@ -102,7 +124,9 @@ void fragment() {
 		rough = mix(rough, 0.42, lip);
 		height += lip * folds * 0.00016;
 	}
-	float nail = smoothstep(0.45, 0.6, COLOR.g);
+	float nail = head ? 0.0 : smoothstep(0.45, 0.6, COLOR.g), wet_edge = head ? COLOR.g : 0.0;
+	c = mix(c, mix(c, blood, 0.45), wet_edge);
+	rough = mix(rough, 0.16, wet_edge * wet_edge);
 	c = mix(c, mix(c, palm, 0.7) * 1.06, nail);
 	rough = mix(rough, 0.28, nail);
 
@@ -111,7 +135,7 @@ void fragment() {
 	vec4 pores = vec4(0.0);
 	if (px < 0.0014) {
 		pores = fine_skin(p);
-		float much = mix(0.25, 1.75, texture_depth) * mix(0.35 + drawn.a, 0.25, lip) * (1.0 - 0.8 * nail) * (1.0 - smoothstep(0.0007, 0.0014, px));
+		float much = mix(0.25, 1.75, texture_depth) * mix(0.35 + drawn.a, 0.25, lip) * (1.0 - wet_edge) * (1.0 - 0.8 * nail) * (1.0 - smoothstep(0.0007, 0.0014, px));
 		float hollow = clamp((0.80 - pores.w) * 2.0, 0.0, 1.0) * much;
 		c *= mix(vec3(1.0), vec3(0.88, 0.80, 0.78), hollow * 0.5);
 		rough += hollow * 0.10;
@@ -146,7 +170,10 @@ void fragment() {
 	rough = mix(rough, 1.0, root * scalp_cover);
 	float side = abs(p.x), beside_ear = smoothstep(0.050, 0.060, side) * smoothstep(0.645, 0.655, p.y), upper = smoothstep(0.660, 0.664, p.y) * (1.0 - smoothstep(0.032, 0.036, side));
 	float chin = (1.0 - smoothstep(0.020, 0.030, side)) * (1.0 - upper);
-	float stubble = UV.y * mix(mix(mix(beard_cover.z, beard_cover.y, chin), beard_cover.x, upper), beard_cover.w, beside_ear);
+	float brow = max(-UV.y, 0.0) * brow_cover;
+	c = mix(c, mix(c, beard * 0.5, 0.88), smoothstep(0.02, 0.95, brow + (noise3(p * vec3(1500.0, 700.0, 900.0)) - 0.5) * 0.35 * brow) * 0.78);
+	rough = mix(rough, 0.75, brow * 0.6);
+	float stubble = max(UV.y, 0.0) * mix(mix(mix(beard_cover.z, beard_cover.y, chin), beard_cover.x, upper), beard_cover.w, beside_ear);
 	c = mix(c, mix(c, beard, 0.72), stubble * mix(0.42, smoothstep(0.38, 0.75, dots), near * 0.75));
 	rough = mix(rough, 0.75, stubble * 0.6);
 
@@ -157,6 +184,7 @@ void fragment() {
 	SPECULAR = 0.42;
 	soft_normal = normalize(NORMAL);
 	NORMAL = bump_by(NORMAL, VERTEX, dFdx(height) + dot(pores.xyz, dFdx(p)), dFdy(height) + dot(pores.xyz, dFdy(p)));
+	}
 }
 
 // Soft shading: light goes into the skin and comes out beside, red furthest. Red light is therefore lit by the smooth surface and

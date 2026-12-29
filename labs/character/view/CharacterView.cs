@@ -15,9 +15,12 @@ public partial class CharacterView : Node3D
     private readonly MeshInstance3D _mesh = new();
 
     private Pose? _pose;
+    private readonly LivingFace _face;
     private float _clock;
 
     public CharacterMeshes? Meshes { get; private set; }
+    /// <summary>Mood, look and speech of the face.</summary>
+    public FaceLife Life => _face.Life;
     public Motion Motion { get; set; } = Motion.Idle;
     /// <summary>Fixed time for pictures; below 0 the clock runs.</summary>
     public float FixedTime { get; set; } = -1;
@@ -29,6 +32,7 @@ public partial class CharacterView : Node3D
         _body = body;
         _tailor = new Tailor(body);
         _hairdresser = new Hairdresser(body, Surfaces.HairStrips);
+        _face = new LivingFace(body, _materials);
         AddChild(Skeleton);
         Skeleton.AddChild(_mesh);
         for (int i = 0; i < body.Bones.Length; i++) Skeleton.AddBone(body.Bones[i]);
@@ -92,7 +96,7 @@ public partial class CharacterView : Node3D
         var skin = new Skin();
         Skeleton.ResetBonePoses();
         N.Vector3 Place(int bone) => bone < _body.Bones.Length ? made.Body.Points[_body.JointFirst + bone]
-            : BodyMeshes.Eye(_body, made.Body, bone == _body.Bones.Length).Centre;
+            : BodyMeshes.Eye(made.Body, bone == _body.Bones.Length).Centre;
         for (int i = 0; i < Skeleton.GetBoneCount(); i++)
         {
             int parent = Skeleton.GetBoneParent(i);
@@ -111,6 +115,7 @@ public partial class CharacterView : Node3D
         _mesh.Mesh = mesh;
         _mesh.Skin = skin;
         _mesh.Skeleton = new NodePath("..");
+        _face.Set(made.Body);
         _pose = new Pose(_body, made.Body, made.Cloth);
         Apply(0);
     }
@@ -133,6 +138,7 @@ public partial class CharacterView : Node3D
         }
         int pelvis = _body.Bone("pelvis");
         Skeleton.SetBonePosePosition(pelvis, Skeleton.GetBoneRest(pelvis).Origin + _pose.PelvisShift.ToGodot());
+        _face.Move(Skeleton, FixedTime >= 0 ? FixedTime : _clock);
     }
 
     /// <summary>The place a page of the creator looks at, in the scene, for the person as it stands now.</summary>
