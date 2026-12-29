@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, alpha_to_coverage, depth_draw_always;
+render_mode cull_disabled, alpha_to_coverage_and_one, depth_draw_always, depth_prepass_alpha;
 #include "common.gdshaderinc"
 #include "face.gdshaderinc"
 // All hair in one draw. UV = place in the strand picture (data/textures/hair.png: height, chance, lean, cover).
@@ -55,13 +55,14 @@ void fragment() {
 	float chance = COLOR.r, along = COLOR.b;
 	float strand = fract(s.g + chance * 7.13), thin = abs(UV2.y) - 1.0;
 	// at the edge of the hair some strands are missing and the others begin later, so no edge is a line
-	float own = fract(strand * 5.17), begins = thin * own * 0.45;
+	float own = fract(strand * 5.17), begins = own * max(thin * 0.45, hair_part && along > 0.0 ? 0.07 : 0.0); // a long strip has no blunt end where it comes out of others; coils have no place along (0)
 	ALPHA = s.a * smoothstep(begins - 0.02, begins + 0.04, along + 0.021) * smoothstep(-0.08, 0.08, strand - thin * 0.55);
+	// Sharpened here and not with ALPHA_ANTIALIASING_EDGE: that would move hair to the opaque pass, whose depth is written for
+	// the whole pixel, and the sky would show through half covered strands in the middle of the head.
+	ALPHA = clamp((ALPHA - 0.45) / clamp(fwidth(ALPHA), 0.02, 0.85) + 0.5, 0.0, 1.0);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	ALPHA_SCISSOR_THRESHOLD = 0.4; // without it this renderer blends hair unsorted and adds every light on top
 #endif
-	ALPHA_ANTIALIASING_EDGE = 0.45;
-	ALPHA_TEXTURE_COORDINATE = UV; // the picture keeps its cover in the distance by itself
 
 	vec3 c = hair_part ? mix(roots, colour, smoothstep(root_length * 0.7, root_length * 1.2 + 0.0005, UV2.x + (s.g - 0.5) * 0.012)) : COLOR.g > 0.6 && COLOR.g < 0.9 ? lash : COLOR.g > 0.9 ? beard * vec3(0.74, 0.71, 0.70) : beard;
 	c *= mix(0.84, 1.18, s.g) * mix(0.94, 1.06, chance);

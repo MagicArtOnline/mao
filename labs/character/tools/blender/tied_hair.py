@@ -50,7 +50,7 @@ def tail(g: Groom, start: np.ndarray, out: np.ndarray, length: float, wide: floa
         a, ring, chance = i * 2.39996, np.sqrt((i + 0.5) / count), g.rng.random()
         size = length * (0.74 + 0.30 * chance)
         belly = 0.40 + 0.60 * smooth(0, 0.22, t) - 0.68 * smooth(0.45, 1, t)
-        axis = start + out * (0.040 * np.sin(np.minimum(1, t * 3.6) * 1.5708) - 0.012 * smooth(0.3, 0.8, t))[:, None] + DOWN * (size * t - 0.030 * np.sin(np.minimum(1, t * 4.5) * 3.1416))[:, None]
+        axis = start + out * (0.025 * np.sin(np.minimum(1, t * 4.0) * 1.5708) - 0.024 * smooth(0.22, 0.7, t))[:, None] + DOWN * (size * t - 0.022 * np.sin(np.minimum(1, t * 4.5) * 3.1416))[:, None]
         axis = axis + (side * 0.010 * np.sin(t * 4.2 + 0.4)[:, None] + out * 0.008 * np.sin(t * 5.0)[:, None]) * smooth(0.15, 0.6, t)[:, None]
         bundle = 0.0060 * np.stack([np.sin(3 * a + t * 5), 0 * t, np.cos(2 * a + t * 4)], axis=1) * smooth(0.2, 0.9, t)[:, None]
         path = axis + (side * np.cos(a) + out * np.sin(a) * 0.9) * ring * (wide * belly)[:, None] + bundle

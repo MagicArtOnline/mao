@@ -47,7 +47,7 @@ def loose(g: Groom, line: float, end: float, lift: float, tiles: tuple[str, str,
                 sway = curl * np.array([np.sin(t * 15 + phase), 0, np.cos(t * 13 + phase)]) * smooth(0.2, 0.5, t)
                 return unit(unit(fall) * (1 - low) + unit(rest) * low) * (1 - on_top) + unit(over) * on_top + off * (1 - 0.6 * low) + sway
 
-            path = g.grow(p, n, 0.62, flow, lambda t: 0.001 + up * smooth(0, 0.13, t), hold=0.45, step=0.0075,
+            path = g.grow(p, n, 0.62, flow, lambda t: 0.001 + up * (0.62 * smooth(0, 0.045, t) + 0.38 * smooth(0.12, 0.32, t)), hold=0.45, step=0.0075,
                           guard=face_guard(away, 0.065 + 0.012 * chance), stop=lambda q: q[1] < stop_at)
             if len(path) >= 4:
                 locks.append(Lock(path, points + (0, 3, 5)[layer], wide * g.rng.uniform(0.85, 1.15), tile, ARCH if layer == 0 else FLAT, layer, g.rng.normal(0, 0.14), 0.8, 0.6, 1.3))
