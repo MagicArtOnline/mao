@@ -81,6 +81,8 @@ var last_target: String = ""
 var last_contact := false
 ## Where every body starts, by id: found once, when the first physics frame can tell where the ground is (_place_bodies).
 var spawns: Dictionary = {}
+## What the hanging bodies are tied up with (hang_up).
+var _joints: Array[PinJoint3D] = []
 ## Below this a body has left the world and goes back to where it started.
 const LOST_BELOW := -8.0
 
@@ -223,6 +225,14 @@ func _place_bodies() -> void:
 	for id in objects:
 		spawns[id] = LabObjects.spawn(id, ground, spawns)
 		objects[id].transform = spawns[id]
+	hang_up()
+
+## Ties the hanging bodies to their hooks. A joint does not outlive its bodies leaving the physics world, so this is done again whenever
+## they come back (open_land.gd).
+func hang_up() -> void:
+	for joint in _joints: joint.free()
+	_joints.clear()
+	for id in spawns:
 		var hang: Dictionary = LabObjects.of(id).get("hang", {})
 		if hang.is_empty(): continue
 		var joint := PinJoint3D.new()
@@ -230,6 +240,7 @@ func _place_bodies() -> void:
 		add_child(joint)
 		joint.node_a = joint.get_path_to(objects[hang.from])
 		joint.node_b = joint.get_path_to(objects[id])
+		_joints.append(joint)
 
 ## The height of the ground under a point, or otherwise when there is none within reach.
 func _ground_height(from: Vector3, exclude: Array[RID], otherwise: float) -> float:

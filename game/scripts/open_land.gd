@@ -88,6 +88,7 @@ func _present(here: bool) -> void:
 			node.process_mode = Node.PROCESS_MODE_INHERIT
 			node.show()
 		_parked.clear()
+		_world.hang_up()
 		_world.fx.set_waits(_world.model.waits())
 		return
 	for node in _world.get_children():
