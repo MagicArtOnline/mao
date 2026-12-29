@@ -9,17 +9,26 @@ import numpy as np
 from form import smooth
 
 STITCH = 0.0046
+# metres one point of the picture shows; bake.py sets it. Nothing is drawn finer than that
+grid = 0.001
 
 
 def line(d, half=0.0011):
-    return np.exp(-(d / half) ** 2)
+    """A thin line; where the picture is coarse it is wider and fainter instead of broken."""
+    wide = max(half, 0.8 * grid)
+    return np.exp(-(d / wide) ** 2) * half / wide
+
+
+def step(d):
+    wide = max(0.0011, grid)
+    return smooth(-wide, wide, d)
 
 
 def seam(d, along, raised=0.0010):
     """The edge of a piece laid on another at d = 0 (it lies where d > 0), with a row of stitches 3.5 mm inside."""
-    step = raised * smooth(-0.0011, 0.0011, d)
-    thread = line(d - 0.0036, 0.0010) * (0.5 + 0.5 * np.cos(along / STITCH * 2 * np.pi))
-    return step - 0.0005 * line(d - 0.0036, 0.0016) + 0.0007 * thread, 0.35 * line(d + 0.0012, 0.0016) + 0.12 * line(d - 0.0036, 0.0014)
+    edge = raised * step(d)
+    thread = line(d - 0.0036, 0.0010) * (0.5 + 0.5 * np.cos(along / STITCH * 2 * np.pi) if grid < STITCH / 4 else 0.5)
+    return edge - 0.0005 * line(d - 0.0036, 0.0016) + 0.0007 * thread, 0.35 * line(d + 0.0012, 0.0016) + 0.12 * line(d - 0.0036, 0.0014)
 
 
 def add(*parts):

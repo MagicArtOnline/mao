@@ -38,7 +38,7 @@ class Cloth:
     room: float = 0.0
     # pieces that are tied to the body and do not slide
     tied: tuple[str, ...] = ()
-    # edges that are tied, as (piece, edge)
+    # edges pinned where they were put, as (piece, edge)
     held: tuple[tuple[str, str], ...] = ()
     # height on the average body at which a belt gathers the cloth
     belt: float | None = None
@@ -133,6 +133,33 @@ def gather(ob, settings, form, start, head, torso):
     settings.keyframe_insert("shrink_max", frame=24)
 
 
+def band(form, cut, start, size, count):
+    """Lays the sewn neck edges on their line round the neck, each point as far from the shoulder seam as in the pattern. A neckband does not
+    stretch: the garment hangs from it."""
+    line, round_ = form.neck_line(size)
+    along = np.linspace(0, 1, len(line))
+    middle = line.mean(0)
+    on = np.zeros(len(start), bool)
+    edges = {k: line_[line_ < count] for k, line_ in cut.edge.items() if k[1] == "neck"}
+    long = {k: np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(cut.flat[e], axis=0), axis=1))]) for k, e in edges.items()}
+    behind = 0.5 * long[("back", "neck")][-1]
+    for (piece, _), e in edges.items():
+        far, x = long[(piece, "neck")], start[e, 0]
+        if piece == "back":
+            from_back = np.abs(far - behind)
+        elif piece == "front":
+            from_back = behind + np.minimum(far, far[-1] - far)
+        else:
+            from_back = behind + (far if abs(x[0]) > abs(x[-1]) else far[-1] - far)
+        side = np.sign(x) if piece in ("front", "back") else np.full(len(e), 1.0 if piece.endswith("_l") else -1.0)
+        share = side * from_back / round_ % 1
+        spot = np.stack([np.interp(share, along, line[:, k]) for k in range(3)], 1)
+        out = (spot - middle) * [1, 0, 1]
+        start[e] = spot + 0.004 * out / np.linalg.norm(out, axis=1, keepdims=True)
+        on[e] = True
+    return on
+
+
 def drape(kind: str, number: int, cutters: dict):
     began = time.time()
     fabric = FABRIC[kind]
@@ -148,16 +175,19 @@ def drape(kind: str, number: int, cutters: dict):
     outside = outside_of(form)
     body = sew.Body(stout(form.body(1.0 if fabric.over_arms else 0.0), outside, fabric.room), outside)
     first = cut.coarse_count
-    start, strain = sew.close(body.clear(cut.start[:first], 0.012), cut.flat[:first], cut.coarse, cut.sewn[(cut.sewn < first).all(1)], body, 0.008, 160)
+    start = body.clear(cut.start[:first], 0.012)
+    on = band(form, cut, start, drafts.NECK[kind], first) if kind in drafts.NECK else None
+    start, strain = sew.close(start, cut.flat[:first], cut.coarse, cut.sewn[(cut.sewn < first).all(1)], body, 0.008, 160, on)
     start = np.concatenate([start, start[cut.between].mean(1)])
-    start, strain = sew.close(start, cut.flat, cut.fine, cut.sewn, body, 0.006, 30)
+    on = band(form, cut, start, drafts.NECK[kind], len(start)) if kind in drafts.NECK else None
+    start, strain = sew.close(start, cut.flat, cut.fine, cut.sewn, body, 0.006, 30, on)
     # Blender's cloth breaks through a body that moves, so the way into the stance is gone here, a step at a time
     corners, share = body.hold(start)
     for step in range(1, 1 if fabric.over_arms else STEPS + 1):
         to = stout(form.body(step / STEPS), outside, fabric.room)
         start = start + (share * (to - body.points)[corners]).sum(1)
         body = sew.Body(to, outside)
-        start, strain = sew.close(start, cut.flat, cut.fine, cut.sewn, body, 0.006, 30 if step == STEPS else 6)
+        start, strain = sew.close(start, cut.flat, cut.fine, cut.sewn, body, 0.006, 30 if step == STEPS else 6, on)
     print(f"  sewn after {time.time() - began:.0f} s, stretch {np.percentile(strain, [1, 5, 50, 95, 99, 100]).round(2)}", flush=True)
     solid("body", body.points, outside, 5)
     # sewn points become one point; the relaxed garment itself is what the cloth wants to be, as its sides already have the pattern's lengths
@@ -167,6 +197,8 @@ def drape(kind: str, number: int, cutters: dict):
     tied = np.isin(cut.piece, [cut.names.index(n) for n in fabric.tied])
     for key in fabric.held:
         tied[cut.edge[key]] = True
+    if on is not None:
+        tied |= on
     if tied.any():
         ob.vertex_groups.new(name="tied").add(np.unique(head[tied]).tolist(), 1.0, "REPLACE")
     group = ob.vertex_groups.new(name="stiff")

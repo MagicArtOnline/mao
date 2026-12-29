@@ -84,20 +84,38 @@ def mirrored(line):
     return line[::-1] * [-1, 1]
 
 
-def upper(t: Tape, ease, hem, hem_wide, neck_more=0.004, neck_low=0.010, drop=0.0, arm_deep=0.035, off=0.02):
+# which line round the neck a neckband lies on (Form.neck_line): metres outside the middle of the neck
+NECK = {"shirt": 0.076, "robe": 0.079, "belted": 0.079, "jumper": 0.074, "coat": 0.085}
+
+
+def upper(t: Tape, ease, hem, hem_wide, neck=NECK["shirt"], drop=0.0, arm_deep=0.035, off=0.02):
     """Front and back of a shirt-like garment, whole, with the outline anticlockwise from the left end of the hem (wearer's right)."""
     quarter = (t.chest + ease) / 4
-    nx, tip = t.neck_x + neck_more, t.tip + np.array([drop, -0.35 * drop, 0])
+    line, round_neck = t.f.neck_line(neck)
+    nx, tip = line[:, 0].max(), t.tip + np.array([drop, -0.35 * drop, 0])
     under = t.armpit - arm_deep
     low = min(quarter * 0.93, tip[0] - 0.012)
     pieces = []
-    for name, neck_y, raise_, more in (("front", t.neck_front - neck_low - 0.004, 0.012, t.over(hem, t.neck_front)), ("back", t.neck_back - 0.002, 0.016, 0.55 * t.over(hem, t.neck_back, True))):
-        ny, sy = t.neck_side + raise_ + 0.002, tip[1] + raise_ + 0.004
+    sides = (("front", line[len(line) // 2, 1], 0.012, t.over(hem, t.neck_front)), ("back", line[0, 1], 0.016, 0.55 * t.over(hem, t.neck_back, True)))
+    beside = line[line[:, 0] > 0.9 * nx][:, 1].mean()
+
+    def opening(neck_y, ny, more):
+        """Half a neck opening, let out sideways and downwards by `more`."""
+        wide, deep = nx * (1 + 0.4 * more), (ny - neck_y) * (1 + more)
+        return curve((wide, ny), (wide * 0.93, ny - 0.60 * deep), (wide * 0.52, ny - 0.94 * deep), (0, ny - deep))
+    # as long as the neck is round: it can neither stand open nor choke
+    low_, high_ = -0.5, 3.0
+    for _ in range(30):
+        let = (low_ + high_) / 2
+        long = sum(2 * length(opening(neck_y, beside + raise_, let)) for _, neck_y, raise_, _ in sides)
+        low_, high_ = (let, high_) if long < round_neck else (low_, let)
+    for name, neck_y, raise_, more in sides:
+        ny, sy = beside + raise_, tip[1] + raise_ + 0.004
         side = curve((hem_wide / 4, hem), (quarter, under), bend=0.0 if hem_wide > t.chest + ease else -0.01)
         inset = 0.016 if name == "front" else 0.006
         arm = curve((quarter, under), (quarter - 0.028, under + 0.022), (low - inset, under + 0.45 * (sy - under)), (tip[0], sy))
-        shoulder = curve((tip[0], sy), (nx, ny))
-        half = curve((nx, ny), (nx * 0.93, neck_y + 0.40 * (ny - neck_y)), (nx * 0.52, neck_y + 0.06 * (ny - neck_y)), (0, neck_y))
+        shoulder = curve((tip[0], sy), (nx * (1 + 0.4 * let), ny))
+        half = opening(neck_y, ny, let)
         neck = np.concatenate([half, mirrored(half)[1:]])
         foot = curve((-hem_wide / 4, hem), (0, hem - more), (hem_wide / 4, hem))
         edges = {"hem": foot, "side_l": side, "arm_l": arm, "shoulder_l": shoulder, "neck": neck, "shoulder_r": mirrored(shoulder), "arm_r": mirrored(arm), "side_r": mirrored(side)}
@@ -226,7 +244,7 @@ def robe(f: Form):
     """Falls from the shoulders to the ankle, with wide straight sleeves."""
     t = Tape(f)
     ease = 0.15
-    pieces, seams = upper(t, ease, f.level(-0.70), max(t.hip, t.chest) + 0.80)
+    pieces, seams = upper(t, ease, f.level(-0.70), max(t.hip, t.chest) + 0.80, neck=NECK["robe"])
     flip(pieces)
     sleeves(t, pieces, seams, f.arm_round(0.08) + 0.14, f.arm_round(0.43) + 0.20, t.arm_length + 0.050)
     return Garment(pieces, seams)
@@ -238,7 +256,7 @@ def jumper(f: Form):
     ease, high = 0.17, 0.055
     hem = f.level(0.02)
     wide = max(t.hip + 0.13, t.chest + ease)
-    pieces, seams = upper(t, ease, hem, wide, drop=0.025, arm_deep=0.05, off=0.024)
+    pieces, seams = upper(t, ease, hem, wide, neck=NECK["jumper"], drop=0.025, arm_deep=0.05, off=0.024)
     flip(pieces)
     round_ = f.arm_round(0.43) + 0.022
     sleeves(t, pieces, seams, f.arm_round(0.08) + 0.15, round_ * 1.5, t.arm_length - high + 0.055)
@@ -254,7 +272,7 @@ def coat(f: Form):
     """Heavy, open in front, to the calf."""
     t = Tape(f)
     ease = 0.26
-    pieces, seams = upper(t, ease, f.level(-0.52), max(t.hip, t.chest) + 0.62, neck_more=0.014, neck_low=0.018, drop=0.022, arm_deep=0.05, off=0.034)
+    pieces, seams = upper(t, ease, f.level(-0.52), max(t.hip, t.chest) + 0.62, neck=NECK["coat"], drop=0.022, arm_deep=0.05, off=0.034)
     front, back = pieces
     pieces = split_front(front) + [back]
     seams = [(f"front_{s}", f"{e}_{s}", "back", f"{e}_{s}") for s in "lr" for e in ("side", "shoulder")]

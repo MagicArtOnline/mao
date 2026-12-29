@@ -18,6 +18,8 @@ public sealed class Pose
     private readonly Quaternion[] _global;
     private readonly float _apart;
     private readonly Stance _stance;
+    /// <summary>The arms are under a cloak: they need no room beside it and swing little.</summary>
+    private readonly bool _cloaked;
     /// <summary>How far each arm hangs to the side, left and right, so that it is free of body and clothes.</summary>
     private readonly float[] _spread;
     public readonly Quaternion[] Local;
@@ -25,11 +27,11 @@ public sealed class Pose
     public IReadOnlyList<Quaternion> Turns => _global;
     public Vector3 PelvisShift { get; private set; }
 
-    public Pose(BodyData body, ShapedBody shaped, MeshPart? cloth = null, int stance = 0) : this(body, shaped, cloth, Stance.All[stance]) { }
+    public Pose(BodyData body, ShapedBody shaped, MeshPart cloth, CharacterRecord record) : this(body, shaped, cloth, Stance.All[record["stance"]], Wardrobe.Choice(Slot.Coat, record) == "cloak") { }
 
-    public Pose(BodyData body, ShapedBody shaped, MeshPart? cloth, Stance stance)
+    public Pose(BodyData body, ShapedBody shaped, MeshPart? cloth, Stance stance, bool cloaked = false)
     {
-        _stance = stance;
+        (_stance, _cloaked) = (stance, cloaked);
         _body = body;
         _joint = [.. Enumerable.Range(0, body.Joints.Length).Select(j => shaped.Points[body.JointFirst + j])];
         _global = new Quaternion[body.Bones.Length];
@@ -62,7 +64,7 @@ public sealed class Pose
         float[][] reach = [new float[high * deep], new float[high * deep]];
         Set(Motion.Idle, 0);
         Vector3[] places = Places(), at = [.. cloth.Points.Select(p => Move(p, places))];
-        bool[] torso = [.. cloth.Points.Select(p => p.Place.Y < 0.3f && plan.Arm(new(p.Place.X, p.Place.Y, p.Place.Z)) < 0)];
+        bool[] torso = [.. cloth.Points.Select(p => !(_cloaked && (int)(p.Paint.X * 8) == (int)Slot.Coat) && p.Place.Y < 0.3f && plan.Arm(new(p.Place.X, p.Place.Y, p.Place.Z)) < 0)];
         for (int t = 0; t < cloth.Triangles.Count; t++)
         {
             int a = cloth.Triangles[t], b = cloth.Triangles[t % 3 == 2 ? t - 2 : t + 1];
@@ -234,6 +236,7 @@ public sealed class Pose
 
     private void Arm(int side, float stride, float phase, float breath, float extra)
     {
+        if (_cloaked) stride *= 0.3f;
         float swing = MathF.Sin(phase) * 0.36f * stride, out_ = _spread[side > 0 ? 0 : 1] + extra + 0.01f * breath;
         Quaternion chest = _global[_body.Bone("spine_03")];
         // the shoulder follows the arm down a little

@@ -58,8 +58,8 @@ def sides(tris):
     return np.unique(np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), 1), axis=0)
 
 
-def close(start, flat, tris, sewn, body: Body, room, rounds):
-    """The sewn garment, one place for each of the points; those of a seam share theirs."""
+def close(start, flat, tris, sewn, body: Body, room, rounds, fixed=None):
+    """The sewn garment, one place for each of the points; those of a seam share theirs. `fixed` ones stay where they are."""
     head = joined(len(start), sewn)
     n = head.max() + 1
     many = np.bincount(head)
@@ -75,6 +75,12 @@ def close(start, flat, tris, sewn, body: Body, room, rounds):
     a, b, rest = a[use], b[use], rest[use]
     load = np.bincount(a, minlength=n) + np.bincount(b, minlength=n)
     before = at.copy()
+    if fixed is not None and fixed.any():
+        stay = np.unique(head[fixed])
+        spot = np.stack([np.bincount(head[fixed], start[fixed, k], n) for k in range(3)], 1)[stay] / np.bincount(head[fixed], minlength=n)[stay, None]
+        at[stay] = before[stay] = spot
+    else:
+        stay, spot = [], np.zeros((0, 3))
     for r in range(rounds):
         # carries its way on a little, which makes the slow large movements quick
         push = at + 0.9 * (at - before)
@@ -90,5 +96,6 @@ def close(start, flat, tris, sewn, body: Body, room, rounds):
         even = np.stack([np.bincount(a, at[b, k], n) + np.bincount(b, at[a, k], n) for k in range(3)], 1) / load[:, None]
         at = at + (even - at) * (0.12 if r < rounds * 0.7 else 0.03)
         at = body.clear(at, room)
+        at[stay] = spot
     strain = np.linalg.norm(at[b] - at[a], axis=1) / rest
     return at[head], strain

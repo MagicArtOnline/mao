@@ -72,6 +72,7 @@ class Form:
         self.cloth_first, self.cloth_count, self.skin_count = about["clothFirst"], about["clothCount"], about["skinCount"]
         self.cloth, self.skin = raw("cloth", "<i4", 3), raw("skin", "<i4", 3)
         self.joints, self.turns, self.shift = np.array(own["joints"]), np.array(own["turns"]), np.array(own["shift"])
+        self.joint_home = np.array(about["jointHome"])
         self.is_cloth = np.zeros(len(self.home), bool)
         self.is_cloth[self.cloth_first:self.cloth_first + self.cloth_count] = True
 
@@ -103,6 +104,17 @@ class Form:
     def body(self, share=0.0):
         return self.rest if share == 0 else self.skinned(self.rest, self.bone, self.weight, share)
 
+    def arm_line(self, home):
+        """Direction of the arm on the average body beside these places, and the metres along it (BodyPlan.Arm)."""
+        side = np.sign(home[:, :1]) * [1, 0, 0] + [0, 1, 1]
+        shoulder, elbow, wrist = (self.joint_home[self.bones.index(j)] for j in ("upperarm_l", "lowerarm_l", "hand_l"))
+        upper, fore = unit(elbow - shoulder), unit(wrist - elbow)
+        p = home * side
+        beyond = (p - elbow) @ fore
+        low = beyond > 0
+        along = np.where(low, np.linalg.norm(elbow - shoulder) + beyond, (p - shoulder) @ upper)
+        return np.where(low[:, None], fore, upper) * side, along
+
     # --- the tape -----------------------------------------------------------------------------------------------------
 
     def band(self, height, reach=0.012):
@@ -125,6 +137,29 @@ class Form:
     def leg_round(self, height):
         p = self.band(height)
         return girth(p[p[:, 0] > 0][:, [0, 2]])
+
+    def neck_line(self, size, count=64):
+        """The line round the foot of the neck on which a neckband lies: evenly spaced points from the back over the left side, and its length."""
+        foot = self.is_cloth & (np.abs(self.home[:, 0]) < 0.13) & (self.home[:, 1] > 0.40) & (self.along < 0)
+        p, on = self.rest[foot], np.abs(neck_field(self.home[foot], size)) < 0.005
+        middle = 0.5 * (p[on, 2].min() + p[on, 2].max())
+        turn = np.arctan2(-p[:, 0], -(p[:, 2] - middle))
+        want = np.linspace(-np.pi, np.pi, 48, endpoint=False)
+        aside = np.exp(-((np.abs((turn[None] - want[:, None] + np.pi) % (2 * np.pi) - np.pi)) / 0.13) ** 2)
+        share = aside * on
+        line = share @ p / share.sum(1, keepdims=True)
+        # the field of the average body dips at the nape; a neckband runs on from the sides and a little upwards
+        behind = np.maximum(np.cos(want), 0)
+        beside = line[np.abs(want) > np.pi / 2 - 0.07][:, 1].max()
+        level = np.where(behind > 0, beside + 0.012 * behind, line[:, 1])
+        share = aside * np.exp(-((p[None, :, 1] - level[:, None]) / 0.006) ** 2)
+        share = np.where((behind > 0)[:, None], share, aside * on)
+        line = share @ p / share.sum(1, keepdims=True)
+        line = np.roll(line, -int(np.argmin(np.abs(want))), 0)[::-1]
+        line = np.concatenate([line[-1:], line])
+        along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
+        spots = np.linspace(0, along[-1], count + 1)
+        return np.stack([np.interp(spots, along, line[:, k]) for k in range(3)], 1), along[-1]
 
     def neck_ring(self, size=0.070):
         near = self.is_cloth & (np.abs(neck_field(self.home, size)) < 0.006)

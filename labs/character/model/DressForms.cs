@@ -18,6 +18,9 @@ public static class DressForms
         ("strong", "body_type:190 torso_muscle:190 arm_muscle:185 leg_muscle:180 torso_weight:80 arm_weight:80 leg_weight:80"),
     ];
 
+    /// <summary>All forms have about this height, in metres.</summary>
+    public const float Height = 1.72f;
+
     /// <summary>How sharply the most similar forms win.</summary>
     private const float Sharpness = 5.5f;
 

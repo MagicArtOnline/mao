@@ -30,7 +30,7 @@ class Kind:
     laces: bool
 
 
-KINDS = {"boots": Kind(0.0055, 0.0045, 0.014, 0.10, 0.0030, True), "shoes": Kind(0.0040, 0.0010, 0.018, 0.32, 0.0010, False)}
+KINDS = {"boots": Kind(0.0055, 0.0045, 0.014, 0.10, 0.0008, True), "shoes": Kind(0.0040, 0.0010, 0.018, 0.32, -0.0010, False)}
 
 
 class Last:
@@ -57,10 +57,12 @@ class Last:
 
 def rings(last: Last):
     """Planes from the top of the shaft to the toe: a point inside, the direction to the front (or up, over the foot), and how far along the boot."""
-    out = []
-    for y in np.linspace(last.top, last.pivot[1] + 0.004, 12)[:-1]:
-        p = last.points[np.abs(last.points[:, 1] - y) < 0.009]
-        out.append(((p.min(0) + p.max(0)) / 2 * [1, 0, 1] + [0, y, 0], np.array([0, 0, 1.0])))
+    levels = np.linspace(last.top, last.pivot[1] + 0.004, 12)[:-1]
+    slabs = [last.points[np.abs(last.points[:, 1] - y) < 0.009] for y in levels]
+    # a straight shaft: the middles of the leg on an even curve, not from the few points at each height
+    middles = np.array([(p.min(0) + p.max(0)) / 2 for p in slabs])
+    x, z = (np.polyval(np.polyfit(levels, middles[:, k], 2), levels) for k in (0, 2))
+    out = [(np.array(c), np.array([0, 0, 1.0])) for c in zip(x, levels, z)]
     for a in np.radians([0, 12, 24, 36, 48, 60, 72, 82]):
         down = np.array([0, -np.sin(a), -np.cos(a)])
         lean = np.array([0, np.cos(a), -np.sin(a)])
@@ -86,6 +88,8 @@ def upper(last: Last, kind: Kind):
         even = 0.5 * radius + 0.25 * (np.roll(radius, 1, 1) + np.roll(radius, -1, 1))
         even[1:-1] = 0.6 * even[1:-1] + 0.2 * (even[2:] + even[:-2])
         radius = np.maximum(radius * 0.985, even)
+    for _ in range(4):
+        radius[1:10] = 0.5 * radius[1:10] + 0.25 * (radius[2:11] + radius[:9])
     at = np.zeros((len(planes), AROUND + 1, 3))
     for r, (c, front) in enumerate(planes):
         ankle = np.exp(-((r - 12.5) / 3.2) ** 2)
@@ -123,22 +127,22 @@ def grid(rows, cols, first=0):
 def sole(leather, last: Last, kind: Kind):
     """Welt, edge, a heel and a hollow under the arch."""
     rays = 34
-    low = leather[leather[:, 1] < 0.022]
+    low = leather[leather[:, 1] < 0.018]
     c = np.array([(low[:, 0].min() + low[:, 0].max()) / 2, 0, (low[:, 2].min() + low[:, 2].max()) / 2])
     stretch = (np.ptp(low[:, 2])) / np.ptp(low[:, 0])
     p = np.stack([low[:, 0] - c[0], (low[:, 2] - c[2]) / stretch], 1)
     turn = np.arange(rays + 1) / rays * 2 * np.pi
     way = np.stack([np.sin(turn), np.cos(turn)], 1)
-    # the narrowest outline that holds the leather
-    reach = np.array([max((q @ w) for q in p) for w in way])
-    edge = []
-    for k in range(rays + 1):
-        a, b = way[(k - 1) % rays], way[(k + 1) % rays]
-        edge.append(np.linalg.solve(np.stack([a, b]), [reach[(k - 1) % rays], reach[(k + 1) % rays]]) * 0.5 + way[k] * reach[k] * 0.5)
-    edge = np.array(edge)
+    # how far the leather reaches in every direction, evened a little; the waist of the foot stays narrow
+    far, where = np.linalg.norm(p, axis=1), np.arctan2(p[:, 0], p[:, 1])
+    off = np.abs((where[None] - turn[:-1, None] + np.pi) % (2 * np.pi) - np.pi)
+    reach = np.array([(far * np.cos(o))[o < 0.26].max() for o in off])
+    for _ in range(1):
+        reach = np.maximum(reach, 0.5 * reach + 0.25 * (np.roll(reach, 1) + np.roll(reach, -1)))
+    edge = way * np.append(reach, reach[0])[:, None]
     out = unit(edge)
     rows = []
-    for more, y in ((-0.006, 0.0075), (kind.welt, 0.0065), (kind.welt + 0.0012, 0.003), (kind.welt, -0.004), (kind.welt - 0.001, -0.006), (kind.welt + 0.0006, -0.0075), (kind.welt - 0.0005, -SOLE + 0.0015), (kind.welt - 0.003, -SOLE)):
+    for more, y in ((-0.014, 0.0125), (-0.003, 0.0095), (kind.welt, 0.0070), (kind.welt + 0.0012, 0.003), (kind.welt, -0.004), (kind.welt - 0.001, -0.006), (kind.welt + 0.0006, -0.0075), (kind.welt - 0.0005, -SOLE + 0.0015), (kind.welt - 0.003, -SOLE)):
         q = edge + out * more
         z = c[2] + q[:, 1] * stretch
         share = (z - last.heel) / last.long

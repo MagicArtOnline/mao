@@ -102,12 +102,18 @@ void fragment() {
 	px = min(px, 0.01);
 	vec4 k = kind[slot];
 	int fabric = int(k.x + 0.5);
-	float shade = 1.0, rough = 0.85, height = 0.0;
+	float shade = 1.0, rough = 0.85, height = 0.0, metal = 0.0;
 	vec3 c = dye[slot], c2 = dye2[slot];
 	float wear = k.z, blotch = noise3(home * 17.0) * 0.6 + noise3(home * 41.0) * 0.4;
 	if (slot == 0) {
 		rough = 0.85;
 		shade = 0.94 + 0.08 * noise3(home * 500.0);
+	} else if (slot == 7 && UV.x > 2.5) {
+		// buckles and clasps: old brass, darker where it is not rubbed
+		c = lin(vec3(0.62, 0.50, 0.30));
+		shade = 0.7 + 0.45 * noise3(home * 300.0);
+		rough = 0.38;
+		metal = 0.75;
 	} else if (slot == 7) {
 		// a turned wooden or horn button with four holes
 		vec2 h = abs(UV) - 0.20;
@@ -126,7 +132,7 @@ void fragment() {
 		c = mix(c, c2, second * 0.88);
 		// a turned hem with a line of stitches, and seams
 		float edge = UV2.x, thick = slot == 3 ? 0.018 : 0.011;
-		if (slot != 5 && COLOR.g < 0.3) {
+		if (slot != 5 && fabric != 3 && COLOR.g < 0.3) {
 			float fold = smoothstep(thick + 0.0012, thick - 0.0004, edge);
 			height += fold * 0.0009;
 			float stitch = line(edge - thick * 0.82, 0.0006, px) * step(0.35, fract((UV.x + UV.y) * 210.0));
@@ -146,14 +152,16 @@ void fragment() {
 	if (!FRONT_FACING) shade *= 0.35;
 	ALBEDO = c * shade;
 	ROUGHNESS = rough;
+	METALLIC = metal;
 	SPECULAR = fabric >= 4 || slot == 7 ? 0.45 : 0.22;
 	// short fibres catch light at the outline
-	RIM = fabric == 2 || fabric == 3 ? 0.30 : 0.05;
+	RIM = fabric == 2 || fabric == 3 ? 0.10 : 0.02;
 	RIM_TINT = 0.8;
 	vec3 n = NORMAL;
 	if (sheet[slot].x >= 0.0 && COLOR.g < 0.3 && COLOR.b < 0.01) {
 		vec3 fine = texture(folds, vec3(UV / sheet[slot].y, sheet[slot].x)).rgb, t, b;
-		vec2 lean = fine.rg * 2.0 - 1.0;
+		// folds are drawn a little deeper than they are, as the coarse surface under them has lost some of its own shape
+		vec2 lean = clamp((fine.rg * 2.0 - 1.0) * 1.35, vec2(-0.9), vec2(0.9));
 		grain(VERTEX, UV, n, t, b);
 		n = normalize(t * lean.x + b * lean.y + n * sqrt(max(0.05, 1.0 - dot(lean, lean))));
 		AO = fine.b;

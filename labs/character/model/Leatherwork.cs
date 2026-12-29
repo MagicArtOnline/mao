@@ -9,10 +9,10 @@ public static class Leatherwork
     private const int Around = 44;
 
     /// <summary>A strap round the waist with a buckle in front and its end hanging down beside it.</summary>
-    public static MeshPart Belt(Dresser dresser, BodyPlan plan, bool pouch)
+    public static MeshPart Belt(Dresser dresser, MeshPart cloth, bool pouch)
     {
         const float high = 0.034f, thick = 0.0042f;
-        var ring = dresser.Ring(plan, BeltHeight, Around);
+        var ring = dresser.Gird(cloth, BeltHeight, high / 2, Around);
         var part = new MeshPart();
         (float Up, float Off)[] rows = [(-0.44f, -0.8f), (-0.5f, 0.5f), (-0.42f, 1), (0.42f, 1), (0.5f, 0.5f), (0.44f, -0.8f)];
         float along = 0;
@@ -46,7 +46,7 @@ public static class Leatherwork
 
     private static void Buckle(MeshPart part, (Vector3 At, Vector3 Out, Vector3 Home, Bind Bind) at, float high, float thick)
     {
-        float w = 0.021f, h = high * 0.62f, bar = 0.0032f;
+        float w = 0.018f, h = high * 0.60f, bar = 0.0026f;
         Vector3 o = at.At + at.Out * (thick + 0.004f), x = Vector3.UnitX, y = Vector3.UnitY;
         Vector3[] corner = [o - x * w - y * h, o + x * w - y * h, o + x * w + y * h, o - x * w + y * h];
         for (int k = 0; k < 4; k++) Bar(part, corner[k], corner[(k + 1) % 4], at.Out, bar, at.Home, at.Bind);

@@ -26,7 +26,11 @@ LAB = Path(__file__).resolve().parents[2]
 FORMS, HOLDS, PICTURE, MARGIN, RAYS = 6, 8, 1024, 0.010, 40
 ORDER = ["shirt", "robe", "belted", "jumper", "trousers", "skirt", "coat", "cloak", "boots", "shoes"]
 # below the hips these hang round both legs together
-TUBES = {"shirt": 1, "robe": 1, "belted": 1, "skirt": 1, "coat": 1.08, "cloak": 0.8}
+TUBES = {"shirt": 1, "robe": 1, "belted": 1, "skirt": 1, "coat": 1.05, "cloak": 1}
+# rounds of evening out before the fine surface is drawn
+STIFF = {"coat": 3, "cloak": 1, "jumper": 2, "trousers": 1, "skirt": 4, "robe": 2, "belted": 2}
+# rounds of evening out the bones that move it; close cloth follows the skin more exactly
+EVEN = {"trousers": 0}
 # what the game must tell apart in one garment
 TAGS = {"sole": 1, "cord": 2, "cuff": 3, "rib": 3, "waistband": 3, "front_l": 4, "front_r": 5, "hood": 6}
 
@@ -114,8 +118,8 @@ class Garment:
                 out[k] = own[(f.along[own] > -0.015) & (f.home[own, 0] * side > 0)]
             elif self.share_of_stance == 0:
                 out[k] = own[(f.along[own] < 0) & (f.home[own, 0] * side > 0) & (f.home[own, 1] < -0.3)]
-            elif self.kind == "cloak":
-                out[k] = own if n == "cape" else own[f.along[own] < 0.015]
+            elif self.kind == "trousers":
+                out[k] = own[(f.along[own] < 0.015) & (f.home[own, 0] * side > -0.01)]
             else:
                 out[k] = own[f.along[own] < 0.015]
         return out
@@ -125,14 +129,15 @@ class Garment:
         bone = [f.bones.index(n) for n in ("pelvis", "thigh_l", "thigh_r", "calf_l", "calf_r")]
         start = f.level(0.03)
         down = np.maximum(start - at[:, 1], 0)
+        # quickly, as the thigh right under the cloth does: a leg put forward would come through the front
         half = 0.10 + 0.14 * smooth(0.05, 0.45, down)
         left = smooth(-half, half, at[:, 0])
-        leg = 0.86 * TUBES[self.kind] * smooth(0, 0.20, down)
-        low = 0.45 * smooth(0.42, 0.75, down)
+        leg = 0.92 * TUBES[self.kind] * smooth(-0.02, 0.10, down)
+        low = 0.70 * smooth(0.36, 0.66, down)
         tube = np.zeros_like(full)
         for b, w in zip(bone, ((1 - leg) * (1 - low), leg * left * (1 - low), leg * (1 - left) * (1 - low), low * left, low * (1 - left))):
             tube[:, b] = w
-        t = smooth(0, 0.08, down)[:, None] * np.isin(self.piece[:len(at)], [k for k, n in enumerate(self.names) if not n.startswith(("sleeve", "cuff"))])[:, None]
+        t = smooth(0, 0.05, down)[:, None] * np.isin(self.piece[:len(at)], [k for k, n in enumerate(self.names) if not n.startswith(("sleeve", "cuff"))])[:, None]
         return full * (1 - t) + tube * t
 
     def _hold(self):
@@ -157,17 +162,44 @@ class Garment:
             same = np.nonzero(self.whole == k)[0]
             self.hold[same], self.share[same] = self.hold[same[0]], self.share[same[0]]
         full = np.zeros((n, len(f.bones)))
+        # close cloth bends exactly where the skin under it does
+        near = self.share ** (6 if self.kind == "trousers" else 1)
+        near /= near.sum(1, keepdims=True)
         for k in range(HOLDS):
             for b in range(4):
-                np.add.at(full, (np.arange(n), f.bone[self.hold[:, k], b]), self.share[:, k] * f.weight[self.hold[:, k], b])
-        full = spread(full[self.first], self.side, len(self.first), 6)[self.whole]
+                np.add.at(full, (np.arange(n), f.bone[self.hold[:, k], b]), near[:, k] * f.weight[self.hold[:, k], b])
+        if self.kind == "cloak":
+            # it lies over hanging arms and stays when they move (Pose lets them swing little)
+            arm = [b for b, n in enumerate(f.bones) if n[-2:] in ("_l", "_r") and not n.startswith(("clavicle", "thigh", "calf", "foot", "ball"))]
+            full[:, f.bones.index("spine_03")] += full[:, arm].sum(1)
+            full[:, arm] = 0
+        full = spread(full[self.first], self.side, len(self.first), EVEN.get(self.kind, 6))[self.whole]
         if self.kind in TUBES:
             full = self._tube(f, at, full)
         self.bone = np.argsort(-full, 1)[:, :4]
         self.weight = np.take_along_axis(full, self.bone, 1)
         self.weight = np.round(self.weight / self.weight.sum(1, keepdims=True) * 255)
         self.weight[:, 0] += 255 - self.weight.sum(1)
-        self.home = (f.home[self.hold] * self.share[..., None]).sum(1)
+        self.home = self._level(f, at, (f.home[self.hold] * self.share[..., None]).sum(1))
+
+    def _level(self, f, at, home):
+        """A garment is shortened along its place on the average body, so that place must run evenly: by the height the cloth hangs at,
+        and on sleeves by the length along the pattern."""
+        flat, home = self.made[0]["flat"][:self.count], home.copy()
+        steps = np.linspace(-0.755, 0.40, 60)
+        height = np.interp(at[:, 1], np.maximum.accumulate([f.level(h) for h in steps]), steps)
+        steady = smooth(0.40, 0.28, home[:, 1]) * smooth(-0.76, -0.70, np.maximum(height, home[:, 1]))
+        for k, n in enumerate(self.names):
+            own = np.nonzero(self.piece[:self.count] == k)[0]
+            if n.startswith(("sleeve", "cuff")):
+                even = np.polyval(np.polyfit(flat[own, 1], f.arm_line(home[own])[1], 3), flat[own, 1])
+                # at the elbow the direction changes on the way
+                for _ in range(8):
+                    axis, along = f.arm_line(home[own])
+                    home[own] += axis * 0.7 * (even - along)[:, None]
+            elif self.kind != "cloak" or n == "cape":
+                home[own, 1] += (height[own] - home[own, 1]) * steady[own]
+        return home
 
     def _rest(self):
         n = self.count
@@ -183,6 +215,11 @@ class Garment:
         d, f, n = self.made[number], self.forms[number], self.count
         subdivided = len(self.fine) > len(self.coarse)
         at = d["at"]
+        if self.kind in STIFF:
+            # thick cloth has no small ripples; those of the simulation come from its points
+            side = np.unique(np.sort(self.head[sew.sides(self.fine)], 1), axis=0)
+            _, one = np.unique(self.head, return_index=True)
+            at = spread(at[one], side, len(one), STIFF[self.kind])[self.head]
         thick = normals_joined(at, self.fine, self.head)
         coarse = normals_joined(at[:n], self.coarse, self.head[:n])
         light = self._light(at, thick, f)
@@ -241,6 +278,7 @@ class Garment:
     def _relief(self, size, metre):
         height, lost = np.zeros((size, size)), np.zeros((size, size))
         draw = relief.ALL.get(self.kind)
+        relief.grid = metre
         for k, (lo, hi) in enumerate(self.boxes if draw else []):
             x0, y0 = np.maximum((lo + self.moved[k] - 0.006) / metre, 0).astype(int)
             x1, y1 = ((hi + self.moved[k] + 0.006) / metre).astype(int) + 1

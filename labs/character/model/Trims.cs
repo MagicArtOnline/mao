@@ -64,8 +64,10 @@ public static class Trims
         List<SewnCloth.Point> ring = [.. chain.Select(i => cloth.Points[i]).Where(p => p.Home.Y > 0.44f && Math.Abs(p.Home.X) < 0.12f)];
         if (ring.Count < 8) return;
         ring = [.. ring.OrderBy(p => (neck.Turn(p.At) + MathF.Tau) % MathF.Tau)];
+        ring = Finer(ring, !openFront);
         // a shirt's band meets in front, and only the fall of a folded collar is parted
-        int whole = openFront ? 0 : kind == 3 ? 4 : 99;
+        if (!openFront) ring.Add(ring[0]);
+        int whole = openFront ? 99 : kind == 3 ? 4 : 99;
         (float Up, float Off, float Point)[] rows = Rows(kind);
         float grow = slot == Slot.Coat ? 1.3f : 1, room = slot == Slot.Coat ? 0.012f : 0.0045f, along = 0;
         int first = part.Points.Count, wide = rows.Length;
@@ -92,14 +94,33 @@ public static class Trims
             }
         }
         var own = new List<int>();
-        for (int c = 0; c < ring.Count; c++)
+        for (int c = 0; c + 1 < ring.Count; c++)
             for (int k = 0; k + 1 < wide; k++)
             {
-                if (c == ring.Count - 1 && k >= whole) continue;
-                int d = (c + 1) % ring.Count, a = first + c * wide + k, b = first + d * wide + k;
+                if (c == ring.Count - 2 && k >= whole) continue;
+                int a = first + c * wide + k, b = a + wide;
+                // the fall of a folded collar shows its other side
+                if (kind == 3) (a, b) = (b, a);
                 if (Vector3.Distance(part.Points[a].At, part.Points[b].At) < 0.06f) own.AddRange([a, b, b + 1, a, b + 1, a + 1]);
             }
         SetOwn(part, first, own);
+    }
+
+    /// <summary>The ring with a point between every two, on a smooth curve: a collar shows its corners more than the cloth below it.</summary>
+    private static List<SewnCloth.Point> Finer(List<SewnCloth.Point> ring, bool closed)
+    {
+        int n = ring.Count;
+        var fine = new List<SewnCloth.Point>();
+        for (int c = 0; c < n; c++)
+        {
+            fine.Add(ring[c]);
+            if (c == n - 1 && !closed) break;
+            SewnCloth.Point a = ring[c], b = ring[(c + 1) % n];
+            Vector3 before = ring[closed ? (c + n - 1) % n : Math.Max(c - 1, 0)].At, after = ring[closed ? (c + 2) % n : Math.Min(c + 2, n - 1)].At;
+            Vector3 at = 0.5625f * (a.At + b.At) - 0.0625f * (before + after);
+            fine.Add(a with { At = at, Home = 0.5f * (a.Home + b.Home), Bind = Bind.Mix(a.Bind, b.Bind, 0.5f) });
+        }
+        return fine;
     }
 
     /// <summary>Adds triangles whose points belong only to them, with their own normals.</summary>

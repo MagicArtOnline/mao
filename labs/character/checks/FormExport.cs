@@ -13,7 +13,7 @@ internal static class FormExport
         float[] Flat(IEnumerable<Vector3> v) => [.. v.SelectMany(p => new[] { p.X, p.Y, p.Z })];
         var quads = new List<int>();
         for (int q = 0; q < body.ClothQuads.Length; q += 4) quads.AddRange([body.ClothQuads[q], body.ClothQuads[q + 1], body.ClothQuads[q + 2], body.ClothQuads[q], body.ClothQuads[q + 2], body.ClothQuads[q + 3]]);
-        int points = body.UnderwearFirst;
+        int points = body.Reference.Length;
         Raw("home", Flat(body.Reference.Take(points)));
         Raw("arm", Enumerable.Range(0, points).Select(i => plan.Arm(body.Reference[i])).ToArray());
         Raw("cloth", quads.ToArray());
@@ -34,7 +34,7 @@ internal static class FormExport
                 turns = pose.Turns.Select(q => new[] { q.W, q.X, q.Y, q.Z }), shift = new[] { pose.PelvisShift.X, pose.PelvisShift.Y, pose.PelvisShift.Z },
             });
         }
-        object about = new { bones = body.Bones, parents = body.Parents, clothFirst = body.ClothFirst, clothCount = body.ClothCount, skinCount = body.SkinCount, forms };
+        object about = new { bones = body.Bones, parents = body.Parents, jointHome = Enumerable.Range(0, body.Bones.Length).Select(b => body.Reference[body.JointFirst + b]).Select(p => new[] { p.X, p.Y, p.Z }), clothFirst = body.ClothFirst, clothCount = body.ClothCount, skinCount = body.SkinCount, forms };
         File.WriteAllText(Path.Combine(folder, "forms.json"), JsonSerializer.Serialize(about));
         for (int f = 0; f < DressForms.All.Count; f++)
             Console.WriteLine($"{DressForms.All[f].Name}: {string.Join(' ', DressForms.Measure(body, Shaper.Build(body, DressForms.Record(f))).Select(v => v.ToString("0.000")))}");
