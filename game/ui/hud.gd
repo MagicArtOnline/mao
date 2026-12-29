@@ -145,7 +145,12 @@ func _build_corners() -> void:
 	tools = ToolRow.new(tokens)
 	tools.size_flags_horizontal = Control.SIZE_SHRINK_END
 	tools.add_theme_constant_override("separation", SLOT_GAP)
-	right.add_child(tools)
+	# clear of the name that stands over the chosen slot
+	var above := MarginContainer.new()
+	above.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	above.add_theme_constant_override("margin_bottom", 22)
+	above.add_child(tools)
+	right.add_child(above)
 	_slot_row = HBoxContainer.new()
 	_slot_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_slot_row.size_flags_horizontal = Control.SIZE_SHRINK_END

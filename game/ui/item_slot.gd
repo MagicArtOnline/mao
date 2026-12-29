@@ -1,7 +1,9 @@
 extends "res://ui/spell_slot.gd"
 ## A slot that holds a thing: the same plate and key cap as an action's, with the picture of the thing and how many there are.
 const Pictures = preload("res://ui/item_pictures.gd")
-const PICTURE := 40.0
+const PICTURE := 46.0
+## Dark iron and bark have to be told apart on the dark glass.
+const LIFT := 1.6
 var kind := ""
 var count := 0
 ## What an empty slot shows instead of a picture.
@@ -23,7 +25,7 @@ func _draw_icon(middle: Vector2, tint: Color) -> void:
 	if picture == null:
 		if _empty_icon != "": draw_texture_rect(Icons.get_icon(_empty_icon, ICON, tokens.icon_stroke), Rect2(middle - Vector2(ICON, ICON) * 0.5, Vector2(ICON, ICON)), false, Color(tint, tint.a * 0.5))
 		return
-	draw_texture_rect(picture, Rect2(middle - Vector2(PICTURE, PICTURE) * 0.5, Vector2(PICTURE, PICTURE)), false, Color(1, 1, 1, 1.0 if count > 0 else 0.35))
+	draw_texture_rect(picture, Rect2(middle - Vector2(PICTURE, PICTURE) * 0.5, Vector2(PICTURE, PICTURE)), false, Color(LIFT, LIFT, LIFT, 1.0 if count > 0 else 0.35))
 	if count > 1:
 		var text := str(count)
 		var font := ThemeBuilder.font(0.5)

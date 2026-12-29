@@ -46,8 +46,10 @@ func _init(ui_tokens, still: bool) -> void:
 	var reading := VBoxContainer.new()
 	reading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	reading.add_theme_constant_override("separation", 4)
+	reading.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.add_child(reading)
 	view = ThingView.new(VIEW, still)
+	view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	reading.add_child(view)
 	var head := HBoxContainer.new()
 	reading.add_child(head)

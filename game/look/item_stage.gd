@@ -13,6 +13,7 @@ const TURN := {"spade": Vector3(0, 28, -42), "branch": Vector3(0, 15, 32), "spli
 const AMOUNT := {"earth": 3}
 var _camera := Camera3D.new()
 var _thing: Node3D
+var _turning := false
 
 func _init(pixels: Vector2i) -> void:
 	own_world_3d = true
@@ -38,6 +39,7 @@ func _init(pixels: Vector2i) -> void:
 	_camera.fov = FOV
 	_camera.near = 0.02
 	add_child(_camera)
+	size_changed.connect(_frame)
 
 ## Puts a kind of thing on the stage. turning: leave room for it at every angle about the upright axis.
 func show_thing(look: RefCounted, kind: String, turning := false) -> void:
@@ -45,9 +47,15 @@ func show_thing(look: RefCounted, kind: String, turning := false) -> void:
 	_thing = ItemView.node(look, kind, 0, AMOUNT.get(kind, 1), false)
 	_thing.basis = Basis.from_euler(TURN.get(kind, USUAL) * PI / 180.0)
 	add_child(_thing)
+	_turning = turning
+	_frame()
+
+## The camera as near as the whole thing allows.
+func _frame() -> void:
+	if _thing == null: return
 	var box := _box()
 	var wide := box.size.x
-	if turning: wide = 2.0 * maxf(Vector2(box.position.x, box.position.z).length(), Vector2(box.end.x, box.end.z).length())
+	if _turning: wide = 2.0 * maxf(Vector2(box.position.x, box.position.z).length(), Vector2(box.end.x, box.end.z).length())
 	var span := maxf(wide * size.y / size.x, box.size.y * 0.97 + box.size.z * 0.3) * 1.1
 	_camera.look_at_from_position(box.get_center() + FROM.normalized() * span * 0.5 / tan(deg_to_rad(FOV * 0.5)), box.get_center())
 
