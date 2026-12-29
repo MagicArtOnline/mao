@@ -108,7 +108,7 @@ public static class RecordFormat
         {
             int dot = text.IndexOf('.');
             throw new RecordException(text.StartsWith(CodePrefix, StringComparison.Ordinal) && dot is > 0 and < 12
-                ? $"unknown code version '{text[..dot]}'; this build reads '{CodeStart[..^1]}'"
+                ? $"unknown code version '{text[..dot]}'; this build reads '{RecordV1.CodeStart[..^1]}' and '{CodeStart[..^1]}'"
                 : "this is not a character code");
         }
         byte[] bytes;

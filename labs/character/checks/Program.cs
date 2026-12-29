@@ -247,6 +247,7 @@ var outfits = new (string Name, string Changes)[]
     ("close", "top:1 top_fit:0 legs_on:1 legs_fit:0 boots:1 boots_height:0 top_length:0 top_sleeve:200 legs_length:200"),
     ("loose", "top:2 top_fit:200 legs_on:1 legs_fit:200 boots:1 boots_height:200 top_length:100 top_sleeve:200"),
     ("robe", "top:2 top_fit:100 top_length:200 legs_on:0 boots:1 boots_height:40"),
+    ("robe over tall boots", "top:2 top_fit:60 top_length:200 legs_on:1 boots:1 boots_height:200"),
     ("coat", "coat:1 coat_fit:60 coat_length:110 coat_sleeve:200 top:1 top_sleeve:200 top_length:30 legs_on:1"),
     ("bare arms", "top:1 top_sleeve:0 top_collar:0 legs_on:1 legs_length:0 boots:0"),
 };
@@ -321,6 +322,10 @@ void Look(string name, CharacterRecord record, params (Motion Motion, float Time
 foreach ((string name, string changes) in extremes)
     foreach ((string outfit, string clothes) in outfits)
         Look($"{name}, {outfit}", With($"{changes} {clothes} hair:{(name.Length + outfit.Length) % Schema.HairStyles.Length} beard:{name.Length % Schema.Beards.Length}"), (Motion.Idle, 0), (Motion.Walk, 0), (Motion.Walk, 0.25f), (Motion.Walk, 0.6f));
+// every shape control of the body alone, at both ends, dressed
+foreach (Field f in Schema.Fields.Where(f => f.Kind == FieldKind.Slider && !f.IsRight && Schema.PartOf(f.Group).Section == "Body"))
+    foreach (int v in new[] { 0, Schema.SliderMax })
+        Look($"{f.Key} at {v}", With($"{f.Key}:{v} {outfits[v == 0 ? 0 : 1].Changes}"), (Motion.Idle, 0), (Motion.Walk, 0.25f));
 foreach ((string name, CharacterRecord record) in people) Look(name, record, (Motion.Idle, 0), (Motion.Walk, 0.1f), (Motion.Walk, 0.25f), (Motion.Walk, 0.35f), (Motion.Walk, 0.75f));
 foreach ((string name, CharacterRecord record) in random) Look(name, record, (Motion.Idle, 0));
 Check("triangles in one character", most <= Limits.Triangles, $"{most}, {largest}");

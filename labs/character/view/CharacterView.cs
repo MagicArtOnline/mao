@@ -138,6 +138,19 @@ public partial class CharacterView : Node3D
     /// <summary>The place a page of the creator looks at, in the scene, for the person as it stands now.</summary>
     public Vector3 PlaceOf(Part part) => Skeleton.GlobalTransform * (Skeleton.GetBoneGlobalPose(Skeleton.FindBone(part.Bone)) * (part.Look - _body.Reference[_body.Joint(part.Bone)]).ToGodot());
 
+    /// <summary>Where a point of the body is now, in the scene.</summary>
+    public Vector3 PointPlace(int point)
+    {
+        if (Meshes is not { } made) return Vector3.Zero;
+        Vector3 at = Vector3.Zero;
+        for (int i = 4 * point; i < 4 * point + 4; i++)
+        {
+            int bone = _body.BoneIndex[i];
+            at += _body.BoneWeight[i] * (Skeleton.GetBoneGlobalPose(bone) * (made.Body.Points[point] - made.Body.Points[_body.JointFirst + bone]).ToGodot());
+        }
+        return Skeleton.GlobalTransform * at;
+    }
+
     /// <summary>Where a bone is now, in the scene.</summary>
     public Vector3 BonePlace(string bone) => Skeleton.GlobalTransform * Skeleton.GetBoneGlobalPose(Skeleton.FindBone(bone)).Origin;
 }

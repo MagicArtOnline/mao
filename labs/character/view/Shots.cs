@@ -97,7 +97,7 @@ public partial class Shots : Node3D
             "bust" => (eyes + new Vector3(0, -0.2f, -0.05f), 2.2f, 20f),
             "hand" => (view.BonePlace("middle_01_l") - new Vector3(0, made.Lift, 0), 1.0f, 15f),
             "feet" => (new Vector3(0, 0.2f, 0), 2.4f, 18f),
-            _ => (new Vector3(0, made.Body.Height * 0.5f, 0), 5.2f, 23f),
+            _ => (new Vector3(0, made.Body.Height * 0.5f, 0), 5.2f, 25.5f),
         };
         aim.Y += made.Lift;
         var way = new Vector3(Mathf.Sin(Mathf.DegToRad(turn)), 0.05f, Mathf.Cos(Mathf.DegToRad(turn)));
