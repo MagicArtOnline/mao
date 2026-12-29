@@ -34,6 +34,9 @@ func _run() -> void:
 		await _state(state)
 		await _save(state)
 		for action in [Controls.MOVE_FORWARD]: Input.action_release(action)
+	lab.queue_free()  # as the game itself does it: the world ends first, then the engine
+	RenderingServer.render_loop_enabled = true
+	for i in 5: await process_frame
 	quit(0)
 
 func _wait(seconds: float) -> void:

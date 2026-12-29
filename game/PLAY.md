@@ -175,7 +175,7 @@ shows where something lies. Each keeps what it is made of, its weight and its wa
 stays where it is. Nothing grows back yet.
 
 - **Bag (B).** Arrow keys or the mouse choose a thing; it turns on the right, with weight, warmth and, once you have looked at one
-  closely (right mouse button) in the world, what it is made of. G puts it down, 6 and 7 put it on a quick slot. Drag one place onto another to
+  closely (right mouse button) in the world, what it is made of. G puts it down in front of you (not where there is no room), 6 and 7 put it on a quick slot. Drag one place onto another to
   join or to change their order; "Split off" makes a second place.
 - **Spade.** What you dig out is earth in the bag, and putting it back takes it out again. With a full bag it lies beside the hole as a heap.
 - **Lantern.** Lights the way in the hand, and goes on burning where you set it down. It needs no oil yet.

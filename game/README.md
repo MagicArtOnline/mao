@@ -116,6 +116,8 @@ lost. The scene asks and shows.
 - `adapters/belongings.gd` wraps the bridge (`MagicBridge.Items.cs`); every model has its own as `model.belongings`.
 - `items/handling.gd` takes, puts down, throws, uses and changes the tool; `loose_things.gd` keeps one body for each thing that lies about;
   `held_tool.gd` gives the tool to the character (`body/avatar.gd`, `give`); `item_spots.gd` says where the first things lie; `item_rules.gd` holds the scene's own numbers.
+- `items/put_spot.gd` finds the place where a thing is put down: beside the character on the camera's side, on the ground, free, and refused if there is none.
+- `items/evening_edge.gdshader` is the light on the upper edges of small things and of the tool in the hand, at dusk only.
 - `look/item_shapes.gd` draws the things, `look/item_view.gd` gives them a look's surfaces, `look/item_stage.gd` shows one on its own.
 - `ui/items/` holds their pictures, rendered from those shapes by `tools/screenshot/item_icons.gd`; run it again after changing a shape.
 - `screens/bag/` is the bag page; `ui/tool_row.gd`, `ui/tool_wheel.gd` and `ui/gain_notes.gd` belong to the display in play.
