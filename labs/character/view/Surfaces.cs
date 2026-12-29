@@ -24,6 +24,24 @@ public static class Surfaces
         return Pictures[name] = ImageTexture.CreateFromImage(image);
     }
 
+    /// <summary>The strand picture brings its own smaller sizes in a column to its right (tools/blender/hair_atlas.py), down to 64 pixels.</summary>
+    private static ImageTexture StrandPicture()
+    {
+        if (Pictures.TryGetValue("hair", out ImageTexture? known)) return known;
+        var file = new Image();
+        Error error = file.LoadPngFromBuffer(Godot.FileAccess.GetFileAsBytes("res://data/textures/hair.png"));
+        if (error != Error.Ok) throw new InvalidOperationException($"data/textures/hair.png: {error}");
+        file.Convert(Image.Format.Rgba8);
+        int w = file.GetWidth() * 2 / 3, h = file.GetHeight(), top = 0;
+        var all = new List<byte>(file.GetRegion(new Rect2I(0, 0, w, h)).GetData());
+        Image last = file;
+        for (int size = 1; w >> size >= 64; top += h >> size, size++) all.AddRange((last = file.GetRegion(new Rect2I(w, top, w >> size, h >> size))).GetData());
+        int done = last.GetWidth() * last.GetHeight() * 4;
+        last.GenerateMipmaps();
+        all.AddRange(last.GetData().AsSpan(done));
+        return Pictures["hair"] = ImageTexture.CreateFromImage(Image.CreateFromData(w, h, true, Image.Format.Rgba8, [.. all]));
+    }
+
     /// <summary>Where the skin under a beard is painted dark: upper lip, chin, jaw, cheeks beside the ear.</summary>
     private static Vector4 Shadow(string beard) => beard switch
     {
@@ -73,7 +91,7 @@ public static class Surfaces
         eyes.SetShaderParameter("ring", r.Unit("iris_ring"));
         eyes.SetShaderParameter("age", r.Unit("age"));
 
-        hair.SetShaderParameter("strands", Picture("hair"));
+        hair.SetShaderParameter("strands", StrandPicture());
         hair.SetShaderParameter("colour", tips);
         hair.SetShaderParameter("roots", roots);
         hair.SetShaderParameter("beard", beard);

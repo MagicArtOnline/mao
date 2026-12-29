@@ -38,6 +38,13 @@ def clear() -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
+def wipe() -> None:
+    """Takes away what add_curves and render left, for many pictures in one run."""
+    for kind in (bpy.data.objects, bpy.data.hair_curves, bpy.data.cameras, bpy.data.materials):
+        for one in list(kind):
+            kind.remove(one)
+
+
 def add_curves(strands: list[tuple[np.ndarray, np.ndarray, np.ndarray]]) -> None:
     """Each strand: points (n x 3), radii (n), values (n x 3) that the picture will show."""
     data = bpy.data.hair_curves.new("strands")

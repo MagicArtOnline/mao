@@ -1,9 +1,9 @@
 shader_type spatial;
-render_mode cull_disabled, alpha_to_coverage;
+render_mode cull_disabled, alpha_to_coverage, depth_draw_always;
 #include "common.gdshaderinc"
 #include "face.gdshaderinc"
 // All hair in one draw. UV = place in the strand picture (data/textures/hair.png: height, chance, lean, cover).
-// UV2 = metres from the root, -1 if the strip is mirrored. COLOR = chance per strip, part (0 hair, 0.5 beard, 0.75 lashes, 1 brow), place
+// UV2 = metres from the root, and 1 to 2: how thin hair grows at this root (below 0 if the strip is mirrored). COLOR = chance per strip, part (0 hair, 0.5 beard, 0.75 lashes, 1 brow), place
 // along the strip, open sky. CUSTOM0.w = 1 + the point of the
 // face that carries a strip (0: none). A lash hangs between two: CUSTOM0 = its root on this person's resting head, UV2.x = the
 // second point and how near it is to that one, COLOR.a = a third of the lid's share of a blink. TANGENT = along the strands.
@@ -44,13 +44,13 @@ void fragment() {
 	float blur = max(0.0, 0.5 * log2(max(dot(dFdx(texels), dFdx(texels)), dot(dFdy(texels), dFdy(texels)))));
 	bool hair_part = COLOR.g < 0.25;
 	float chance = COLOR.r, along = COLOR.b;
-	// thin strands lose cover in the small versions of the picture; this gives it back
-	ALPHA = clamp(s.a * (1.0 + (COLOR.g > 0.6 ? 0.12 : 0.35) * blur), 0.0, 1.0);
-	ALPHA_SCISSOR_THRESHOLD = 0.35;
-	ALPHA_ANTIALIASING_EDGE = 0.25;
-	ALPHA_TEXTURE_COORDINATE = texels;
+	float strand = fract(s.g + chance * 7.13), thin = abs(UV2.y) - 1.0;
+	// at the edge of the hair some strands are missing and the others begin later, so no edge is a line
+	float own = fract(strand * 5.17), begins = thin * own * 0.45;
+	ALPHA = s.a * smoothstep(begins - 0.02, begins + 0.04, along + 0.021) * smoothstep(-0.08, 0.08, strand - thin * 0.55);
+	ALPHA_ANTIALIASING_EDGE = 0.45;
+	ALPHA_TEXTURE_COORDINATE = UV; // the picture keeps its cover in the distance by itself
 
-	float strand = fract(s.g + chance * 7.13);
 	vec3 c = hair_part ? mix(roots, colour, smoothstep(root_length * 0.7, root_length * 1.2 + 0.0005, UV2.x + (s.g - 0.5) * 0.012)) : COLOR.g > 0.6 && COLOR.g < 0.9 ? lash : COLOR.g > 0.9 ? beard * vec3(0.74, 0.71, 0.70) : beard;
 	c *= mix(0.84, 1.18, s.g) * mix(0.94, 1.06, chance);
 	c = mix(c, c * vec3(1.10, 1.04, 0.96), 0.7 * smoothstep(0.4, 1.0, along)); // tips are bleached a little by the sun
@@ -64,7 +64,7 @@ void fragment() {
 	ALBEDO = c * mix(mix(0.42, 0.66, pale), 1.0, smoothstep(0.0, 0.75, s.r)) * mix(mix(0.45, 0.62, pale), 1.0, smoothstep(0.15, 0.85, open_sky));
 	AO = mix(0.35, 1.0, open_sky);
 	AO_LIGHT_AFFECT = 0.35;
-	float lean = (s.b - 0.5) * PI * UV2.y;
+	float lean = (s.b - 0.5) * PI * sign(UV2.y);
 	vec3 t = normalize(TANGENT), n = normalize(FRONT_FACING ? NORMAL : -NORMAL);
 	if (dot(n, VIEW) < 0.0) n = normalize(n - 1.2 * dot(n, VIEW) * VIEW);
 	vec3 b = normalize(cross(n, t));
