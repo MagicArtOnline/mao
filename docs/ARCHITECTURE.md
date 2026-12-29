@@ -11,7 +11,7 @@ core/       MAO.Core, MAO.Terrain, MAO.SourceLedger (+ their *.Checks): rules, e
 contracts/  language-neutral data: scenarios, golden files (each folder has a README)
 game/       the Godot .NET project; adapters/ implement core's ports
 tools/      parity runner, terrain comparator, source-queue fixture oracle, run_all.py
-labs/       frozen spikes and evaluations (GDScript sandboxes, Voxel Tools, character lab)
+labs/       frozen spikes and evaluations (GDScript sandboxes, Voxel Tools)
 docs/       engineering docs (this file, docs/magic-graph/)
 scripts/    checks run by CI: checks/architecture.py, checks/links.py; counts.py (generated check counts)
 ```

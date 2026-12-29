@@ -339,7 +339,7 @@ func workbench_apply_row(row: Dictionary, id: String, direction: Vector3) -> voi
 	cultivation.stand()
 	if row.get("action", "") == "push" and objects.has(id) and objects[id] is RigidBody3D and direction.length_squared() > 0.01:
 		objects[id].apply_central_impulse(direction.normalized() * row.impulse)
-		recoil -= direction.normalized() * row.impulse / BODY_MASS
+		_recoil(-direction.normalized() * row.impulse / BODY_MASS)
 	_update_hud()
 
 ## Workbench host API: one beat of the running spell has been committed; show it. targets says which body each step names.
@@ -364,6 +364,7 @@ func _show_results(trace: Dictionary, id: String, direction: Vector3, targets: D
 ## What the hands do for a trace: the one word body/avatar.gd knows it by, "" for a mere look. A push needs both hands, whatever else is cast.
 func _deed(trace: Dictionary) -> String:
 	var actions: Array = trace.get("rows", []).map(func(row: Dictionary) -> String: return str(row.get("action", "")))
+	if "push" in actions and "heat" in actions: return "both"
 	return "push" if "push" in actions else "heat" if "heat" in actions else ""
 
 ## Starts what the character does for a cast and says where its mana leaves: the hand that is seen, or the old low place in first person.
@@ -371,6 +372,15 @@ func _hand(deed: String, direction: Vector3) -> Vector3:
 	avatar.act(deed)
 	if view.amount == 0.0: return camera.global_transform * HAND
 	return avatar.hand_at_release(deed, direction) if deed != "" else avatar.hand()
+
+## A push pushes back: on the body that moves and on the one that is seen.
+func _recoil(speed: Vector3) -> void:
+	recoil += speed
+	avatar.shove(speed)
+
+func _show_refused() -> void:
+	hud.refuse()
+	avatar.act("refused")
 
 ## The ground where the caster stands, or the feet in the air when it is far below.
 func _ground_under_player() -> Vector3:
@@ -599,7 +609,7 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 		if row.status == "ok":
 			if row.action == "push":
 				objects[id].apply_central_impulse(direction.normalized() * row.impulse)
-				recoil -= direction.normalized() * row.impulse / BODY_MASS
+				_recoil(-direction.normalized() * row.impulse / BODY_MASS)
 			messages.append(Text.t("action_done", [Text.t("action_" + row.action), row.cost]))
 		else:
 			var why: String = Text.reason(str(row.get("code", row.status)))
@@ -608,9 +618,11 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 	var all_ok: bool = rows.all(func(r): return r.status == "ok")
 	EventLog.shared().record("cast", {"outcome": "ok" if all_ok else "refused", "rows": rows.size(), "beat": model.beat(), "source": "lab"})
 	_report("   ".join(messages), "ok" if all_ok else "refused")
-	if not all_ok: hud.refuse()
-	if rows.any(func(r): return r.status == "ok"): unsaved = true
+	var some_ok: bool = rows.any(func(r): return r.status == "ok")
+	if some_ok: unsaved = true
 	learning.watch(_show_results({"rows": rows}, id, direction))
+	if not some_ok: _show_refused()
+	elif not all_ok: hud.refuse()
 	_update_hud()
 	return rows
 

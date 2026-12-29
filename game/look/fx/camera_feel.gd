@@ -20,6 +20,8 @@ var closer_degrees := 6.0
 ## 0..1 from scripts/cultivation.gd: how far the player has settled, and how full their breath is.
 var calm := 0.0
 var breath := 0.0
+## Degrees from view/follow.gd: a wider lens at a sprint.
+var wider := 0.0
 var _fov := 75.0
 var _draw := 0.0
 var _kick := 0.0
@@ -56,7 +58,7 @@ func advance(delta: float) -> void:
 	if camera == null or not is_instance_valid(camera): return
 	var push := 0.0 if still else _kick * strength * envelope(_age)
 	var drawn := 0.0 if still or _draw <= 0.0 else DRAW_IN
-	var lens := _fov - drawn + push * KICK_BACK - (0.0 if still else closer * closer_degrees + calm * CALM_DEGREES)
+	var lens := _fov - drawn + push * KICK_BACK + wider - (0.0 if still else closer * closer_degrees + calm * CALM_DEGREES)
 	# the closer look has its own easing; only the small motions are smoothed here
 	camera.fov = lens if delta <= 0.0 or closer > 0.0 else lerpf(camera.fov, lens, 1.0 - exp(-FOLLOW * delta * 2.0))
 	camera.v_offset = push * KICK_LIFT + (0.0 if still else breath * BREATH_LIFT)
