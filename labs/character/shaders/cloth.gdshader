@@ -6,6 +6,9 @@ render_mode cull_disabled;
 uniform vec3 dye[8] : source_color;
 uniform vec3 dye2[8] : source_color;
 uniform vec4 kind[8]; // fabric, pattern, wear
+// for clothes that were sewn and draped: UV are metres on the garment's sheet; its picture holds the lean of the fine folds and the light in them
+uniform sampler2DArray folds : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec2 sheet[8]; // layer (below 0: none), metres
 varying flat int slot;
 varying vec3 home;
 varying float open_sky;
@@ -13,6 +16,17 @@ varying float open_sky;
 void vertex() {
 	slot = clamp(int(COLOR.r * 8.0), 0, 7);
 	home = CUSTOM0.xyz;
+}
+
+// how the surface runs across the weave, in view space
+void grain(vec3 at, vec2 uv, vec3 n, out vec3 t, out vec3 b) {
+	vec3 px = dFdx(at), py = dFdy(at);
+	vec2 ux = dFdx(uv), uy = dFdy(uv);
+	float turn = sign(ux.x * uy.y - ux.y * uy.x);
+	t = (px * uy.y - py * ux.y) * turn;
+	b = (py * ux.x - px * uy.x) * turn;
+	t = normalize(t - n * dot(t, n) + 1e-9);
+	b = normalize(b - n * dot(b, n) - t * dot(b, t) + 1e-9);
 }
 
 float line(float v, float width, float px) {
@@ -136,5 +150,14 @@ void fragment() {
 	// short fibres catch light at the outline
 	RIM = fabric == 2 || fabric == 3 ? 0.30 : 0.05;
 	RIM_TINT = 0.8;
-	NORMAL = bump(NORMAL, VERTEX, height);
+	vec3 n = NORMAL;
+	if (sheet[slot].x >= 0.0 && COLOR.g < 0.3 && COLOR.b < 0.01) {
+		vec3 fine = texture(folds, vec3(UV / sheet[slot].y, sheet[slot].x)).rgb, t, b;
+		vec2 lean = fine.rg * 2.0 - 1.0;
+		grain(VERTEX, UV, n, t, b);
+		n = normalize(t * lean.x + b * lean.y + n * sqrt(max(0.05, 1.0 - dot(lean, lean))));
+		AO = fine.b;
+		AO_LIGHT_AFFECT = 0.35;
+	}
+	NORMAL = bump(n, VERTEX, height);
 }

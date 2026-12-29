@@ -174,11 +174,12 @@ public static class Schema
         void On(string part, bool more = false) => (group, detail) = (part, more);
 
         // Numbers 1 to 98 are the entries of the first version, in its order. 110 to 199 body, 200 to 299 face, 300 to 499 the
-        // right sides, 600 to 699 hair and skin surface.
+        // right sides, 600 to 699 hair and skin surface, 700 to 799 standing and clothes.
         On("Build");
         Slide(1, "height", "Height", "145 cm", "210 cm", 83);
         Slide(2, "body_type", "Body type", "feminine", "masculine");
         Slide(3, "age", "Age", "young adult", "old", 20);
+        Choose(700, "stance", "Standing", [.. Stance.All.Select(s => s.Name)]);
         On("Build", true);
         Slide(4, "torso_muscle", "Torso muscle", "soft", "strong");
         Slide(5, "torso_weight", "Torso weight", "thin", "heavy", 90);

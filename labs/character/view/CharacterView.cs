@@ -27,7 +27,7 @@ public partial class CharacterView : Node3D
     public CharacterView(BodyData body)
     {
         _body = body;
-        _tailor = new Tailor(body);
+        _tailor = new Wardrobe(body, ClothPictures.Clothes);
         _hairdresser = new Hairdresser(body, Surfaces.HairStrips);
         AddChild(Skeleton);
         Skeleton.AddChild(_mesh);
@@ -111,7 +111,7 @@ public partial class CharacterView : Node3D
         _mesh.Mesh = mesh;
         _mesh.Skin = skin;
         _mesh.Skeleton = new NodePath("..");
-        _pose = new Pose(_body, made.Body, made.Cloth);
+        _pose = new Pose(_body, made.Body, made.Cloth, record["stance"]);
         Apply(0);
     }
 

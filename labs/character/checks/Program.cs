@@ -7,7 +7,8 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 string file = args.FirstOrDefault(a => a.EndsWith(".bin")) ?? Find();
 bool report = args.Contains("--report");
 var body = new BodyData(File.ReadAllBytes(file));
-var tailor = new Tailor(body);
+if (Array.IndexOf(args, "--forms") is >= 0 and var formsAt) { FormExport.Write(args[formsAt + 1], body); return 0; }
+var tailor = new Wardrobe(body, new ClothesData(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(file)!, "clothes.bin"))));
 var hair = new HairData(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(file)!, "hair.bin")));
 var hairdresser = new Hairdresser(body, hair);
 int passed = 0;
@@ -306,7 +307,7 @@ void Look(string name, CharacterRecord record, params (Motion Motion, float Time
     Check($"{name} mesh", new[] { made.Skin, made.Eyes, made.Cloth, made.Hair }.All(m => m.Points.All(p => float.IsFinite(p.At.X + p.At.Y + p.At.Z + p.Normal.X + p.Normal.Y + p.Normal.Z)) && m.Triangles.All(i => i < m.Points.Count)));
     Check($"{name} underwear", made.Outfit[0].Slot == Slot.Underwear);
     MeshPart bare = BodyMeshes.Skin(body, made.Body, _ => false);
-    var pose = new Pose(body, made.Body, made.Cloth);
+    var pose = new Pose(body, made.Body, made.Cloth, record["stance"]);
     foreach ((Motion motion, float time) in poses)
     {
         pose.Set(motion, time);
