@@ -3,6 +3,12 @@ using System.Text;
 
 namespace MAO.CharacterLab.Model;
 
+/// <summary>The parts of a garment that are treated in their own way (TAGS in tools/dressing/bake.py).</summary>
+public static class ClothPart
+{
+    public const byte Plain = 0, Sole = 1, Cord = 2, Band = 3, FrontLeft = 4, FrontRight = 5, Hood = 6;
+}
+
 /// <summary>One garment as it was sewn and draped on the dress forms (tools/dressing).</summary>
 public sealed class GarmentData
 {
@@ -11,6 +17,8 @@ public sealed class GarmentData
     public required float Sheet { get; init; }
     /// <summary>Points sewn together have the same number.</summary>
     public required ushort[] Whole { get; init; }
+    /// <summary>What each point belongs to, one of <see cref="ClothPart"/>.</summary>
+    public required byte[] Part { get; init; }
     /// <summary>Place on the average body, and on the sheet in metres.</summary>
     public required Vector3[] Home { get; init; }
     public required Vector2[] Sheeted { get; init; }
@@ -54,7 +62,7 @@ public sealed class ClothesData
         T[] Many<T>(int count, Func<T> one) => [.. Enumerable.Range(0, count).Select(_ => one())];
         Vector3 Place() => new Vector3(r.ReadInt16(), r.ReadInt16(), r.ReadInt16()) / 20000f;
         ushort[] whole = Many(n, r.ReadUInt16);
-        r.ReadBytes(n); // the piece each point belongs to; only tools need it
+        byte[] part = r.ReadBytes(n);
         Vector3[] home = Many(n, Place);
         Vector2[] sheeted = Many(n, () => new Vector2(r.ReadUInt16(), r.ReadUInt16()) * (sheet / 65535f));
         ushort[] far = Many(2 * n, r.ReadUInt16);
@@ -63,7 +71,7 @@ public sealed class ClothesData
         float[] share = Many(Holds * n, () => r.ReadUInt16() / 65535f);
         return new GarmentData
         {
-            Name = name, Sheet = sheet, Whole = whole, Home = home, Sheeted = sheeted,
+            Name = name, Sheet = sheet, Whole = whole, Part = part, Home = home, Sheeted = sheeted,
             Edge = [.. Enumerable.Range(0, n).Select(i => far[2 * i] / 50000f)], Seam = [.. Enumerable.Range(0, n).Select(i => far[2 * i + 1] / 50000f)],
             Bind = [.. Enumerable.Range(0, n).Select(i => new Bind(bone[4 * i], bone[4 * i + 1], bone[4 * i + 2], bone[4 * i + 3], weight[4 * i] / 255f, weight[4 * i + 1] / 255f, weight[4 * i + 2] / 255f, weight[4 * i + 3] / 255f))],
             Hold = hold, Share = share, Off = Many(forms, () => Many(n, Place)), Triangles = Many(3 * triangles, r.ReadUInt16),

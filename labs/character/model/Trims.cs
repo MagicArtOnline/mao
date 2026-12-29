@@ -8,11 +8,14 @@ public static class Trims
     /// <summary>What the cloth material reads from the point colour: the slot, second colour, inside of the cloth.</summary>
     public static Vector4 Paint(Slot slot, float second = 0, float inside = 0) => new(((int)slot + 0.5f) / 8f, second, inside, 1);
 
+    /// <summary>What a part of a garment is made of: soles and laces differ from the leather between them.</summary>
+    private static Slot Made(Slot slot, byte part) => part switch { ClothPart.Sole => Slot.Sole, ClothPart.Cord => Slot.Belt, _ => slot };
+
     public static MeshPart Surface(SewnCloth cloth, Slot slot)
     {
         var part = new MeshPart();
         foreach (SewnCloth.Point p in cloth.Points)
-            part.Add(new MeshPoint { At = p.At, Normal = p.Out, Bind = p.Bind, Uv = p.Sheeted, Uv2 = new Vector2(p.Edge, p.Seam), Paint = Paint(slot), Place = new Vector4(p.Home, 1) });
+            part.Add(new MeshPoint { At = p.At, Normal = p.Out, Bind = p.Bind, Uv = p.Sheeted, Uv2 = new Vector2(p.Edge, p.Seam), Paint = Paint(Made(slot, p.Part)), Place = new Vector4(p.Home, 1) });
         part.Triangles.AddRange(cloth.Triangles);
         return part;
     }
@@ -55,31 +58,31 @@ public static class Trims
         _ => [(0.004f, -0.002f, 0), (0.024f, 0.000f, 0), (0.035f, 0.002f, 0), (0.0385f, 0.006f, 0), (0.034f, 0.011f, 0.05f), (0.018f, 0.018f, 0.35f), (0.000f, 0.024f, 0.75f), (-0.014f, 0.028f, 1), (-0.0165f, 0.0262f, 1.02f), (-0.012f, 0.0225f, 0.95f)],
     };
 
-    /// <summary>Raises a collar from the neck opening: rib, band, high or folded down.</summary>
-    public static void Collar(MeshPart part, SewnCloth cloth, List<int> chain, Slot slot, int kind, int neckBone, bool openFront)
+    /// <summary>Raises a collar from the neck opening: rib, band, high or folded down. It leans in until it lies on the neck.</summary>
+    public static void Collar(MeshPart part, SewnCloth cloth, List<int> chain, Slot slot, int kind, int neckBone, bool openFront, Neck neck)
     {
         List<SewnCloth.Point> ring = [.. chain.Select(i => cloth.Points[i]).Where(p => p.Home.Y > 0.44f && Math.Abs(p.Home.X) < 0.12f)];
         if (ring.Count < 8) return;
-        var middle = new Vector3(0, 0, (ring.Min(p => p.At.Z) + ring.Max(p => p.At.Z)) / 2);
-        float Turn(Vector3 at) => MathF.Atan2(at.X, at.Z - middle.Z);
-        ring = [.. ring.OrderBy(p => (Turn(p.At) + MathF.Tau) % MathF.Tau)];
+        ring = [.. ring.OrderBy(p => (neck.Turn(p.At) + MathF.Tau) % MathF.Tau)];
         bool split = kind != 0 || openFront;
         (float Up, float Off, float Point)[] rows = Rows(kind);
-        float grow = slot == Slot.Coat ? 1.3f : 1, along = 0;
+        float grow = slot == Slot.Coat ? 1.3f : 1, room = slot == Slot.Coat ? 0.012f : 0.0045f, along = 0;
         int first = part.Points.Count, wide = rows.Length;
         for (int c = 0; c < ring.Count; c++)
         {
             SewnCloth.Point p = ring[c];
             if (c > 0) along += Vector3.Distance(p.At, ring[c - 1].At);
-            Vector3 outward = Vector3.Normalize((p.At - middle) with { Y = 0 });
-            float turn = MathF.Abs(Turn(p.At)), front = FaceMap.Smooth(1.3f, 0.12f, turn);
+            float turn = neck.Turn(p.At), front = FaceMap.Smooth(1.3f, 0.12f, MathF.Abs(turn));
+            // the corner at the front is cut round
+            float end = split ? FaceMap.Smooth(0.02f, 0.22f, MathF.Abs(turn)) : 1;
             foreach ((float up, float off, float tip) in rows)
             {
-                // the neck narrows upwards at the back and sides: follow a part of it
-                float lift = up * grow, lean = Math.Max(0, lift) * (0.42f - 0.30f * front);
-                Vector3 at = p.At + Vector3.UnitY * lift + outward * (off * grow - lean) + (Vector3.UnitY * -0.024f + outward * 0.010f) * tip * front * grow;
+                float lift = up * grow * (kind is 1 or 2 ? 0.55f + 0.45f * end : 1);
+                Vector3 at = neck.Beside(p.At, lift, off * grow, room);
+                Vector3 outward = neck.Way(turn);
+                at += (Vector3.UnitY * -0.024f + outward * 0.010f) * tip * front * grow;
                 // the two ends of a folded collar part in front
-                at.X += Math.Sign(p.At.X) * tip * 0.012f * FaceMap.Smooth(0.5f, 0.05f, turn);
+                at.X += Math.Sign(p.At.X) * tip * 0.012f * FaceMap.Smooth(0.5f, 0.05f, MathF.Abs(turn));
                 part.Add(new MeshPoint
                 {
                     At = at, Bind = Bind.Mix(p.Bind, Bind.One(neckBone), Math.Clamp(lift * 9, 0, 0.55f)), Uv = new Vector2(along, up),
@@ -94,13 +97,19 @@ public static class Trims
                 int d = (c + 1) % ring.Count, a = first + c * wide + k, b = first + d * wide + k;
                 if (Vector3.Distance(part.Points[a].At, part.Points[b].At) < 0.06f) own.AddRange([a, b, b + 1, a, b + 1, a + 1]);
             }
+        SetOwn(part, first, own);
+    }
+
+    /// <summary>Adds triangles whose points belong only to them, with their own normals.</summary>
+    private static void SetOwn(MeshPart part, int first, List<int> own)
+    {
         Vector3[] normals = MeshPart.Normals(part.Points.Count, i => part.Points[i].At, own);
         for (int i = first; i < part.Points.Count; i++) part.Points[i] = part.Points[i] with { Normal = normals[i] };
         part.Triangles.AddRange(own);
     }
 
     /// <summary>A round button lying on the cloth nearest to a place of the average body.</summary>
-    public static void Button(MeshPart part, SewnCloth cloth, Vector3 home, float size)
+    public static void Button(MeshPart part, SewnCloth cloth, Vector3 home, float size, Slot slot = Slot.Button)
     {
         SewnCloth.Point at = cloth.Points.MinBy(p => Vector3.DistanceSquared(p.Home, home) + (p.Out.Z < 0 ? 1 : 0));
         if (Vector3.Distance(at.Home, home) > 0.03f) return;
@@ -114,7 +123,7 @@ public static class Trims
             {
                 float a = s * MathF.Tau / sides;
                 Vector3 ray = right * MathF.Cos(a) + up * MathF.Sin(a);
-                part.Add(new MeshPoint { At = centre + ray * r * size + at.Out * h * size, Normal = Vector3.Normalize(ray * slope + at.Out * (1 - slope * 0.6f)), Bind = at.Bind, Uv = new Vector2(MathF.Cos(a), MathF.Sin(a)) * r, Uv2 = new Vector2(1, 1), Paint = Paint(Slot.Button), Place = new Vector4(at.Home, 1) });
+                part.Add(new MeshPoint { At = centre + ray * r * size + at.Out * h * size, Normal = Vector3.Normalize(ray * slope + at.Out * (1 - slope * 0.6f)), Bind = at.Bind, Uv = new Vector2(MathF.Cos(a), MathF.Sin(a)) * r, Uv2 = new Vector2(1, 1), Paint = Paint(slot), Place = new Vector4(at.Home, 1) });
             }
         for (int ring = 0; ring < 3; ring++)
             for (int s = 0; s < sides; s++)

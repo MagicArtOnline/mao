@@ -59,8 +59,9 @@ class Piece:
 @dataclass
 class Garment:
     pieces: list[Piece]
-    # (piece, edge, piece, edge): sewn from the start of the first to the END of the second, as two outlines meet
-    seams: list[tuple[str, str, str, str]]
+    # (piece, edge, piece, edge): sewn from the start of the first to the END of the second, as two outlines meet; with a fifth word both run
+    # the same way, as when one piece is turned over
+    seams: list[tuple[str, ...]]
     hem: list[tuple[str, str]] = field(default_factory=list)
 
 
@@ -89,7 +90,7 @@ class Cutter:
         self.counts = {}
         self.plans = {}
         joined = {}
-        for a, b, c, d in first.seams:
+        for a, b, c, d, *_ in first.seams:
             joined[(a, b)] = (c, d)
             joined[(c, d)] = (a, b)
         lines = {(p.name, e): length(line) for p in first.pieces for e, line in p.edges.items()}
@@ -184,8 +185,8 @@ class Cutter:
             both[1::2] = [number[(min(a, b), max(a, b))] for a, b in zip(line, line[1:])]
             edge[key] = both
         sewn = []
-        for a, b, c, d in garment.seams:
-            sewn.append(np.stack([edge[(a, b)], edge[(c, d)][::-1]], 1))
+        for a, b, c, d, *turned in garment.seams:
+            sewn.append(np.stack([edge[(a, b)], edge[(c, d)][::1 if turned else -1]], 1))
         start = np.empty((len(flat), 3))
         for k, p in enumerate(garment.pieces):
             start[piece == k] = p.place(flat[piece == k])

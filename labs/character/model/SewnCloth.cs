@@ -12,6 +12,7 @@ public sealed class SewnCloth
         public float Edge, Seam;
         public Bind Bind;
         public int Whole;
+        public byte Part;
     }
 
     public readonly List<Point> Points = [];
@@ -22,7 +23,7 @@ public sealed class SewnCloth
     {
         var cloth = new SewnCloth { Wholes = data.Whole.Max() + 1 };
         for (int i = 0; i < at.Length; i++)
-            cloth.Points.Add(new Point { Home = data.Home[i], At = at[i], Sheeted = data.Sheeted[i], Edge = data.Edge[i], Seam = data.Seam[i], Bind = data.Bind[i], Whole = data.Whole[i] });
+            cloth.Points.Add(new Point { Home = data.Home[i], At = at[i], Sheeted = data.Sheeted[i], Edge = data.Edge[i], Seam = data.Seam[i], Bind = data.Bind[i], Whole = data.Whole[i], Part = data.Part[i] });
         foreach (ushort t in data.Triangles) cloth.Triangles.Add(t);
         return cloth;
     }
@@ -53,7 +54,7 @@ public sealed class SewnCloth
             result.Points.Add(new Point
             {
                 Home = Vector3.Lerp(p.Home, q.Home, t), At = Vector3.Lerp(p.At, q.At, t), Out = Vector3.Normalize(Vector3.Lerp(p.Out, q.Out, t)), Sheeted = Vector2.Lerp(p.Sheeted, q.Sheeted, t),
-                Edge = isHem ? 0 : p.Edge + (q.Edge - p.Edge) * t, Seam = p.Seam + (q.Seam - p.Seam) * t, Bind = Bind.Mix(p.Bind, q.Bind, t), Whole = whole,
+                Edge = isHem ? 0 : p.Edge + (q.Edge - p.Edge) * t, Seam = p.Seam + (q.Seam - p.Seam) * t, Bind = Bind.Mix(p.Bind, q.Bind, t), Whole = whole, Part = p.Part,
             });
             return between[(a, b)] = result.Points.Count - 1;
         }

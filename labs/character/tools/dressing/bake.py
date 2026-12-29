@@ -17,12 +17,18 @@ import numpy as np
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).parent))
+import relief  # noqa: E402
 import sew  # noqa: E402
-from form import WORK, Form, normals, unit  # noqa: E402
+from form import WORK, Form, smooth, unit  # noqa: E402
 
 LAB = Path(__file__).resolve().parents[2]
+# Footwear is modelled, not draped: it has no finer surface, only its drawn relief
 FORMS, HOLDS, PICTURE, MARGIN, RAYS = 6, 8, 1024, 0.010, 40
-ORDER = ["shirt"]
+ORDER = ["shirt", "robe", "belted", "jumper", "trousers", "skirt", "coat", "cloak", "boots", "shoes"]
+# below the hips these hang round both legs together
+TUBES = {"shirt": 1, "robe": 1, "belted": 1, "skirt": 1, "coat": 1.08, "cloak": 0.8}
+# what the game must tell apart in one garment
+TAGS = {"sole": 1, "cord": 2, "cuff": 3, "rib": 3, "waistband": 3, "front_l": 4, "front_r": 5, "hood": 6}
 
 
 def spread(values, side, count, rounds):
@@ -44,6 +50,8 @@ class Garment:
         self.count = int(d["coarse_count"])
         self.names, self.piece = [str(n) for n in d["names"]], d["piece"]
         self.coarse, self.fine, self.sewn = d["coarse"], d["fine"], d["sewn"]
+        self.share_of_stance = 0.0 if "resting" in d else 1.0
+        self.about = {k[6:]: v for k, v in d.items() if k.startswith("about:")}
         self.edges = {k[5:]: v for k, v in d.items() if k.startswith("edge:")}
         n = self.count
         head = sew.joined(len(d["at"]), self.sewn)
@@ -77,6 +85,8 @@ class Garment:
         self.uv = flat.copy()
         for k, (lo, _) in enumerate(boxes):
             self.uv[self.piece == k] += np.array(best[1][k]) + MARGIN - lo
+        self.moved = [np.array(best[1][k]) + MARGIN - lo for k, (lo, _) in enumerate(boxes)]
+        self.boxes = boxes
 
     def _distances(self, flat):
         """Metres to the nearest seam and to the nearest open edge, along the piece."""
@@ -95,21 +105,45 @@ class Garment:
             into = self.seam if sewn[line].all() else self.edge
             into[own] = np.minimum(into[own], far)
 
-    def _limb(self):
-        """Which part of the body a piece may take hold of: 0 all but the arms, 1 left arm, -1 right arm."""
-        kinds = np.array([(1 if n.endswith("_l") else -1) if n.startswith(("sleeve", "cuff")) else 0 for n in self.names])
-        return kinds[self.piece]
+    def _could(self, f, own):
+        """Which places of the body each piece may take hold of: sleeves only their arm, footwear only its foot, the rest anything but arms."""
+        out = {}
+        for k, n in enumerate(self.names):
+            side = 1 if n.endswith("_l") else -1
+            if n.startswith(("sleeve", "cuff")):
+                out[k] = own[(f.along[own] > -0.015) & (f.home[own, 0] * side > 0)]
+            elif self.share_of_stance == 0:
+                out[k] = own[(f.along[own] < 0) & (f.home[own, 0] * side > 0) & (f.home[own, 1] < -0.3)]
+            elif self.kind == "cloak":
+                out[k] = own if n == "cape" else own[f.along[own] < 0.015]
+            else:
+                out[k] = own[f.along[own] < 0.015]
+        return out
+
+    def _tube(self, f, at, full):
+        """Cloth that hangs round both legs moves with the middle of them, and further down a little with the calves."""
+        bone = [f.bones.index(n) for n in ("pelvis", "thigh_l", "thigh_r", "calf_l", "calf_r")]
+        start = f.level(0.03)
+        down = np.maximum(start - at[:, 1], 0)
+        half = 0.10 + 0.14 * smooth(0.05, 0.45, down)
+        left = smooth(-half, half, at[:, 0])
+        leg = 0.86 * TUBES[self.kind] * smooth(0, 0.20, down)
+        low = 0.45 * smooth(0.42, 0.75, down)
+        tube = np.zeros_like(full)
+        for b, w in zip(bone, ((1 - leg) * (1 - low), leg * left * (1 - low), leg * (1 - left) * (1 - low), low * left, low * (1 - left))):
+            tube[:, b] = w
+        t = smooth(0, 0.08, down)[:, None] * np.isin(self.piece[:len(at)], [k for k, n in enumerate(self.names) if not n.startswith(("sleeve", "cuff"))])[:, None]
+        return full * (1 - t) + tube * t
 
     def _hold(self):
         """For each coarse point the places of the body's cloth surface it goes with, and the bones that move it."""
         f, n = self.forms[0], self.count
-        body = f.body(1.0)
-        at, limb = self.made[0]["at"][:n], self._limb()[:n]
+        body = f.body(self.share_of_stance)
+        at = self.made[0]["at"][:n]
         own = np.nonzero(f.is_cloth)[0]
         self.hold, self.share = np.zeros((n, HOLDS), int), np.zeros((n, HOLDS))
-        for kind in np.unique(limb):
-            could = own[f.along[own] < 0.015] if kind == 0 else own[(f.along[own] > -0.015) & (f.home[own, 0] * kind > 0)]
-            mine = np.nonzero(limb == kind)[0]
+        for k, could in self._could(f, own).items():
+            mine = np.nonzero(self.piece[:n] == k)[0]
             for part in np.array_split(mine, max(1, len(mine) // 400)):
                 far = ((at[part][:, None] - body[could][None]) ** 2).sum(-1)
                 nearest = could[far.argmin(1)]
@@ -127,6 +161,8 @@ class Garment:
             for b in range(4):
                 np.add.at(full, (np.arange(n), f.bone[self.hold[:, k], b]), self.share[:, k] * f.weight[self.hold[:, k], b])
         full = spread(full[self.first], self.side, len(self.first), 6)[self.whole]
+        if self.kind in TUBES:
+            full = self._tube(f, at, full)
         self.bone = np.argsort(-full, 1)[:, :4]
         self.weight = np.take_along_axis(full, self.bone, 1)
         self.weight = np.round(self.weight / self.weight.sum(1, keepdims=True) * 255)
@@ -137,7 +173,7 @@ class Garment:
         n = self.count
         self.off = []
         for f, d in zip(self.forms, self.made):
-            rest = f.unskinned(d["at"][:n], self.bone, self.weight / 255)
+            rest = f.unskinned(d["at"][:n], self.bone, self.weight / 255, self.share_of_stance)
             self.off.append(rest - (f.rest[self.hold] * self.share[..., None]).sum(1))
 
     # --- the picture ---------------------------------------------------------------------------------------------------
@@ -145,6 +181,7 @@ class Garment:
     def picture(self, number=0):
         """The fine surface as seen from the coarse one, on one of the forms."""
         d, f, n = self.made[number], self.forms[number], self.count
+        subdivided = len(self.fine) > len(self.coarse)
         at = d["at"]
         thick = normals_joined(at, self.fine, self.head)
         coarse = normals_joined(at[:n], self.coarse, self.head[:n])
@@ -154,7 +191,7 @@ class Garment:
         # the coarse normal at a fine point lies between those at the ends of its side
         ends = np.zeros((len(at), 3))
         ends[:n] = coarse
-        for a, b, c in ((0, 0, 1), (1, 1, 2), (2, 2, 0)):
+        for a, b, c in ((0, 0, 1), (1, 1, 2), (2, 2, 0)) if subdivided else ():
             ends[self.fine[3 * m:, a]] = (coarse[self.coarse[:, b]] + coarse[self.coarse[:, c]]) / 2
         p, uv = at[parent], self.uv[parent]
         e1, e2, d1, d2 = p[:, 1] - p[:, 0], p[:, 2] - p[:, 0], uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
@@ -186,7 +223,9 @@ class Garment:
         rng = np.random.default_rng(7)
         noise = sum(a * blur(rng.standard_normal((size, size)), s / metre) for a, s in ((1, 0.0022), (1.3, 0.0045)))
         height = np.where(seen, 0.00042 * noise * np.exp(-image[..., 3] / 0.009), 0)
-        gy, gx = np.gradient(height, metre)
+        drawn, lost = self._relief(size, metre)
+        gy, gx = np.gradient(height + np.where(seen, drawn, 0), metre)
+        image[..., 2] *= 1 - np.clip(lost, 0, 0.85)
         image[..., 0] -= gx
         image[..., 1] -= gy
         for _ in range(8):
@@ -199,9 +238,25 @@ class Garment:
         save(out, path)
         return path
 
+    def _relief(self, size, metre):
+        height, lost = np.zeros((size, size)), np.zeros((size, size))
+        draw = relief.ALL.get(self.kind)
+        for k, (lo, hi) in enumerate(self.boxes if draw else []):
+            x0, y0 = np.maximum((lo + self.moved[k] - 0.006) / metre, 0).astype(int)
+            x1, y1 = ((hi + self.moved[k] + 0.006) / metre).astype(int) + 1
+            u, v = np.meshgrid((np.arange(x0, min(x1, size)) + 0.5) * metre - self.moved[k][0], (np.arange(y0, min(y1, size)) + 0.5) * metre - self.moved[k][1])
+            neck = self.edges.get(f"{self.names[k]}:neck")
+            flat = self.made[0]["flat"]
+            about = {"top": hi[1], "high": hi[1] - lo[1], "wide": hi[0] - lo[0], "neck_y": flat[neck][:, 1].min() if neck is not None else hi[1], "waist": self.forms[0].level(0.18), **self.about}
+            made = draw(self.names[k], u, v, about)
+            if made is not None:
+                part = (slice(y0, y0 + u.shape[0]), slice(x0, x0 + u.shape[1]))
+                height[part], lost[part] = height[part] + made[0], lost[part] + made[1]
+        return height, lost
+
     def _light(self, at, normal, f):
         """How open each fine point is to the sky, with the body and the cloth in the way."""
-        body = f.body(1.0)
+        body = f.body(self.share_of_stance)
         solid = np.concatenate([f.cloth, f.skin])
         tree = BVHTree.FromPolygons(np.concatenate([at, body]).tolist(), np.concatenate([self.fine, solid + len(at)]).tolist())
         rng = np.random.default_rng(3)
@@ -232,7 +287,8 @@ class Garment:
                 raise ValueError(f"{self.kind}: a value does not fit its place in the file")
             out.append(whole.astype(kind).tobytes())
         fixed(self.whole, 1, "<u2")
-        fixed(self.piece[:n], 1, "u1")
+        tags = np.array([next((v for t, v in TAGS.items() if name_.startswith(t)), 0) for name_ in self.names])
+        fixed(tags[self.piece[:n]], 1, "u1")
         fixed(self.home, 20000, "<i2")
         fixed(self.uv[:n], 65535 / self.size, "<u2")
         fixed(np.stack([np.minimum(self.edge[:n], 1), np.minimum(self.seam[:n], 1)], 1), 50000, "<u2")
@@ -287,7 +343,7 @@ def save(pixels, path):
 def main(words):
     forms = [Form(n) for n in range(FORMS)]
     parts, began = [], time.time()
-    for kind in ORDER:
+    for kind in (k for k in ORDER if all((WORK / "draped" / f"{k}-{n}.npz").exists() for n in range(FORMS))):
         g = Garment(kind, forms)
         parts.append(g.pack())
         told = f"{kind}: {g.count} points, {len(g.coarse)} triangles, {len(parts[-1]) // 1024} KB, picture of {g.size:.2f} m"

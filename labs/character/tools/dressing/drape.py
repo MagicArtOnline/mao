@@ -17,7 +17,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import drafts  # noqa: E402
 import sew  # noqa: E402
-from form import WORK, Form, normals  # noqa: E402
+from form import WORK, Form, girth, normals, smooth  # noqa: E402
 from pattern import Cutter  # noqa: E402
 
 
@@ -37,11 +37,19 @@ class Cloth:
     room: float = 0.0
     # pieces that are tied to the body and do not slide
     tied: tuple[str, ...] = ()
+    # edges that are tied, as (piece, edge)
+    held: tuple[tuple[str, str], ...] = ()
+    # height on the average body at which a belt gathers the cloth
+    belt: float | None = None
+    # put on over hanging arms instead of being carried down with them
+    over_arms: bool = False
 
 
 FABRIC = {
     "shirt": Cloth(),
     "robe": Cloth(size=0.031, mass=0.0022, shear=7, bending=0.02, room=0.003, frames=80),
+    "belted": Cloth(size=0.031, mass=0.0022, shear=7, bending=0.02, room=0.003, frames=80, belt=0.165),
+    "cloak": Cloth(size=0.046, mass=0.0050, tension=26, shear=8, bending=0.06, thick=0.005, room=0.012, frames=110, held=(("cape", "neck"),), over_arms=True),
     "jumper": Cloth(size=0.025, mass=0.0024, tension=14, shear=3, bending=0.16, thick=0.005, tied=("rib",)),
     "trousers": Cloth(size=0.026, mass=0.0024, tension=24, shear=10, bending=0.08, tied=("waistband",)),
     "skirt": Cloth(size=0.029, mass=0.0024, bending=0.02, frames=100, tied=("waistband",)),
@@ -79,13 +87,15 @@ def solid(name, points, tris, friction, thick=0.002):
     return ob
 
 
-def outside_of(form):
+def outside_of(form, hands):
     """The triangles that are the outside of the body."""
     tris = np.concatenate([form.cloth, form.skin])
     # the skin of neck, head and feet; hands would only catch in a hem. Elsewhere the closed cloth surface of the body is the outside
     keep = np.ones(len(tris), bool)
     home = form.home[form.skin].mean(1)
     keep[len(form.cloth):] = (home[:, 1] > 0.62) & (form.along[form.skin].max(1) < 0) | (home[:, 1] < -0.70)
+    if hands:
+        keep[len(form.cloth):] |= form.along[form.skin].min(1) > 0
     return tris[keep]
 
 
@@ -109,6 +119,21 @@ def set_up(cloth, fabric):
     c.use_self_collision, c.self_distance_min, c.self_friction = True, 0.003, 3
 
 
+def gather(ob, settings, form, start, head, torso):
+    """A belt is a band of cloth that wants to be as short as the waist; the rest falls into folds above and below it."""
+    height = form.level(FABRIC["belted"].belt)
+    near = smooth(0.032, 0.012, np.abs(start[:, 1] - height)) * torso
+    ring = start[(near > 0.9)]
+    group = ob.vertex_groups.new(name="belt")
+    for i, value in dict(zip(head[near > 0].tolist(), near[near > 0].tolist())).items():
+        group.add([i], value, "REPLACE")
+    settings.vertex_group_shrink = "belt"
+    settings.shrink_min, settings.shrink_max = 0, 0
+    settings.keyframe_insert("shrink_max", frame=1)
+    settings.shrink_max = 1 - (form.round(FABRIC["belted"].belt) + 0.05) / girth(ring[:, [0, 2]])
+    settings.keyframe_insert("shrink_max", frame=24)
+
+
 def drape(kind: str, number: int, cutters: dict):
     began = time.time()
     fabric = FABRIC[kind]
@@ -121,15 +146,15 @@ def drape(kind: str, number: int, cutters: dict):
     form = Form(number)
     garment = drafts.ALL[kind](form)
     cut = cutters[kind].cut(garment)
-    outside = outside_of(form)
-    body = sew.Body(stout(form.body(0.0), outside, fabric.room), outside)
+    outside = outside_of(form, fabric.over_arms)
+    body = sew.Body(stout(form.body(1.0 if fabric.over_arms else 0.0), outside, fabric.room), outside)
     first = cut.coarse_count
     start, strain = sew.close(body.clear(cut.start[:first], 0.012), cut.flat[:first], cut.coarse, cut.sewn[(cut.sewn < first).all(1)], body, 0.008, 160)
     start = np.concatenate([start, start[cut.between].mean(1)])
     start, strain = sew.close(start, cut.flat, cut.fine, cut.sewn, body, 0.006, 30)
     # Blender's cloth breaks through a body that moves, so the way into the stance is gone here, a step at a time
     corners, share = body.hold(start)
-    for step in range(1, STEPS + 1):
+    for step in range(1, 1 if fabric.over_arms else STEPS + 1):
         to = stout(form.body(step / STEPS), outside, fabric.room)
         start = start + (share * (to - body.points)[corners]).sum(1)
         body = sew.Body(to, outside)
@@ -141,6 +166,8 @@ def drape(kind: str, number: int, cutters: dict):
     _, whole = np.unique(head, return_index=True)
     ob = new_object("cloth", to_blender(start[whole]), head[cut.fine])
     tied = np.isin(cut.piece, [cut.names.index(n) for n in fabric.tied])
+    for key in fabric.held:
+        tied[cut.edge[key]] = True
     if tied.any():
         ob.vertex_groups.new(name="tied").add(np.unique(head[tied]).tolist(), 1.0, "REPLACE")
     group = ob.vertex_groups.new(name="stiff")
@@ -152,6 +179,8 @@ def drape(kind: str, number: int, cutters: dict):
     set_up(cloth, fabric)
     if tied.any():
         cloth.settings.vertex_group_mass = "tied"
+    if fabric.belt is not None:
+        gather(ob, cloth.settings, form, start, head, np.array([n.startswith(("front", "back")) for n in cut.names])[cut.piece])
     cloth.point_cache.frame_start, cloth.point_cache.frame_end = 1, fabric.frames
     before = None
     for frame in range(1, fabric.frames + 1):

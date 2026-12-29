@@ -263,6 +263,46 @@ def coat(f: Form):
     return Garment(pieces, seams)
 
 
+def fan(inner, wide, angle, count=41):
+    """Part of a ring cut flat, its middle pointing down. `wide` gives the width at every share (-1 to 1) of the angle."""
+    turn = np.linspace(-angle / 2, angle / 2, count)
+    ray = np.stack([np.sin(turn), -np.cos(turn)], 1)
+    outer = ray * (inner + np.array([wide(s) for s in np.linspace(-1, 1, count)]))[:, None]
+    return {"hem": curve(*outer), "front_l": curve(outer[-1], ray[-1] * inner), "neck": curve(*(ray * inner)[::-1]), "front_r": curve(ray[0] * inner, outer[0])}
+
+
+def cloak(f: Form):
+    """Most of a circle hung from the neck, with a hood that lies on the back."""
+    t = Tape(f)
+    neck, angle, hood_angle = 0.47, 4.5, 4.3
+    y0, z0 = t.neck_side + 0.010, 0.5 * sum(t.neck_z)
+    long = y0 - f.level(-0.56) + 0.03
+
+    def spread(p, inner, angle):
+        far = np.linalg.norm(p, axis=1) - inner
+        return far, np.pi - np.arctan2(p[:, 0], -p[:, 1]) / (angle / 2) * np.pi * 0.965
+
+    def shape(p):
+        far, turn = spread(p, neck / angle, angle)
+        r = 0.076 + far * angle / (2 * np.pi)
+        down = far * np.sqrt(1 - (angle / (2 * np.pi)) ** 2)
+        back = np.clip(-np.cos(turn), 0, 1)
+        y = y0 - down + (0.012 - 0.0) * back - 0.030 * np.clip(np.cos(turn), 0, 1)
+        return np.stack([np.sin(turn) * (r * 1.12 + 0.01), y, z0 + np.cos(turn) * (r * 0.95 + 0.012)], 1)
+
+    def lying(p):
+        far, turn = spread(p, neck / hood_angle, hood_angle)
+        up = np.minimum(far, 0.055)
+        over = np.maximum(far - 0.055, 0)
+        r = 0.080 + up * 0.35 + smooth(0, 0.03, over) * 0.022 + over * 0.70
+        y = y0 + 0.004 + up * 0.93 - over * 0.62 - 0.030 * np.clip(np.cos(turn), 0, 1)
+        return np.stack([np.sin(turn) * r * 1.10, y, z0 + np.cos(turn) * r], 1)
+
+    cape = Piece("cape", fan(neck / angle, lambda s: long, angle), shape)
+    hood = Piece("hood", fan(neck / hood_angle, lambda s: 0.15 + 0.23 * np.cos(s * np.pi / 2) ** 1.5, hood_angle, 21), lying)
+    return Garment([cape, hood], [("hood", "neck", "cape", "neck", "along")])
+
+
 # --- from the waist down --------------------------------------------------------------------------------------------------
 
 
@@ -354,4 +394,4 @@ def skirt(f: Form):
     return Garment(pieces, seams)
 
 
-ALL = {"shirt": shirt, "robe": robe, "jumper": jumper, "coat": coat, "trousers": trousers, "skirt": skirt}
+ALL = {"shirt": shirt, "robe": robe, "jumper": jumper, "belted": robe, "coat": coat, "cloak": cloak, "trousers": trousers, "skirt": skirt}

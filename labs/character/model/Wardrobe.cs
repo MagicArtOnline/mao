@@ -8,13 +8,13 @@ public sealed class Wardrobe : IGarmentFitter
     private readonly BodyData _body;
     private readonly BodyPlan _plan;
     private readonly ClothesData _clothes;
-    private readonly Tailor _tailor;
+    private readonly Underwear _underwear;
     private readonly int[] _triangles;
     private readonly float[][] _forms;
 
     public Wardrobe(BodyData body, ClothesData clothes)
     {
-        (_body, _clothes, _plan, _tailor) = (body, clothes, new BodyPlan(body), new Tailor(body));
+        (_body, _clothes, _plan, _underwear) = (body, clothes, new BodyPlan(body), new Underwear(body));
         var t = new List<int>();
         for (int q = 0; q < body.ClothQuads.Length; q += 4)
         {
@@ -28,37 +28,111 @@ public sealed class Wardrobe : IGarmentFitter
     /// <summary>The baked garment a slot shows, or null. The cloth material asks this too, for the garment's picture.</summary>
     public static string? Choice(Slot slot, CharacterRecord r) => slot switch
     {
-        Slot.Shirt => r["top"] > 0 ? "shirt" : null,
+        Slot.Shirt when r["top"] > 0 => r["top_cut"] == 1 ? "jumper" : r["top"] == 2 ? "belted" : Hem(r, "top") < ShirtHem ? "robe" : "shirt",
+        Slot.Trousers when r["legs_on"] == 1 => r["legs_cut"] == 1 ? "skirt" : "trousers",
+        Slot.Coat when r["coat"] == 1 => r["coat_cut"] == 1 ? "cloak" : "coat",
+        Slot.Boots when r["boots"] == 1 => r["boots_cut"] == 1 ? "shoes" : "boots",
         _ => null,
     };
 
-    public IReadOnlyList<Garment> Dress(ShapedBody shaped, CharacterRecord record)
+    /// <summary>Longer than this a shirt is cut from the robe.</summary>
+    private const float ShirtHem = -0.13f;
+    /// <summary>The skin this far inside an open edge is not drawn; what lies a little nearer to it must not be seen either.</summary>
+    private const float Hidden = 0.030f, Covered = 0.045f;
+    /// <summary>How flat the cloth under a coat lies.</summary>
+    private const float Pressed = 0.012f;
+
+    private static float Hem(CharacterRecord r, string key) => BodyPlan.TubeStart + 0.03f + (BodyPlan.Ankle + 0.06f - BodyPlan.TubeStart - 0.03f) * r.Unit($"{key}_length");
+
+    /// <summary>In the order they are put on: every garment is lifted over those before it, and hides the parts of them it covers.</summary>
+    public IReadOnlyList<Garment> Dress(ShapedBody shaped, CharacterRecord r)
     {
-        CharacterRecord rest = record.Copy();
-        rest["top"] = 0;
-        var made = new List<Garment>(_tailor.Dress(shaped, rest));
+        var made = new List<Garment> { _underwear.Make(shaped) };
         var dresser = new Dresser(_body, _triangles, shaped, _forms);
-        if (Choice(Slot.Shirt, record) is { } top) made.Insert(made.FindLastIndex(g => g.Slot is Slot.Underwear or Slot.Trousers) + 1, Upper(dresser, _clothes[top], record, "top", Slot.Shirt));
+        var neck = new Lazy<Neck>(() => new Neck(_body, shaped, _plan));
+        string? legs = Choice(Slot.Trousers, r), feet = Choice(Slot.Boots, r);
+        float bootTop = feet == "shoes" ? BodyPlan.Ankle + 0.030f + 0.03f * r.Unit("boots_height") : BodyPlan.Ankle + 0.035f + 0.30f * r.Unit("boots_height");
+        // only trousers go into a boot; everything else hangs over it
+        bool tucked = legs == "trousers" && feet == "boots" && LegHem(r) < bootTop - 0.02f;
+        if (feet != null && !tucked) made.Add(Boots(dresser, _clothes[feet], bootTop));
+        if (legs != null) made.Add(Legs(dresser, _clothes[legs], r, tucked ? bootTop : null));
+        if (tucked) made.Add(Boots(dresser, _clothes[feet!], bootTop));
+        bool coat = r["coat"] == 1;
+        if (Choice(Slot.Shirt, r) is { } top) made.Add(Upper(dresser, _clothes[top], r, "top", Slot.Shirt, neck, coat && r["coat_cut"] == 0));
+        if (r["top"] == 2) made.Add(new Garment(Slot.Belt, Leatherwork.Belt(dresser, _plan, r["pouch"] == 1), _ => false, _ => false));
+        if (Choice(Slot.Coat, r) is { } over) made.Add(over == "cloak" ? Cloak(dresser, _clothes[over], r) : Upper(dresser, _clothes[over], r, "coat", Slot.Coat, neck, false));
         return made;
     }
 
-    private Garment Upper(Dresser dresser, GarmentData data, CharacterRecord r, string key, Slot slot)
+    private static float LegHem(CharacterRecord r) => BodyPlan.Knee - 0.03f + (BodyPlan.Ankle - BodyPlan.Knee + 0.02f) * r.Unit("legs_length");
+
+    /// <summary>The fit slider: round legs that share one tube it does less, so that the tube stays whole.</summary>
+    private static Func<Vector3, float> Ease(CharacterRecord r, string key, bool tube)
     {
-        SewnCloth cloth = dresser.PutOn(data, 0.55f + 0.95f * r.Unit($"{key}_fit"), 0.004f);
+        float ease = 0.55f + 0.95f * r.Unit($"{key}_fit");
+        return p => tube ? 1 + (ease - 1) * (0.3f + 0.7f * FaceMap.Smooth(-0.12f, 0.10f, p.Y)) : ease;
+    }
+
+    private Garment Legs(Dresser dresser, GarmentData data, CharacterRecord r, float? bootTop)
+    {
+        SewnCloth cloth = dresser.PutOn(data, new Fit
+        {
+            Ease = Ease(r, "legs", data.Name == "skirt"), Gap = 0.0025f,
+            Most = bootTop is { } top ? p => 0.003f + 0.2f * MathF.Pow(FaceMap.Smooth(top - 0.01f, top + 0.10f, p.Y), 2) : null,
+        });
+        if (r.Unit("legs_length") < 0.93f) cloth = cloth.Cut(p => p.Y - LegHem(r));
+        return Finished(cloth, Slot.Trousers, 0.0026f);
+    }
+
+    private Garment Boots(Dresser dresser, GarmentData data, float top)
+    {
+        SewnCloth cloth = dresser.PutOn(data, new Fit { Ease = _ => 1, Gap = 0.0025f }).Cut(p => top - p.Y);
+        return Finished(cloth, Slot.Boots, 0.0034f);
+    }
+
+    private Garment Upper(Dresser dresser, GarmentData data, CharacterRecord r, string key, Slot slot, Lazy<Neck> neck, bool pressed)
+    {
+        bool coat = slot == Slot.Coat;
+        float open = coat ? 0.55f * (r.Unit("coat_open") - 0.35f) : 0;
+        SewnCloth cloth = dresser.PutOn(data, new Fit
+        {
+            Ease = Ease(r, key, data.Name != "shirt"), Gap = coat ? 0.006f : 0.004f,
+            Most = pressed ? p => Pressed + 0.6f * FaceMap.Smooth(0.02f, -0.20f, p.Y) : null,
+            Turned = coat ? (part, p) => (part switch { ClothPart.FrontLeft => 1, ClothPart.FrontRight => -1, _ => 0 }) * open * FaceMap.Smooth(0.17f, 0.02f, Math.Abs(p.X)) * FaceMap.Smooth(0.50f, 0.36f, p.Y) : null,
+        });
+        float hem = Hem(r, key);
+        if (data.Name is not "jumper" && (data.Name != "shirt" || hem > ShirtHem + 0.02f)) cloth = cloth.Cut(p => _plan.Arm(p) > 0.02f ? 1 : p.Y - hem);
         float sleeve = r.Unit($"{key}_sleeve");
         if (sleeve < 0.9f)
         {
             float end = sleeve < 0.08f ? 0.004f : 0.05f + (_plan.ArmLength - 0.055f) * sleeve;
             cloth = cloth.Cut(p => end - _plan.Arm(p));
         }
+        Garment made = Finished(cloth, slot, coat ? 0.0045f : data.Name == "jumper" ? 0.0040f : 0.0028f);
+        foreach ((List<int> chain, _) in cloth.Openings()) Trims.Collar(made.Surface, cloth, chain, slot, r[$"{key}_collar"], _body.Bone("neck_01"), coat, neck.Value);
+        if (coat) for (int k = 0; k < 5; k++) Trims.Button(made.Surface, cloth, new Vector3(0.022f, 0.40f - 0.085f * k, 0.14f), 0.0115f);
+        else if (data.Name != "jumper") for (int k = 0; k < 2; k++) Trims.Button(made.Surface, cloth, new Vector3(0.0f, 0.425f - 0.055f * k, 0.10f), 0.0058f);
+        return made;
+    }
+
+    private Garment Cloak(Dresser dresser, GarmentData data, CharacterRecord r)
+    {
+        SewnCloth cloth = dresser.PutOn(data, new Fit { Ease = _ => 1, Gap = 0.007f });
+        float hem = Hem(r, "coat");
+        cloth = cloth.Cut(p => p.Y - hem);
+        Garment made = Finished(cloth, Slot.Coat, 0.0045f);
+        Leatherwork.Clasp(made.Surface, cloth);
+        // it swings and is open in front: only the back of the trunk is always behind it
+        bool Behind(Vector3 p) => p.Z < -0.03f && p.Y > 0.05f && _plan.Arm(p) < -0.03f;
+        return made with { Hides = p => Behind(p) && made.Hides(p), Covers = p => Behind(p) && made.Covers(p) };
+    }
+
+    private static Garment Finished(SewnCloth cloth, Slot slot, float thick)
+    {
         MeshPart part = Trims.Surface(cloth, slot);
-        int collar = r[$"{key}_collar"];
         foreach ((List<int> chain, bool closed) in cloth.Openings())
-        {
-            Trims.Turn(part, cloth, chain, closed, slot, 0.0028f);
-            Trims.Collar(part, cloth, chain, slot, collar, _body.Bone("neck_01"), false);
-        }
+            if (cloth.Points[chain[0]].Part is not (ClothPart.Sole or ClothPart.Cord)) Trims.Turn(part, cloth, chain, closed, slot, thick);
         var cover = new Cover(cloth);
-        return new Garment(slot, part, p => cover.Inside(p) > 0.03f, p => cover.Inside(p) > 0.014f);
+        return new Garment(slot, part, p => cover.Inside(p) > Hidden, p => cover.Inside(p) > Covered);
     }
 }
