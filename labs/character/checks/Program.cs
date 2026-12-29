@@ -8,7 +8,7 @@ string file = args.FirstOrDefault(a => a.EndsWith(".bin")) ?? Find();
 bool report = args.Contains("--report");
 var body = new BodyData(File.ReadAllBytes(file));
 var tailor = new Tailor(body);
-var hairdresser = new Hairdresser(body);
+var hairdresser = new Hairdresser(body, new HairData(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(file)!, "hair.bin"))));
 int passed = 0;
 var failures = new List<string>();
 

@@ -23,6 +23,7 @@ public static class GodotMesh
         var uv2 = new Vector2[n];
         var paint = new Color[n];
         var place = new float[4 * n];
+        float[]? along = part.Points[0].Along == default ? null : new float[4 * n];
         var bones = new int[4 * n];
         var weights = new float[4 * n];
         for (int i = 0; i < n; i++)
@@ -34,6 +35,7 @@ public static class GodotMesh
             uv2[i] = new Vector2(p.Uv2.X, p.Uv2.Y);
             paint[i] = new Color(p.Paint.X, p.Paint.Y, p.Paint.Z, p.Paint.W);
             (place[4 * i], place[4 * i + 1], place[4 * i + 2], place[4 * i + 3]) = (p.Place.X, p.Place.Y, p.Place.Z, p.Place.W);
+            if (along is not null) (along[4 * i], along[4 * i + 1], along[4 * i + 2], along[4 * i + 3]) = (p.Along.X, p.Along.Y, p.Along.Z, 1);
             (bones[4 * i], bones[4 * i + 1], bones[4 * i + 2], bones[4 * i + 3]) = (p.Bind.A, p.Bind.B, p.Bind.C, p.Bind.D);
             (weights[4 * i], weights[4 * i + 1], weights[4 * i + 2], weights[4 * i + 3]) = (p.Bind.Wa, p.Bind.Wb, p.Bind.Wc, p.Bind.Wd);
         }
@@ -44,6 +46,7 @@ public static class GodotMesh
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = at;
         arrays[(int)Mesh.ArrayType.Normal] = normal;
+        if (along is not null) arrays[(int)Mesh.ArrayType.Tangent] = along;
         arrays[(int)Mesh.ArrayType.TexUV] = uv;
         arrays[(int)Mesh.ArrayType.TexUV2] = uv2;
         arrays[(int)Mesh.ArrayType.Color] = paint;

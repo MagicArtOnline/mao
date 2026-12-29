@@ -18,16 +18,22 @@ public static class FaceMap
         return t * t * (3 - 2 * t);
     }
 
+    /// <summary>The hairline: height by the angle round the skull, from the middle of the forehead over the temple, down in front
+    /// of the ear, over it, and to the nape. tools/blender/head.py has the same numbers.</summary>
+    private static readonly (float Turn, float Height)[] Hairline =
+    [
+        (0, 0.7975f), (0.30f, 0.7985f), (0.55f, 0.7960f), (0.75f, 0.7880f), (0.90f, 0.7760f), (1.00f, 0.7600f), (1.06f, 0.7380f), (1.12f, 0.7120f),
+        (1.24f, 0.7080f), (1.30f, 0.7380f), (1.40f, 0.7460f), (1.75f, 0.7460f), (1.90f, 0.7280f), (2.05f, 0.7080f), (2.30f, 0.6940f), (2.80f, 0.6860f), (3.15f, 0.6880f),
+    ];
+
     /// <summary>Signed distance-like field: above 0 is hair-bearing scalp; the value grows inwards, in metres.</summary>
     public static float Scalp(Vector3 p)
     {
-        float x = Math.Abs(p.X), z = p.Z - Skull.Z;
-        // the hairline runs over the forehead, dips at the temple, passes in front of and over the ear, then to the nape
-        float front = 0.8015f - 0.034f * MathF.Pow(Math.Min(x, 0.08f) / 0.064f, 2.3f);
-        float side = 0.746f, back = 0.694f + 0.012f * Smooth(0, 0.05f, x);
-        float toFront = Smooth(0.005f, 0.05f, z), toBack = Smooth(-0.012f, -0.055f, z);
-        float line = side + (front - side) * toFront + (back - side) * toBack;
-        return p.Y - line;
+        float turn = MathF.Atan2(Math.Abs(p.X), p.Z - Skull.Z);
+        int i = 0;
+        while (i < Hairline.Length - 2 && Hairline[i + 1].Turn < turn) i++;
+        float t = Math.Clamp((turn - Hairline[i].Turn) / (Hairline[i + 1].Turn - Hairline[i].Turn), 0, 1);
+        return p.Y - float.Lerp(Hairline[i].Height, Hairline[i + 1].Height, t);
     }
 
     /// <summary>1 where a beard grows: jaw, chin, upper lip, and a little of the throat.</summary>

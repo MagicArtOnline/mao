@@ -28,7 +28,7 @@ public partial class CharacterView : Node3D
     {
         _body = body;
         _tailor = new Tailor(body);
-        _hairdresser = new Hairdresser(body);
+        _hairdresser = new Hairdresser(body, Surfaces.HairStrips);
         AddChild(Skeleton);
         Skeleton.AddChild(_mesh);
         for (int i = 0; i < body.Bones.Length; i++) Skeleton.AddBone(body.Bones[i]);

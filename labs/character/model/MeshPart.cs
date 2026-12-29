@@ -27,6 +27,8 @@ public readonly record struct Bind(int A, int B, int C, int D, float Wa, float W
 public struct MeshPoint
 {
     public Vector3 At, Normal;
+    /// <summary>Which way strands run; only hair has it.</summary>
+    public Vector3 Along;
     public Vector2 Uv, Uv2;
     public Vector4 Paint, Place;
     public Bind Bind;

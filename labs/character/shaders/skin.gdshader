@@ -236,7 +236,9 @@ void fragment() {
 	// hair that is only painted: scalp under the hair, stubble, brows
 	float root = smoothstep(-0.002, 0.010, UV.x + (noise3(p * 420.0) - 0.5) * 0.008);
 	float dots = noise3(p * vec3(1500.0, 700.0, 1500.0));
-	c = mix(c, hair * mix(0.8, 1.25, dots), root * scalp_cover * (0.70 + 0.3 * dots));
+	// under hair the scalp lies in shade and does not shine, so gaps between locks read as depth
+	c = mix(c, hair * mix(0.35, 0.75, dots), root * scalp_cover * (0.75 + 0.25 * dots));
+	rough = mix(rough, 1.0, root * scalp_cover);
 	float stubble = UV.y * beard_cover;
 	c = mix(c, mix(c, hair, 0.75), stubble * mix(0.45, smoothstep(0.38, 0.75, dots), near) * 0.75);
 	if (head) {

@@ -15,7 +15,8 @@ public static class Schema
 
     public static readonly string[] Irises = ["deep brown", "brown", "amber brown", "hazel", "olive green", "grey green", "blue grey", "pale blue", "slate", "near black"];
     public static readonly string[] IrisPatterns = ["fine rays", "flower", "rings", "speckled"];
-    public static readonly string[] HairStyles = ["none", "cropped", "side part", "shoulder length", "tied back", "coily, round", "coily, short", "locs"];
+    public static readonly string[] HairStyles = ["none", "cropped", "side part", "shoulder length", "tied back", "coily, round", "coily, short", "locs",
+        "buzz cut", "short with fringe", "swept back", "shaved sides", "bob with fringe", "wavy, short", "wavy, long", "long, straight", "curly", "curly, short sides", "bun", "one braid", "flat braids", "many braids"];
     public static readonly string[] HairColours = ["black", "black brown", "dark brown", "chestnut", "warm brown", "ash brown", "auburn", "copper", "dark blond", "straw", "grey", "white", "dyed blue", "dyed moss", "dyed wine"];
     public static readonly string[] Beards = ["none", "stubble", "short beard"];
     public static readonly string[] Fabrics = ["linen", "twill", "fulled wool", "knit", "waxed cloth", "leather"];
