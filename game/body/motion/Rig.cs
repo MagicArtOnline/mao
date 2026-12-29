@@ -14,6 +14,10 @@ public sealed class Rig
     private const float ForearmTwist = 0.5f;
     /// <summary>From this share of its length on a limb gives way softly instead of snapping straight.</summary>
     private const float SoftReach = 0.96f;
+    /// <summary>The longest a leg is made to stand on, as a share of its length.</summary>
+    private const float StandReach = 0.986f;
+    /// <summary>A knee or elbow never closes further than to this angle (radians).</summary>
+    private const float Closest = 0.72f;
 
     private readonly Skeleton3D _skeleton;
     private readonly int[] _parent;
@@ -22,8 +26,14 @@ public sealed class Rig
     private readonly Vector3[] _at;
     private readonly int _root, _pelvis, _spine1, _spine2, _spine3, _neck, _head;
     private readonly Limb _left, _right;
+    /// <summary>Bones this class moves. All others (hair, cloth) belong to Trail.cs.</summary>
+    private readonly bool[] _own;
+    private readonly Quaternion[] _last;
+    private bool _steady;
 
     public readonly float LegLength, ArmLength, HipHeight, FeetApart, ArmsOut, Lift;
+    /// <summary>How much higher (leg lengths) the hips can be than where they rest until the legs are straight.</summary>
+    public readonly float Slack;
 
     private sealed class Limb
     {
@@ -37,7 +47,7 @@ public sealed class Rig
     {
         _skeleton = skeleton;
         int count = skeleton.GetBoneCount();
-        (_parent, _rest, _turn, _at) = (new int[count], new Vector3[count], new Quaternion[count], new Vector3[count]);
+        (_last, _parent, _rest, _turn, _at, _own) = (new Quaternion[count], new int[count], new Vector3[count], new Quaternion[count], new Vector3[count], new bool[count]);
         for (int b = 0; b < count; b++)
         {
             _parent[b] = skeleton.GetBoneParent(b);
@@ -50,6 +60,7 @@ public sealed class Rig
         ArmLength = _rest[_left.Upper].DistanceTo(_rest[_left.Fore]) + _rest[_left.Fore].DistanceTo(_rest[_left.Hand]);
         HipHeight = _rest[_pelvis].Y + Lift;
         FeetApart = Meta("feet_apart", 0.1f);
+        Slack = (LegLength * 0.997f - (_rest[_left.Thigh].Y - _rest[_left.Foot].Y)) / LegLength;
         ArmsOut = Meta("arms_out", 0.2f);
     }
 
@@ -58,7 +69,9 @@ public sealed class Rig
     private int Bone(string name)
     {
         int bone = _skeleton.FindBone(name);
-        return bone >= 0 ? bone : throw new ArgumentException($"this skeleton has no bone '{name}'");
+        if (bone < 0) throw new ArgumentException($"this skeleton has no bone '{name}'");
+        _own[bone] = true;
+        return bone;
     }
 
     private Limb FindLimb(string side, int sign, float lift)
@@ -68,6 +81,7 @@ public sealed class Rig
             Side = sign, Clavicle = Bone("clavicle_" + side), Upper = Bone("upperarm_" + side), Fore = Bone("lowerarm_" + side), Hand = Bone("hand_" + side),
             Thigh = Bone("thigh_" + side), Calf = Bone("calf_" + side), Foot = Bone("foot_" + side), Ball = Bone("ball_" + side), Eye = _skeleton.FindBone("eye_" + side),
         };
+        if (limb.Eye >= 0) _own[limb.Eye] = true;
         for (int f = 0; f < 4; f++)
             for (int k = 0; k < 3; k++) limb.Finger[f, k] = Bone($"{Fingers[f]}_0{k + 1}_{side}");
         for (int k = 0; k < 3; k++) limb.Thumb[k] = Bone($"thumb_0{k + 1}_{side}");
@@ -89,7 +103,8 @@ public sealed class Rig
     // ------------------------------------------------------------------ from wishes to joints
 
     /// <summary>Works out every bone in the space of the figure. Nothing is shown before Show().</summary>
-    public void Solve(in Figure f)
+    /// <param name="most">Degrees a joint of an arm may turn since the last call; 0: any, and this call does not count as one.</param>
+    public void Solve(in Figure f, float most = 0)
     {
         Quaternion hips = Turns.Of(f.Hips), chest = hips * Turns.Of(f.Chest), head = Turns.Of(f.Head);
         _turn[_root] = Quaternion.Identity;
@@ -101,12 +116,14 @@ public sealed class Rig
         Put(_spine3, chest);
         Put(_neck, chest.Slerp(head, 0.45f));
         Put(_head, head);
-        SolveArm(_left, f.LeftArm, chest);
-        SolveArm(_right, f.RightArm, chest);
+        SolveArm(_left, f.LeftArm, chest, most);
+        SolveArm(_right, f.RightArm, chest, most);
         SolveLeg(_left, f.LeftLeg);
         SolveLeg(_right, f.RightLeg);
-        if (_left.Eye >= 0) Put(_left.Eye, head);
-        if (_right.Eye >= 0) Put(_right.Eye, head);
+        Quaternion eyes = head * Turns.Of(f.Eyes);
+        if (most > 0) _steady = true;
+        if (_left.Eye >= 0) Put(_left.Eye, eyes);
+        if (_right.Eye >= 0) Put(_right.Eye, eyes);
     }
 
     private void Put(int bone, Quaternion turn)
@@ -116,7 +133,7 @@ public sealed class Rig
         _at[bone] = _at[parent] + _turn[parent] * (_rest[bone] - _rest[parent]);
     }
 
-    private void SolveArm(Limb limb, in Arm arm, Quaternion chest)
+    private void SolveArm(Limb limb, in Arm arm, Quaternion chest, float most)
     {
         int side = limb.Side;
         Put(limb.Clavicle, chest * Turns.About(Vector3.Up, -side * arm.Forward) * Turns.About(Vector3.Back, side * (arm.Raise - 5)));
@@ -134,6 +151,7 @@ public sealed class Rig
             _turn[limb.Fore] = (_turn[limb.Fore] * Quaternion.Identity.Slerp(twist, ForearmTwist)).Normalized();
         }
         Put(limb.Hand, hand);
+        if (most > 0) hand = Steady(limb, most);
         for (int k = 0; k < 4; k++)
         {
             Vector3 way = (_rest[limb.Finger[k, 1]] - _rest[limb.Finger[k, 0]]).Normalized(), hinge = way.Cross(limb.Palm).Normalized();
@@ -150,15 +168,44 @@ public sealed class Rig
         for (int j = 0; j < 3; j++) Put(limb.Thumb[j], hand * Turns.About(over, (j == 0 ? 0 : 8 * arm.Curl) - 12 * arm.Spread));
     }
 
+    /// <summary>Holds the joints of an arm back to a speed that an arm can have. Returns the turn of the hand that is left.</summary>
+    private Quaternion Steady(Limb limb, float most)
+    {
+        Span<int> bones = [limb.Clavicle, limb.Upper, limb.Fore, limb.Hand];
+        Span<Quaternion> wished = stackalloc Quaternion[4];
+        for (int i = 0; i < 4; i++) wished[i] = (_turn[_parent[bones[i]]].Inverse() * _turn[bones[i]]).Normalized();
+        for (int i = 0; i < 4; i++)
+        {
+            int bone = bones[i];
+            float off = _steady ? Mathf.RadToDeg(_last[bone].AngleTo(wished[i])) : 0;
+            _last[bone] = off > most ? _last[bone].Slerp(wished[i], most / off).Normalized() : wished[i];
+            Put(bone, _turn[_parent[bone]] * _last[bone]);
+        }
+        return _turn[limb.Hand];
+    }
+
     private void SolveLeg(Limb limb, in Leg leg)
     {
         int side = limb.Side;
         Put(limb.Thigh, Quaternion.Identity);
         Vector3 goal = Standing(limb) + Mirror(leg.Foot, side) * LegLength;
-        Bend(limb.Thigh, limb.Calf, limb.Foot, goal, Mirror(leg.Knee, side), Vector3.Back);
+        // a knee is a hinge: it stays in the plane its toes give it, also when the foot comes up as high as the hip
+        Vector3 hinge = Vector3.Up.Cross(Mirror(leg.Knee, side)).Normalized();
+        Bend(limb.Thigh, limb.Calf, limb.Foot, goal, (goal - _at[limb.Thigh]).Cross(hinge), Vector3.Back);
         Quaternion foot = Turns.Arc(Vector3.Up, Mirror(leg.Ground, side)) * Turns.Of(new Vector3(leg.Pitch, side * leg.Yaw, side * leg.Roll));
         Put(limb.Foot, foot);
         Put(limb.Ball, foot * Turns.About(Vector3.Right, -leg.Toes));
+    }
+
+    /// <summary>How far (m) the hips of a pose are too high for a foot to stand where it should; 0 when it can, or when no height would help.</summary>
+    public float TooHigh(in Figure f, bool left)
+    {
+        Limb limb = Of(left);
+        Quaternion hips = Turns.Of(f.Hips);
+        Vector3 hip = _rest[_pelvis] + f.Shift * LegLength + hips * (_rest[limb.Thigh] - _rest[_pelvis]);
+        Vector3 way = hip - Standing(limb) - Mirror((left ? f.LeftLeg : f.RightLeg).Foot, limb.Side) * LegLength;
+        float longest = StandReach * LegLength, aside = way.X * way.X + way.Z * way.Z;
+        return aside < longest * longest ? Mathf.Clamp(way.Y - Mathf.Sqrt(longest * longest - aside), 0, 0.35f) : 0;
     }
 
     private Vector3 Standing(Limb limb) => new(limb.Side * FeetApart, _rest[limb.Foot].Y, _rest[limb.Foot].Z);
@@ -173,7 +220,7 @@ public sealed class Rig
         way = far > 1e-5f ? way / far : Vector3.Down;
         float soft = SoftReach * full, give = (0.999f - SoftReach) * full;
         if (far > soft) far = soft + give * (1 - Mathf.Exp(-(far - soft) / give));
-        far = Mathf.Max(far, Mathf.Abs(a - b) + 0.02f);
+        far = Mathf.Max(far, Mathf.Sqrt(a * a + b * b - 2 * a * b * Mathf.Cos(Closest)));
         float turn = Mathf.Acos(Mathf.Clamp((a * a + far * far - b * b) / (2 * a * far), -1, 1));
         Vector3 aside = pole - way * way.Dot(pole);
         aside = aside.LengthSquared() > 1e-8f ? aside.Normalized() : Turns.Across(way);
@@ -189,7 +236,7 @@ public sealed class Rig
     public void Show(Quaternion tilt)
     {
         for (int b = 0; b < _turn.Length; b++)
-            if (b != _root) _skeleton.SetBonePoseRotation(b, _parent[b] < 0 ? _turn[b] : (_turn[_parent[b]].Inverse() * _turn[b]).Normalized());
+            if (_own[b] && b != _root) _skeleton.SetBonePoseRotation(b, _parent[b] < 0 ? _turn[b] : (_turn[_parent[b]].Inverse() * _turn[b]).Normalized());
         _skeleton.SetBonePosePosition(_pelvis, _at[_pelvis] - _at[_root]);
         Vector3 pivot = _at[_pelvis];
         _skeleton.SetBonePoseRotation(_root, tilt);
@@ -206,6 +253,16 @@ public sealed class Rig
         return Tilted(_at[limb.Hand] + _turn[limb.Hand] * inHand, tilt);
     }
 
+    /// <summary>A closed hand in the space of the figure: y out of the fist on the thumb's side, z the way the fingers point.</summary>
+    public Transform3D Grip(bool left, Quaternion tilt)
+    {
+        Limb limb = Of(left);
+        Quaternion hand = tilt * _turn[limb.Hand];
+        Vector3 fingers = hand * limb.Fingers, thumb = hand * (_rest[limb.Finger[0, 0]] - _rest[limb.Finger[3, 0]]);
+        Vector3 up = (thumb - fingers * fingers.Dot(thumb)).Normalized();
+        return new Transform3D(new Basis(up.Cross(fingers), up, fingers), Palm(left, tilt));
+    }
+
     public Vector3 Chest(Quaternion tilt) => Tilted(_at[_spine3] + _turn[_spine3] * new Vector3(0, 0.02f, 0.10f), tilt);
 
     public Vector3 Head(Quaternion tilt) => Tilted(_at[_head], tilt);
@@ -219,6 +276,9 @@ public sealed class Rig
         Vector3 ankle = ball + flat * (pivot - limb.Toe) - turned * pivot;
         return Mirror(ankle - Standing(limb) - Vector3.Up * Lift, limb.Side) / LegLength;
     }
+
+    /// <summary>Where the ball of a foot was last shown, in the space of the figure.</summary>
+    public Vector3 Ball(bool left, Quaternion tilt) => Tilted(_at[Of(left).Foot] + _turn[Of(left).Foot] * Of(left).Toe, tilt) + Vector3.Up * Lift;
 
     /// <summary>Where the ball of a foot is when the body simply stands, on the floor.</summary>
     public Vector3 Home(bool left) => new((left ? 1 : -1) * FeetApart, 0, _rest[Of(left).Foot].Z + Of(left).Toe.Z);

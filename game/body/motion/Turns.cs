@@ -24,6 +24,23 @@ public static class Turns
     /// <summary>The turn that brings one pair of directions onto another: the first exactly, the second as near as it can.</summary>
     public static Quaternion Frame(Vector3 from, Vector3 fromSide, Vector3 to, Vector3 toSide) => (Axes(to, toSide) * Axes(from, fromSide).Transposed()).GetRotationQuaternion();
 
+    /// <summary>From one direction to another as a turn, so that opposite ones do not cancel out on the way.</summary>
+    public static Vector3 Swing(Vector3 a, Vector3 b, float t)
+    {
+        if (a.LengthSquared() < 1e-6f) return b;
+        if (b.LengthSquared() < 1e-6f) return a;
+        return Quaternion.Identity.Slerp(Arc(a, b), t) * a.Normalized();
+    }
+
+    /// <summary>The same for a pair of directions that belong together, as fingers and palm do.</summary>
+    public static (Vector3, Vector3) Between((Vector3 Main, Vector3 Side) a, (Vector3 Main, Vector3 Side) b, float t)
+    {
+        if (a.Main.LengthSquared() < 1e-6f) return b;
+        if (b.Main.LengthSquared() < 1e-6f) return a;
+        Basis mixed = new(Axes(a.Main, a.Side).GetRotationQuaternion().Slerp(Axes(b.Main, b.Side).GetRotationQuaternion(), t));
+        return (mixed.X, mixed.Y);
+    }
+
     private static Basis Axes(Vector3 main, Vector3 side)
     {
         main = main.Normalized();

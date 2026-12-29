@@ -21,12 +21,16 @@ public struct Arm
     /// <summary>Degrees the shoulder goes up and forward.</summary>
     public float Raise, Forward;
 
-    public static Arm Mix(in Arm a, in Arm b, float t) => new()
+    public static Arm Mix(in Arm a, in Arm b, float t)
     {
-        Hand = a.Hand.Lerp(b.Hand, t), Elbow = a.Elbow.Lerp(b.Elbow, t), Fingers = a.Fingers.Lerp(b.Fingers, t), Palm = a.Palm.Lerp(b.Palm, t),
-        Held = Mathf.Lerp(a.Held, b.Held, t), Level = Mathf.Lerp(a.Level, b.Level, t), Curl = Mathf.Lerp(a.Curl, b.Curl, t),
-        Spread = Mathf.Lerp(a.Spread, b.Spread, t), Raise = Mathf.Lerp(a.Raise, b.Raise, t), Forward = Mathf.Lerp(a.Forward, b.Forward, t),
-    };
+        (Vector3 fingers, Vector3 palm) = Turns.Between((a.Fingers, a.Palm), (b.Fingers, b.Palm), t);
+        return new Arm
+        {
+            Hand = a.Hand.Lerp(b.Hand, t), Elbow = Turns.Swing(a.Elbow, b.Elbow, t), Fingers = fingers, Palm = palm,
+            Held = Mathf.Lerp(a.Held, b.Held, t), Level = Mathf.Lerp(a.Level, b.Level, t), Curl = Mathf.Lerp(a.Curl, b.Curl, t),
+            Spread = Mathf.Lerp(a.Spread, b.Spread, t), Raise = Mathf.Lerp(a.Raise, b.Raise, t), Forward = Mathf.Lerp(a.Forward, b.Forward, t),
+        };
+    }
 }
 
 /// <summary>One leg of a pose; x points away from the body.</summary>
@@ -43,7 +47,7 @@ public struct Leg
 
     public static Leg Mix(in Leg a, in Leg b, float t) => new()
     {
-        Foot = a.Foot.Lerp(b.Foot, t), Knee = a.Knee.Lerp(b.Knee, t), Ground = a.Ground.Lerp(b.Ground, t),
+        Foot = a.Foot.Lerp(b.Foot, t), Knee = Turns.Swing(a.Knee, b.Knee, t), Ground = a.Ground.Lerp(b.Ground, t),
         Pitch = Mathf.Lerp(a.Pitch, b.Pitch, t), Yaw = Mathf.Lerp(a.Yaw, b.Yaw, t), Roll = Mathf.Lerp(a.Roll, b.Roll, t), Toes = Mathf.Lerp(a.Toes, b.Toes, t),
     };
 }
@@ -59,6 +63,8 @@ public struct Figure
     public Vector3 Shift;
     /// <summary>Hips and head turn in the axes of the figure, the chest from the hips.</summary>
     public Vector3 Hips, Chest, Head;
+    /// <summary>The eyes from the head.</summary>
+    public Vector3 Eyes;
     public Arm LeftArm, RightArm;
     public Leg LeftLeg, RightLeg;
 
@@ -69,6 +75,7 @@ public struct Figure
         return new Figure
         {
             Shift = a.Shift.Lerp(b.Shift, t), Hips = a.Hips.Lerp(b.Hips, t), Chest = a.Chest.Lerp(b.Chest, t), Head = a.Head.Lerp(b.Head, t),
+            Eyes = a.Eyes.Lerp(b.Eyes, t),
             LeftArm = Arm.Mix(a.LeftArm, b.LeftArm, t), RightArm = Arm.Mix(a.RightArm, b.RightArm, t),
             LeftLeg = Leg.Mix(a.LeftLeg, b.LeftLeg, t), RightLeg = Leg.Mix(a.RightLeg, b.RightLeg, t),
         };
@@ -77,4 +84,13 @@ public struct Figure
     public void SetArms(in Arm arm) => (LeftArm, RightArm) = (arm, arm);
 
     public void SetLegs(in Leg leg) => (LeftLeg, RightLeg) = (leg, leg);
+
+    /// <summary>The same pose with left and right exchanged.</summary>
+    public readonly Figure Mirrored() => new()
+    {
+        Shift = Shift with { X = -Shift.X }, Hips = Turned(Hips), Chest = Turned(Chest), Head = Turned(Head), Eyes = Turned(Eyes),
+        LeftArm = RightArm, RightArm = LeftArm, LeftLeg = RightLeg, RightLeg = LeftLeg,
+    };
+
+    private static Vector3 Turned(Vector3 degrees) => new(degrees.X, -degrees.Y, -degrees.Z);
 }
