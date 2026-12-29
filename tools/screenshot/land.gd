@@ -26,13 +26,13 @@ func _run() -> void:
 	root.add_child(lab)
 	await process_frame
 	lab.hud.hide()
-	lab.open_land.stream.Budget = 300.0 # a picture has no frame rate; the flight sets it back
+	if lab.open_land != null: lab.open_land.stream.Budget = 300.0 # a picture has no frame rate; the flight sets it back
 	var names: Array = NAMES if OS.get_environment("SHOT_ONLY") == "" else Array(OS.get_environment("SHOT_ONLY").split(","))
 	for name in names: await _shot(name)
 	quit(0)
 
 func _shot(name: String) -> void:
-	var lands: Dictionary = lab.open_land.stream.OpeningLands()
+	var lands: Dictionary = lab.open_land.stream.OpeningLands() if lab.open_land != null else {}
 	if YAW.has(name): await _picture(name, Vector2(0, 1), 0.95, YAW[name], 0.0)
 	elif name.begins_with("at:"):
 		var n := name.split(":")
@@ -49,7 +49,7 @@ func _shot(name: String) -> void:
 
 func _put(at: Vector2, above: float, yaw: float, pitch: float) -> void:
 	lab.mover.set_flying(lab.player, true)
-	lab.open_land.return_to_lab()
+	if lab.open_land != null: lab.open_land.return_to_lab()
 	var y: float = 0.0 if at.length() < 20.0 else lab.open_land.stream.HeightAt(at.x, at.y)
 	lab.player.position = Vector3(at.x, y + above, at.y)
 	lab.player.rotation.y = deg_to_rad(yaw)
@@ -58,6 +58,9 @@ func _put(at: Vector2, above: float, yaw: float, pitch: float) -> void:
 func _picture(name: String, at: Vector2, above: float, yaw: float, pitch: float) -> void:
 	_put(at, above, yaw, pitch)
 	for i in 4: await process_frame
+	if lab.open_land == null: # the closed scenery, for comparing the start views
+		await _save(name)
+		return
 	var began := Time.get_ticks_msec()
 	while not lab.open_land.stream.Settled() and Time.get_ticks_msec() - began < 120000: await process_frame
 	await _save(name)
@@ -68,7 +71,7 @@ func _save(name: String, frames: int = 8) -> void:
 	for i in frames: await process_frame
 	RenderingServer.render_loop_enabled = false
 	root.get_texture().get_image().save_png(out.path_join(name + ".png"))
-	print("SHOT ", name, "" if lab.open_land.stream.Settled() else " (still loading)", " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+	print("SHOT ", name, "" if lab.open_land == null or lab.open_land.stream.Settled() else " (still loading)", " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		" primitives ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 
 ## Eight pictures a second apart at the highest flying speed, at the pace of a real clock so the workers get no extra time.
@@ -80,11 +83,13 @@ func _fly() -> void:
 	var way: Vector3 = -lab.player.global_basis.z * 22.0
 	for shot in 8:
 		var began := Time.get_ticks_msec()
+		var last := began
 		while Time.get_ticks_msec() - began < 1000:
-			var before := Time.get_ticks_msec()
+			OS.delay_msec(12)
 			await process_frame
-			OS.delay_msec(maxi(0, 16 - (Time.get_ticks_msec() - before)))
-			lab.player.position += way / 60.0
+			var now := Time.get_ticks_msec()
+			lab.player.position += way * (now - last) / 1000.0
+			last = now
 			lab.player.position.y = lab.open_land.stream.HeightAt(lab.player.position.x, lab.player.position.z) + 14.0
 		await _save("fly_%d" % shot, 4)
 	print("STATS ", lab.open_land.stream.Stats())

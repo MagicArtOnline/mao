@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using Godot;
@@ -10,8 +11,14 @@ namespace MAO.WorldLab;
 internal sealed class MadeLand
 {
     public Godot.Collections.Array? Ground, Water;
-    public Vector3[]? Faces;
+    /// <summary>What the player can touch, in parts small enough to be handed over one at a time.</summary>
+    public List<Vector3[]> Faces = [];
+    private const int PartTriangles = 256;
     public int GroundVertices, WaterVertices;
+    /// <summary>Steep enough to throw a shadow worth drawing.</summary>
+    public bool Shadow;
+    /// <summary>Nothing but caves deep under the surface, which only someone close by can see.</summary>
+    public bool Buried;
     public List<LandPatch> Patches = [];
 
     /// <summary>Runs on a worker. hole is a rectangle of the world that belongs to a hand-made place.</summary>
@@ -29,8 +36,9 @@ internal sealed class MadeLand
         cancel.ThrowIfCancellationRequested();
         if (job.Layer == LandLayer.Solid && mesh.Indices.Length > 0)
         {
-            made.Faces = new Vector3[mesh.Indices.Length];
-            for (var i = 0; i < made.Faces.Length; i++) made.Faces[i] = Point(mesh.Positions, mesh.Indices[i]);
+            var triangles = new int[mesh.Indices.Length / 3];
+            for (var i = 0; i < triangles.Length; i++) triangles[i] = i;
+            Split(mesh, triangles, 0, made.Faces);
         }
         if (job.Layer != LandLayer.Picture) return made;
         if (mesh.Indices.Length > 0)
@@ -41,6 +49,16 @@ internal sealed class MadeLand
                 for (var k = 0; k < 4; k++)
                     (first[i * 4 + k], second[i * 4 + k]) = (mesh.Materials[i * 8 + k], mesh.Materials[i * 8 + 4 + k]);
             made.Ground = Arrays(mesh.Positions, mesh.Indices);
+            var steep = 0;
+            made.Buried = true;
+            for (var i = 0; i < count; i++)
+            {
+                if (mesh.Normals[i * 3 + 1] < 0.6f) steep++;
+                if (i % 16 != 0 || !made.Buried) continue;
+                var p = Point(mesh.Positions, i);
+                made.Buried = world.Height(cornerX + p.X, cornerZ + p.Z) - (id.Y * (double)id.Size + 0.5 + p.Y) > 3 + id.Step;
+            }
+            made.Shadow = id.Level <= 1 && !made.Buried && steep > count / 12;
             made.Ground[(int)Mesh.ArrayType.Normal] = Points(mesh.Normals);
             made.Ground[(int)Mesh.ArrayType.Custom0] = first;
             made.Ground[(int)Mesh.ArrayType.Custom1] = second;
@@ -67,6 +85,21 @@ internal sealed class MadeLand
             made.Water[(int)Mesh.ArrayType.TexUV] = places;
         }
         return made;
+    }
+
+    /// <summary>Halves the triangles by place, along x and z in turn, until every part is small.</summary>
+    private static void Split(ChunkMesh mesh, Span<int> triangles, int axis, List<Vector3[]> parts)
+    {
+        if (triangles.Length > PartTriangles)
+        {
+            triangles.Sort((a, b) => mesh.Positions[mesh.Indices[a * 3] * 3 + axis].CompareTo(mesh.Positions[mesh.Indices[b * 3] * 3 + axis]));
+            Split(mesh, triangles[..(triangles.Length / 2)], 2 - axis, parts);
+            Split(mesh, triangles[(triangles.Length / 2)..], 2 - axis, parts);
+            return;
+        }
+        var faces = new Vector3[triangles.Length * 3];
+        for (var i = 0; i < faces.Length; i++) faces[i] = Point(mesh.Positions, mesh.Indices[triangles[i / 3] * 3 + i % 3]);
+        parts.Add(faces);
     }
 
     /// <summary>From afar the hand-made ground is drawn over coarse land, which must not poke through it.</summary>
@@ -99,6 +132,7 @@ internal sealed class LandPiece
     public MeshInstance3D? Ground, Water;
     public StaticBody3D? Body;
     private readonly List<MultiMeshInstance3D> _patches = [];
+    private readonly List<ConcavePolygonShape3D> _shapes = [];
     /// <summary>Where the chunk's corner is, in metres of the world.</summary>
     public double X, Y, Z;
     /// <summary>Steps of the hand-over that are still to come.</summary>
@@ -113,12 +147,13 @@ internal sealed class LandPiece
         Since = ulong.MaxValue;
     }
 
-    public void SetGround(Godot.Collections.Array arrays, Material material, bool shadow)
+    public void SetGround(Godot.Collections.Array arrays, Material material, bool shadow, float reach)
     {
         Ground ??= Child<MeshInstance3D>();
         Ground.Mesh = MeshOf(arrays, Weights);
         Ground.MaterialOverride = material;
         Ground.CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
+        Ground.VisibilityRangeEnd = reach;
         Ground.Visible = true;
     }
 
@@ -131,15 +166,17 @@ internal sealed class LandPiece
         Water.Visible = true;
     }
 
-    public void SetBody(Vector3[] faces)
+    public void AddFaces(Vector3[] faces)
     {
         if (Body == null)
         {
             Body = new StaticBody3D();
-            Body.AddChild(new CollisionShape3D());
+            Body.CreateShapeOwner(Body);
             Root.AddChild(Body);
         }
-        Body.GetChild<CollisionShape3D>(0).Shape = new ConcavePolygonShape3D { Data = faces };
+        var shape = new ConcavePolygonShape3D { Data = faces };
+        Body.ShapeOwnerAddShape(0, shape);
+        _shapes.Add(shape);
         Since = Engine.GetPhysicsFrames();
     }
 
@@ -166,23 +203,21 @@ internal sealed class LandPiece
         foreach (var node in new[] { Ground, Water })
         {
             if (node?.Mesh == null) continue;
-            var mesh = node.Mesh;
+            // .NET lets go first: then the engine never has to hand the mesh over to it, which it now and then fails at
+            node.Mesh.Dispose();
             node.Mesh = null;
             node.Visible = false;
-            mesh.Dispose();
         }
         if (Body != null)
         {
-            var holder = Body.GetChild<CollisionShape3D>(0);
-            var shape = holder.Shape;
-            holder.Shape = null;
-            shape?.Dispose();
+            foreach (var shape in _shapes) shape.Dispose();
+            Body.ShapeOwnerClearShapes(0);
+            _shapes.Clear();
         }
         foreach (var node in _patches)
         {
-            var many = node.Multimesh;
+            node.Multimesh.Dispose();
             node.Free();
-            many.Dispose();
         }
         _patches.Clear();
     }

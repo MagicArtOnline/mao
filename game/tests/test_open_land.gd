@@ -4,8 +4,8 @@ extends SceneTree
 ## draws nothing): see tools/screenshot. Times are printed, not promised: they are those of the machine the test runs on.
 const World = preload("res://scenes/world.tscn")
 const OpenLand = preload("res://scripts/open_land.gd")
-## Faster than the fastest flight of the lab (22 m/s), so the test is both shorter and harder than play.
-const SPEED := 60.0
+## Much faster than the fastest flight of the lab (22 m/s), so the test is both shorter and harder than play.
+const SPEED := 100.0
 const MOST_NODES := 6000
 var checks := 0
 var failures := 0
@@ -126,7 +126,7 @@ func _test_line() -> void:
 
 func _test_circles() -> void:
 	var centre: Vector3 = lab.player.position
-	var out := await _travel(func(way: float) -> Vector3: return centre + Vector3(sin(way / 120.0), 0, 1.0 - cos(way / 120.0)) * 120.0, 1600.0)
+	var out := await _travel(func(way: float) -> Vector3: return centre + Vector3(sin(way / 120.0), 0, 1.0 - cos(way / 120.0)) * 120.0, 1500.0)
 	check(out.open == 0 and out.holes == 0, "two circles: ground under the player and no hole")
 	check(out.most_nodes < MOST_NODES, "and no more nodes than before")
 

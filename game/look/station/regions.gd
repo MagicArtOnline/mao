@@ -9,10 +9,10 @@ extends RefCounted
 const GROUNDS := [
 	{"name": "grass", "low": Color(0.415, 0.445, 0.30), "high": Color(0.605, 0.545, 0.385), "rough": 0.96, "strata": 0.0, "relief": 0.55, "near": 26.0, "far": 9.5, "tall": Vector2(0.16, 0.50), "dry": 0.5, "wide": 1.0},
 	{"name": "heath", "low": Color(0.40, 0.355, 0.325), "high": Color(0.52, 0.49, 0.37), "rough": 0.97, "strata": 0.0, "relief": 0.8, "near": 12.0, "far": 5.0, "tall": Vector2(0.10, 0.30), "dry": 0.95, "wide": 1.3},
-	{"name": "earth", "low": Color(0.45, 0.385, 0.325), "high": Color(0.57, 0.495, 0.415), "rough": 0.95, "strata": 0.0, "relief": 0.7, "near": 1.0, "far": 0.3, "tall": Vector2(0.08, 0.2), "dry": 0.8, "wide": 1.0},
+	{"name": "earth", "low": Color(0.45, 0.385, 0.325), "high": Color(0.57, 0.495, 0.415), "rough": 0.95, "strata": 0.0, "relief": 0.5, "near": 1.0, "far": 0.3, "tall": Vector2(0.08, 0.2), "dry": 0.8, "wide": 1.0},
 	{"name": "mud", "low": Color(0.215, 0.205, 0.165), "high": Color(0.335, 0.325, 0.225), "rough": 0.42, "strata": 0.0, "relief": 0.45, "near": 7.0, "far": 3.6, "tall": Vector2(0.45, 1.25), "dry": 0.35, "wide": 1.7},
-	{"name": "gravel", "low": Color(0.43, 0.415, 0.385), "high": Color(0.60, 0.58, 0.535), "rough": 0.85, "strata": 0.0, "relief": 1.5, "near": 0.6, "far": 0.2, "tall": Vector2(0.2, 0.5), "dry": 0.8, "wide": 1.0},
-	{"name": "rock", "low": Color(0.40, 0.40, 0.405), "high": Color(0.56, 0.55, 0.53), "rough": 0.90, "strata": 1.0, "relief": 1.2, "near": 0.0, "far": 0.0, "tall": Vector2(0.1, 0.2), "dry": 1.0, "wide": 1.0},
+	{"name": "gravel", "low": Color(0.43, 0.415, 0.385), "high": Color(0.60, 0.58, 0.535), "rough": 0.85, "strata": 0.0, "relief": 0.8, "near": 0.6, "far": 0.2, "tall": Vector2(0.2, 0.5), "dry": 0.8, "wide": 1.0},
+	{"name": "rock", "low": Color(0.40, 0.40, 0.405), "high": Color(0.56, 0.55, 0.53), "rough": 0.90, "strata": 1.0, "relief": 0.55, "near": 0.0, "far": 0.0, "tall": Vector2(0.1, 0.2), "dry": 1.0, "wide": 1.0},
 	{"name": "glass", "low": Color(0.075, 0.105, 0.11), "high": Color(0.18, 0.265, 0.255), "rough": 0.13, "strata": 0.25, "relief": 0.35, "near": 0.0, "far": 0.0, "tall": Vector2(0.1, 0.2), "dry": 1.0, "wide": 1.0},
 	{"name": "ash", "low": Color(0.315, 0.305, 0.30), "high": Color(0.47, 0.455, 0.44), "rough": 0.98, "strata": 0.0, "relief": 0.5, "near": 0.8, "far": 0.4, "tall": Vector2(0.15, 0.35), "dry": 1.0, "wide": 0.8},
 ]

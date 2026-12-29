@@ -32,7 +32,7 @@ void fragment() {
 	float big = texture(noise_tex, wp.xz * 0.021).r;
 	float mid = texture(noise_tex, wp.xz * 0.11 + 0.37).r;
 	float fine = mix(0.5, tri_noise(wp, n, 0.47), 0.75);
-	float ledge = texture(noise_tex, vec2((wp.x + wp.z) * 0.02, wp.y * 0.11 + mid * 0.12)).r;
+	float ledge = texture(noise_tex, vec2((wp.x + wp.z) * 0.003, wp.y * 0.10 + big * 0.10 + mid * 0.015)).r;
 	float dry = smoothstep(0.36, 0.60, big * 0.65 + mid * 0.35);
 	// where two grounds meet the coarse grain decides, not a blur
 	vec3 col = vec3(0.0);
@@ -45,7 +45,7 @@ void fragment() {
 		w *= w;
 		float ledges = traits[i].y;
 		vec3 c = mix(lin(low[i]), lin(high[i]), mix(dry, smoothstep(0.30, 0.70, ledge), ledges)) * (0.86 + 0.28 * fine);
-		c *= mix(1.0, mix(0.68, 1.06, smoothstep(0.36, 0.50, ledge)), ledges);
+		c *= mix(1.0, mix(0.80, 1.05, smoothstep(0.36, 0.52, ledge)), ledges);
 		col += c * w;
 		trait += traits[i] * w;
 		all += w;

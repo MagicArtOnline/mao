@@ -254,7 +254,8 @@ internal sealed class Rivers
     /// <summary>Pushes water out of craters and hand-made places. Continuous, so a river bends round them and stays whole.</summary>
     private StripPoint Avoid(StripPoint p)
     {
-        foreach (var crater in _regions.CratersNear(p.X, p.Z)) p = Push(p, crater.X, crater.Z, crater.Radius * 1.15 + p.Half);
+        Span<Crater> near = stackalloc Crater[Regions.MostCraters];
+        foreach (var crater in near[.._regions.CratersNear(p.X, p.Z, near)]) p = Push(p, crater.X, crater.Z, crater.Radius * 1.15 + p.Half);
         foreach (var site in _sites)
         {
             var (x, z) = _regions.Bend(site.X, site.Z);

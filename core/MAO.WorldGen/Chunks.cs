@@ -22,8 +22,8 @@ public readonly record struct ChunkId(int X, int Y, int Z, int Level)
 public readonly record struct ChunkRequest(ChunkId Id, uint CoarserNeighbours);
 
 /// <summary>
-/// Which chunks to show around a viewer. A chunk is split into eight finer ones when the viewer is closer to it than 1.5 times
-/// its size. Because that distance doubles with the size, touching chunks (corners included) never differ by more than one level.
+/// Which chunks to show around a viewer. A chunk is split into eight finer ones when the viewer is closer to it than its
+/// own size, the least distance at which touching chunks (corners included) never differ by more than one level.
 /// </summary>
 public static class ChunkLayout
 {
@@ -66,7 +66,7 @@ public static class ChunkLayout
         bool IsSplit(ChunkId id)
         {
             double Gap(int index, double viewer) => Math.Max(Math.Max(index * (double)id.Size - viewer, viewer - (index + 1.0) * id.Size), 0);
-            return id.Level > finest && Math.Max(Gap(id.X, x), Math.Max(Gap(id.Y, y), Gap(id.Z, z))) < 1.5 * id.Size;
+            return id.Level > finest && Math.Max(Gap(id.X, x), Math.Max(Gap(id.Y, y), Gap(id.Z, z))) < id.Size;
         }
     }
 }

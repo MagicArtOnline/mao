@@ -31,6 +31,8 @@ public partial class LandStream : Node3D
     private const float CloseNear = 16, CloseFar = 28;
     /// <summary>The picture is planned anew when the viewer is this far from the middle of the last plan, and a plan is given up at this.</summary>
     private const double Stale = 12, Lost = 220;
+    /// <summary>Metres from which the inside of a cave is drawn.</summary>
+    private const float CaveReach = 140;
     private const float FadeSeconds = 0.25f;
     /// <summary>The finest level of the first picture, so that something is there at once, and of one in the fastest flight.</summary>
     private const int Coarsest = 4;
@@ -43,7 +45,7 @@ public partial class LandStream : Node3D
     private World _world = null!;
     private ILandDress _dress = null!;
     private LandWorkers? _workers;
-    private Node3D? _warm;
+    private Node3D _warm = null!;
     private Rect2 _hole;
     private double _level;
     private long _originX, _originZ;
@@ -87,7 +89,7 @@ public partial class LandStream : Node3D
 
     /// <summary>
     /// Shows one of everything deep under the ground until the first picture, so the graphics card's programs are made while the lab
-    /// loads and not in the middle of a walk.
+    /// loads and not in the middle of a walk. They stay, hidden, so that the engine always holds the materials itself.
     /// </summary>
     private void WarmUp()
     {
@@ -103,12 +105,12 @@ public partial class LandStream : Node3D
         water[(int)Mesh.ArrayType.Color] = new[] { Colors.White, Colors.White, Colors.White };
         water[(int)Mesh.ArrayType.TexUV] = new Vector2[3];
         var one = new LandPiece();
-        one.SetGround(corner.Duplicate(), _dress.Ground, true);
+        one.SetGround(corner.Duplicate(), _dress.Ground, true, 0);
         one.SetWater(water, _dress.Water);
         var row = new float[] { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0 };
         foreach (var kind in _dress.Kinds) one.AddPatch(new LandPatch(0, kind.Custom ? row : row[..12], new Aabb(-Vector3.One, Vector3.One * 2)), kind);
         var fading = new LandPiece();
-        fading.SetGround(corner, _dress.GroundFading, true);
+        fading.SetGround(corner, _dress.GroundFading, true, 0);
         foreach (var piece in new[] { one, fading })
         {
             piece.Root.Visible = true;
@@ -242,7 +244,7 @@ public partial class LandStream : Node3D
             var pieces = job.Layer switch { LandLayer.Picture => _ready, LandLayer.Solid => _solid, _ => _close };
             if (pieces.ContainsKey(job.Request)) continue;
             if (job.Layer == LandLayer.Picture && (_nextPlan?.Chunks.Contains(job.Request) != true || _shown.ContainsKey(job.Request))) continue;
-            if (made.Ground == null && made.Water == null && made.Faces == null && made.Patches.Count == 0)
+            if (made.Ground == null && made.Water == null && made.Faces.Count == 0 && made.Patches.Count == 0)
             {
                 pieces.Add(job.Request, null);
                 continue;
@@ -257,8 +259,8 @@ public partial class LandStream : Node3D
                 piece.Missing++;
                 steps.Enqueue((piece, size, act));
             }
-            if (made.Faces != null) Step(made.Faces.Length, () => piece.SetBody(made.Faces));
-            if (made.Ground != null) Step(made.GroundVertices * 2, () => piece.SetGround(made.Ground, _dress.Ground, job.Request.Id.Level <= 1));
+            foreach (var faces in made.Faces) Step(faces.Length, () => piece.AddFaces(faces));
+            if (made.Ground != null) Step(made.GroundVertices * 2, () => piece.SetGround(made.Ground, _dress.Ground, made.Shadow, made.Buried ? CaveReach : 0));
             if (made.Water != null) Step(made.WaterVertices, () => piece.SetWater(made.Water, _dress.Water));
             foreach (var patch in made.Patches) Step(patch.Rows.Length / 16, () => piece.AddPatch(patch, _dress.Kinds[patch.Kind]));
             // the picture is shown as a whole; the rest as soon as it is there
@@ -342,8 +344,7 @@ public partial class LandStream : Node3D
         _planSeconds = Math.Min(Stopwatch.GetElapsedTime(_planned).TotalSeconds, 10);
         if (_velocity.Length() * _planSeconds < Lost * 0.4) _finest = _velocity.Length() < 1 ? 0 : Math.Max(_finest - 1, 0);
         _nextPlan = null;
-        _warm?.QueueFree();
-        _warm = null;
+        _warm.Visible = false;
         _swaps++;
         _sinceAsked = 1;
         Drop(_ready, _ => true); // left over from a plan that was given up

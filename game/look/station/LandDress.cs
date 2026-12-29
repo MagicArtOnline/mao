@@ -114,7 +114,7 @@ public partial class LandDress : RefCounted, ILandDress
                         if (thing.Turn * 97 % 1 > Trees[id.Level]) continue;
                         size *= 1 + 0.35f * (1 - Trees[id.Level]);
                     }
-                    else if (size < 0.35f * (id.Step - 1)) continue; // smaller than a dot from here
+                    else if (size < 0.5f * (id.Step - 1)) continue; // smaller than a dot from here
                     foreach (var kind in stand.Kinds[id.Level])
                     {
                         if (!rows.TryGetValue(kind, out var list)) rows.Add(kind, list = []);
@@ -122,7 +122,7 @@ public partial class LandDress : RefCounted, ILandDress
                         float c = MathF.Cos(turn) * size, s = MathF.Sin(turn) * size;
                         // far land is drawn coarsely: a little deeper, and nothing hangs in the air
                         var y = (float)(thing.Y - low) - stand.Sink * size - 0.12f * (id.Step - 1);
-                        list.AddRange([c, stand.Lean * _wind.X * size, s, (float)(i * World.ScatterTile + thing.X - corner), 0, size, 0, y, -s, stand.Lean * _wind.Y * size, c, (float)(k * World.ScatterTile + thing.Z - corner)]);
+                        CollectionExtensions.AddRange(list, [c, stand.Lean * _wind.X * size, s, (float)(i * World.ScatterTile + thing.X - corner), 0, size, 0, y, -s, stand.Lean * _wind.Y * size, c, (float)(k * World.ScatterTile + thing.Z - corner)]);
                     }
                 }
             }
@@ -148,7 +148,7 @@ public partial class LandDress : RefCounted, ILandDress
             var area = span.Length() * 0.5f;
             if (area < 1e-5f || span.Y / (2 * area) < 0.66f) continue;
             float densest = 0;
-            foreach (var v in new[] { a, b, c })
+            foreach (var v in (ReadOnlySpan<int>)[a, b, c])
             {
                 float density = 0;
                 for (var m = 0; m < 8; m++) density += chunk.Materials[v * 8 + m] / 255f * (close ? _growth[m].Near : _growth[m].Far);
@@ -181,7 +181,7 @@ public partial class LandDress : RefCounted, ILandDress
                 var turn = dice.Next() * Mathf.Tau;
                 float cos = MathF.Cos(turn) * spread, sin = MathF.Sin(turn) * spread;
                 var cell = Math.Clamp((int)(place.Z / patch), 0, across - 1) * across + Math.Clamp((int)(place.X / patch), 0, across - 1);
-                (rows[cell] ??= []).AddRange([cos, 0, sin, place.X, 0, tall, 0, place.Y - 0.02f, -sin, 0, cos, place.Z,
+                CollectionExtensions.AddRange(rows[cell] ??= new(4096), [cos, 0, sin, place.X, 0, tall, 0, place.Y - 0.02f, -sin, 0, cos, place.Z,
                     Math.Clamp(dry / sum + 0.5f * (drift - 0.5f) + 0.36f * (dice.Next() - 0.5f), 0, 1), dice.Next(), wide / sum * (0.85f + 0.35f * dice.Next()), tall]);
             }
         }
