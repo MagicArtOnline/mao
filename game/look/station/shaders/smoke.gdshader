@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, diffuse_lambert_wrap, specular_disabled, shadows_disabled;
+#include "res://look/reading/dead.gdshaderinc"
 #include "sky_light.gdshaderinc"
 // Lit smoke, so the fire warms its foot and the sky cools its top. COLOR.a = life fade.
 uniform sampler2D noise_tex : repeat_enable;
@@ -22,7 +23,7 @@ void fragment() {
 	float n = texture(noise_tex, UV * 0.35 + vec2(seed * 0.13, seed * 0.31)).r;
 	float a = smoothstep(1.0, 0.1, r + (n - 0.5) * 1.3);
 	NORMAL = normalize(vec3(p.x, -p.y, sqrt(max(0.05, 1.0 - r * r))));
-	ALBEDO = base;
+	ALBEDO = drained(base, 0.0);
 	AO = sky_ambient(sky);
 	ALPHA = a * a * density * COLOR.a;
 }

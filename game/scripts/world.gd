@@ -106,7 +106,7 @@ func _aim() -> void:
 		if cell == CellPick.NONE: return
 		terrain_hit = found
 		target_marker.global_position = TERRAIN_ORIGIN + Vector3(cell) + Vector3.ONE * 0.5
-		# no working mark while somebody looks closely: it would lie blurred over the ground
+		# no working mark while somebody looks closely: it would lie in full colour on the grey ground
 		target_marker.visible = inspect.amount == 0.0
 
 ## The cell a hit on the terrain means: the nearest one to dig, or to fill (scripts/cell_pick.gd).

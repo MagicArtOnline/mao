@@ -12,7 +12,7 @@ var camera: Camera3D: set = _set_camera
 var still := false
 ## 0..1 from scripts/inspect.gd: how far the player has leaned in on something.
 var closer := 0.0
-var closer_degrees := 13.0
+var closer_degrees := 6.0
 var _fov := 75.0
 var _draw := 0.0
 var _kick := 0.0

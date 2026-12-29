@@ -10,6 +10,9 @@ const EventLog = preload("res://scripts/event_log.gd")
 const SpellEvents = preload("res://scripts/spell_events.gd")
 const FxSettings = preload("res://look/fx/fx_settings.gd")
 const LookRegistry = preload("res://look/look_registry.gd")
+const FirstPersonAim = preload("res://scripts/first_person_aim.gd")
+const FocusRules = preload("res://scripts/focus_rules.gd")
+const Gaze = preload("res://scripts/gaze.gd")
 const Inspect = preload("res://scripts/inspect.gd")
 const Hud = preload("res://ui/hud.gd")
 const Reticle = preload("res://ui/reticle.gd")
@@ -25,8 +28,6 @@ const MAX_SAVE_BYTES := 200000
 ## A saved place further out than this is damage, not travel.
 const MAX_DISTANCE := 4096.0
 const BODY_MASS := 70.0
-## An object in plain view this close shows its name even when it is not aimed at.
-const NAME_RANGE := 3.6
 ## Where the caster's mana leaves, in camera space: a hand held low and to the right, clear of the middle of the view.
 const HAND := Vector3(0.34, -0.4, -0.6)
 var model: RefCounted
@@ -50,6 +51,10 @@ var look
 var fx: Node3D
 ## The closer look at one object (scripts/inspect.gd).
 var inspect: Inspect
+## Where the player aims (first_person_aim.gd says the shape), this step's answer, and the one thing really looked at.
+var view = FirstPersonAim.new(self)
+var aimed := {}
+var gaze := Gaze.new()
 var cast_requested := false
 var read_requested := false
 var last_target: String = ""
@@ -316,6 +321,7 @@ func _restart_fx() -> void:
 	if fx == null: return
 	fx.clear()
 	inspect.drop()
+	gaze.clear()
 	_refresh_waits()
 
 func _input(event: InputEvent) -> void:
@@ -375,6 +381,7 @@ func _physics_process(delta: float) -> void:
 	if _may_move(): mover.step(player, camera.global_basis, _wish(), Controls.held(Controls.RUN), recoil, delta)
 	recoil = recoil.move_toward(Vector3.ZERO, 8.0 * delta)
 	_aim()
+	gaze.update(delta, _gaze_candidate())
 	hud.set_aim(_reticle(), _prompts())
 	hud.set_tags(_name_tags())
 	if hud.debug.visible: hud.debug.set_rows(_debug_rows())
@@ -405,15 +412,9 @@ func _look_thermal(id: String, temperature: int) -> void:
 	fx.show_band(id, band)
 
 func _aim() -> void:
-	last_target = ""
-	last_contact = false
-	var origin := camera.global_position
-	var query := PhysicsRayQueryParameters3D.create(origin, origin - camera.global_basis.z * 12)
-	query.exclude = [player.get_rid()]
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	if not hit.is_empty() and hit.collider.has_meta("target_id"):
-		last_target = hit.collider.get_meta("target_id")
-		last_contact = origin.distance_to(hit.position) <= Model.TOUCH_RANGE
+	aimed = view.aim()
+	last_target = aimed.id
+	last_contact = aimed.in_reach
 
 func _object_name(id: String) -> String:
 	return LabObjects.title(id)
@@ -426,7 +427,7 @@ func _reticle() -> int:
 ## The keys that do something right now, for the strip under the crosshair (ui/key_prompts.gd).
 func _prompts() -> Array:
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: return [{"icon": "mouse_left", "text": Text.t("prompt_look")}]
-	if not last_contact: return []
+	if not last_contact or gaze.id != last_target: return []
 	var out := [{"icon": "mouse_right", "text": Text.t("prompt_read")}]
 	if not recipe.is_empty(): out.push_front({"icon": "mouse_left", "text": Text.t("prompt_cast", [_recipe_name()])})
 	return out
@@ -434,22 +435,18 @@ func _prompts() -> Array:
 func _recipe_name() -> String:
 	return " + ".join(PackedStringArray(recipe.map(func(action: String) -> String: return Text.t("action_" + action))))
 
-## Name tags for the object aimed at (with whether it can be reached) and for objects close by in plain view (name only).
-func _name_tags() -> Dictionary:
-	var out := {}
-	for id in objects:
-		var top: Vector3 = objects[id].global_position + (Vector3(0, 0.5, 0) if objects[id] is RigidBody3D else objects[id].global_basis * LabObjects.tag(id))
-		var aimed: bool = id == last_target
-		if camera.is_position_behind(top) or not (aimed or _in_plain_view(id)): continue
-		out[id] = {"title": _object_name(id), "note": Text.t("in_reach" if last_contact else "out_of_reach") if aimed else "", "at": camera.unproject_position(top)}
-	return out
+## What the gaze may settle on now: the thing aimed at, near enough for its size to be told by name.
+func _gaze_candidate() -> String:
+	return last_target if last_target != "" and aimed.distance <= FocusRules.name_range(LabObjects.of(last_target).size) else ""
 
-func _in_plain_view(id: String) -> bool:
-	var eye := camera.global_position
-	if eye.distance_to(objects[id].global_position) > NAME_RANGE: return false
-	var query := PhysicsRayQueryParameters3D.create(eye, objects[id].global_position)
-	query.exclude = [player.get_rid()]
-	return get_world_3d().direct_space_state.intersect_ray(query).get("collider") == objects[id]
+## The one name tag: of the thing that is really looked at (scripts/gaze.gd), over it, or at the aimed place when its top is out of view.
+func _name_tags() -> Dictionary:
+	if gaze.id == "" or not objects.has(gaze.id): return {}
+	var body: Node3D = objects[gaze.id]
+	var top := body.global_position + (Vector3(0, 0.5, 0) if body is RigidBody3D else body.global_basis * LabObjects.tag(gaze.id))
+	if camera.is_position_behind(top) or not get_viewport().get_visible_rect().has_point(camera.unproject_position(top)): top = aimed.point
+	return {gaze.id: {"title": _object_name(gaze.id), "note": "" if last_target != gaze.id else Text.t("in_reach" if last_contact else "out_of_reach"), "at": camera.unproject_position(top)}}
+
 func _heat_category(temperature: int) -> String:
 	if temperature < 35: return "cool"
 	if temperature < 65: return "warm"

@@ -2,6 +2,7 @@ extends Control
 ## An object's name on a small paper tag, tied to it by a hairline, like a note pinned to a field sketch. The aimed object's
 ## tag also says whether it can be reached. The node sits at the object's point on screen; the tag hangs above it.
 const ThemeBuilder = preload("res://ui/theme_builder.gd")
+const Rules = preload("res://scripts/focus_rules.gd")
 const LEADER := 22.0
 var tokens
 var title := ""
@@ -33,7 +34,7 @@ func is_wanted() -> bool:
 	return _wanted
 
 func _process(delta: float) -> void:
-	modulate.a = move_toward(modulate.a, 1.0 if _wanted else 0.0, delta * 7.0)
+	modulate.a = move_toward(modulate.a, float(_wanted), delta / (Rules.FADE_IN if _wanted else Rules.FADE_OUT))
 	visible = modulate.a > 0.0 or _wanted
 
 func _draw() -> void:

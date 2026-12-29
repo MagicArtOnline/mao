@@ -18,6 +18,10 @@ rendering_device/fallback_to_opengl3=true
 3d/sleep_threshold_angular=0.35
 
 [shader_globals]
+mao_drain={
+"type": "float",
+"value": 0.0
+}
 mao_blow={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

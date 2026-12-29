@@ -69,6 +69,10 @@ func cell_material() -> Material: return null
 ## handle that apply_heat receives. size is the box around the body.
 func build_prop(_body: Node3D, _id: String, _size: Vector3) -> Object: return null
 
+## The meshes that show the thing with this id, so that it can stay in colour while the rest goes grey. Default: whatever hangs under its body.
+func parts_of(_id: String, body: Node3D) -> Array:
+	return body.find_children("*", "MeshInstance3D", true, false)
+
 ## Shows a stone's heat. temperature is the model's, band the coarse category "cool" | "warm" | "hot" (the lab's own, the same
 ## one the read-out uses). Called every physics frame; cheap and idempotent.
 func apply_heat(_handle: Object, _body: Node3D, _temperature: int, _band: String) -> void: pass

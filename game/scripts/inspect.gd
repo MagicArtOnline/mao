@@ -1,40 +1,39 @@
-extends CanvasLayer
-## Looking closely at one thing. RMB on an object starts it: the view leans in a little, everything else goes soft and dim, and a panel beside the
-## object says what the touch told (ui/inspect_panel.gd). It shows the reading as it was taken; it never reads again by itself, never
-## says a number the player could not feel, and says "unknown", with the reason, for a thing out of reach.
+extends Node
+## Looking closely at one thing. RMB on an object starts it: the world around loses its colour, the thing itself keeps it and shows more of
+## itself (look/reading/grey_world.gd), and a panel beside it says what the touch told (ui/inspect_panel.gd). It shows the reading as it
+## was taken; it never reads again by itself, never says a number the player could not feel, and says "unknown", with the reason, for a
+## thing out of reach.
 ##
-## The world keeps running. It ends on RMB again, a cast, Esc, walking away, looking away, an open page, a load or a reset.
-## The lab tells it what was read (start) and asks it to stop (stop, drop); the rest it notices itself.
+## The world keeps running; only its picture is grey. It ends on RMB again, a cast, Esc, walking away, looking away, an open page, a load
+## or a reset. The lab tells it what was read (start) and asks it to stop (stop, drop); the rest it notices itself.
 const Text = preload("res://scripts/workbench_text.gd")
 const Materials = preload("res://look/fx/materials.gd")
-## Seconds to lean in and out.
-const EASE := 0.25
+const Rules = preload("res://scripts/focus_rules.gd")
+const GreyWorld = preload("res://look/reading/grey_world.gd")
+const Bands = preload("res://ui/warmth_scale.gd")
 ## Metres the player may shift before the attention breaks.
 const STEP_AWAY := 0.6
-const MAX_CORNERS := 8
+## Where a second line of the panel may point on the thing: steps around the touched place, as a share of the thing's size.
+const SURFACE_STEPS := [Vector2(-0.24, 0.24), Vector2(0.24, 0.24), Vector2(0, 0.3), Vector2(-0.3, 0), Vector2(0.3, 0), Vector2(0, -0.26)]
 
 var lab
-var lens := ColorRect.new()
+var grey := GreyWorld.new()
 ## The thing looked at ("" none) and what the panel says about it.
 var id := ""
 var facts := {}
-## 0..1, how far the view has leaned in; it runs on after id is empty until the view is normal again.
+## 0..1, how far the grey has run out; it runs on after id is empty until the colour is back.
 var amount := 0.0
+## 0..1, how far the panel and the light on the thing have come.
+var attention := 0.0
 var _outline := PackedVector2Array()
+var _surface := Vector3.INF
 var _stood := Vector3.ZERO
 var _age := 0.0
 
 func _init(host) -> void:
 	lab = host
 	name = "inspect"
-	layer = 0  # over the world, under the HUD
-	var material := ShaderMaterial.new()
-	material.shader = preload("res://ui/inspect_lens.gdshader")
-	lens.material = material
-	lens.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lens.visible = false
-	add_child(lens)
-	lens.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(grey)
 
 func active() -> bool:
 	return id != ""
@@ -46,54 +45,69 @@ func start(target: String, band: String, reason: String = "") -> void:
 	_age = 0.0
 	facts = {"title": lab._object_name(target), "material": Text.t("material_" + Materials.name_of(lab.objects[target])), "band": band, "reason": Text.t("read_out_of_reach", [Text.reason(reason)]) if band == "" else "",
 		"beat": lab.model.beat(), "unknown": (["inspect_how_warm"] if band == "" else ["inspect_exact"]) + ["inspect_inside", "inspect_weight"]}
+	var body: Node3D = lab.objects[target]
+	var box: AABB = lab.fx.box_of(body)
+	var touch: Vector3 = lab._contact_place(target).target
+	grey.begin(body, lab.look.parts_of(target, body), box, touch, lab.camera.global_transform, band, Bands.color(band, lab.hud.tokens))
+	_surface = _other_place(body, box, touch)
 	lab.hud.inspect_panel.show_facts(facts)
-	lab.hud.set_inspecting(true)
 
-## Ends it; the view eases back. Returns false when there was nothing to end.
+## Ends it; the colour flows back. Returns false when there was nothing to end.
 func stop() -> bool:
 	if id == "": return false
 	id = ""
-	lab.hud.set_inspecting(false)
 	return true
 
 ## Ends it at once: a load or a reset is another moment.
 func drop() -> void:
 	stop()
 	amount = 0.0
+	attention = 0.0
 	_apply()
 
 func _process(delta: float) -> void:
 	if id != "":
 		_age += delta
 		if _broken(): stop()
-	if id == "" and amount == 0.0: return
-	amount = move_toward(amount, 1.0 if id != "" else 0.0, delta / EASE)
-	if id != "":
+	if id == "" and amount == 0.0 and attention == 0.0: return
+	var on := id != ""
+	var calm: bool = lab.fx.limiter.reduce
+	var seconds := (Rules.CALM_DRAIN if calm else Rules.DRAIN) if on else (Rules.CALM_RETURN if calm else Rules.RETURN)
+	amount = move_toward(amount, float(on), delta / seconds)
+	attention = move_toward(attention, float(on), delta / Rules.ATTEND)
+	if on:
 		_outline = outline(lab.camera, lab.objects[id], lab.fx.box_of(lab.objects[id]))
-		lab.hud.inspect_panel.place(_outline, _age)
+		lab.hud.inspect_panel.place(_outline, _age, _on_screen(grey.touched()), _on_screen(lab.objects[id].global_transform * _surface) if _surface.is_finite() else Vector2.INF)
 	_apply()
 
 ## True when the player has turned to something else.
 func _broken() -> bool:
 	if not is_instance_valid(lab.objects.get(id)) or lab.hud.help.visible or (lab.workbench != null and lab.workbench.is_open): return true
 	if lab.player.global_position.distance_to(_stood) > STEP_AWAY: return true
-	var at: Vector3 = lab.objects[id].global_position
-	if lab.camera.is_position_behind(at): return true
-	return not Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size).has_point(lab.camera.unproject_position(at))
+	return not _in_view(lab.objects[id].global_position) and not _in_view(grey.touched())
+
+func _in_view(at: Vector3) -> bool:
+	return Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size).has_point(_on_screen(at))
+
+func _on_screen(at: Vector3) -> Vector2:
+	return Vector2.INF if lab.camera.is_position_behind(at) else lab.camera.unproject_position(at)
 
 func _apply() -> void:
-	var eased := smoothstep(0.0, 1.0, amount)
+	var eased := smoothstep(0.0, 1.0, attention)
 	lab.fx.feel.closer = eased
 	lab.hud.inspect_panel.set_shown(eased)
-	lens.visible = amount > 0.0
-	if not lens.visible: return
-	var corners := _outline.duplicate()
-	corners.resize(MAX_CORNERS)
-	var material: ShaderMaterial = lens.material
-	material.set_shader_parameter("amount", eased)
-	material.set_shader_parameter("count", mini(_outline.size(), MAX_CORNERS))
-	material.set_shader_parameter("corners", corners)
-	material.set_shader_parameter("view", get_viewport().get_visible_rect().size)
+	lab.hud.set_inspecting(eased)
+	grey.show_state(amount, eased, lab.fx.limiter.reduce)
+
+## A visible place on the thing away from the touched one, in its own space, for the line that speaks of what it is made of; INF without one.
+func _other_place(body: Node3D, box: AABB, touch: Vector3) -> Vector3:
+	var eye: Vector3 = lab.camera.global_position
+	var span := minf(box.size.length() * 0.7, eye.distance_to(touch) * 0.5)
+	for step: Vector2 in SURFACE_STEPS:
+		var toward: Vector3 = touch + (lab.camera.global_basis.x * step.x + lab.camera.global_basis.y * step.y) * span
+		var hit: Dictionary = lab._ray(eye, eye + (toward - eye) * 1.6, [lab.player.get_rid()])
+		if hit.get("collider") == body: return body.global_transform.affine_inverse() * hit.position
+	return Vector3.INF
 
 ## The outline of an object on the screen: the hull of its box's corners, clockwise or not, without a repeated end point.
 static func outline(camera: Camera3D, body: Node3D, box: AABB) -> PackedVector2Array:

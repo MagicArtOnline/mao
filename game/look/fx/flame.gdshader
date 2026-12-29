@@ -2,6 +2,7 @@
 // x.x width, y.y height; INSTANCE_CUSTOM.x = seed, y = how strong this tongue is now.
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, skip_vertex_transform, shadows_disabled, fog_disabled;
+#include "res://look/reading/dead.gdshaderinc"
 #include "surface.gdshaderinc"
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform float now = 0.0;
@@ -43,6 +44,6 @@ void fragment() {
 	c = mix(c, vec3(1.0, 0.50, 0.10), smoothstep(0.35, 0.70, heat));
 	c = mix(c, vec3(1.0, 0.82, 0.48), smoothstep(0.70, 1.05, heat));
 	float a = smoothstep(0.0, 0.45, f);
-	ALBEDO = c * a * gain * (0.75 + 0.7 * heat);
+	ALBEDO = drained(c * a * gain * (0.75 + 0.7 * heat), MAGIC_KEEP);
 	ALPHA = a * 0.62;
 }

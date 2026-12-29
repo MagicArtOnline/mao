@@ -2,6 +2,7 @@
 // Compatibility renderer never shows it (heat_fx.gd).
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform, shadows_disabled, fog_disabled;
+#include "res://look/reading/dead.gdshaderinc"
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear, repeat_disable;
@@ -27,7 +28,7 @@ void fragment() {
 	float b = texture(noise_tex, vec2(p.x * 0.23 - seed, p.y * 0.60 - flow * 0.80)).r - 0.5;
 	float mask = pow(clamp(1.0 - p.x * p.x, 0.0, 1.0), 2.0) * smoothstep(0.0, 0.25, p.y) * smoothstep(1.0, 0.35, p.y) * strength;
 	vec2 bend = vec2(a, b) * 0.030 * mask / max(-VERTEX.z * 0.45, 0.6);
-	ALBEDO = textureLod(screen_tex, SCREEN_UV + bend, 0.0).rgb;
+	ALBEDO = drained(textureLod(screen_tex, SCREEN_UV + bend, 0.0).rgb, 0.0);
 	ALPHA = smoothstep(0.0, 0.12, mask);
 #endif
 }
