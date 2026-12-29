@@ -26,7 +26,7 @@ public partial class Creator
     {
         if (_points.TryGetValue((h, right), out int found)) return found;
         System.Numerics.Vector3 home = right ? h.Home with { X = -h.Home.X } : h.Home;
-        return _points[(h, right)] = Enumerable.Range(0, _body.PointCount).MinBy(i => System.Numerics.Vector3.DistanceSquared(_body.Reference[i], home));
+        return _points[(h, right)] = _body.SkinPoints.MinBy(i => System.Numerics.Vector3.DistanceSquared(_body.Reference[i], home));
     }
 
     /// <summary>The marks that can be seen now, with their places on the screen.</summary>

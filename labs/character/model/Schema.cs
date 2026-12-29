@@ -174,7 +174,8 @@ public static class Schema
         void On(string part, bool more = false) => (group, detail) = (part, more);
 
         // Numbers 1 to 98 are the entries of the first version, in its order. 110 to 199 body, 200 to 299 face, 300 to 499 the
-        // right sides, 600 to 699 hair and skin surface.
+        // right sides, 600 to 699 hair and skin surface,
+        // 700 to 799 the mix of faces and the resting look.
         On("Build");
         Slide(1, "height", "Height", "145 cm", "210 cm", 83);
         Slide(2, "body_type", "Body type", "feminine", "masculine");
@@ -251,6 +252,10 @@ public static class Schema
         Slide(149, "ankle", "Ankles", "slim", "broad");
 
         On("Face");
+        Choose(700, "face_one", "First face", Faces.Names("average"));
+        Choose(701, "face_two", "Second face", Faces.Names("average"));
+        Slide(702, "face_mix", "Mix of the two", "first", "second", 0);
+        Slide(703, "face_strength", "How much of them", "average", "strong");
         Slide(18, "face_a", "Face base 1", "less", "more");
         Slide(19, "face_b", "Face base 2", "less", "more");
         Slide(20, "face_c", "Face base 3", "less", "more");
@@ -259,9 +264,18 @@ public static class Schema
         Slide(42, "uneven", "Unevenness", "none", "clear", 60);
         On("Face", true);
         Choose(43, "uneven_kind", "Unevenness kind", ["1", "2", "3", "4", "5", "6", "7", "8"]);
+        Choose(704, "shape_from", "Shape of the head from", Faces.Names("the mix"));
+        Choose(705, "eyes_from", "Eyes from", Faces.Names("the mix"));
+        Choose(706, "nose_from", "Nose from", Faces.Names("the mix"));
+        Choose(707, "mouth_from", "Mouth from", Faces.Names("the mix"));
+        Choose(708, "ears_from", "Ears from", Faces.Names("the mix"));
         Slide(200, "nose_lean", "Nose leans", "right", "left");
         Slide(201, "mouth_lean", "Mouth leans", "right", "left");
         Slide(202, "jaw_lean", "Jaw leans", "right", "left");
+        On("Face");
+        Slide(709, "rest_mouth", "Resting mouth", "serious", "friendly");
+        Slide(710, "rest_brow", "Resting brows", "stern", "open");
+        Slide(711, "rest_lids", "Resting lids", "sleepy", "awake");
         On("Head");
         Slide(203, "face_weight", "Face weight", "thin", "full");
         Slide(204, "head_square", "Face outline", "oval", "square");

@@ -23,13 +23,15 @@ godot-mono --path labs/character res://shots.tscn -- out=DIR who=0,3,random:7 vi
 | `view/`, `shaders/` | the Godot side: meshes, materials, creator screen, picture taker |
 | `ui/` | a frozen copy of four files of `game/ui`, so that the screen looks like the game |
 | `data/body.bin` | the baked body |
+| `data/face.bin` | the baked head: faces, expressions, mouth inside, lids; its licence is `data/FACE-LICENSE.txt` |
 | `data/hair.bin`, `data/textures/` | hair as strips on the average head, and three small pictures: strands, skin, face |
 | `tools/bake_body.py` | makes `body.bin` from the source data |
+| `tools/bake_face.py`, `tools/face/` | make `face.bin` from `body.bin` and the source of the head |
 | `tools/blender/` | makes the hair and the pictures in Blender, by script |
 | `checks/` | console checks, also run by `tools/run_all.py` |
 
 One body (one topology, 53 bones and two eyes) is formed by 411 sparse blend shapes. The player gets 56 controls for the
-body and 96 for the face, 34 of which can differ from left to right: height 145 to 210 cm, a continuous feminine to
+body and 108 for the face, 34 of which can differ from left to right: height 145 to 210 cm, a continuous feminine to
 masculine axis, adult age, muscle, weight and length of each part of the limbs, and position, size and shape of every part
 of the face. Nothing is locked to a body type. Combinations that would look wrong are eased, and the creator says so. Skin,
 eyes, hair (21 styles or none), eight beards, stubble, six brow shapes, up to eight tattoos or scars from built-in
@@ -52,6 +54,37 @@ ornaments or an own drawing, and shirt or tunic, trousers, coat and boots are al
 Community packs for those tools carry other licences; none is used. Hair, clothes, eyes' surface detail, ornaments and
 all shaders are made here in code. No real person and no existing character was a model.
 
+## The head, its faces and expressions
+
+| | |
+|---|---|
+| Source | [USC-ICT/ICT-FaceKit](https://github.com/USC-ICT/ICT-FaceKit/tree/da5f95a607f5e6b37755b38d3385d7f2853732e5) at `da5f95a607f5e6b37755b38d3385d7f2853732e5`, the "Light" face model: the neutral head, 60 of its 100 identity shapes, 55 expression shapes |
+| Licence | MIT, Copyright (c) 2020 USC Institute for Creative Technologies: [LICENSE](https://github.com/USC-ICT/ICT-FaceKit/blob/da5f95a607f5e6b37755b38d3385d7f2853732e5/LICENSE), SHA-256 `b20a78d8fc51657e14f3e00c8abb538d786ad00aa63210328c22565e583167e1`. **Its text must go with every copy**: `data/FACE-LICENSE.txt` |
+| In git | `data/face.bin`, 3287125 bytes, SHA-256 `de59458b3e77c18b50f46b620a22dc97af75b6eba27b8266464319fdf38424be`, format `mao.lab.face/1` |
+| Not in git | the source checkout, the bake's Python packages |
+
+```sh
+uv run --with numpy,scipy,trimesh,embreex,rtree tools/bake_face.py --ict PATH-TO-ICT-FaceKit     # about a minute
+```
+
+- **One head, two layers.** The visible skin of head and upper neck is new. The old head of `body.bin` stays as a hidden
+  carrier: each new point is tied to a few old ones, so every older slider, drag mark, weight and age works on it unchanged.
+  The new skin starts on a plane round the neck and is sewn to the old ring there. In a shaped body the points of the old
+  body come first, the new head's from `BodyData.FaceFirst` on.
+- **Faces** (`Faces.cs`): 32 starting faces, each a random draw from the 60 identity shapes. They are nobody: no scan of a
+  person is in them. A record takes two, mixes them, and may take the shape of the head, eyes, nose, mouth or ears from
+  another. The body type also makes a face softer or stronger, the years move flesh and skin and not only add lines
+  (tables in `FaceShaper.cs`), and "uneven" adds a natural difference between the two sides.
+- **Expressions** (`Expressions.cs`, `FaceLife.cs`, `Speech.cs`): nine moods, a look direction with lids that follow, blinks
+  and small jumps of the eyes, and mouth shapes guessed from the letters of a text. They are momentary and not in the record;
+  only the resting mouth, brows and lids are. Up to 32 muscle groups work at once in the vertex shader
+  (`shaders/face.gdshaderinc`) from two pictures shared by all people. Brows, beard, lashes and the wet edge of the lid ride on the same
+  moves; lids slide over the eyeball and its clear front.
+- **Triangles**: head with mouth and eyes 21,479. If a whole character would pass 80,000, a lighter head (7,399) is drawn. Two
+  farther versions of the head are in the mesh for distance; clothes have none yet.
+
+In pictures: `res://shots.tscn -- who=0 view=portrait,eye,mouth light=studio face=Happy,blink:0.5,look:20:-10,say:hello`.
+
 ## Hair, beards, brows, lashes, skin and eyes
 
 All of it is our own work, made by scripts in `tools/blender/` with Blender 5.3 (its licence does not cover what is made
@@ -67,7 +100,7 @@ blender -b --factory-startup -P tools/blender/skin.py                  # data/te
 
 | File | Bytes | SHA-256 |
 |---|---|---|
-| `data/hair.bin` | 1491152 | `74ecaf80c6c59038b9b6e710cb88bc23541cab47fea20478fd6d3d3a06511375` |
+| `data/hair.bin` | 1491342 | `91f70e35fb70969e65391654b6741eb31bfc4367f833b084f2d2920c511b23a8` |
 | `data/textures/hair.png` | 808602 | `902678b5528a8954dfe6ca067c07225b5d4fd7d0610847266334aad0859a3b13` |
 | `data/textures/skin.png` | 601318 | `c1df395bbef52da429a772f164f8b8ff51427949e0b26be163090f4ade8db406` |
 | `data/textures/face.png` | 162262 | `8b0e1acc6b8263b96494e82cc69eb652610c5c2487a97d9336a5d2284205dfc8` |
@@ -150,7 +183,7 @@ server would run the same validation. In first person the head is not drawn and 
 - **Shapes**: some controls are quiet (ribcage width, back muscle, upper arm weight, back of the neck) and a few look alike
   (square jaw and wide chin). The edge of the underwear at the neckline is slightly jagged close up.
 - **Hands and feet** have few controls, because the source has few shapes for them; there are none for nails.
-- **Faces**: believable but related to each other, because all come from one source. There are no
-  expressions, no blinking and no speech.
+- **Faces**: made from statistics, so real single features (a scar, a broken nose, a strong fold) need a hand. Speech is guessed
+  from letters, not from sound. Teeth and tongue are the same for all people. Skin wrinkles do not deepen with an expression.
 - **Motion**: idle and walk are simple formulas to judge shapes in motion, not animation. Cloth does not simulate.
-- Distance versions, hats, jewellery and gloves do not exist.
+- Distance versions of clothes, hats, jewellery and gloves do not exist.

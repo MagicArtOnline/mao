@@ -1,7 +1,7 @@
 shader_type spatial;
 #include "common.gdshaderinc"
-// The eye. UV = place on the front in eye radii, UV2.x = 0 left, 1 right, UV2.y and CUSTOM0.w = distance from the edge of the upper
-// and lower lid in eye radii. The iris is a shallow bowl under a clear front: the view is bent at the front and followed down to it.
+// The eye. UV = place on the front in eye radii, UV2.x = 0 left, 1 right, CUSTOM0.xyz = direction from
+// its centre. The edges of the lids come as curves, new for every picture, because both eye and lids move. The iris is a shallow bowl under a clear front: the view is bent at the front and followed down to it.
 uniform bool first_person = false;
 uniform vec3 iris_left : source_color = vec3(0.35, 0.22, 0.12);
 uniform vec3 iris_right : source_color = vec3(0.35, 0.22, 0.12);
@@ -12,18 +12,25 @@ uniform float ring = 0.5;
 uniform float pupil = 0.36;
 uniform float age = 0.1;
 const float IRIS = 0.475;
-varying float below_upper;
-varying float above_lower;
+const int STEPS = 9;
+uniform vec4 lid_edges[9]; // across the eye from -1 to 1: height of the left upper, left lower, right upper, right lower edge, in eye radii
+uniform mat4 eye_in_head[2];
+uniform mat4 eye_now[2];
+varying vec3 way;
 
 void vertex() {
-	below_upper = UV2.y;
-	above_lower = CUSTOM0.w;
+	way = CUSTOM0.xyz;
 }
 
 void fragment() {
 	if (first_person) discard;
 	bool right = UV2.x > 0.5;
-	vec3 side_x = normalize((MODEL_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xyz), side_y = normalize((MODEL_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz), front = normalize((MODEL_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
+	vec3 seen = mat3(eye_in_head[right ? 1 : 0]) * way;
+	float step_ = clamp((seen.x + 1.0) * 0.5 * float(STEPS - 1), 0.0, float(STEPS - 1) - 0.001), part = fract(step_);
+	vec4 edges = mix(lid_edges[int(step_)], lid_edges[int(step_) + 1], part);
+	float below_upper = (right ? edges.z : edges.x) - seen.y, above_lower = seen.y - (right ? edges.w : edges.y);
+	mat3 turned = mat3(MODEL_MATRIX) * mat3(eye_now[right ? 1 : 0]);
+	vec3 side_x = normalize(turned[0]), side_y = normalize(turned[1]), front = normalize(turned[2]);
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), into = refract(normalize((INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz), n, 1.0 / 1.336);
 	float r0 = length(UV);
 	float depth = 0.23 * (1.0 - smoothstep(0.10, IRIS * 1.04, r0)); // the bowl is deepest at the pupil
@@ -38,13 +45,13 @@ void fragment() {
 	if (pattern == 1) wave = 0.5 + 0.5 * cos(a * 9.0 + 2.0 * noise3(vec3(dir * 3.0, turn)));
 	else if (pattern == 2) wave = 0.5 + 0.5 * cos(r * 24.0 + 3.0 * noise3(vec3(dir * 4.0, turn)));
 	else if (pattern == 3) wave = smoothstep(0.62, 0.70, noise3(vec3(q * 30.0, turn)));
-	vec3 iris = base * mix(0.45, 1.45, thread);
+	vec3 iris = base * mix(0.62, 1.25, thread);
 	float collar = 1.0 - smoothstep(0.42, 0.68, r + (wave - 0.5) * (pattern == 1 ? 0.34 : 0.18));
-	iris = mix(iris, inner * mix(0.70, 1.45, thread), collar * 0.8);
+	iris = mix(iris, inner * mix(0.78, 1.22, thread), collar * 0.7);
 	if (pattern >= 2) iris = mix(iris, inner * 1.15, (pattern == 2 ? wave * 0.35 : wave * 0.7) * (1.0 - collar));
 	iris *= 1.0 - (0.45 + 0.50 * ring) * smoothstep(0.70, 1.0, r);
 	// light that enters above gathers on the far side of the bowl
-	iris *= mix(1.75, 0.60, smoothstep(-0.75, 0.55, (q.y + 0.25 * q.x) / IRIS));
+	iris *= mix(1.45, 0.55, smoothstep(-0.75, 0.55, (q.y + 0.25 * q.x) / IRIS));
 	float hole = 1.0 - smoothstep(pupil - 0.05, pupil + 0.035, r + (thread - 0.5) * 0.02);
 	iris = mix(iris, vec3(0.003), hole);
 
@@ -56,10 +63,14 @@ void fragment() {
 	float edge = smoothstep(0.90, 1.08, r + (noise3(vec3(dir * 6.0, 2.0)) - 0.5) * 0.06);
 	vec3 c = mix(iris, white, edge);
 
+	// the small red flesh in the corner beside the nose
+	float corner = smoothstep(0.60, 0.80, right ? seen.x : -seen.x) * (1.0 - smoothstep(0.02, 0.16, min(below_upper, above_lower)) * 0.5);
+	c = mix(c, lin(vec3(0.74, 0.42, 0.38)), corner * 0.85);
+
 	// the lids and lashes stand over the eye: a dark contact below the upper one, a soft one all round, and the ball turns away
 	float shut = (1.0 - smoothstep(0.0, 0.30, below_upper)) * 0.62 + (1.0 - smoothstep(0.0, 0.07, below_upper)) * 0.30;
 	float low = (1.0 - smoothstep(0.0, 0.10, above_lower)) * 0.28;
-	float open = clamp(1.0 - shut - low, 0.05, 1.0) * mix(0.50, 1.0, smoothstep(1.0, 0.45, abs(UV.x)));
+	float open = clamp(1.0 - shut - low, 0.05, 1.0) * mix(0.50, 1.0, smoothstep(1.0, 0.45, abs(seen.x)));
 	// the line of tears on the lower lid: bright because it is a small lying mirror
 	float wet = smoothstep(0.075, 0.045, above_lower) * smoothstep(0.0, 0.02, above_lower);
 	ALBEDO = c * open;
