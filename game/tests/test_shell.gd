@@ -95,10 +95,10 @@ func _settings_section() -> void:
 
 func _keys_section() -> void:
 	Controls.install()
-	var other := Controls.rebind(Controls.MOVE_FORWARD, {"key": KEY_I})
-	check(other == "" and Controls.label(Controls.MOVE_FORWARD) == "I" and Controls.changed().keys() == [Controls.MOVE_FORWARD], "a free key is taken over and is the only change")
+	var other := Controls.rebind(Controls.MOVE_FORWARD, {"key": KEY_O})
+	check(other == "" and Controls.label(Controls.MOVE_FORWARD) == "O" and Controls.changed().keys() == [Controls.MOVE_FORWARD], "a free key is taken over and is the only change")
 	other = Controls.rebind(Controls.MOVE_FORWARD, {"key": KEY_S})
-	check(other == Controls.MOVE_BACK and Controls.binding(Controls.MOVE_BACK).key == KEY_I, "a taken key is swapped, so no action loses its key")
+	check(other == Controls.MOVE_BACK and Controls.binding(Controls.MOVE_BACK).key == KEY_O, "a taken key is swapped, so no action loses its key")
 	check(Controls.rebind(Controls.RELEASE_CURSOR, {"key": KEY_P}) == "" and Controls.binding(Controls.RELEASE_CURSOR).key == KEY_ESCAPE, "Esc cannot be moved")
 	Controls.rebind(Controls.JUMP, {"key": KEY_ESCAPE})
 	check(Controls.binding(Controls.JUMP).key == KEY_SPACE, "and nothing can be moved onto Esc")

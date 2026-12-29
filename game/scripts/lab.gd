@@ -18,6 +18,7 @@ const Cultivation = preload("res://scripts/cultivation.gd")
 const StrongPlaces = preload("res://look/strong_places.gd")
 const Hud = preload("res://ui/hud.gd")
 const Reticle = preload("res://ui/reticle.gd")
+const Pages = preload("res://screens/pages.gd")
 const View = preload("res://view/view.gd")
 const Avatar = preload("res://body/avatar.gd")
 const SAVE_FILE := "user://magic-sandbox-v1.save"
@@ -38,6 +39,8 @@ const MOUSE_TURN := 0.0025
 const HAND := Vector3(0.34, -0.4, -0.6)
 ## Esc was pressed and nothing was open that it could close. Without a listener (the scene started alone) the mouse is released instead.
 signal menu_wanted
+## The player wants a section of the game screen (screens/pages.gd).
+signal screen_wanted(section: String)
 ## Set before the node enters the tree to build the world in steps (shell/world_loader.gd): _ready then only prepares, the caller runs
 ## build_steps() one after the other and ends with begin().
 var staged := false
@@ -436,6 +439,7 @@ func _on_action(event: InputEvent) -> void:
 	elif Controls.pressed(event, Controls.TIME_OF_DAY): _report(Text.t("time_of_day_" + look.next_time_of_day()))
 	elif Controls.pressed(event, Controls.REDUCE_FLASHES): _toggle_reduce_flashes()
 	elif Controls.pressed(event, Controls.RELEASE_CURSOR) and not inspect.stop(): _want_menu()
+	elif Pages.asked_by(event) != "": screen_wanted.emit(Pages.asked_by(event))
 	_update_hud()
 
 func _want_menu() -> void:
