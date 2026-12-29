@@ -88,7 +88,7 @@ func box(t: Transform3D, size: Vector3, bevel := 0.02, col := Color.WHITE, jitte
 		tri(ids[i][0], ids[i][1], ids[i][2])
 
 
-## A thin plate seen from above and from its rim, for shingles by the hundred: the top is a little smaller than the foot.
+## A thin plate for shingles by the hundred: the top is a little smaller than the foot.
 func plate(t: Transform3D, size: Vector3, bevel: float, col: Color) -> void:
 	var off := Vector2(rng.randf() * 7.0, rng.randf() * 7.0)
 	var tint := col * rng.randf_range(0.86, 1.12)
@@ -102,6 +102,9 @@ func plate(t: Transform3D, size: Vector3, bevel: float, col: Color) -> void:
 			rows[k].append(vert(t * p, (t.basis * (Vector3.UP + s * (0.12 + 0.9 * k))).normalized(), Vector2(p.x, p.z) + off, tint))
 	quad(rows[0][0], rows[0][1], rows[0][2], rows[0][3])
 	for i in 4: quad(rows[0][i], rows[0][(i + 1) % 4], rows[1][(i + 1) % 4], rows[1][i])
+	var under := []
+	for corner in rows[1]: under.append(vert(v[corner], (t.basis * Vector3.DOWN).normalized(), uv[corner], tint))
+	quad(under[0], under[1], under[2], under[3])
 
 
 ## A timber between two points.
