@@ -43,6 +43,13 @@ look prints `RENDERINFO` with its draw calls and primitives (software renderer n
 | `wb_dropdown` | the list of steps that can feed an input |
 | `wb_cast_trace` | after Cast and three beat steps, trace visible |
 | `wb_refused` | a cast refused (a heat node with unwired inputs), with its reason |
+| `title` | the title screen of the game (`shell/`) |
+| `loading` | the loading screen, part of the way |
+| `pause` | the game menu over the standing world |
+| `settings` | the first page of the settings |
+
+`SHOT_PAGES=1` adds the other pages of the shell (more settings, controls, credits, a question) when one of its four states is asked for.
+`SHOT_DRIVER=shell_art` makes the title picture, the boot picture and the icon themselves (see `shell_art.gd`).
 
 ## How states are reached
 

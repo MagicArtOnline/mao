@@ -2,14 +2,15 @@ extends RefCounted
 ## The one table of what the player can press. Every key the lab, the world and the spell workbench react to is an
 ## InputMap action named here; nothing else in game/scripts mentions a KEY_* constant. To rebind a key, edit its row in
 ## BINDINGS (or define an action of the same name in project.godot: a name that is already in the InputMap is left
-## alone, so the project setting wins). There is no rebinding UI.
+## alone, so the project setting wins). The player changes keys on the Controls page; shell/settings_book.gd keeps them.
 ##
 ## Keys are PHYSICAL keys (the key's place on the keyboard, not the letter it prints), so WASD stays WASD on other
 ## layouts. That also means "Ctrl+Z" is the key in Z's place. Rows with "ctrl"/"shift" are matched exactly: Ctrl+Z is
 ## undo, Ctrl+Shift+Z is the second redo binding and never undo.
 ##
 ## "scope" says where an action is read: lab (the walking lab, ignored while the workbench is open), world (only the
-## terrain-lab scene), workbench (only while the overlay is open). It is documentation for PLAY.md, not enforcement.
+## terrain-lab scene), workbench (only while the overlay is open), shell (always, menus included). It is documentation for PLAY.md, and it
+## says which keys the player may change (can_rebind).
 const MOVE_FORWARD := "mao_move_forward"
 const MOVE_BACK := "mao_move_back"
 const MOVE_LEFT := "mao_move_left"
@@ -40,8 +41,9 @@ const WORKBENCH_REDO := "mao_workbench_redo"
 const WORKBENCH_REDO_ALT := "mao_workbench_redo_alt"
 const WORKBENCH_CAST := "mao_workbench_cast"
 const WORKBENCH_CAST_PAD := "mao_workbench_cast_pad"
+const FULLSCREEN := "mao_fullscreen"
 
-## action -> {scope, what, keys: [{key, ctrl?, shift?}]}. Order is the order PLAY.md lists them in.
+## action -> {scope, what, keys: [{key, ctrl?, shift?, alt?}]}. Order is the order PLAY.md lists them in.
 const BINDINGS := {
 	MOVE_FORWARD: {"scope": "lab", "what": "Move forward", "keys": [{"key": KEY_W}]},
 	MOVE_BACK: {"scope": "lab", "what": "Move back", "keys": [{"key": KEY_S}]},
@@ -61,7 +63,7 @@ const BINDINGS := {
 	SAVE: {"scope": "lab", "what": "Save the world", "keys": [{"key": KEY_F5}]},
 	LOAD: {"scope": "lab", "what": "Load the saved world", "keys": [{"key": KEY_F9}]},
 	RESET: {"scope": "lab", "what": "Reset the world (the save is kept)", "keys": [{"key": KEY_R}]},
-	RELEASE_CURSOR: {"scope": "lab", "what": "Release the mouse cursor", "keys": [{"key": KEY_ESCAPE}]},
+	RELEASE_CURSOR: {"scope": "lab", "what": "Close what is open, else the game menu", "keys": [{"key": KEY_ESCAPE}]},
 	HELP: {"scope": "lab", "what": "Show or hide the controls page", "keys": [{"key": KEY_F1}]},
 	DEBUG: {"scope": "lab", "what": "Show or hide the debug overlay", "keys": [{"key": KEY_F3}]},
 	TIME_OF_DAY: {"scope": "lab", "what": "Change the time of day (visual only)", "keys": [{"key": KEY_T}]},
@@ -73,7 +75,16 @@ const BINDINGS := {
 	WORKBENCH_REDO_ALT: {"scope": "workbench", "what": "Redo (second binding)", "keys": [{"key": KEY_Z, "ctrl": true, "shift": true}]},
 	WORKBENCH_CAST: {"scope": "workbench", "what": "Cast the open graph", "keys": [{"key": KEY_ENTER, "ctrl": true}]},
 	WORKBENCH_CAST_PAD: {"scope": "workbench", "what": "Cast (keypad Enter)", "keys": [{"key": KEY_KP_ENTER, "ctrl": true}]},
+	FULLSCREEN: {"scope": "shell", "what": "Full screen or window", "keys": [{"key": KEY_F11}, {"key": KEY_ENTER, "alt": true}]},
 }
+
+## Scopes whose modifiers must match exactly. In the world they need not, because Shift and Ctrl are held to run and sink.
+const EXACT_SCOPES := ["workbench", "shell"]
+## Actions of the lab the player cannot move: Esc always leads out.
+const FIXED := [RELEASE_CURSOR]
+## Keys no action may be moved to: they belong to the system or to the menus.
+const RESERVED_KEYS := [KEY_ESCAPE, KEY_F11, KEY_META, KEY_ALT, KEY_PRINT, KEY_CAPSLOCK, KEY_NUMLOCK, KEY_SCROLLLOCK]
+const MODIFIER_KEYS := [KEY_SHIFT, KEY_CTRL]
 
 ## Pairs that share a key on purpose because they are read in different places (Esc releases the cursor in the lab
 ## and closes the overlay; the lab ignores everything while the overlay is open).
@@ -95,22 +106,88 @@ static func _key_event(row: Dictionary) -> InputEventKey:
 	ev.physical_keycode = row.key
 	ev.ctrl_pressed = row.get("ctrl", false)
 	ev.shift_pressed = row.get("shift", false)
+	ev.alt_pressed = row.get("alt", false)
 	ev.pressed = true
 	return ev
 
 ## True when event is a fresh press (not a key repeat) of the action. Works for real key events and for
-## InputEventAction, so a test can drive an action without naming a key. In the workbench modifiers must match exactly; in the
-## world they are ignored, because Shift and Ctrl are held to run and sink.
+## InputEventAction, so a test can drive an action without naming a key. EXACT_SCOPES says where modifiers must match exactly.
 static func pressed(event: InputEvent, action: String) -> bool:
 	if not (event is InputEventKey or event is InputEventAction): return false
 	if not event.is_pressed() or event.is_echo(): return false
 	install()
-	return event.is_action(action, BINDINGS.get(action, {}).get("scope") == "workbench")
+	return event.is_action(action, BINDINGS.get(action, {}).get("scope") in EXACT_SCOPES)
 
 ## Is the action held right now (movement).
 static func held(action: String) -> bool:
 	install()
 	return Input.is_action_pressed(action)
+
+## Forgets what is held, so that a key pressed in a menu does nothing in the world behind it. It counts again from its next press.
+static func let_go() -> void:
+	for action in BINDINGS:
+		if InputMap.has_action(action): Input.action_release(action)
+
+# ------------------------------------------------------------------ the player's own keys
+
+static func can_rebind(action: String) -> bool:
+	return BINDINGS.has(action) and BINDINGS[action].scope in ["lab", "world"] and not action in FIXED
+
+## The key an action has now, as a row of the table: {key, ctrl?, shift?}.
+static func binding(action: String) -> Dictionary:
+	install()
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventKey: return row_of(ev)
+	return {}
+
+static func row_of(event: InputEventKey) -> Dictionary:
+	var row := {"key": event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode}
+	if event.ctrl_pressed and row.key != KEY_CTRL: row.ctrl = true
+	if event.shift_pressed and row.key != KEY_SHIFT: row.shift = true
+	return row
+
+static func allowed(row: Dictionary) -> bool:
+	return row.get("key") is int and row.key > 0 and not row.key in RESERVED_KEYS
+
+## The other lab or world action on the same key, "" when it is free. Modifiers do not make a key free: the world ignores further ones.
+static func taken_by(row: Dictionary, action: String) -> String:
+	for other in BINDINGS:
+		if other != action and can_rebind(other) and binding(other).get("key") == row.key: return other
+	return ""
+
+## Gives an action another key. An action that had it takes the old one in exchange, so nothing is ever without a key. Returns the
+## action that was moved, or "".
+static func rebind(action: String, row: Dictionary) -> String:
+	if not can_rebind(action) or not allowed(row): return ""
+	var other := taken_by(row, action)
+	if other != "": _bind(other, binding(action))
+	_bind(action, row)
+	return other
+
+## Actions whose key is not the table's: {action: row}. This is what is stored.
+static func changed() -> Dictionary:
+	var out := {}
+	for action in BINDINGS:
+		if can_rebind(action) and binding(action) != BINDINGS[action].keys[0]: out[action] = binding(action)
+	return out
+
+static func reset_keys() -> void:
+	install()
+	for action in BINDINGS:
+		if can_rebind(action): _bind(action, BINDINGS[action].keys[0])
+
+## Takes over stored keys. Rows that make no sense are left out; if two actions end up on one key, all keys go back to the table's.
+static func restore(stored: Dictionary) -> void:
+	if stored.is_empty(): return
+	reset_keys()
+	for action in stored:
+		if action is String and can_rebind(action) and stored[action] is Dictionary and allowed(stored[action]): _bind(action, stored[action])
+	for action in BINDINGS:
+		if can_rebind(action) and taken_by(binding(action), action) != "": return reset_keys()
+
+static func _bind(action: String, row: Dictionary) -> void:
+	InputMap.action_erase_events(action)
+	InputMap.action_add_event(action, _key_event(row))
 
 ## An InputEventAction press, for tests and for any caller that has an action rather than a key.
 static func action_event(action: String) -> InputEventAction:
@@ -124,14 +201,17 @@ static func action_event(action: String) -> InputEventAction:
 static func key_event_for(action: String) -> InputEventKey:
 	return _key_event(BINDINGS[action].keys[0])
 
-## "Ctrl+Shift+Z" style label of the key an action is bound to now (an action defined in project.godot wins over the table).
+## "Ctrl+Shift+Z" style label of the key an action is bound to now (the player's own, project.godot's, or the table's).
 static func label(action: String) -> String:
 	install()
 	var bound: Array = InputMap.action_get_events(action).filter(func(e: InputEvent) -> bool: return e is InputEventKey)
-	var ev: InputEventKey = bound[0] if not bound.is_empty() else key_event_for(action)
+	return _key_name(bound[0] if not bound.is_empty() else key_event_for(action))
+
+static func _key_name(ev: InputEventKey) -> String:
 	var parts := PackedStringArray()
 	if ev.ctrl_pressed: parts.append("Ctrl")
 	if ev.shift_pressed: parts.append("Shift")
+	if ev.alt_pressed: parts.append("Alt")
 	var key := OS.get_keycode_string(ev.physical_keycode if ev.physical_keycode != KEY_NONE else ev.keycode)
 	parts.append(SHORT_NAMES.get(key, key))
 	return "+".join(parts)

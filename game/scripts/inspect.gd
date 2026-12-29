@@ -14,8 +14,8 @@ const Bands = preload("res://ui/warmth_scale.gd")
 ## Metres the player may shift before the attention breaks.
 const STEP_AWAY := 0.6
 ## Where a second line of the panel may point on the thing: steps around the touched place, as a share of the thing's size, for a panel on the
-## right; mirrored for one on the left, so that the lines do not run across the thing.
-const SURFACE_STEPS := [Vector2(0.24, 0.24), Vector2(0.12, 0.28), Vector2(0, 0.3), Vector2(0.3, 0.06), Vector2(-0.24, 0.24), Vector2(-0.3, 0), Vector2(0, -0.26)]
+## right; mirrored for one on the left, so that the lines do not run across the thing. Never below it: the two lines would cross.
+const SURFACE_STEPS := [Vector2(0.24, 0.24), Vector2(0.12, 0.28), Vector2(0, 0.3), Vector2(0.3, 0.06), Vector2(-0.24, 0.24), Vector2(-0.3, 0.02)]
 
 var lab
 var grey := GreyWorld.new()

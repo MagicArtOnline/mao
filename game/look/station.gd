@@ -58,7 +58,25 @@ func show_site(here: bool) -> void:
 	if daylight != null: daylight.show_site(here)
 
 func build_ground(host: Node3D) -> Dictionary:
-	var built := land.build(host, paint)
+	var out := {}
+	for step in ground_steps(host): out.merge(step.call(), true)
+	return out
+
+func ground_steps(host: Node3D) -> Array[Callable]:
+	var built := {"nodes": [], "triangles": 0, "props": 0, "grass": 0}
+	var steps := land.build_steps(host, paint, built)
+	steps.append(_build_scenery.bind(host, built))
+	for strip in Plants.GRASS_STRIPS:
+		steps.append(func() -> void: built.grass += built.plants.grass_strip(strip, GRASS_FULL if Daylight.full_quality() else GRASS_LIGHT))
+	# every step is asked for its part of the result; it is whole after the last one
+	var out: Array[Callable] = []
+	for step in steps:
+		out.append(func() -> Dictionary:
+			step.call()
+			return {"nodes": built.nodes, "stats": {"triangles": built.triangles, "props": built.props, "grass": built.grass}})
+	return out
+
+func _build_scenery(host: Node3D, built: Dictionary) -> void:
 	var scenery := Node3D.new()
 	scenery.name = "scenery"
 	host.add_child(scenery)
@@ -71,9 +89,10 @@ func build_ground(host: Node3D) -> Dictionary:
 	fittings = {"wall": buildings.hut_fittings, "mast": buildings.mast_fittings}
 	var plants := Plants.new(scenery, paint, land)
 	plants.trees()
-	var grass := plants.grass(GRASS_FULL if Daylight.full_quality() else GRASS_LIGHT)
 	if daylight != null: daylight.adopt([buildings, camp, plants], buildings.window)
-	return {"nodes": built.nodes + [scenery], "stats": {"triangles": built.triangles, "props": camp.prop_count, "grass": grass}}
+	built.nodes.append(scenery)
+	built.props = camp.prop_count
+	built.plants = plants
 
 func site_chunk(solid: Callable, x0: int, x1: int, z0: int, z1: int, size_y: int, original: Callable = Callable()) -> Dictionary:
 	return earth.build(solid, original, x0, x1, z0, z1, size_y)

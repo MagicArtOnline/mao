@@ -32,6 +32,7 @@ A look extends `look.gd` and implements:
 | `id()`, `title()` | its registry name and a one-line description |
 | `build_environment(host, camera_node)` | add sky, sun light, fog and environment; return `{"sun", "nodes"}` |
 | `build_ground(host)` | add the floor look and the decorative landscape (never editable, never saved); return `{"nodes", "stats"}` |
+| `ground_steps(host)` | optional: the same work as `build_ground` in pieces, so the loading screen keeps moving |
 | `site_chunk(solid, x0, x1, z0, z1, size_y, original)` | turn the cells of one chunk of the editable site into `{"mesh", "faces"}`. What is seen is what is touched: the mesh is also the collision. It may follow the cell faces or round them, but every solid cell stays visible and solid, every empty cell stays open, and the surface stays within `CellPick.REACH` of the cells. Optional: `"shapes"`, the same surface as ready collision shapes, and `"dressing"`, a node of loose things without colliders. `original`, when valid, tells whether a cell was solid before any edit |
 | `site_margin()` | optional: how many cells away an edit can still change the surface (default 1); chunks that near are built again |
 | `prepare_site(solid, chunks, size_y, original)` | optional: told which chunks are about to be built, so a look can work on them side by side |

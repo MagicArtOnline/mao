@@ -32,7 +32,9 @@ func _run() -> void:
 		for i in 3: await physics_frame
 		lab.workbench.auto_beat = false
 		lab.inspect.set_process(false)
-		if id == LookRegistry.names()[0]: await _names_section()
+		if id == LookRegistry.names()[0]:
+			await _names_section()
+			await _shell_section()
 		await _grey_section(id)
 		lab.queue_free()
 		await process_frame
@@ -188,3 +190,34 @@ func _grey_section(look: String) -> void:
 	check(grey._grey.get_shader_parameter("even") == 1.0 and grey._grey.get_shader_parameter("amount") < 0.2, look + ": with calm effects there is no wave, the picture changes slowly as a whole")
 	inspect.drop()
 	lab.fx.limiter.reduce = false
+
+# ------------------------------------------------------------------ together with the menu and the loading screen
+
+func _shell_section() -> void:
+	var inspect = lab.inspect
+	var grey = inspect.grey
+	var warmed := get_nodes_in_group("warm_up").filter(func(node: Node) -> bool: return grey.is_ancestor_of(node) and not node.visible)
+	check(warmed.has(grey.veil) and warmed.any(func(node: Node) -> bool: return node.material_override == grey._surface), "both shaders of the grey world are drawn once while the game loads")
+	var asked := []
+	var ask := func() -> void: asked.append(true)
+	lab.menu_wanted.connect(ask)
+	var esc := InputEventKey.new()
+	esc.physical_keycode = KEY_ESCAPE
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	inspect.start("amber", "warm")
+	inspect.set_process(true)
+	await process_frame
+	paused = true
+	var before: float = inspect.amount
+	for i in 10: await process_frame
+	check(inspect.active() and inspect.amount == before, "the grey stands still while the menu holds the world")
+	paused = false
+	inspect.set_process(false)
+	lab._on_action(esc)
+	check(not inspect.active() and asked.is_empty(), "Esc ends the close look first")
+	lab._on_action(esc)
+	check(asked.size() == 1, "and only then asks for the menu")
+	lab.menu_wanted.disconnect(ask)
+	inspect.drop()
+	await process_frame

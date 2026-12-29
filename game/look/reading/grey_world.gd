@@ -17,10 +17,14 @@ const THING_ORDER := -119
 ## The render layer of what the reading light may touch.
 const LIT_LAYER := 1 << 19
 const DRAIN := "mao_drain"
+## Hidden things in this group are drawn once behind the loading screen, so that the first reading does not stutter (shell/warm_up.gd).
+const WARM_UP := "warm_up"
 const HUGE_BOX := AABB(Vector3.ONE * -1.0e6, Vector3.ONE * 2.0e6)
 
 var veil := MeshInstance3D.new()
 var lamp := OmniLight3D.new()
+## Only ever drawn while loading: a speck with the shader that the read thing gets.
+var sample := MeshInstance3D.new()
 var parts: Array[MeshInstance3D] = []
 var _body: Node3D
 var _touch := Vector3.ZERO
@@ -44,6 +48,14 @@ func _init() -> void:
 	veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	veil.visible = false
 	add_child(veil)
+	sample.mesh = BoxMesh.new()
+	sample.mesh.size = Vector3.ONE * 0.01
+	sample.material_override = _surface
+	sample.custom_aabb = HUGE_BOX
+	sample.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sample.visible = false
+	add_child(sample)
+	for hidden in [veil, sample]: hidden.add_to_group(WARM_UP)
 	lamp.light_cull_mask = LIT_LAYER
 	lamp.light_color = Rules.LAMP_COLOR
 	lamp.light_volumetric_fog_energy = 0.0

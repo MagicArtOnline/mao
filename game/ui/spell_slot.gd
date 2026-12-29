@@ -17,6 +17,7 @@ var _paper: StyleBox
 var _broken: StyleBox
 var _font: Font
 var _tween: Tween
+var _cap: KeyCap
 
 func _init(ui_tokens, icon_name: String, key: String, slot_title: String) -> void:
 	tokens = ui_tokens
@@ -33,9 +34,14 @@ func _init(ui_tokens, icon_name: String, key: String, slot_title: String) -> voi
 	_paper.shadow = 7
 	_paper.ticks = Color(tokens.paper_line, 0.9)
 	_font = ThemeBuilder.font(0.5)
-	var cap := KeyCap.new(tokens, key)
-	add_child(cap)
-	cap.position = Vector2((SIDE - cap.size.x) / 2.0, SIDE - 9)
+	set_key(key)
+
+## The key under the slot; the player can change it while the slot is on screen.
+func set_key(key: String) -> void:
+	if _cap != null: _cap.queue_free()
+	_cap = KeyCap.new(tokens, key)
+	add_child(_cap)
+	_cap.position = Vector2((SIDE - _cap.size.x) / 2.0, SIDE - 9)
 
 func open_width() -> float:
 	return SIDE + _font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 10

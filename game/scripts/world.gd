@@ -4,7 +4,7 @@ const TerrainPort = preload("res://adapters/terrain_port.gd")
 const SiteWork = preload("res://scripts/site_work.gd")
 const OpenLand = preload("res://scripts/open_land.gd")
 const CellPick = preload("res://scripts/cell_pick.gd")
-const WORLD_SAVE := "user://world-lab-v1.save"
+const WORLD_SAVE := preload("res://scripts/save_files.gd").WORLD
 ## Save versions. 1: the lab's private GDScript terrain snapshot (Vector3i-keyed dictionary). 2: our delta list as text.
 ## 1 is read and migrated; anything newer than 2 is refused by name. Saves are always written as 2. The lab state
 ## inside has its own version (lab.gd LAB_SAVE_VERSION): version 2 world saves written before it carry lab version 1.
@@ -40,7 +40,10 @@ func _backend_to_ask_for() -> String:
 func _new_model() -> RefCounted:
 	return Model.new()
 
-func _build_room() -> void:
+func _room_steps() -> Array:
+	return [["load_sky", _build_sky], ["load_site", _build_site], ["load_land", _open_land]] + look.ground_steps(self).map(_ground_step) + [["load_things", _build_targets], ["load_things", _build_marker]]
+
+func _build_sky() -> void:
 	# The look (look/) draws the sky, the ground and the props; the world only keeps the physics and the site.
 	environment_nodes = look.build_environment(self, self)
 	# The lab floor keeps its collision box (top at y=0); what it looks like is the look's.
@@ -48,6 +51,8 @@ func _build_room() -> void:
 	add_child(floor_body)
 	floor_body.position = Vector3(0, -0.2, 2)
 	_add_shape(floor_body, Vector3(16, 0.4, 8))
+
+func _build_site() -> void:
 	# The terrain site's original flat surface (y=2) meets the lab floor (y=0).
 	terrain_view = terrain.make_view()
 	if "look" in terrain_view: terrain_view.look = look
@@ -56,9 +61,14 @@ func _build_room() -> void:
 	terrain_view.rebuild_all()
 	look.watch_site(terrain.is_solid, TerrainPort.SIZE, TERRAIN_ORIGIN)
 	terrain.changed.connect(look.site_changed)
+
+func _open_land() -> void:
 	open_land = OpenLand.create(self, look)
-	ground_info = look.build_ground(self)
-	_build_targets()
+
+func _ground_step(step: Callable) -> Array:
+	return ["load_land", func() -> void: ground_info.merge(step.call(), true)]
+
+func _build_marker() -> void:
 	target_marker = MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3.ONE * 1.8
@@ -132,6 +142,7 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 	else:
 		_report(Text.t("refused_plain", [action, Text.reason(str(result.status))]), "refused")
 		hud.refuse()
+	if result.status == "ok": unsaved = true
 	EventLog.shared().record("terrain", {"outcome": "ok", "tool": tool, "cost": int(result.cost)} if result.status == "ok" else {"outcome": "refused", "code": str(result.status), "tool": tool})
 	_update_hud()
 	return [result]
@@ -241,32 +252,41 @@ func _restore_world(data: Dictionary) -> bool:
 	_update_hud()
 	return true
 
-func _save() -> void:
+## True when the file was written.
+func _save() -> bool:
 	var file := FileAccess.open(WORLD_SAVE + ".tmp", FileAccess.WRITE)
 	if file == null:
-		_report(Text.reason("save_open_failed"), "refused"); _log_io("save", "save_open_failed"); return
+		_report(Text.reason("save_open_failed"), "refused"); _log_io("save", "save_open_failed"); return false
 	file.store_var(_capture_world(), false)
 	file.flush()
 	var error := file.get_error()
 	file.close()
 	if error != OK or DirAccess.rename_absolute(ProjectSettings.globalize_path(WORLD_SAVE + ".tmp"), ProjectSettings.globalize_path(WORLD_SAVE)) != OK:
-		_report(Text.reason("save_write_failed"), "refused"); _log_io("save", "save_write_failed"); return
+		_report(Text.reason("save_write_failed"), "refused"); _log_io("save", "save_write_failed"); return false
 	_report(Text.t("world_saved"), "ok")
 	_log_io("save", "")
+	unsaved = false
+	return true
 
-func _load() -> void:
+## True when the save was taken over; else last_load_error says why, and nothing has changed.
+func _load() -> bool:
+	last_load_error = "no_valid_save"
+	last_load_detail = ""
 	var file := FileAccess.open(WORLD_SAVE, FileAccess.READ)
 	if file == null or file.get_length() > MAX_SAVE_BYTES:
-		_report(Text.reason("no_valid_save"), "refused"); _log_io("load", "no_valid_save"); return
+		_report(Text.reason("no_valid_save"), "refused"); _log_io("load", "no_valid_save"); _note_refused(); return false
+	last_load_error = "not_a_save"
 	var data: Variant = file.get_var(false)
 	if data is Dictionary and _restore_world(data):
 		_report(Text.t("world_loaded"), "ok")
 		_log_io("load", "")
-	else:
-		var code: String = last_load_error if last_load_error != "" else "not_a_save"
-		_report(Text.t("world_load_refused", [Text.reason_with(code, last_load_detail)]), "refused")
-		_log_io("load", code)
-		_note_refused()
+		unsaved = false
+		return true
+	var code: String = last_load_error if last_load_error != "" else "not_a_save"
+	_report(Text.t("world_load_refused", [Text.reason_with(code, last_load_detail)]), "refused")
+	_log_io("load", code)
+	_note_refused()
+	return false
 
 func _reset() -> void:
 	if open_land != null: open_land.return_to_lab()

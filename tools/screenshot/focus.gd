@@ -1,6 +1,6 @@
 extends "driver.gd"
 ## Pictures of names and of the close look (SHOT_DRIVER=focus): each thing before and while it is read, steps of the wave, a reading out of
-## reach, calm effects, the dug tunnel, and the generated land. MAO_TIME_OF_DAY chooses dusk or morning. Same public paths as driver.gd; only the player and the passage
+## reach, calm effects, a raised brightness, the dug tunnel, and the generated land. MAO_TIME_OF_DAY chooses dusk or morning. Same public paths as driver.gd; only the player and the passage
 ## are put in place directly.
 
 ## Name: [thing, where the player stands from it (x, z), aim offset].
@@ -16,6 +16,10 @@ const VIEWS := {
 	"fence": ["rail_2", Vector2(-1.0, 2.0), Vector3(-0.2, 0.7, 0)],
 }
 const WAVE_STEPS := {"wave_1": 0.25, "wave_2": 0.45, "wave_3": 0.7}
+
+## Title and menu are driver.gd's own pictures.
+func _shell_states() -> void:
+	pass
 
 func _stand(at: Vector3) -> void:
 	lab.player.global_position = at
@@ -75,6 +79,19 @@ func _states() -> void:
 		await _snap("calm_step", 2)
 		await _click(1.0, MOUSE_BUTTON_RIGHT)
 		await _press(Controls.REDUCE_FLASHES)
+	if _any(["bright_before", "bright_read"]):
+		# the brightness of the settings page must not change what the reading gives back
+		var environment: Environment = lab.get_world_3d().environment
+		environment.adjustment_enabled = true
+		environment.adjustment_brightness = 1.25
+		await _stand(_at("crate", Vector2(0.6, 1.6)))
+		await _look_at_point(lab.objects.crate.global_position)
+		await _wait(0.6)
+		await _snap("bright_before")
+		await _click(1.2, MOUSE_BUTTON_RIGHT)
+		await _snap("bright_read")
+		await _click(0.9, MOUSE_BUTTON_RIGHT)
+		environment.adjustment_brightness = 1.0
 	if _any(["tunnel_before", "tunnel_read"]): await _tunnel()
 	if lab.open_land != null and _any(["land_before", "land_read"]): await _land()
 
