@@ -1,7 +1,7 @@
 extends "res://../tools/screenshot/driver.gd"
 ## Pictures of mana coming in from the world (see README.md); run it through run.sh with SHOT_DRIVER=mana. The player is set down at
 ## each place; sitting, breathing and casting go through the game's own keys. SHOT_ONLY picks from: open_walk, open_sit, open_deep,
-## roots_far, roots, roots_sit, frost_station, frost_far, frost, frost_sit, gauge_empty, gauge_grown. MAO_TIME_OF_DAY picks dusk or morning.
+## roots_far, roots, roots_sit, frost_station, frost_far, frost, frost_sit, above (the stain and the hill in third person), gauge_empty, gauge_grown. MAO_TIME_OF_DAY picks dusk or morning.
 const ManaPlaces = preload("res://scripts/mana_places.gd")
 
 ## Title and menu are driver.gd's own pictures.
@@ -36,6 +36,15 @@ func _states() -> void:
 		lab._update_hud()
 		await _sit(10.0)
 		await _snap("roots_sit")
+	if _any("above"):
+		await _press(Controls.TOGGLE_VIEW)
+		await _stand(frost + Vector2(1.5, 5.0), frost, -0.45)
+		await _wait(1.0)
+		await _snap("above")
+		await _stand(Vector2(0.0, 4.0), frost, 0.0)
+		await _wait(1.0)
+		await _snap("above_far")
+		await _press(Controls.TOGGLE_VIEW)
 	if _any("frost"):
 		await _stand(Vector2(0.0, 1.0), frost, 0.10)
 		await _snap("frost_station")
