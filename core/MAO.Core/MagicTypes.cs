@@ -83,8 +83,10 @@ public sealed class MagicSnapshot
     public SourceSnapshot? Source { get; }
     /// <summary>Version 3 and later: thermal zones a heat has changed (DESIGN 3.6); empty when no zone was ever touched, which is every older save.</summary>
     public IReadOnlyDictionary<string, TargetState> Zones { get; }
-    /// <summary>Version 5: the bodies beyond the first three that differ from untouched (DESIGN 3.7); empty in every other version.</summary>
+    /// <summary>Version 5 and later: the bodies beyond the first three that differ from untouched (DESIGN 3.7); empty in every older version.</summary>
     public IReadOnlyDictionary<string, TargetState> Bodies { get; }
+    /// <summary>Version 6: what was absorbed and trained (DESIGN 3.8); null in every other version.</summary>
+    public AbsorptionSnapshot? Absorption { get; }
 
     public MagicSnapshot(int version, int mana, int castCount, IReadOnlyDictionary<string, TargetState> targets)
         : this(version, mana, castCount, targets, 0, 1, null)
@@ -112,7 +114,15 @@ public sealed class MagicSnapshot
     public MagicSnapshot(int version, int mana, int castCount, IReadOnlyDictionary<string, TargetState> targets,
         int beat, int nextInstanceId, IEnumerable<InstanceInfo>? instances, IReadOnlyDictionary<string, TargetState>? zones, SourceSnapshot? source,
         IReadOnlyDictionary<string, TargetState>? bodies)
+        : this(version, mana, castCount, targets, beat, nextInstanceId, instances, zones, source, bodies, null)
     {
+    }
+
+    public MagicSnapshot(int version, int mana, int castCount, IReadOnlyDictionary<string, TargetState> targets,
+        int beat, int nextInstanceId, IEnumerable<InstanceInfo>? instances, IReadOnlyDictionary<string, TargetState>? zones, SourceSnapshot? source,
+        IReadOnlyDictionary<string, TargetState>? bodies, AbsorptionSnapshot? absorption)
+    {
+        Absorption = absorption;
         Source = source;
         if (targets is null) throw new ArgumentNullException(nameof(targets));
         Version = version;

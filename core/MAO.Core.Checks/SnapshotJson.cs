@@ -44,7 +44,7 @@ static class SnapshotJson
             targets[kv.Key] = new TargetState(temp, cap, mv.GetValue<bool>());
         }
         if (!TryStates(o["zones"], out var zones) || !TryStates(o["bodies"], out var bodies)) return null;
-        if (version is < 2 or > 5) return new MagicSnapshot(version, mana, casts, targets, 0, 1, null, zones, null, bodies);
+        if (version is < 2 or > 6) return new MagicSnapshot(version, mana, casts, targets, 0, 1, null, zones, null, bodies);
         if (!TryInt(o["beat"], out var beat) || !TryInt(o["next_instance_id"], out var next)) return null;
         var instances = new List<InstanceInfo>();
         if (o["instances"] is JsonArray ia)
@@ -61,7 +61,13 @@ static class SnapshotJson
             source = ParseSource(o["source"]);
             if (source is null) return null;
         }
-        return new MagicSnapshot(version, mana, casts, targets, beat, next, instances, zones, source, bodies);
+        AbsorptionSnapshot? absorption = null;
+        if (o["absorption"] is not null)
+        {
+            absorption = ParseAbsorption(o["absorption"]);
+            if (absorption is null) return null;
+        }
+        return new MagicSnapshot(version, mana, casts, targets, beat, next, instances, zones, source, bodies, absorption);
     }
 
     /// <summary>An optional section of changed states (zones, bodies); a missing one is empty, a malformed one is no snapshot.</summary>
@@ -86,6 +92,19 @@ static class SnapshotJson
         foreach (var kv in states)
             rows[kv.Key] = new JsonObject { ["temperature"] = kv.Value.Temperature, ["heat_capacity"] = kv.Value.HeatCapacity, ["movable"] = kv.Value.Movable };
         into[section] = rows;
+    }
+
+    static AbsorptionSnapshot? ParseAbsorption(JsonNode? n)
+    {
+        if (n is not JsonObject o || o["taken"] is not JsonObject rows || !TryInt(o["remainder"], out var remainder) || !TryInt(o["capacity_gain"], out var gain) ||
+            !TryInt(o["progress"], out var progress) || !TryInt(o["calm"], out var calm)) return null;
+        var taken = new Dictionary<string, long>(StringComparer.Ordinal);
+        foreach (var kv in rows)
+        {
+            if (!TryLong(kv.Value, out var grains)) return null;
+            taken[kv.Key] = grains;
+        }
+        return new AbsorptionSnapshot(remainder, gain, progress, calm, taken);
     }
 
     static SourceSnapshot? ParseSource(JsonNode? n)
@@ -175,6 +194,12 @@ static class SnapshotJson
         o["targets"] = targets;
         PutStates(o, "zones", s.Zones);
         PutStates(o, "bodies", s.Bodies);
+        if (s.Absorption is { } a)
+        {
+            var taken = new JsonObject();
+            foreach (var kv in a.Taken) taken[kv.Key] = kv.Value;
+            o["absorption"] = new JsonObject { ["remainder"] = a.Remainder, ["capacity_gain"] = a.CapacityGain, ["progress"] = a.Progress, ["calm"] = a.Calm, ["taken"] = taken };
+        }
         if (s.Version >= 2)
         {
             var ia = new JsonArray();

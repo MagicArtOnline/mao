@@ -32,6 +32,12 @@ public sealed class MagicModel : IGraphWorld
     /// three that differ from untouched (DESIGN 3.7). Written only when there is such a body, so everything else keeps its old version.
     /// </summary>
     public const int SnapshotVersion5 = 5;
+    /// <summary>
+    /// Version 6 is version 5 (with or without changed bodies, and with a source block from a ledger-backed model) plus
+    /// <see cref="MagicSnapshot.Absorption"/>. Written once anything was absorbed or trained (DESIGN 3.8).
+    /// </summary>
+    public const int SnapshotVersion6 = 6;
+    /// <summary>The untrained store. The store this model has now is <see cref="Capacity"/>.</summary>
     public const int MaxMana = Tunables.MaxMana;
     public const int HeatCost = Tunables.HeatCost;
     public const int PushCost = Tunables.PushCost;
@@ -90,6 +96,26 @@ public sealed class MagicModel : IGraphWorld
     /// <summary>The boundary rules this model follows. Fixed at construction; not part of a snapshot.</summary>
     public SchedulerProfile Scheduler { get; }
     public int Mana => _mana.Available;
+
+    private Absorption _absorption = new();
+    /// <summary>The most mana the store holds: <see cref="MaxMana"/> and what training added (DESIGN 3.8).</summary>
+    public int Capacity => _absorption.Capacity;
+    /// <summary>How deep the present concentration is, 0 to <see cref="Tunables.DeepCalm"/>.</summary>
+    public int Calm => _absorption.Calm;
+    /// <summary>Grains of the next mana that are already in.</summary>
+    public int Remainder => _absorption.Remainder;
+
+    /// <summary>
+    /// One tick of the world's mana reaching the body (DESIGN 3.8). Not tied to the beat of running spells and never a refund: what is
+    /// taken in comes from the named place. An unknown place counts as open ground. <paramref name="reach"/> is how much of the place
+    /// is felt here, in percent.
+    /// </summary>
+    public AbsorbResult Absorb(string? place, int reach, Posture posture, bool steadyBreath = false)
+    {
+        ManaPlaces.TryGet(place, out var row);
+        return _absorption.Tick(_mana, row, reach, posture, steadyBreath);
+    }
+
     public int CastCount { get; private set; }
 
     public bool TryGetTarget(string id, out TargetState state)
@@ -391,6 +417,8 @@ public sealed class MagicModel : IGraphWorld
             if (body.InEverySnapshot) first.Add(body.Id, state);
             else if (state.Temperature != Tunables.InitialTemperature) bodies.Add(body.Id, state);
         }
+        if (_absorption.Describe() is { } absorbed)
+            return new MagicSnapshot(SnapshotVersion6, Mana, CastCount, first, _beat, _nextInstanceId, saved, _zones, _mana.Batched ? _mana.Describe() : null, bodies, absorbed);
         // A changed body beyond the first three is state every older reader would drop or refuse, so it is version 5 only (DESIGN 3.7).
         if (bodies.Count > 0)
             return new MagicSnapshot(SnapshotVersion5, Mana, CastCount, first, _beat, _nextInstanceId, saved, _zones, _mana.Batched ? _mana.Describe() : null, bodies);
@@ -421,6 +449,7 @@ public sealed class MagicModel : IGraphWorld
         _targets = restored.Targets;
         _zones = restored.Zones;
         if (restored.Ledger is { } ledger) _mana = ledger; else _mana.Restore(restored.Mana);
+        _absorption = restored.Absorption;
         CastCount = restored.CastCount;
         _instances.Clear();
         _instances.AddRange(restored.Instances);

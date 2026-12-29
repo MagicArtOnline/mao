@@ -10,7 +10,7 @@ namespace MAO.Core;
 /// application are reserved together in a visible order, the model validates shared state per claim, and only the accepted
 /// subset is committed (D143).</item>
 /// </list>
-/// The model never changes a balance any other way. The single lab pool (<see cref="ManaPool"/>) is the degenerate
+/// The only other change is <see cref="Credit"/>, mana absorbed from the world (DESIGN 3.8). The single lab pool (<see cref="ManaPool"/>) is the degenerate
 /// implementation and stays the default; the ledger-backed source (<see cref="LedgerManaSource"/>) is opt-in.
 /// </summary>
 internal interface IManaSource
@@ -33,6 +33,12 @@ internal interface IManaSource
 
     /// <summary>Debit <paramref name="amount"/> (a positive whole number) at <paramref name="beat"/> when the balance covers it; otherwise change nothing.</summary>
     bool TryDebit(int amount, int beat);
+
+    /// <summary>
+    /// Whole mana that arrives from the world (DESIGN 3.8). The caller has taken it from a named place and checked that it fits;
+    /// it is never the return of a debit.
+    /// </summary>
+    void Credit(int amount);
 
     /// <summary>Set the balance from a validated snapshot (no replay, no debit).</summary>
     void Restore(int balance);
@@ -99,6 +105,7 @@ internal sealed class ManaPool : IManaSource
         return true;
     }
 
+    public void Credit(int amount) { Available += amount; }
     public void Restore(int balance) { Available = balance; }
     public bool CanRegister(int count) => true;
     public void Register(IReadOnlyList<string> consumers) { }

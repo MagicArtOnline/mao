@@ -24,7 +24,7 @@ public static class Tunables
 {
     // ---- Cost and effect constants (DESIGN 3.3) ----
 
-    /// <summary>Size of the single mana pool and the largest balance a snapshot may carry (DESIGN 3.3).</summary>
+    /// <summary>Size of the untrained mana store (DESIGN 3.3); training adds to it (DESIGN 3.8).</summary>
     [Tunable("3.3")] public const int MaxMana = 100;
     /// <summary>Mana debited by one applied heat action (DESIGN 3.3).</summary>
     [Tunable("3.3")] public const int HeatCost = 2;
@@ -130,6 +130,37 @@ public static class Tunables
     [Tunable("6")] public const int MaxNodes = 24;
     /// <summary>Most edges in a graph (DESIGN 6 check 4).</summary>
     [Tunable("6")] public const int MaxEdges = 48;
+    // ---- Absorption and training (DESIGN 3.8). One tick is a tenth of a second in the lab; the core only counts ticks. ----
+
+    /// <summary>Parts of one mana that absorption counts in (DESIGN 3.8).</summary>
+    [Tunable("3.8")] public const int GrainsPerMana = 12_000;
+    /// <summary>Grains per tick of ordinary ground: about one mana in twelve seconds on the move (DESIGN 3.8).</summary>
+    [Tunable("3.8")] public const int OpenGroundGrains = 100;
+    /// <summary>Grains per tick between the old roots: the slow, safe strong place (DESIGN 3.8).</summary>
+    [Tunable("3.8")] public const int OldRootsGrains = 500;
+    /// <summary>Grains per tick at the meteor shard in the frozen stain (DESIGN 3.8).</summary>
+    [Tunable("3.8")] public const int FrostStainGrains = 1_000;
+    /// <summary>Times the place's rate while walking, working or casting (DESIGN 3.8).</summary>
+    [Tunable("3.8")] public const int MovingFactor = 1;
+    /// <summary>Times the place's rate while standing still (DESIGN 3.8).</summary>
+    [Tunable("3.8")] public const int RestingFactor = 2;
+    /// <summary>Times the place's rate while sitting and breathing (DESIGN 3.8).</summary>
+    [Tunable("3.8")] public const int FocusedFactor = 4;
+    /// <summary>The depth of concentration at which training begins (DESIGN 3.8).</summary>
+    [Tunable("3.8")] public const int DeepCalm = 300;
+    /// <summary>Depth one tick of sitting still adds: half a minute to the bottom (DESIGN 3.8).</summary>
+    [Tunable("3.8")] public const int CalmPerStillTick = 1;
+    /// <summary>Depth one tick with a steady breath adds (DESIGN 3.8).</summary>
+    [Tunable("3.8")] public const int CalmPerBreathTick = 3;
+    /// <summary>Ticks of deep concentration that make the store larger by one the first time (DESIGN 3.8).</summary>
+    [Tunable("3.8")] public const int TrainingFirstCost = 300;
+    /// <summary>Ticks each further one costs more than the one before (DESIGN 3.8).</summary>
+    [Tunable("3.8")] public const int TrainingCostStep = 60;
+    /// <summary>The most that training alone adds to the store (DESIGN 3.8).</summary>
+    [Tunable("3.8")] public const int MaxCapacityGain = 30;
+    /// <summary>Largest total a snapshot may say was taken from one place (DESIGN 10.2); a bound against damage, not a rule.</summary>
+    [Tunable("10.2")] public const long MaxTakenGrains = 1_000_000_000_000_000;
+
     /// <summary>Longest path in nodes (DESIGN 6 check 16).</summary>
     [Tunable("6")] public const int MaxDepth = 12;
     /// <summary>Shortest wait in beats (DESIGN 6 check 9).</summary>

@@ -231,6 +231,26 @@ its mass, shape, material and place belong to the scene (`game/scripts/lab_objec
 - **Snapshot.** `targets` stays exactly the first three. A changed newer body is saved in `bodies`, which exists in **version 5 only** (10.1).
   To add a body: a row in the table (or a higher count), its capacity, a row in the scene table. No new snapshot version, because an absent body is an untouched one.
 
+### 3.8 Mana from the world: absorbing and training (temporary prototype choices)
+
+A living character takes mana from the world all the time, slowly `[D112][D117]`; a strong place gives much more `[D118]`; a place fills
+the store, breathing and concentration make the store itself a little larger, and neither replaces levels `[D121]`. The rules are in
+`Absorption.cs`, the kinds of place in `ManaPlaces.cs` (one row each), every number in `Tunables.cs`. **All numbers here are lab values, none is approved.**
+
+- **Ticks and grains.** The caller calls `Absorb(place, reach, posture, steadyBreath)` once per tick; the core has no clock and gives nothing
+  for time it was not told of `[D33][D59]`. A mana is `GrainsPerMana` grains, so slow rates stay whole numbers. The tick is not the beat of
+  running spells (section 7).
+- **Accounted for.** Every grain is taken from a named place, and `taken` keeps the total for each: opening store + taken - spent = store, to
+  the grain. Only what fits is taken, so nothing overflows and nothing is owed. It is a source, never the return of a cast `[D72]`.
+- **Posture.** `Moving` (also working and casting), `Resting` (standing still) and `Focused` (sitting and breathing) multiply the rate. Whether
+  a fight should lower it is open.
+- **Reach.** How much of a place is felt here, in percent, so a place fades out to open ground instead of ending at a line.
+- **Training.** Concentration deepens while it is kept, faster with a steady breath; at the bottom every tick trains, and each further mana of
+  capacity costs more `[D63]`, up to a cap. A breath is only a shorter way to the same depth: sitting still arrives too. A mistake costs nothing.
+- **A strong place has no store of its own yet**: it cannot be emptied, and it carries no risk. Both are open.
+- **The ledger** (8.7) has no refill and is not changed: its adapter carries the committed state onto a ledger with the larger balance. A
+  destroyed source takes nothing in.
+
 ---
 
 ## 4. Port type system
@@ -570,7 +590,13 @@ pending deliveries in one instance; a version it does not know. Dormant instance
 written exactly as before) is version 3, or version 4 when a ledger writes it, plus
 `"bodies": {"crate": {"temperature": 25, "heat_capacity": 4, "movable": true}}`. Versions 1 to 4 still load, with those bodies untouched.
 Restore refuses a `bodies` section in an older version, a version 5 without one, an unknown body, one of the first three in it, and a
-capacity, mobility or temperature the body cannot have. Version 6 and above are refused.
+capacity, mobility or temperature the body cannot have.
+
+**Version 6** (written once anything was absorbed or trained, 3.8; otherwise the older versions are written exactly as before) is version 5,
+its `bodies` now possibly empty, plus
+`"absorption": {"remainder": 400, "capacity_gain": 1, "progress": 12, "calm": 300, "taken": {"open": 280000, "roots": 1000}}`.
+Versions 1 to 5 still load, with an untrained store. Restore refuses a missing or empty block, the block in an older version, mana above the
+saved capacity, a part of a mana in a full store, training past the next step or the cap, and an unknown place. Version 7 and above are refused.
 
 ### 10.2 Rules
 
@@ -809,6 +835,20 @@ temporary lab values, none a balance or product decision. The table below is gen
 | `ObservationValidBeats` | `3` | 3.6 |
 | `MaxNodes` | `24` | 6 |
 | `MaxEdges` | `48` | 6 |
+| `GrainsPerMana` | `12000` | 3.8 |
+| `OpenGroundGrains` | `100` | 3.8 |
+| `OldRootsGrains` | `500` | 3.8 |
+| `FrostStainGrains` | `1000` | 3.8 |
+| `MovingFactor` | `1` | 3.8 |
+| `RestingFactor` | `2` | 3.8 |
+| `FocusedFactor` | `4` | 3.8 |
+| `DeepCalm` | `300` | 3.8 |
+| `CalmPerStillTick` | `1` | 3.8 |
+| `CalmPerBreathTick` | `3` | 3.8 |
+| `TrainingFirstCost` | `300` | 3.8 |
+| `TrainingCostStep` | `60` | 3.8 |
+| `MaxCapacityGain` | `30` | 3.8 |
+| `MaxTakenGrains` | `1000000000000000` | 10.2 |
 | `MaxDepth` | `12` | 6 |
 | `MinWaitBeats` | `1` | 6 |
 | `MaxWaitBeats` | `10` | 6 |
