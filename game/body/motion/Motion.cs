@@ -11,8 +11,8 @@ public partial class Motion : RefCounted
     /// <summary>After a deed the body keeps facing the aim this long (s).</summary>
     private const float FaceTime = 1.6f;
     private const float FreeTurn = 13, FaceTurn = 30, SitTime = 0.9f, RiseTime = 0.6f, StaggerTime = 0.9f;
-    /// <summary>The joints of an arm turn no faster than this (degrees/s), but for a cast.</summary>
-    private const float ArmSpeed = 1500, ArmCast = 3300;
+    /// <summary>The joints of an arm turn no faster than this (degrees/s), but for a cast; and those of a leg.</summary>
+    private const float ArmSpeed = 1500, ArmCast = 3300, LegSpeed = 2150;
     /// <summary>A step longer than any speed explains was a jump of the scene, not a movement.</summary>
     private const float Leap = 1.5f;
     /// <summary>Seated breaths a minute, and standing ones.</summary>
@@ -68,6 +68,7 @@ public partial class Motion : RefCounted
         _deeds.StartAfresh();
         _trail.StartAfresh();
         _gait.Lose();
+        _rig.StartAfresh();
     }
 
     public void Sit(bool on) => _sitting = on;
@@ -145,7 +146,7 @@ public partial class Motion : RefCounted
         _lean = _tilt.Value.Length() > 0.01f ? Turns.About(_tilt.Value.Normalized(), _tilt.Value.Length()) : Quaternion.Identity;
 
         _shown = Compose(yaw, delta);
-        _rig.Solve(_shown, (_deeds.Quick ? ArmCast : ArmSpeed) * delta);
+        _rig.Solve(_shown, (_deeds.Quick ? ArmCast : ArmSpeed) * delta, LegSpeed * delta);
         _rig.Show(_lean);
     }
 
@@ -228,7 +229,7 @@ public partial class Motion : RefCounted
     /// </summary>
     private Figure Compose(float yaw, float delta)
     {
-        float hang = Mathf.Clamp(_rig.ArmsOut, 0.08f, 0.4f), breath = Breathing, air = _airborne.Amount;
+        float hang = Mathf.Clamp(_rig.ArmsOut - 0.03f, 0.06f, 0.4f), breath = Breathing, air = _airborne.Amount;
         Figure f = Poses.Idle(hang, _time, breath);
         f.Shift.Y += Mathf.Clamp(_rig.Slack, 0, 0.05f);
         if (air < 0.999f && _fly < 0.999f) f = _gait.Pose(f, Root, yaw, _speed);

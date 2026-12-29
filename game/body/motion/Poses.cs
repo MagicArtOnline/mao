@@ -15,8 +15,8 @@ public static class Poses
     /// <summary>An arm that hangs by its own weight. hang is how far the clothes and the build keep it from the body.</summary>
     public static Arm Hanging(float hang) => new()
     {
-        Hand = new Vector3(hang, -0.93f, 0.05f), Elbow = new Vector3(0.35f, 0, -1), Fingers = new Vector3(-0.05f, -1, 0.12f), Palm = new Vector3(-1, 0, -0.25f),
-        Held = 0.8f, Curl = 1,
+        Hand = new Vector3(hang, -0.955f, 0.05f), Elbow = new Vector3(0.18f, 0, -1), Fingers = new Vector3(-0.05f, -1, 0.12f), Palm = new Vector3(-1, 0, -0.25f),
+        Held = 0.8f, Curl = 1.3f,
     };
 
     /// <summary>Standing at ease: the weight on the left leg, the hip out over it, the right leg free; the breath runs up through chest, shoulders and hands.</summary>
@@ -127,7 +127,7 @@ public static class Poses
             Hips = new Vector3(7 + 16 * far, 0, 3 * slow * far), Chest = new Vector3(2 - 12 * far, 6 + 4 * slow * far, 0), Head = new Vector3(14, 0, 0),
         };
         Arm arm = Hanging(hang);
-        (arm.Hand, arm.Elbow) = (new Vector3(0.70f, 0.14f + 0.10f * far + 0.035f * wave, 0.06f - 0.20f * far), new Vector3(0.2f, -0.8f, -0.6f));
+        (arm.Hand, arm.Elbow) = (new Vector3(0.72f, -0.02f + 0.16f * far + 0.035f * wave, 0.06f - 0.20f * far), new Vector3(0.2f, -0.8f, -0.6f));
         (arm.Fingers, arm.Palm, arm.Held) = (new Vector3(0.7f, 0.5f, 0.2f), new Vector3(0.1f, -0.8f, 0.6f), 0.6f);
         (arm.Raise, arm.Curl, arm.Spread) = (18, 0.5f, 0.7f);
         f.SetArms(arm);
@@ -177,8 +177,8 @@ public static class Poses
             Head = new Vector3(2, 0, 0),
         };
         Arm arm = Hanging(hang);
-        arm.Hand = new Vector3(0.44f, -0.74f - 0.02f * bob, 0.14f);
-        arm.Elbow = new Vector3(0.6f, -0.1f, -0.9f);
+        arm.Hand = new Vector3(0.30f, -0.84f - 0.02f * bob, 0.12f);
+        arm.Elbow = new Vector3(0.35f, -0.1f, -1);
         (arm.Fingers, arm.Palm, arm.Held) = (new Vector3(0.35f, -0.65f, 0.6f), new Vector3(-0.15f, -1, -0.3f), 0.8f);
         (arm.Curl, arm.Spread, arm.Raise) = (0.5f, 0.5f, 3);
         f.SetArms(arm);
@@ -223,7 +223,7 @@ public static class Poses
             Fingers = new Vector3(0.25f, 0.05f, 1), Palm = new Vector3(-0.15f, 1, -0.05f), Held = 1, Level = 0.6f, Curl = 0.9f, Spread = 0.2f, Raise = 4 * breath,
         };
         f.SetArms(arm);
-        var leg = new Leg { Foot = new Vector3(-0.20f, 0.0f, 0.27f), Knee = new Vector3(1, 0.30f, 0.35f), Pitch = 30, Yaw = 62, Roll = 38, Ground = Up };
+        var leg = new Leg { Foot = new Vector3(-0.20f, 0.015f, 0.27f), Knee = new Vector3(1, 0.30f, 0.35f), Pitch = 30, Yaw = 62, Roll = 38, Ground = Up };
         f.SetLegs(leg);
         f.RightLeg.Foot = new Vector3(-0.16f, 0.0f, 0.45f);
         return f;

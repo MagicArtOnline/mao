@@ -12,10 +12,12 @@ public sealed class Rig
     private static readonly string[] Fingers = ["index", "middle", "ring", "pinky"];
     /// <summary>Share of a hand's turn about the forearm that the forearm takes over, as the two bones in it do.</summary>
     private const float ForearmTwist = 0.5f;
+    /// <summary>Degrees the thumb goes across the palm, in to the hand and further in at each joint, for each measure of a closing hand.</summary>
+    private const float ThumbAcross = 11, ThumbIn = 11, ThumbBend = 6;
     /// <summary>From this share of its length on a limb gives way softly instead of snapping straight.</summary>
-    private const float SoftReach = 0.96f;
+    private const float SoftReach = 0.96f, SoftLeg = 0.985f;
     /// <summary>The longest a leg is made to stand on, as a share of its length.</summary>
-    private const float StandReach = 0.986f;
+    private const float StandReach = 0.995f;
     /// <summary>A knee or elbow never closes further than to this angle (radians).</summary>
     private const float Closest = 0.72f;
 
@@ -97,6 +99,9 @@ public sealed class Rig
         return limb;
     }
 
+    /// <summary>The next pose has nothing to do with the last one.</summary>
+    public void StartAfresh() => _steady = false;
+
     private Limb Of(bool left) => left ? _left : _right;
 
     private static Vector3 Mirror(Vector3 v, int side) => new(v.X * side, v.Y, v.Z);
@@ -105,7 +110,8 @@ public sealed class Rig
 
     /// <summary>Works out every bone in the space of the figure. Nothing is shown before Show().</summary>
     /// <param name="most">Degrees a joint of an arm may turn since the last call; 0: any, and this call does not count as one.</param>
-    public void Solve(in Figure f, float most = 0)
+    /// <param name="mostLeg">The same for a leg.</param>
+    public void Solve(in Figure f, float most = 0, float mostLeg = 0)
     {
         Quaternion hips = Turns.Of(f.Hips), chest = hips * Turns.Of(f.Chest), head = Turns.Of(f.Head);
         _turn[_root] = Quaternion.Identity;
@@ -119,8 +125,8 @@ public sealed class Rig
         Put(_head, head);
         SolveArm(_left, f.LeftArm, chest, most);
         SolveArm(_right, f.RightArm, chest, most);
-        SolveLeg(_left, f.LeftLeg);
-        SolveLeg(_right, f.RightLeg);
+        SolveLeg(_left, f.LeftLeg, mostLeg);
+        SolveLeg(_right, f.RightLeg, mostLeg);
         Quaternion eyes = head * Turns.Of(f.Eyes);
         if (most > 0) _steady = true;
         if (_left.Eye >= 0) Put(_left.Eye, eyes);
@@ -152,7 +158,7 @@ public sealed class Rig
             _turn[limb.Fore] = (_turn[limb.Fore] * Quaternion.Identity.Slerp(twist, ForearmTwist)).Normalized();
         }
         Put(limb.Hand, hand);
-        if (most > 0) hand = Steady(limb, most);
+        if (most > 0) hand = Steady([limb.Clavicle, limb.Upper, limb.Fore, limb.Hand], most);
         for (int k = 0; k < 4; k++)
         {
             Vector3 way = (_rest[limb.Finger[k, 1]] - _rest[limb.Finger[k, 0]]).Normalized(), hinge = way.Cross(limb.Palm).Normalized();
@@ -166,35 +172,37 @@ public sealed class Rig
         }
         Vector3 thumb = (_rest[limb.Thumb[1]] - _rest[limb.Thumb[0]]).Normalized();
         Vector3 over = thumb.Cross(_rest[limb.Finger[0, 0]] - _rest[limb.Hand]).Normalized();
-        for (int j = 0; j < 3; j++) Put(limb.Thumb[j], hand * Turns.About(over, (j == 0 ? 0 : 8 * arm.Curl) - 12 * arm.Spread));
+        // the thumb lies beside the hand at ease and comes over the fingers in a fist
+        Quaternion across = hand * Turns.About(thumb.Cross(limb.Palm).Normalized(), ThumbAcross * arm.Curl);
+        for (int j = 0; j < 3; j++) Put(limb.Thumb[j], across * Turns.About(over, (ThumbIn + ThumbBend * j) * arm.Curl - 12 * arm.Spread));
     }
 
-    /// <summary>Holds the joints of an arm back to a speed that an arm can have. Returns the turn of the hand that is left.</summary>
-    private Quaternion Steady(Limb limb, float most)
+    /// <summary>Holds the joints of a limb back to a speed that a limb can have. Returns the turn of its end that is left.</summary>
+    private Quaternion Steady(ReadOnlySpan<int> bones, float most)
     {
-        Span<int> bones = [limb.Clavicle, limb.Upper, limb.Fore, limb.Hand];
-        Span<Quaternion> wished = stackalloc Quaternion[4];
-        for (int i = 0; i < 4; i++) wished[i] = (_turn[_parent[bones[i]]].Inverse() * _turn[bones[i]]).Normalized();
-        for (int i = 0; i < 4; i++)
+        Span<Quaternion> wished = stackalloc Quaternion[bones.Length];
+        for (int i = 0; i < bones.Length; i++) wished[i] = (_turn[_parent[bones[i]]].Inverse() * _turn[bones[i]]).Normalized();
+        for (int i = 0; i < bones.Length; i++)
         {
             int bone = bones[i];
             float off = _steady ? Mathf.RadToDeg(_last[bone].AngleTo(wished[i])) : 0;
             _last[bone] = off > most ? _last[bone].Slerp(wished[i], most / off).Normalized() : wished[i];
             Put(bone, _turn[_parent[bone]] * _last[bone]);
         }
-        return _turn[limb.Hand];
+        return _turn[bones[^1]];
     }
 
-    private void SolveLeg(Limb limb, in Leg leg)
+    private void SolveLeg(Limb limb, in Leg leg, float most)
     {
         int side = limb.Side;
         Put(limb.Thigh, Quaternion.Identity);
         Vector3 goal = Standing(limb) + Mirror(leg.Foot, side) * LegLength;
         // a knee is a hinge: it stays in the plane its toes give it, also when the foot comes up as high as the hip
         Vector3 hinge = Vector3.Up.Cross(Mirror(leg.Knee, side)).Normalized();
-        Bend(limb.Thigh, limb.Calf, limb.Foot, goal, (goal - _at[limb.Thigh]).Cross(hinge), Vector3.Back);
+        Bend(limb.Thigh, limb.Calf, limb.Foot, goal, (goal - _at[limb.Thigh]).Cross(hinge), Vector3.Back, SoftLeg);
         Quaternion foot = Turns.Arc(Vector3.Up, Mirror(leg.Ground, side)) * Turns.Of(new Vector3(leg.Pitch, side * leg.Yaw, side * leg.Roll));
         Put(limb.Foot, foot);
+        if (most > 0) foot = Steady([limb.Thigh, limb.Calf, limb.Foot], most);
         Put(limb.Ball, foot * Turns.About(Vector3.Right, -leg.Toes));
     }
 
@@ -212,14 +220,14 @@ public sealed class Rig
     private Vector3 Standing(Limb limb) => new(limb.Side * FeetApart, _rest[limb.Foot].Y, _rest[limb.Foot].Z);
 
     /// <summary>Two bones that reach for a goal, the joint between them towards the pole. The end stays short of a goal that is too far.</summary>
-    private void Bend(int upper, int lower, int end, Vector3 goal, Vector3 pole, Vector3 restPole)
+    private void Bend(int upper, int lower, int end, Vector3 goal, Vector3 pole, Vector3 restPole, float softReach = SoftReach)
     {
         Vector3 from = _at[upper], first = _rest[lower] - _rest[upper], second = _rest[end] - _rest[lower];
         float a = first.Length(), b = second.Length(), full = a + b;
         Vector3 way = goal - from;
         float far = way.Length();
         way = far > 1e-5f ? way / far : Vector3.Down;
-        float soft = SoftReach * full, give = (0.999f - SoftReach) * full;
+        float soft = softReach * full, give = (0.999f - softReach) * full;
         if (far > soft) far = soft + give * (1 - Mathf.Exp(-(far - soft) / give));
         far = Mathf.Max(far, Mathf.Sqrt(a * a + b * b - 2 * a * b * Mathf.Cos(Closest)));
         float turn = Mathf.Acos(Mathf.Clamp((a * a + far * far - b * b) / (2 * a * far), -1, 1));

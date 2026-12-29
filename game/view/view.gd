@@ -9,6 +9,7 @@ extends RefCounted
 ## over it. With the same thing under the crosshair both views give the same answer.
 const Settings = preload("res://view/view_settings.gd")
 const Boom = preload("res://view/boom.gd")
+const Follow = preload("res://view/follow.gd")
 const Model = preload("res://adapters/magic_model.gd")
 const LabObjects = preload("res://scripts/lab_objects.gd")
 ## The eyes in first person, from the middle of the player's shape.
@@ -38,6 +39,7 @@ const SEATED_DOWN := 0.55
 var amount := 0.0
 var shoulder := 1.0
 var boom := Boom.new()
+var follow := Follow.new()
 ## Forgives a small miss: near(camera, length, exclude, preferred_id) -> a physics hit or {}. Not set: nothing is forgiven.
 var near := Callable()
 ## What aim() said last.
@@ -47,6 +49,8 @@ var _third := false
 var _right := true
 var _distance := 0.0
 var _low := 0.0
+## How far the camera's place is from its usual one: soft steps and follow.gd, as far as there is room.
+var _late := Vector3.ZERO
 ## How far from the eyes the aimed point was when a change of view began; 0 while nothing changes.
 var _depth := 0.0
 var _last_height := INF
@@ -87,13 +91,15 @@ func move_closer(steps: int) -> void:
 func advance(delta: float) -> void:
 	var wanted := float(_third)
 	var side := 1.0 if _right else -1.0
+	var was_low := _low != 0.0
 	_soften_steps(delta)
 	var sinking: bool = _seated != _lab.avatar.seated()
 	_seated = _lab.avatar.seated()
 	if amount == 0.0 and wanted == 0.0:
-		if sinking: place()
+		if sinking or was_low: place()
 		shoulder = side
 		_depth = 0.0
+		_let_go()
 		return  # in pure first person the camera is nobody's business
 	var changing := amount != wanted or shoulder != side
 	if not changing: _depth = 0.0
@@ -101,7 +107,12 @@ func advance(delta: float) -> void:
 	var meant := _meant() if changing else Vector3.ZERO
 	amount = move_toward(amount, wanted, delta / CHANGE_SECONDS)
 	shoulder = move_toward(shoulder, side, 2.0 * delta / SWAP_SECONDS)
-	boom.advance(_space(), _not_in_the_way(), eye() + Vector3.UP * _low, _to_shoulder(), _lab.camera.global_basis.orthonormalized(), _distance, delta)
+	var around := _not_in_the_way()
+	var feel = _lab.fx.feel
+	follow.advance(_lab.player.velocity, _lab.player.global_basis.x, _lab.player.is_on_floor(), _lab.mover.flying, 0.0 if feel.still else feel.strength, delta)
+	feel.wider = follow.wider * amount
+	_late = boom.reach(_space(), around, eye(), Vector3.UP * _low + follow.offset)
+	boom.advance(_space(), around, eye() + _late, _to_shoulder(), _lab.camera.global_basis.orthonormalized(), _distance + follow.back, delta)
 	place()
 	if changing:
 		for i in AIM_ROUNDS:
@@ -112,11 +123,17 @@ func advance(delta: float) -> void:
 ## Puts the camera where it belongs for the way the player looks now. Also called by the mouse, so that the view turns at once.
 func place() -> void:
 	if amount == 0.0:
-		if not _third: _lab.camera.position = _eyes()
+		if not _third: _lab.camera.position = _eyes() + Vector3.UP * _low
 		return
 	var pitch := Basis(Vector3.RIGHT, _lab.camera.rotation.x)
-	var third := _eyes() + Vector3.UP * _low + Vector3(_side(), SHOULDER.y, 0) * boom.side + pitch.z * boom.distance
+	var third: Vector3 = _eyes() + _lab.player.global_basis.inverse() * _late + Vector3(_side(), SHOULDER.y, 0) * boom.side + pitch.z * boom.distance
 	_lab.camera.position = _eyes().lerp(third, smoothstep(0.0, 1.0, amount))
+
+## In first person nothing follows.
+func _let_go() -> void:
+	follow.reset()
+	_late = Vector3.ZERO
+	_lab.fx.feel.wider = 0.0
 
 ## The eyes from the middle of the player's shape, standing or seated.
 func _eyes() -> Vector3:
@@ -135,6 +152,7 @@ func _soften_steps(delta: float) -> void:
 	_last_height = height
 	if _lab.player.is_on_floor() and absf(moved) < STEP_MOST: _low = clampf(_low - moved, -STEP_MOST, STEP_MOST)
 	_low = lerpf(_low, 0.0, 1.0 - exp(-STEP_RATE * delta))
+	if absf(_low) < 0.0005: _low = 0.0
 
 ## The point under the crosshair, which stays under it while the camera moves to its new place: as far from the eyes as the thing that was
 ## aimed at when the change began. The mouse still moves it.

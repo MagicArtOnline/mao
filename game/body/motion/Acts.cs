@@ -16,7 +16,7 @@ public static class Acts
         Figure f = under;
         f.Hips += new Vector3(4 * at, 12 * at, 0);
         f.Chest += new Vector3(4 * at, 22 * at - 14 * (1 - at), 0);
-        f.Shift += new Vector3(0, -0.07f * at, 0.10f * at - 0.03f * (1 - at));
+        f.Shift += new Vector3(0, -0.10f * at, 0.13f * at - 0.03f * (1 - at));
         f.RightArm = Pointing(aim, 0.52f + 0.36f * at, 0.04f);
         (f.RightArm.Forward, f.RightArm.Raise) = (14 * at, 5);
         f.LeftArm = Arm.Mix(under.LeftArm, DrawnBack, 0.85f);
@@ -29,7 +29,7 @@ public static class Acts
         Figure f = under;
         f.Chest += new Vector3(-8 + 20 * at, 0, 0);
         f.Hips += new Vector3(10 * at, 0, 0);
-        f.Shift += new Vector3(0, -0.12f * at, 0.15f * at - 0.05f * (1 - at));
+        f.Shift += new Vector3(0, -0.14f * at, 0.17f * at - 0.05f * (1 - at));
         f.SetArms(Pointing(aim, 0.46f + 0.40f * at, -0.10f));
         f.LeftArm.Forward = f.RightArm.Forward = 14 * at;
         return f;
@@ -52,14 +52,15 @@ public static class Acts
     public static Figure Refused(in Figure under, Vector3 aim, float at)
     {
         Figure f = under;
-        float back = Turns.Ease(0.10f, 0.26f, at), shake = Mathf.Sin(at * 42) * Turns.Ease(0.26f, 0.36f, at) * Turns.Ease(0.85f, 0.5f, at);
-        f.Hips += new Vector3(-4 * back, -4 * back, 0);
-        f.Chest += new Vector3(-13 * back, 10 - 34 * back, 4 * back);
-        f.Shift += new Vector3(0, -0.05f * back, -0.07f * back);
-        f.Head += new Vector3(12 * back, 0, 5 * back);
+        float back = Turns.Ease(0.10f, 0.26f, at), shake = Mathf.Sin((at - 0.24f) * 34) * Turns.Ease(0.24f, 0.32f, at) * Turns.Ease(0.95f, 0.55f, at);
+        float eased = back * (1 - 0.6f * Turns.Ease(0.4f, 1, at));
+        f.Hips += new Vector3(-4 * eased, -4 * eased, 0);
+        f.Chest += new Vector3(-13 * eased, 10 - 34 * eased + 4 * shake, 4 * eased);
+        f.Shift += new Vector3(0, -0.05f * eased, -0.07f * eased);
+        f.Head += new Vector3(14 * back, 0, 5 * back);
         f.RightArm = Arm.Mix(Pointing(aim, 0.66f, 0.04f), Stung, back);
-        f.RightArm.Hand += new Vector3(0.05f * shake, 0.03f * shake, 0);
-        f.RightArm.Fingers += new Vector3(0.7f * shake, 0, 0);
+        f.RightArm.Hand += new Vector3(0.11f * shake, -0.10f * Turns.Ease(0.3f, 0.7f, at) + 0.04f * shake, 0);
+        f.RightArm.Fingers += new Vector3(0.9f * shake, -0.5f * Turns.Ease(0.3f, 0.5f, at), 0);
         f.LeftArm = Arm.Mix(under.LeftArm, Guard, 0.7f);
         return f;
     }
@@ -69,11 +70,11 @@ public static class Acts
     {
         Figure f = under;
         float down = Turns.Ease(0, 0.34f, at) * Turns.Ease(0.82f, 0.46f, at), got = Turns.Ease(0.36f, 0.46f, at), up = Turns.Ease(0.46f, 0.80f, at);
-        f.Shift += new Vector3(0, -0.40f * down, -0.05f * down);
-        f.Hips += new Vector3(30 * down, 10 * down, 0);
-        f.Chest += new Vector3(20 * down, 16 * down, 0);
+        f.Shift += new Vector3(0, -0.47f * down, -0.05f * down);
+        f.Hips += new Vector3(36 * down, 10 * down, 0);
+        f.Chest += new Vector3(28 * down, 16 * down, 0);
         f.Head += new Vector3(14 * down + 10 * up, 0, 0);
-        Vector3 there = new Vector3(aim.X * 0.4f, -0.80f, 0.46f), near = new(0.02f, -0.42f, 0.40f);
+        Vector3 there = new Vector3(aim.X * 0.4f, -0.93f, 0.34f), near = new(0.02f, -0.42f, 0.40f);
         f.RightArm = new Arm
         {
             Hand = there.Lerp(near, up), Elbow = new Vector3(0.7f, -0.5f, -0.5f), Fingers = new Vector3(-0.1f, -0.7f, 0.7f).Lerp(new Vector3(-0.4f, 0.2f, 1), up),
@@ -90,10 +91,12 @@ public static class Acts
         f.Hips += new Vector3(7, 0, 0);
         f.Chest += new Vector3(9, 8, 0);
         f.Head += new Vector3(6, 0, -5);
-        f.RightArm = Pointing(aim, 0.66f, 0.02f);
-        f.RightArm.Fingers = aim + Up * 0.25f;
+        f.RightArm = Pointing(aim, 0.52f, 0.04f);
+        f.RightArm.Hand += Up * -0.10f;
+        f.RightArm.Elbow = new Vector3(0.35f, -1, -0.5f);
+        f.RightArm.Fingers = aim + Up * 0.10f;
         f.RightArm.Palm = (Up * -1 + aim * 0.35f).Normalized();
-        (f.RightArm.Curl, f.RightArm.Spread) = (0.6f, 0.5f);
+        (f.RightArm.Curl, f.RightArm.Spread) = (0.8f, 0.4f);
         f.LeftArm = Arm.Mix(under.LeftArm, Guard, 0.35f);
         return f;
     }

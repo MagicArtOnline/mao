@@ -66,6 +66,11 @@ func _best_side(space: PhysicsDirectSpaceState3D, eye: Vector3, shoulder: Vector
 		if far >= ENOUGH: break
 	return best
 
+## The part of a way from the eye that the camera's place can go without coming into anything.
+func reach(space: PhysicsDirectSpaceState3D, exclude: Array[RID], eye: Vector3, way: Vector3) -> Vector3:
+	_query.exclude = exclude
+	return way * _free(space, eye, way)
+
 ## Forgets the past, as after a jump of the scene or a change of view.
 func reset(wanted: float) -> void:
 	distance = wanted

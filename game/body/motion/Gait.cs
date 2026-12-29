@@ -22,6 +22,14 @@ public sealed class Gait(Rig rig)
     private const float UsualLeg = 0.85f, Lead = 0.48f;
     /// <summary>A swinging foot is never quicker than this (m/s) and turns its sole no faster than this (degrees/s).</summary>
     private const float FootSpeed = 17, SoleSpeed = 960;
+    /// <summary>How much sooner than along its way a foot goes up to a higher place, and how much later down to a lower one.</summary>
+    private const float UpFirst = 3, DownLast = 0.4f;
+    /// <summary>Steps get shorter up and down a hill: by this share of its steepness (rise over way), which counts up to a limit.</summary>
+    private const float Shorter = 0.8f, Steepest = 0.6f;
+    /// <summary>A foot in the air keeps over the ground this many of its frames ahead.</summary>
+    private const float Before = 1.5f;
+    /// <summary>How far (degrees) a standing foot and one in the air may point away from the way of the hips.</summary>
+    private const float TwistDown = 30, TwistUp = 10;
     /// <summary>The share of its time on the ground that the standing foot has behind it when the other one takes the first step.</summary>
     private const float FirstStep = 0.35f;
 
@@ -33,9 +41,9 @@ public sealed class Gait(Rig rig)
     }
 
     private readonly Foot _left = new() { Left = true }, _right = new();
-    private float _phase, _last, _catch;
+    private float _phase, _last, _catch, _steep, _high;
     private Vector3 _way;
-    private bool _moving, _placed, _again;
+    private bool _moving, _placed, _again, _leftCatches;
     /// <summary>After a sharp turn the legs begin anew; hips and arms come after them over this much of a stride.</summary>
     private float _behind;
     private float Shown => Mathf.PosMod(_phase + _behind, 1);
@@ -108,7 +116,8 @@ public sealed class Gait(Rig rig)
             _moving = false;
         }
         bool moving = speed > Moving;
-        float duty = Duty(speed), rate = speed / (Stride(speed) * scale);
+        Climb(root, speed, moving, delta);
+        float duty = Duty(speed), rate = speed / (Stride(speed) * scale * (1 - Shorter * _steep));
         bool back = _moving && flat.Dot(_way) < -0.3f * speed;
         _again = moving && (!_moving || back);
         if (_again)
@@ -119,7 +128,12 @@ public sealed class Gait(Rig rig)
         }
         _behind = Mathf.Lerp(_behind, 0, Turns.Share(9, delta));
         if (moving) (_phase, _last, _way, _catch) = (Mathf.PosMod(_phase + rate * delta, 1), speed, flat / speed, 0);
-        else if (_moving && _last > CatchFrom) _catch = CatchHold;
+        else if (_moving && _last > CatchFrom)
+        {
+            _catch = CatchHold;
+            // the foot in the air is the one that can still be set out ahead
+            _leftCatches = _left.Down != _right.Down ? !_left.Down : !Behind(_way);
+        }
         bool caught = _catch > 0;
         _catch -= delta;
         Struck = 0;
@@ -133,10 +147,9 @@ public sealed class Gait(Rig rig)
             else
             {
                 Foot other = foot.Left ? _right : _left;
-                // running into a stop, the foot in front is set down further ahead and the other one waits behind
-                bool ahead = (foot.At - other.At).Dot(_way) > 0;
-                Vector3 goal = caught ? home + _way * (rig.LegLength * CatchFar * Turns.Ease(1, 7, _last) * (ahead ? 1 : -0.7f)) : home;
-                Stand(foot, other, goal, feetYaw, delta, caught, ground);
+                // running into a stop, one foot is set down further ahead and the other one waits behind
+                Vector3 goal = caught ? home + _way * (rig.LegLength * CatchFar * Turns.Ease(1, 7, _last) * (foot.Left == _leftCatches ? 1 : -0.7f)) : home;
+                Stand(foot, other, goal, feetYaw - (foot.Left ? 0 : 38 * Lunge), delta, caught, ground);
             }
         }
         // running, the foot in the air has no say: it only reaches for the ground
@@ -145,21 +158,33 @@ public sealed class Gait(Rig rig)
         Drop = Mathf.Lerp(Drop, Mathf.Clamp(-lowest, 0, 0.4f), Turns.Share(14, delta));
     }
 
+    /// <summary>How steeply the way goes up or down, over the last few steps.</summary>
+    private void Climb(Vector3 root, float speed, bool moving, float delta)
+    {
+        float now = moving && _moving ? Mathf.Min(Mathf.Abs(root.Y - _high) / (speed * delta), Steepest) : 0;
+        _steep = Mathf.Lerp(_steep, now, Turns.Share(8, delta));
+        _high = root.Y;
+    }
+
     /// <summary>True when the left foot is the one further back along the way, which is the one to lift first.</summary>
     private bool Behind(Vector3 way) => (_left.At - _right.At).Dot(way) <= 0;
 
-    private Vector3 Home(Foot foot, Vector3 root, float yaw) => root + Turns.About(Vector3.Up, yaw) * (rig.Home(foot.Left) * new Vector3(1 + Wide, 1, 1) + Ease(foot) * (1 - Amount) + (foot.Left ? new Vector3(0, 0, 0.30f * Lunge * (1 - Amount)) : Vector3.Zero));
+    private Vector3 Home(Foot foot, Vector3 root, float yaw) => root + Turns.About(Vector3.Up, yaw) * (rig.Home(foot.Left) * new Vector3(1 + Wide, 1, 1) + Ease(foot) * (1 - Amount) + Set(foot) * (Lunge * (1 - Amount)));
+
+    /// <summary>The stance of a cast: the left foot out ahead, the right one braced behind.</summary>
+    private static Vector3 Set(Foot foot) => foot.Left ? new Vector3(0.02f, 0, 0.32f) : new Vector3(-0.08f, 0, -0.24f);
 
     /// <summary>At ease the right foot, which carries less, stands a little out and ahead.</summary>
     private static Vector3 Ease(Foot foot) => foot.Left ? new Vector3(-0.015f, 0, -0.015f) : new Vector3(-0.045f, 0, 0.075f);
 
     private void Cycle(Foot foot, float phase, Vector3 home, float yaw, Vector3 velocity, float speed, float duty, float rate, float delta, FindGround ground)
     {
-        float quick = Turns.Ease(1.5f, 4, speed);
+        float quick = Turns.Ease(1.5f, 4, speed), downhill = Mathf.Clamp(foot.Normal.Dot(velocity) / speed, 0, 0.45f);
         Vector3 ahead = velocity * (duty / rate * Lead);
         foot.Stepping = false;
+        Pivot(foot, yaw, delta);
         // too far for the leg, after a sharp turn or a push: this step is over
-        if (foot.Down && Flat(foot.At - home).Length() > rig.LegLength * 0.8f) Raise(foot);
+        if (foot.Down && Flat(foot.At - home).Length() > rig.LegLength * Mathf.Lerp(0.42f, 0.66f, Turns.Ease(1.5f, 4.5f, speed))) Raise(foot);
         float leave = Mathf.Lerp(34, 57, quick), strike = Mathf.Lerp(-16, -4, Turns.Ease(4, 7, speed));
         if (phase < duty)
         {
@@ -168,7 +193,8 @@ public sealed class Gait(Rig rig)
             if (foot.Down) return;
             // late, because the way has changed: set down as soon as it is near
             Vector3 wanted = home + ahead * (1 - t / Lead);
-            if (Flat(foot.At - wanted).Length() > rig.LegLength * 0.22f) { Carry(foot, wanted, 0.5f, 0.05f, delta, ground); foot.Yaw = Around(foot.Yaw, yaw, 0.4f, delta); return; }
+            foot.Time += delta;
+            if (Flat(foot.At - wanted).Length() > rig.LegLength * 0.22f || foot.Time < 0.1f) { Carry(foot, wanted, 0.5f, 0.05f, delta, ground); foot.Yaw = Around(foot.Yaw, yaw, 0.4f, delta); return; }
             (Struck, foot.Strength) = (Turns.Ease(1.5f, 7, speed), Mathf.Lerp(0.2f, 0.85f, Turns.Ease(1, 7, speed)));
             float high = foot.Lift;
             Place(foot, foot.At, yaw, ground);
@@ -183,7 +209,7 @@ public sealed class Gait(Rig rig)
         float share = foot.Done < 0.999f ? Mathf.Clamp((go - foot.Done) / (1 - foot.Done), 0, 1) : 1;
         foot.Done = go;
         foot.Time += delta;
-        Carry(foot, home + velocity * ((1 - duty) * (1 - s) / rate) + ahead, share, LiftHeight(speed) * (1 - 0.7f * Wide) * rig.LegLength * Mathf.Sin(Mathf.Pi * Mathf.Pow(s, 0.75f)), delta, ground);
+        Carry(foot, home + velocity * ((1 - duty) * (1 - s) / rate) + ahead, share, LiftHeight(speed) * (1 - 0.7f * Wide) * (1 - 1.5f * downhill) * rig.LegLength * Mathf.Sin(Mathf.Pi * Mathf.Pow(s, 0.75f)), delta, ground);
         foot.Yaw = Around(foot.Yaw, yaw, share, delta);
         float kick = Mathf.Lerp(40, 82, Turns.Ease(2, 7, speed));
         Sole(foot, Mathf.Lerp(Mathf.Lerp(leave, kick, Turns.Ease(0, 0.3f, s)), strike, Turns.Ease(0.3f, 0.95f, s)), leave * 0.8f * Turns.Ease(0.3f, 0, s), delta);
@@ -201,7 +227,11 @@ public sealed class Gait(Rig rig)
     {
         if (ground(goal) is { } there) (goal, foot.Normal) = (there.At, foot.Normal.Lerp(there.Normal, 0.2f).Normalized());
         Vector3 low = foot.At - Vector3.Up * foot.Lift;
-        low += ((goal - low) * share).LimitLength(FootSpeed * delta);
+        Vector3 by = (goal - low) * share;
+        // over an edge a foot goes up first and comes down last
+        by.Y = goal.Y > low.Y ? (goal.Y - low.Y) * Mathf.Min(share * UpFirst, 1) : by.Y * Mathf.Lerp(DownLast, 1, share);
+        low += by.LimitLength(FootSpeed * delta);
+        if (ground(low + by * Before) is { } under) low.Y = Mathf.Max(low.Y, under.At.Y);
         foot.Lift = Mathf.MoveToward(foot.Lift, lift, 4.5f * Quickly(foot) * delta);
         foot.At = low + Vector3.Up * foot.Lift;
     }
@@ -220,7 +250,7 @@ public sealed class Gait(Rig rig)
         if (!foot.Stepping)
         {
             bool off = (foot.At - home with { Y = foot.At.Y }).Length() > FootOff || Mathf.Abs(Off(foot.Yaw, yaw)) > FootTurned;
-            if (foot.Down && (!off || caught || other.Stepping || !other.Down)) { Settle(foot, delta); return; }
+            if (foot.Down && (!off || caught || (other.Stepping || !other.Down) && Lunge < 0.5f)) { Settle(foot, delta); return; }
             if (foot.Down) Raise(foot);
             (foot.Stepping, foot.Time, foot.Done) = (true, 0, 0);
         }
@@ -235,6 +265,13 @@ public sealed class Gait(Rig rig)
         float left = foot.Lift;
         Place(foot, foot.At, foot.Yaw, ground);
         (foot.Rest, foot.Strength) = (left, caught ? 0.6f : 0.15f);
+    }
+
+    /// <summary>A hip twists only so far; beyond that the foot turns with the body, on its ball when it stands.</summary>
+    private static void Pivot(Foot foot, float yaw, float delta)
+    {
+        float off = Off(yaw, foot.Yaw), most = foot.Down ? TwistDown : TwistUp;
+        if (Mathf.Abs(off) > most) foot.Yaw = Around(foot.Yaw, yaw + Mathf.Sign(off) * most, 1, delta);
     }
 
     private static void Settle(Foot foot, float delta)
@@ -288,11 +325,11 @@ public sealed class Gait(Rig rig)
         walk.Fingers.Z += 0.35f * swing;
         float t = swing * 0.5f + 0.5f;
         // forward and in towards the middle, back and out past the hip, through a low middle
-        Vector3 front = new(0.0f, -0.16f + 0.14f * fast, 0.54f + 0.08f * fast), low = new(0.24f, -0.60f, 0.12f), back = new(0.27f, -0.52f + 0.06f * fast, -0.30f - 0.12f * fast);
+        Vector3 front = new(0.0f, -0.16f + 0.14f * fast, 0.54f + 0.08f * fast), low = new(0.24f, -0.60f, 0.12f), back = new(0.25f, -0.76f + 0.08f * fast, -0.18f - 0.18f * fast);
         jog.Hand = back * ((1 - t) * (1 - t)) + low * (2 * t * (1 - t)) + front * (t * t);
         jog.Elbow = new Vector3(0.24f, -0.50f, -1);
         (jog.Fingers, jog.Palm) = (new Vector3(-0.25f, 0.30f + 0.45f * swing, 1), new Vector3(-1, -0.25f, -0.2f));
-        (jog.Held, jog.Curl, jog.Raise, jog.Forward) = (0.85f, 2.1f, 4, 10 * swing);
+        (jog.Held, jog.Curl, jog.Raise, jog.Forward) = (0.85f, 3.4f, 4, 10 * swing);
         return Arm.Mix(walk, jog, run);
     }
 

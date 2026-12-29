@@ -122,6 +122,9 @@ func _page_section() -> void:
 	await _frames(12)
 	Input.action_release("ui_right")
 	check(page.stage.turn > before, "the arrow keys turn it while the world stands still")
+	var bones: Skeleton3D = page.stage.find_children("*", "Skeleton3D", true, false)[0]
+	var hem := bones.find_bone("cape_arm_side_2")
+	check(hem >= 0 and bones.get_bone_pose_rotation(hem).angle_to(bones.get_bone_rest(hem).basis.get_rotation_quaternion()) > 0.01, "his mantle hangs there too, and does not stand as it was made")
 	shell.resume()
 	world.learning.did("heat", "stone")
 	shell.open_screen("character")

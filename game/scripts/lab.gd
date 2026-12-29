@@ -24,6 +24,7 @@ const Handling = preload("res://items/handling.gd")
 const WheelHold = preload("res://items/wheel_hold.gd")
 const View = preload("res://view/view.gd")
 const Avatar = preload("res://body/avatar.gd")
+const LabSound = preload("res://sound/lab_sound.gd")
 const SAVE_FILE := "user://magic-sandbox-v1.save"
 ## Lab save versions. 1: model (magic snapshot version 1), bodies, player, pitch, recoil, recipe. 2: adds "workbench"
 ## (the run record) and lets "model" be a magic snapshot with running graph instances (version 2 or 3). Version 1 is
@@ -87,6 +88,8 @@ var strong_places: StrongPlaces
 var handling: Handling
 ## The hold-to-choose wheel of tools (items/wheel_hold.gd).
 var tool_wheel: WheelHold
+## What all of it sounds like (sound/lab_sound.gd).
+var sound: LabSound
 ## What the character learns from what it does (scripts/learning.gd).
 var learning: Learning
 ## The one thing really looked at, which alone gets a name (scripts/gaze.gd).
@@ -120,7 +123,7 @@ func _ready() -> void:
 ## What the world is built from, in order: [[text key of what is being made, what makes it], ...].
 func build_steps() -> Array:
 	return _room_steps() + [["load_player", _build_player], ["load_effects", _build_fx], ["load_effects", _build_strong_places],
-		["load_screen", _build_hud], ["load_screen", _build_workbench], ["load_screen", _build_cultivation], ["load_things", _build_handling]]
+		["load_screen", _build_hud], ["load_screen", _build_workbench], ["load_screen", _build_cultivation], ["load_things", _build_handling], ["load_effects", _build_sound]]
 
 func _room_steps() -> Array:
 	return [["load_land", _build_room]]
@@ -152,6 +155,10 @@ func _build_handling() -> void:
 	add_child(handling)
 	tool_wheel = WheelHold.new(self)
 	add_child(tool_wheel)
+
+func _build_sound() -> void:
+	sound = LabSound.new(self)
+	add_child(sound)
 
 func _build_room() -> void:
 	var environment := WorldEnvironment.new()
@@ -350,7 +357,7 @@ func workbench_apply_row(row: Dictionary, id: String, direction: Vector3) -> voi
 	cultivation.stand()
 	if row.get("action", "") == "push" and bodies.has(id) and bodies[id] is RigidBody3D and direction.length_squared() > 0.01:
 		bodies[id].apply_central_impulse(direction.normalized() * row.impulse)
-		recoil -= direction.normalized() * row.impulse / BODY_MASS
+		_recoil(-direction.normalized() * row.impulse / BODY_MASS)
 	_update_hud()
 
 ## Workbench host API: one beat of the running spell has been committed; show it. targets says which body each step names.
@@ -366,6 +373,7 @@ func _show_results(trace: Dictionary, id: String, direction: Vector3, targets: D
 		"aim": _aim_point()}
 	var events: Array = SpellEvents.from_trace(trace, seen, _contact_place, targets)
 	fx.play(events)
+	sound.play(events)
 	for event in events:
 		if event.kind == "push" and event.status == "applied": look.push_burst(self, event.base, event.direction, event.impulse)
 	_refresh_waits()
@@ -374,6 +382,7 @@ func _show_results(trace: Dictionary, id: String, direction: Vector3, targets: D
 ## What the hands do for a trace: the one word body/avatar.gd knows it by, "" for a mere look. A push needs both hands, whatever else is cast.
 func _deed(trace: Dictionary) -> String:
 	var actions: Array = trace.get("rows", []).map(func(row: Dictionary) -> String: return str(row.get("action", "")))
+	if "push" in actions and "heat" in actions: return "both"
 	return "push" if "push" in actions else "heat" if "heat" in actions else ""
 
 ## Starts what the character does for a cast and says where its mana leaves: the hand that is seen, or the old low place in first person.
@@ -381,6 +390,15 @@ func _hand(deed: String, direction: Vector3) -> Vector3:
 	avatar.act(deed)
 	if view.amount == 0.0: return camera.global_transform * HAND
 	return avatar.hand_at_release(deed, direction) if deed != "" else avatar.hand()
+
+## A push pushes back: on the body that moves and on the one that is seen.
+func _recoil(speed: Vector3) -> void:
+	recoil += speed
+	avatar.shove(speed)
+
+func _show_refused() -> void:
+	hud.refuse()
+	avatar.act("refused")
 
 ## The ground where the caster stands, or the feet in the air when it is far below.
 func _ground_under_player() -> Vector3:
@@ -428,6 +446,7 @@ func _restart_fx() -> void:
 	cultivation.drop()
 	learning.show_level()
 	gaze.clear()
+	sound.drop()
 	_refresh_waits()
 
 func _input(event: InputEvent) -> void:
@@ -538,6 +557,7 @@ func _physics_process(delta: float) -> void:
 		# Coarse category only; the exact internal temperature is not exposed to the player.
 		_look_thermal(id, fx.shown_temperature(id, model.target(id).temperature))
 		if objects[id].position.y < LOST_BELOW: _put(id, spawns[id])
+	sound.step(delta)
 
 ## RMB: feel the thing aimed at. A thing in sight but out of reach is looked at too, and its warmth is said to be unknown.
 func _look_closely() -> void:
@@ -611,7 +631,7 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 		if row.status == "ok":
 			if row.action == "push":
 				bodies[id].apply_central_impulse(direction.normalized() * row.impulse)
-				recoil -= direction.normalized() * row.impulse / BODY_MASS
+				_recoil(-direction.normalized() * row.impulse / BODY_MASS)
 			messages.append(Text.t("action_done", [Text.t("action_" + row.action), row.cost]))
 		else:
 			var why: String = Text.reason(str(row.get("code", row.status)))
@@ -620,9 +640,11 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 	var all_ok: bool = rows.all(func(r): return r.status == "ok")
 	EventLog.shared().record("cast", {"outcome": "ok" if all_ok else "refused", "rows": rows.size(), "beat": model.beat(), "source": "lab"})
 	_report("   ".join(messages), "ok" if all_ok else "refused")
-	if not all_ok: hud.refuse()
-	if rows.any(func(r): return r.status == "ok"): unsaved = true
+	var some_ok: bool = rows.any(func(r): return r.status == "ok")
+	if some_ok: unsaved = true
 	learning.watch(_show_results({"rows": rows}, id, direction))
+	if not some_ok: _show_refused()
+	elif not all_ok: hud.refuse()
 	_update_hud()
 	return rows
 
@@ -774,6 +796,7 @@ func _load() -> bool:
 
 ## One save/load event: no code means it worked.
 func _log_io(kind: String, code: String) -> void:
+	sound.told.emit(kind if code == "" else "refused_io")
 	EventLog.shared().record(kind, {"outcome": "refused", "code": code} if code != "" else {"outcome": "ok"})
 
 func _reset() -> void:

@@ -20,6 +20,8 @@ const ControlsPage = preload("res://shell/controls_page.gd")
 const CreditsPage = preload("res://shell/credits_page.gd")
 const GameScreen = preload("res://screens/game_screen.gd")
 const Question = preload("res://shell/question.gd")
+const Buses = preload("res://sound/buses.gd")
+const InterfaceSounds = preload("res://sound/interface_sounds.gd")
 enum State {TITLE, LOADING, PLAYING, PAUSED}
 ## Above everything a world draws (its workbench is on 20).
 const MENU_LAYER := 50
@@ -31,6 +33,7 @@ var world: Node3D
 var book: Book
 var keeper: Keeper
 var apply: Apply
+var sounds := InterfaceSounds.new(self)
 ## The open pages, the topmost last.
 var pages: Array[MenuPage] = []
 var loading: LoadingScreen
@@ -56,6 +59,7 @@ func _ready() -> void:
 	_theme = MenuTheme.build(_tokens)
 	_menus.layer = MENU_LAYER
 	_over.layer = LOADING_LAYER
+	add_child(sounds)
 	add_child(_menus)
 	add_child(_over)
 	book = Book.new()
@@ -69,6 +73,8 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	set_paused(false)
 	Engine.max_fps = 0
+	# everything below this node has left and fallen silent by now
+	Buses.settle()
 
 # ------------------------------------------------------------------ the world: start, stop, stand still
 
@@ -92,6 +98,7 @@ func start(resume: bool) -> void:
 func _adopt(made: Node3D) -> void:
 	world = made
 	apply.adopt(world)
+	sounds.adopt(world)
 	world.learning.awake = true
 	world.menu_wanted.connect(open_pause)
 	world.screen_wanted.connect(open_screen)
@@ -108,6 +115,7 @@ func _on_loaded(made: Node3D, refused: String) -> void:
 		else: ask("ask_no_load", Text.t("ask_no_load_words", [Text.reason(refused)]), [])
 		return
 	_fade_out(loading)
+	sounds.title(false)
 	state = State.PLAYING
 	if apply.away: open_pause()
 	else: _play_on()
@@ -159,6 +167,7 @@ func _watch_guests() -> void:
 
 func show_title() -> void:
 	state = State.TITLE
+	sounds.title(true)
 	_close_pages()
 	_push(TitleScreen.new(_tokens, SaveFiles.when() if SaveFiles.exists() else "", {"resume": start.bind(true), "new": _new_world, "settings": _open_settings,
 		"controls": _open_controls, "credits": func() -> void: _push(CreditsPage.new(_tokens)), "quit": leave.bind(_quit)}))
@@ -174,7 +183,9 @@ func open_screen(section: String) -> void:
 	if not state in [State.PLAYING, State.PAUSED]: return
 	if state == State.PLAYING: _stop_play()
 	var screen := GameScreen.new(_tokens, world, section if section != "" else _section, not pages.is_empty())
-	screen.section_shown.connect(func(shown: String) -> void: _section = shown)
+	screen.section_shown.connect(func(shown: String) -> void:
+		_section = shown
+		sounds.say("ui_page"))
 	screen.left_for.connect(func(then: Callable) -> void:
 		resume()
 		then.call())
@@ -190,6 +201,7 @@ func _stop_play() -> void:
 
 func resume() -> void:
 	if state != State.PAUSED: return
+	sounds.say("ui_close")
 	_close_pages()
 	_play_on()
 
@@ -219,12 +231,14 @@ func _push(page: MenuPage) -> void:
 	pages.append(page)
 	_menus.add_child(page)
 	page.grab_first()
+	if not page is TitleScreen: sounds.say("ui_open")
 
 ## The game menu is left by Esc as well as by Resume; every other page uncovers the one below it.
 func _on_closed(page: MenuPage) -> void:
 	if page is PauseScreen: return resume()
 	if pages.is_empty() or page != pages.back(): return
 	pages.pop_back()
+	sounds.say("ui_close")
 	page.queue_free()
 	var before: Control = _focus_before.pop_back()
 	if pages.is_empty():
@@ -262,8 +276,8 @@ func _load() -> void:
 
 ## Goes on to then (the title, the desktop) at once when nothing is lost by it, else asks first.
 func leave(then: Callable) -> void:
-	if world == null or not world.unsaved: return then.call()
-	ask("ask_unsaved", Text.t("ask_unsaved_words"), [["answer_save_leave", _save_and.bind(then)], ["answer_leave", then]])
+	if world == null or not world.unsaved: then.call()
+	else: ask("ask_unsaved", Text.t("ask_unsaved_words"), [["answer_save_leave", _save_and.bind(then)], ["answer_leave", then]])
 
 func _save_and(then: Callable) -> void:
 	if world._save(): then.call()
@@ -278,6 +292,7 @@ func _quit() -> void:
 	_leaving = true
 	keeper.remember()
 	book.save()
+	if _loader != null: await _loader.give_up()
 	_close_pages()
 	_end_world()
 	# the world takes its land's threads down with it; that is done before the engine goes
@@ -311,6 +326,8 @@ func _notification(what: int) -> void:
 		NOTIFICATION_WM_CLOSE_REQUEST: _on_close_request()
 
 func _on_close_request() -> void:
-	if state == State.LOADING: return _quit()
+	if state == State.LOADING:
+		_quit()
+		return
 	open_pause()
 	if pages.is_empty() or not pages.back() is Question: leave(_quit)

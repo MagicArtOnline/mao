@@ -8,7 +8,7 @@ extends SceneTree
 const World = preload("res://scenes/world.tscn")
 const Controls = preload("res://scripts/controls.gd")
 const LookRegistry = preload("res://look/look_registry.gd")
-const STATES := ["stand", "walk", "run", "jump", "fly", "hover", "heat", "push", "read", "wall", "hut", "tunnel", "up", "down", "blocked", "first", "left", "slope", "fall", "land", "dig", "press", "sit", "strafe", "help"]
+const STATES := ["stand", "walk", "run", "jump", "fly", "hover", "heat", "push", "read", "wall", "hut", "tunnel", "up", "down", "blocked", "first", "left", "slope", "fall", "land", "dig", "press", "sit", "strafe", "stairs", "kerb", "turn", "help"]
 const ANGLES := {"back": 180.0, "side": -90.0, "front": 0.0, "quarter": 35.0}
 const STRIP := 8
 var lab: Node
@@ -113,6 +113,16 @@ func _state(name: String) -> void:
 			lab.avatar.act("cut" if name == "dig" else "fill")
 			await _wait(0.25)
 		"strafe": await _hold([Controls.MOVE_RIGHT], 0.7)
+		"stairs", "kerb":
+			_stairs(8 if name == "stairs" else 1, 0.18 if name == "stairs" else 0.25)
+			_place(Vector3(0, 0.95, 4), 0)
+			await _wait(0.4)
+			await _hold([Controls.MOVE_FORWARD] if name == "stairs" else [Controls.MOVE_FORWARD, Controls.RUN], 0.55 if name == "stairs" else 0.3)
+		"turn":
+			_place(Vector3(0, 0.95, 5), 200)
+			await _hold([Controls.MOVE_FORWARD, Controls.RUN], 0.8)
+			Input.action_release(Controls.MOVE_FORWARD)
+			Input.action_press(Controls.MOVE_BACK)
 		"tunnel": await _tunnel()
 		"up": _place(lab.player.position, 0, 55); await _wait(0.8)
 		"down": _place(lab.player.position, 0, -65); await _wait(0.8)
@@ -127,6 +137,10 @@ func _state(name: String) -> void:
 			await _wait(0.6)
 		"help": _press(Controls.HELP); await _wait(0.2)
 		"blocked": await _blocked()
+
+## Stairs in his way, or a single kerb.
+func _stairs(count: int, high: float) -> void:
+	for i in count: lab._box(Vector3(2.4, high * (i + 1), 0.4 if i < count - 1 else 3.0), Vector3(0, high * (i + 1) / 2.0, 1.8 - 0.4 * i - (0.0 if i < count - 1 else 1.3)), Color("8a8f86"))
 
 ## A way two cells high dug into the site, and the character in it.
 func _tunnel() -> void:

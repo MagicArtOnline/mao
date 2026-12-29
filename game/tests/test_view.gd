@@ -14,8 +14,8 @@ const Mover = preload("res://scripts/mover.gd")
 const Reticle = preload("res://ui/reticle.gd")
 const Book = preload("res://shell/settings_book.gd")
 const OpenLand = preload("res://scripts/open_land.gd")
-const MOST_TRIANGLES := 80000
-const MOST_DRAWS := 6
+const MOST_TRIANGLES := 45000
+const MOST_DRAWS := 5
 var checks := 0
 var failures := 0
 var lab: Node
@@ -46,6 +46,7 @@ func _run() -> void:
 	await _reach()
 	await _in_the_way()
 	await _camera_and_walls()
+	await _following()
 	await _same_movement()
 	await _the_body()
 	await _feet()
@@ -126,7 +127,7 @@ func _first_person() -> void:
 	check(not lab.view.third_person(), "who chose first person starts in it")
 	check(lab.camera.position.is_equal_approx(View.EYE), "the camera is at the eyes")
 	check(lab.view.eye() == lab.camera.global_position and lab.view.direction() == -lab.camera.global_basis.z, "a look starts at the camera and goes where it points")
-	check(lab.avatar.body._surface.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, "of the own body only the shadow is there")
+	check(lab.avatar.body.only_shadow(), "of the own body only the shadow is there")
 
 func _the_key() -> void:
 	_key(KEY_V, false)
@@ -251,12 +252,7 @@ func _camera_and_walls() -> void:
 			lab.player.rotation.y += TAU / 240.0
 			lab.camera.rotation.x = 0.5 * sin(i * 0.08)
 			await physics_frame
-			var ball := PhysicsShapeQueryParameters3D.new()
-			ball.shape = SphereShape3D.new()
-			ball.shape.radius = 0.05
-			ball.transform.origin = lab.camera.global_position
-			ball.exclude = lab.view._not_in_the_way()  # small loose things do not move the camera
-			if not lab.get_world_3d().direct_space_state.intersect_shape(ball, 1).is_empty():
+			if not _free_at(lab.camera.global_position):
 				inside += 1
 			jump = maxf(jump, lab.view.boom.distance - last)
 			last = lab.view.boom.distance
@@ -267,12 +263,58 @@ func _camera_and_walls() -> void:
 	check(lab.view.boom.distance > 0.9, "a tunnel one block wide still shows the character from behind (%.2f m)" % lab.view.boom.distance)
 	var back := _wall(Vector3(4, 4, 0.3), lab.player.global_position + Vector3(0, 0, 0.5))
 	await _ticks(60)
-	var material: ShaderMaterial = lab.avatar.body._materials()[0]
-	check(lab.view.boom.distance < 0.35 and material.get_shader_parameter("seen") < 0.6, "with a wall behind, the character fades instead of filling the view")
+	check(lab.view.boom.distance < 0.35 and lab.avatar.body.given("seen") < 0.6, "with a wall behind, the character fades instead of filling the view")
 	back.free()
 	lab._reset()
 	await _ticks(100)
-	check(absf(lab.view.boom.distance - Settings.USUAL_DISTANCE) < 0.05 and material.get_shader_parameter("seen") == 1.0, "in the open the camera is back where it was")
+	check(absf(lab.view.boom.distance - Settings.USUAL_DISTANCE) < 0.05 and lab.avatar.body.given("seen") == 1.0, "in the open the camera is back where it was")
+
+func _free_at(at: Vector3) -> bool:
+	var ball := PhysicsShapeQueryParameters3D.new()
+	ball.shape = SphereShape3D.new()
+	ball.shape.radius = 0.05
+	ball.transform.origin = at
+	ball.exclude = lab.view._not_in_the_way()  # small loose things do not move the camera
+	return lab.get_world_3d().direct_space_state.intersect_shape(ball, 1).is_empty()
+
+## The camera comes after a runner and goes down with a landing, by little, never into anything, and not at all for who wants it still.
+func _following() -> void:
+	await _view(true)
+	var feel = lab.fx.feel
+	var seen := {}
+	for still in [false, true]:
+		lab.fx.limiter.reduce = still
+		await _stand(Vector3(0, 0.95, 5), PI)
+		await _ticks(60)
+		var aim: Vector3 = -lab.camera.global_basis.z
+		var most := 0.0
+		var wide: float = lab.camera.fov
+		var step := 0.0
+		var inside := 0
+		var before: Vector3 = lab.view.follow.offset
+		Input.action_press(Controls.MOVE_FORWARD)
+		Input.action_press(Controls.RUN)
+		for i in 130:
+			if i == 45: Input.action_press(Controls.JUMP)
+			if i == 50: Input.action_release(Controls.JUMP)
+			if i == 110: _release()
+			await physics_frame
+			most = maxf(most, lab.view.follow.offset.length())
+			wide = maxf(wide, lab.camera.fov)
+			step = maxf(step, lab.view.follow.offset.distance_to(before))
+			before = lab.view.follow.offset
+			if not _free_at(lab.camera.global_position): inside += 1
+		seen[still] = [most, wide, step, inside, aim.distance_to(-lab.camera.global_basis.z)]
+		await _ticks(90)
+		seen[still].append(lab.view.follow.offset.length() + absf(lab.view.follow.back))
+	lab.fx.limiter.reduce = false
+	check(seen[false][0] > 0.08 and seen[false][0] < 0.45, "the camera follows a run and a jump a little late (%.2f m)" % seen[false][0])
+	check(seen[false][1] > seen[true][1] + 3.0, "a sprint is seen through a wider lens (%.0f, else %.0f degrees)" % [seen[false][1], seen[true][1]])
+	check(seen[false][2] < 0.06, "without a jerk (%.3f m in one step)" % seen[false][2])
+	check(seen[false][3] == 0 and seen[true][3] == 0, "and never into anything")
+	check(seen[false][4] < 0.001, "it goes on pointing where it did")
+	check(seen[false][5] < 0.01, "and comes back to its place")
+	check(seen[true][0] == 0.0, "with reduced flashes it keeps still")
 
 func _same_movement() -> void:
 	var way := []
@@ -294,7 +336,7 @@ func _the_body() -> void:
 	var skeleton: Skeleton3D = lab.avatar.body.skeleton()
 	check(skeleton.find_bone("pelvis") >= 0 and skeleton.get_bone_count() >= 53, "the body has the 53 bones of the character")
 	check(lab.avatar.body.triangles() <= MOST_TRIANGLES, "and at most %d triangles (%d)" % [MOST_TRIANGLES, lab.avatar.body.triangles()])
-	check(lab.avatar.body._surface.mesh.get_surface_count() <= MOST_DRAWS, "drawn in few pieces")
+	check(lab.avatar.body.draws() <= MOST_DRAWS, "drawn in few pieces")
 	check(not lab.avatar.body.wear(""), "a preset says that it cannot wear another record")
 	# it turns to where it goes, and to the aim when it acts
 	await _view(true)

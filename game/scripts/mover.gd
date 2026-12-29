@@ -1,6 +1,7 @@
 extends RefCounted
 ## How the player's body moves: walk, run, jump, and the lab's free flight. It turns what is held into a velocity and moves
 ## the body; it reads no keys and knows no spells. The numbers are lab values for getting around, not game balance.
+const Steps = preload("res://scripts/steps.gd")
 const WALK_SPEED := 4.0
 const RUN_SPEED := 7.0
 const FLY_SPEED := 9.0
@@ -13,6 +14,7 @@ const LATE_JUMP := 0.12
 
 var flying := false
 var _since_floor := INF
+var _steps := Steps.new()
 
 func set_flying(body: CharacterBody3D, on: bool) -> void:
 	flying = on
@@ -26,9 +28,11 @@ func step(body: CharacterBody3D, view: Basis, wish: Vector3, run: bool, push: Ve
 	if flying:
 		var way := view * Vector3(wish.x, 0, wish.z) + Vector3.UP * wish.y
 		body.velocity = way.limit_length() * (FLY_RUN_SPEED if run else FLY_SPEED) + push
-	else:
-		_walk(body, wish, run, push, delta)
-	body.move_and_slide()
+		body.move_and_slide()
+		return
+	_walk(body, wish, run, push, delta)
+	if body.velocity.y > 0.0: body.move_and_slide()
+	else: _steps.slide(body, delta)
 
 func _walk(body: CharacterBody3D, wish: Vector3, run: bool, push: Vector3, delta: float) -> void:
 	var way := body.basis * Vector3(wish.x, 0, wish.z).limit_length() * (RUN_SPEED if run else WALK_SPEED)

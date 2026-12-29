@@ -1,1 +1,0 @@
-10+hair:4+hair_colour:1+top_dye:0+top_pattern:0+top_length:14+top_fit:80+legs_dye:3+legs_fit:90+legs_length:170

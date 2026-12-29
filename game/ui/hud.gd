@@ -258,12 +258,12 @@ func toast(text: String, kind: String = "info") -> void:
 
 ## Something was found or done for the first time. A great one is told large in the middle, the others small at the side.
 func discovered(icon: String, caption: String, title: String, experience: int, great: bool) -> void:
-	if great: cards.push(caption, title, Text.t("gain_long", [experience]), tokens.accent)
+	if great: cards.push(caption, title, Text.t("gain_long", [experience]), tokens.accent, "great")
 	else: notes.push(icon, caption, title, experience)
 
 func level_reached(new_level: int, store: int) -> void:
 	gauge.grow()
-	cards.push(Text.t("level_up"), Text.t("level_n", [new_level]), Text.t("level_store", [store]), tokens.mana)
+	cards.push(Text.t("level_up"), Text.t("level_n", [new_level]), Text.t("level_store", [store]), tokens.mana, "level")
 
 ## What was told belongs to a moment that is gone (a load, a reset).
 func forget_news() -> void:

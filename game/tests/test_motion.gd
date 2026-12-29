@@ -12,6 +12,10 @@ const KNEE := Vector2(-1.0, 158.0)
 const NECK := 88.0
 ## Metres a sole may go into flat ground.
 const SUNK := 0.035
+## The same on stairs, where a sole on an edge may dip a little.
+const STAIR_SUNK := 0.06
+## Metres a knee may be out to the side of its hip.
+const KNEE_OUT := 0.14
 const FLAT := ["idle", "walk", "run", "sprint", "turn", "turn_sprint", "weave", "jump", "jump_run", "fall", "sit", "heat", "push", "both", "refused", "heat_run", "dig", "fill", "pick_up", "hold", "pushed"]
 var checks := 0
 var failures: Array[String] = []
@@ -23,7 +27,7 @@ func check(ok: bool, what: String) -> void:
 	checks += 1
 	if not ok:
 		failures.append(what)
-		push_error("FAIL " + what)
+		push_error("FAIL: " + what)
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -34,15 +38,19 @@ func _run() -> void:
 	stage.avatar.footstep.connect(func(left: bool, at: Vector3, ground: Object, strength: float) -> void: steps.append({"left": left, "at": at, "ground": ground, "strength": strength, "time": stage.time}))
 	for move: String in Stage.MOVES:
 		if move != "idle_long": await _measure(move)
+	await _stairs()
+	await _turning()
 	await _landings()
 	await _stopping()
 	await _air()
 	await _hands()
+	await _fingers()
 	await _resting()
 	await _mixing()
+	await _coat()
+	_face()
 	await _cloth()
-	print("Motion suite: %d checks, %d failures" % [checks, failures.size()])
-	for line in failures: print("  - ", line)
+	print("RESULT %d/%d checks passed" % [checks - failures.size(), checks])
 	quit(1 if failures else 0)
 
 func _bone(name: String) -> Transform3D:
@@ -103,6 +111,29 @@ func _look(frame: int) -> void:
 # ------------------------------------------------------------------ what single moves are there for
 
 func _hips() -> float: return _bone("pelvis").origin.y - stage.player.global_position.y
+
+## How deep a sole goes into the stairs, at the ball and at the toes.
+func _stairs() -> void:
+	for move: String in ["steps", "steps_down", "steps_run"]:
+		var deep := [0.0, 0]
+		await stage.play(move, func(frame: int) -> void:
+			for side: String in ["l", "r"]:
+				var at := _sole(side)
+				var in_it := Stage.stair_height(at) - at.y
+				if in_it > deep[0]: deep[0] = in_it; deep[1] = frame)
+		check(deep[0] < STAIR_SUNK, "%s: no foot goes through a stair (%.3f m at frame %d)" % [move, deep[0], deep[1]])
+
+## In a sharp turn the legs stay under the body: once he faces his new way no knee stays out to the side of its own hip.
+func _turning() -> void:
+	for move: String in ["turn", "turn_sprint"]:
+		var out := {"l": 0, "r": 0}
+		await stage.play(move, func(_frame: int) -> void:
+			var across := (_bone("thigh_l").origin - _bone("thigh_r").origin) * Vector3(1, 0, 1)
+			if across.normalized().cross(Vector3.UP).dot(stage.player.velocity.normalized()) < 0.8: return
+			for side: String in out:
+				var knee := (_bone("calf_" + side).origin - _bone("thigh_" + side).origin).dot(across.normalized())
+				if knee * (1.0 if side == "l" else -1.0) > KNEE_OUT: out[side] += 1)
+		check(maxi(out.l, out.r) <= 1, "%s: no leg stays out sideways (%d frames)" % [move, maxi(out.l, out.r)])
 
 func _landings() -> void:
 	var lowest := {"jump": 9.0, "fall": 9.0}
@@ -175,6 +206,14 @@ func _hands() -> void:
 		bent = maxf(bent, _bone("spine_03").basis.y.x - straight.x)
 	check(bent > 0.12, "a push from outside bends him its way (%.2f)" % bent)
 
+## How far the fingers are closed (degrees, the middle one's tip against the palm): hanging at rest, half a fist in a run, flat for a push.
+func _fingers() -> void:
+	var closed := {}
+	for look: Array in [["idle", 90], ["run", 100], ["push", 38]]:
+		await stage.play(look[0], func(frame: int) -> void:
+			if frame == look[1]: closed[look[0]] = rad_to_deg(_bone("hand_r").basis.get_rotation_quaternion().angle_to(_bone("middle_03_r").basis.get_rotation_quaternion())))
+	check(closed.push < 25.0 and closed.idle > 40.0 and closed.idle < 90.0 and closed.run > 130.0, "hands hang loose, close in a run and open for a push (%.0f, %.0f, %.0f degrees)" % [closed.idle, closed.run, closed.push])
+
 func _resting() -> void:
 	stage.home()
 	var moments := 0
@@ -210,6 +249,32 @@ func _mixing() -> void:
 		if i < 18: out = maxf(out, (stage.avatar.hand() - stage.avatar.chest()).dot(Vector3.FORWARD))
 		for left: bool in [true, false]: feet[[left, stage.avatar.motion.FootDown(left)]] = true
 	check(out > 0.45 and feet.size() == 4, "he casts while his legs run on")
+
+## The coat of someone who sits lies on the ground, and in a run it neither stands still nor flies over his back.
+func _coat() -> void:
+	var lowest := [1.0]
+	await stage.play("sit", func(frame: int) -> void:
+		if frame < 90 or frame > 170: return
+		for side: String in ["front", "side", "back"]:
+			for bone: String in ["tail_%s_2_l", "tail_%s_3_l", "tail_%s_2_r", "tail_%s_3_r"]:
+				lowest[0] = minf(lowest[0], _bone(bone % side).origin.y - stage.avatar.global_position.y))
+	check(lowest[0] > -0.01, "seated, his coat stays over the ground (%.3f m)" % lowest[0])
+	var far := [0.0]
+	await stage.play("sprint", func(_frame: int) -> void:
+		var tail := _bone("tail_back_3_l").origin - _bone("tail_back_1_l").origin
+		far[0] = maxf(far[0], rad_to_deg(tail.angle_to(Vector3.DOWN))))
+	check(far[0] > 20.0 and far[0] < 95.0, "in a sprint the coat streams behind him, not over him (%.0f degrees)" % far[0])
+
+## A refused spell shows in his face and passes. The clock of the face is the picture's, not the step's: it is moved by hand here.
+func _face() -> void:
+	stage.home()
+	stage.avatar.act("refused")
+	stage.step(Vector3.ZERO, false)
+	stage.avatar.body.face._process(0.3)
+	var hurt: float = stage.avatar.body.face.shown("hurt")
+	for i in 60: stage.step(Vector3.ZERO, false)
+	stage.avatar.body.face._process(1.0)
+	check(hurt > 0.8 and stage.avatar.body.face.shown("hurt") < 0.05, "a refused spell shows in his face and passes (%.2f)" % hurt)
 
 ## A body with a few hanging bones, as the traveller's has: they follow late, stay whole and come to rest.
 func _cloth() -> void:

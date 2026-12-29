@@ -101,12 +101,35 @@ This does not decide how the game represents terrain: the land is only seen and 
 
 ## View and character
 
-- `view/view.gd` places the camera and says what is aimed at, in both views; `view/boom.gd` keeps the camera out of walls. Third person only
+- `view/view.gd` places the camera and says what is aimed at, in both views; `view/boom.gd` keeps the camera out of walls, `view/follow.gd` lets it come a
+  little after a run, a stop and a landing (off with calm effects, less with less camera shake). Third person only
   moves the camera: looking, walking, reach and saves are the same. The crosshair finds the point, then a second ray from the character's
   eyes decides about reach and about what is in the way.
 - `view/view_settings.gd` holds the player's choices and, in `THIRD_PERSON_BY_DEFAULT`, the view a new player starts with (third person; tests that place the camera by hand set `starts_in_third`).
 - `body/` is the character that is seen: see [body/README.md](body/README.md).
-- `tests/test_view.gd` checks the key, equal aim in both views, reach, walls, the camera in narrow places, feet, hands and settings.
+- `tests/test_view.gd` checks the key, equal aim in both views, reach, walls, the camera in narrow places, feet, hands, settings and how the camera follows.
+- `tests/test_motion.gd` plays every move of the character on a bare floor (`motion_stage.gd`) and measures feet, joints and jumps between frames;
+  `MOTION_TABLE=1` prints the numbers.
+
+## Sound
+
+`sound/lab_sound.gd` is called once each physics step and with the same plain events as the spell effects; nothing comes back from it, nothing is saved.
+
+- **`sound/sound_table.gd`** has a row for every sound: files, bus, loudness, spread, distance, importance. Level changes belong there.
+- **`sound/voices.gd`** plays them: a limited number at once, never the same one twice in a moment, no two equal variations in a row, a fade
+  instead of a cut. **`sound/buses.gd`** has the buses (World with the Air in it, Magic, Interface) and a limiter. There is no music and so no bus for it.
+- What is heard when: `body_sounds.gd` (steps by ground, landing, cloth), `spell_sounds.gd`, `thing_sounds.gd` (knocks, rolling), `air_sounds.gd`
+  (wind, animals, stream, fire, the strong places), `surroundings.gd` (closed places, under water, the grey world). `footfall()` is the one place
+  that turns a step into a sound; when the avatar has a signal `footstep` it is used, otherwise the gait is watched.
+- What the game tells (something found, a great place, a new level) sounds when its words appear (`ui/finding_notes.gd`, `ui/title_card.gd`),
+  through `interface_sounds.gd`, which also has the buttons and the pages.
+- **The end**: voices stop when they leave the tree, and the shell waits a moment for the sound thread, or the engine reports what still
+  sounded as lost. `tools/ci/clean_exit.sh` leaves the game in every way and fails on anything left over.
+- The ears are between the character's head and the camera, turned like the camera.
+- **Files** are made by `tools/sound/make.py`; `sound/SOURCES.json` says for each whether it was made by script or comes from a recording, with
+  link, author, licence and SHA-256. `tools/sound/check.py` measures them, `tools/sound/tour.gd` records a walk through the game and
+  `tools/sound/listen.py` measures that. Numbers can find clicks and wrong levels, not whether it sounds good: that needs an ear.
+- `tests/test_sound.gd` covers the table, the buses, the limits of the voices and that things sound when they happen.
 
 ## Things, bag and tools
 
@@ -224,7 +247,7 @@ GDScript mode existed; it was removed once the parity checks passed.)
 
 | Key | Action |
 |---|---|
-| WASD / mouse | Move, look |
+| WASD / mouse | Move, look; edges up to 0.25 m are walked over (`scripts/steps.gd`) |
 | 1 / 2 / 3 | Heat / push / heat then push |
 | Q / E | Toggle heat / push in recipe; insertion order determines execution |
 | 4 / 5 | Experimental excavate / fill tools |

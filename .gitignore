@@ -6,3 +6,8 @@ __pycache__/
 *.user
 .DS_Store
 Thumbs.db
+
+# what Godot and .NET build, in any folder: it holds paths of the machine
+.godot/
+bin/
+obj/

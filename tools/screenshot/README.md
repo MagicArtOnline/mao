@@ -78,6 +78,12 @@ dug tunnel; `focus.gd` has the names for `SHOT_ONLY`. `MAO_TIME_OF_DAY=morning` 
 
 ## The character and third person
 
+`SHOT_DRIVER=motion` renders the character's moves as strips of twelve pictures, from the side and from behind, or as frames for a video; the
+choices are at the top of `motion.gd`.
+
+`SHOT_DRIVER=traveller SHOT_ONLY=stand@front,run@side,happy@face34@dusk tools/screenshot/run.sh` renders the character alone on a plain floor as
+one sheet: pose or mood, view and light. The names are in [traveller.gd](traveller.gd).
+
 `SHOT_DRIVER=view tools/screenshot/run.sh` renders what the player sees in third person: poses, casts, near a wall, in a tunnel. A name like
 `run@side` (or `front`, `back`, `quarter`, degrees) shows the character from another camera, `run@strip` eight moments of it.
 `SHOT_TIME=morning` or `dusk` sets the light. The names are in [view.gd](view.gd).

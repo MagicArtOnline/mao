@@ -3,7 +3,7 @@
 
     python tools/run_all.py            what CI runs: needs the .NET SDK 10 and Python 3.12+
     python tools/run_all.py --godot    also the Godot-dependent parts (parity --live, the game build, the
-                                       nineteen headless game tests, terrain backends live)
+                                       twenty headless game tests, terrain backends live)
 
 Suites that build into shared folders run first, one after another; then the labs and the game tests, a few
 at a time. Every suite runs even when an earlier one fails. One verdict line per suite is printed, followed by the
@@ -71,9 +71,6 @@ def _steps() -> list[Step]:
              [DOTNET, "run", "--project", core, "-c", "Release"], keep=r"^(RESULT|LEGACY|GRAPH|SCENARIOS)"),
         Step("terrain-checks", f"dotnet run --project {terrain} -c Release",
              [DOTNET, "run", "--project", terrain, "-c", "Release"]),
-        Step("character-checks", "dotnet run --project labs/character/checks/CharacterModel.Checks.csproj -c Release",
-             [DOTNET, "run", "--project", "labs/character/checks/CharacterModel.Checks.csproj", "-c", "Release"],
-             beside=True),
         Step("source-ledger-checks",
              f"dotnet run --project {ledger} -c Release -- contracts/source-queue/source-queue.json",
              [DOTNET, "run", "--project", ledger, "-c", "Release", "--", "contracts/source-queue/source-queue.json"]),
@@ -90,12 +87,13 @@ def _steps() -> list[Step]:
         Step("game-build", "dotnet build game/MAO.WorldLab.csproj",
              [DOTNET, "build", "game/MAO.WorldLab.csproj", "-v", "q"], godot=True, in_counts=False),
     ]
-    for t in ("test_world", "test_movement", "test_graph_bridge", "test_graph_persist", "test_spell_workbench", "test_looks", "test_smooth_ground", "test_hud", "test_fx", "test_inspect", "test_focus", "test_view", "test_sky_light", "test_lab_objects", "test_open_land", "test_cultivation", "test_shell", "test_screens", "test_items", "test_terrain_backends"):
+    for t in ("test_world", "test_movement", "test_graph_bridge", "test_graph_persist", "test_spell_workbench", "test_looks", "test_smooth_ground", "test_hud", "test_fx", "test_inspect", "test_focus", "test_view", "test_motion", "test_traveller", "test_sky_light", "test_lab_objects", "test_open_land", "test_cultivation", "test_shell", "test_sound", "test_screens", "test_items", "test_terrain_backends"):
         steps.append(Step(
             t, f"godot-mono --headless --path game --script res://tests/{t}.gd",
             [godot_mono(), "--headless", "--path", "game", "--script", f"res://tests/{t}.gd"],
             keep=r"^RESULT ",  # the engine may still write warnings after it, while it closes
             godot=True, temp_user_dir=True, beside=True, needs_addon_free=(t in ("test_sky_light", "test_terrain_backends"))))
+    steps.append(Step("clean-exit", "tools/ci/clean_exit.sh", ["bash", "tools/ci/clean_exit.sh"], keep=r"^(RESULT|NOT CLEAN)", godot=True, in_counts=False))
     steps.append(Step("terrain-backends", "tools/terrain/run_all.sh", ["__terrain_backends__"],
                       godot=True, in_counts=False))
     return steps
