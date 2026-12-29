@@ -40,8 +40,9 @@ public static class FaceShaper
         }
         AddFaces(face, r, at, eyes);
         AddUnevenness(face, r, at);
+        Shift(face, at, Soft, Softness(r));
         AddAge(face, r, at);
-        OpenLids(face, at);
+        OpenLids(face, at, 1 + 0.06f * Softness(r));
         AddResting(face, r, at);
         SeatLids(face, at, eyes);
         CloseLips(face, at);
@@ -108,9 +109,10 @@ public static class FaceShaper
             if (face.Kind[i] == 0) at[i] += moves[i] * (much * MathF.Tanh(face.Home[i].X / 0.014f));
     }
 
-    /// <summary>One thing that gives way with the years: a place on the average face, how far it reaches, and where it goes, in mm.</summary>
+    /// <summary>One change of shape: a place on the average face, how far it reaches, and where it goes, in mm.</summary>
     private readonly record struct Sag(float X, float Y, float Rx, float Ry, float Out, float Up, float Front, bool Ear = false);
 
+    /// <summary>What gives way with the years.</summary>
     private static readonly Sag[] Sags =
     [
         new(44, 627, 17, 13, 2.2f, -5.5f, 2.0f), // jowls
@@ -130,27 +132,50 @@ public static class FaceShaper
         new(76, 690, 14, 14, 1.0f, -5.5f, 0, true), // ears grow
     ];
 
+    /// <summary>What sets a soft face apart from a strong one, for the soft side; a strong face gets the opposite.</summary>
+    private static readonly Sag[] Soft =
+    [
+        new(20, 744, 24, 7, 0, 0.6f, -2.4f), // brow ridge
+        new(33, 752, 24, 7, 0, 1.6f, 0), // height of the brows
+        new(0, 778, 40, 14, 0, 0, 1.6f), // forehead
+        new(55, 648, 14, 17, -4.2f, 2.0f, 0), // corner of the jaw
+        new(30, 630, 13, 11, -3.4f, 1.8f, 0), // beside the chin
+        new(0, 625, 12, 8, 0, 1.6f, -0.8f), // chin
+        new(12, 700, 8, 8, -1.5f, 0.3f, -0.4f), // wings of the nose
+        new(0, 700, 9, 9, 0, 1.4f, -1.6f), // tip
+        new(0, 724, 7, 13, 0, 0, -1.8f), // bridge
+        new(0, 666, 18, 4, 0, 0.7f, 1.0f), // upper lip
+        new(0, 654, 16, 5, 0, -0.3f, 0.9f), // lower lip
+        new(37, 690, 14, 12, 0.6f, 0.8f, 1.4f), // cheeks
+        new(47, 668, 11, 13, -1.4f, 0, 0),
+    ];
+
+    /// <summary>How soft the face is: 1 the softest, -1 the strongest.</summary>
+    private static float Softness(CharacterRecord r) => -r.Centred("body_type");
+
     private static void AddAge(FaceData face, CharacterRecord r, Vector3[] at)
     {
-        float old = FaceMap.Smooth(0.22f, 1.0f, r.Unit("age"));
-        if (old <= 0) return;
         // full cheeks hang, thin ones fall in
         float full = r.Unit("torso_weight");
+        Shift(face, at, Sags, FaceMap.Smooth(0.22f, 1.0f, r.Unit("age")), s => s.Y == 627 ? 0.6f + 0.9f * full : s.Y == 668 ? 1.5f - 1.2f * full : 1);
+    }
+
+    private static void Shift(FaceData face, Vector3[] at, Sag[] table, float much, Func<Sag, float>? share = null)
+    {
+        if (much == 0) return;
+        float[] shares = [.. table.Select(s => share?.Invoke(s) ?? 1)];
         for (int i = 0; i < face.SkinCount; i++)
         {
-            Vector3 p = face.Home[i] * 1000;
+            Vector3 p = face.Home[i] * 1000, sum = default;
             float side = MathF.Tanh(p.X / 6), front = FaceMap.Smooth(40, 75, p.Z);
-            Vector3 sum = default;
-            foreach (Sag s in Sags)
+            for (int k = 0; k < table.Length; k++)
             {
+                Sag s = table[k];
                 float x = (Math.Abs(p.X) - s.X) / s.Rx, y = (p.Y - s.Y) / s.Ry, far = x * x + y * y;
                 if (far > 6) continue;
-                float share = MathF.Exp(-far) * (s.Ear ? FaceMap.Smooth(64, 70, Math.Abs(p.X)) : front);
-                if (s.Y == 627) share *= 0.6f + 0.9f * full;
-                if (s.Y == 668) share *= 1.5f - 1.2f * full;
-                sum += new Vector3(s.Out * side, s.Up, s.Front) * share;
+                sum += new Vector3(s.Out * side, s.Up, s.Front) * (MathF.Exp(-far) * shares[k] * (s.Ear ? FaceMap.Smooth(64, 70, Math.Abs(p.X)) : front));
             }
-            at[i] += sum * (old * face.Fade[i] * 0.001f);
+            at[i] += sum * (much * face.Fade[i] * 0.001f);
         }
     }
 
@@ -158,14 +183,14 @@ public static class FaceShaper
     /// The opening of the eyes differs between people, but less than a free mix of faces makes it: half of the difference is taken
     /// back, by the same movement that opens and shuts the lids.
     /// </summary>
-    private static void OpenLids(FaceData face, Vector3[] at)
+    private static void OpenLids(FaceData face, Vector3[] at, float open)
     {
         foreach (bool left in new[] { true, false })
         {
             (int up, int down) = (Middle(face, left, true), Middle(face, left, false));
             Vector3[] blink = face.Expression(left ? "eyeBlink_L" : "eyeBlink_R");
             float usual = face.Home[up].Y + face.Offset[up].Y - face.Home[down].Y - face.Offset[down].Y, travel = blink[down].Y - blink[up].Y;
-            float now = at[up].Y - at[down].Y, wanted = usual * WideAwake + 0.5f * Math.Clamp(now - usual, -0.003f, 0.003f), share = (now - wanted) / travel;
+            float now = at[up].Y - at[down].Y, wanted = usual * WideAwake * open + 0.5f * Math.Clamp(now - usual, -0.003f, 0.003f), share = (now - wanted) / travel;
             for (int i = 0; i < at.Length; i++) at[i] += blink[i] * share;
         }
     }

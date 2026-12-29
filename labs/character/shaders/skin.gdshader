@@ -171,7 +171,7 @@ void fragment() {
 	float side = abs(p.x), beside_ear = smoothstep(0.050, 0.060, side) * smoothstep(0.645, 0.655, p.y), upper = smoothstep(0.660, 0.664, p.y) * (1.0 - smoothstep(0.032, 0.036, side));
 	float chin = (1.0 - smoothstep(0.020, 0.030, side)) * (1.0 - upper);
 	float brow = max(-UV.y, 0.0) * brow_cover;
-	c = mix(c, mix(c, beard * 0.5, 0.88), smoothstep(0.02, 0.95, brow + (noise3(p * vec3(1500.0, 700.0, 900.0)) - 0.5) * 0.35 * brow) * 0.78);
+	c = mix(c, mix(c, beard * 0.5, 0.88), smoothstep(0.05, 0.70, brow + (noise3(p * vec3(1500.0, 700.0, 900.0)) - 0.5) * 0.35 * brow) * 0.85);
 	rough = mix(rough, 0.75, brow * 0.6);
 	float stubble = max(UV.y, 0.0) * mix(mix(mix(beard_cover.z, beard_cover.y, chin), beard_cover.x, upper), beard_cover.w, beside_ear);
 	c = mix(c, mix(c, beard, 0.72), stubble * mix(0.42, smoothstep(0.38, 0.75, dots), near * 0.75));

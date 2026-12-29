@@ -12,12 +12,12 @@ public static class Expressions
         float mouth = r.Centred("rest_mouth"), brow = r.Centred("rest_brow"), lids = r.Centred("rest_lids");
         return BothSides(
         [
-            ("mouthSmile", 0.06f + 0.24f * Math.Max(0, mouth)),
+            ("mouthSmile", 0.12f + 0.24f * Math.Max(0, mouth)),
             ("mouthFrown", 0.38f * Math.Max(0, -mouth)),
             ("cheekSquint", 0.12f * Math.Max(0, mouth)),
-            ("mouthPress", 0.06f + 0.12f * Math.Max(0, -mouth)),
-            ("browDown", 0.03f + 0.50f * Math.Max(0, -brow)),
-            ("browInnerUp", 0.35f * Math.Max(0, brow)),
+            ("mouthPress", 0.03f + 0.12f * Math.Max(0, -mouth)),
+            ("browDown", 0.50f * Math.Max(0, -brow)),
+            ("browInnerUp", Math.Max(0, 0.16f + 0.35f * brow)),
             ("browOuterUp", 0.25f * Math.Max(0, brow)),
             ("eyeBlink", 0.26f * Math.Max(0, -lids)),
             ("eyeSquint", 0.05f + 0.16f * Math.Max(0, -lids)),
@@ -35,7 +35,7 @@ public static class Expressions
         [("browInnerUp", 0.8f), ("browOuterUp", 0.85f), ("eyeWide", 0.75f), ("jawOpen", 0.32f), ("mouthFunnel", 0.15f)],
         [("browInnerUp", 0.95f), ("browDown", 0.25f), ("browOuterUp", 0.3f), ("eyeWide", 0.8f), ("mouthStretch", 0.55f), ("jawOpen", 0.14f), ("mouthLowerDown", 0.2f)],
         [("noseSneer", 0.8f), ("browDown", 0.5f), ("mouthUpperUp", 0.4f), ("eyeSquint", 0.4f), ("mouthFrown", 0.3f), ("mouthShrugLower", 0.3f)],
-        [("browDown_L", 0.35f), ("browOuterUp_R", 0.4f), ("browInnerUp_R", 0.15f), ("mouthPress", 0.35f), ("mouthLeft", 0.22f), ("eyeSquint", 0.2f)],
+        [("browDown_L", 0.55f), ("browOuterUp_R", 0.7f), ("browInnerUp_R", 0.3f), ("mouthPress", 0.45f), ("mouthLeft", 0.4f), ("eyeSquint", 0.3f)],
     ];
 
     public static IEnumerable<(string Name, float Share)> Of(Mood mood) => BothSides(Moods[(int)mood]);

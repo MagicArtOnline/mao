@@ -47,7 +47,7 @@ public sealed class FaceLife(FaceData face)
         if (Speech is not null) Add(Speech.At(time - SpeechStart), 1);
         Add(Extra.Select(e => (e.Key, e.Value)), 1);
         if (Speech is null && Mood is not (Mood.Laughing or Mood.Surprised or Mood.Afraid or Mood.Disgusted)) KeepShut();
-        Vector2 look = Look;
+        Vector2 look = Look + (Mood == Mood.Thinking ? new Vector2(0.24f, 0.16f) * MoodStrength : default);
         float blink = Math.Max(0, Blink);
         if (Idle)
         {
