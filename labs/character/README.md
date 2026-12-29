@@ -124,8 +124,8 @@ only when the player agrees. Looks must never change strength or reach.
   (`checks/HairChecks.cs`). Not looked at: strips that cross each other, and hair in motion against cloth.
 - Standing hands are outside skirts and coats, outlines widen downwards without a step, muscle and weight each do the same
   whatever the other is set to, and the ends of both are clearly apart (all measured in `checks/`).
-- Building one person takes about 0.12 s of one processor core on the development machine (shape alone 0.01 s), in the
-  background. That is no statement about the game.
+- Building one person took 0.23 s in the median, 1.0 s at worst (shape alone 0.01 s), on the development machine while it
+  was busy with other work. It happens in the background. That is no statement about the game.
 - **Speed was not measured.** All pictures so far came from software rendering. The target (RTX 3050, 1080p, 60 pictures a
   second, many characters) is open.
 
