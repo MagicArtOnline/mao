@@ -11,6 +11,7 @@ const HeldTool = preload("res://items/held_tool.gd")
 const ItemView = preload("res://look/item_view.gd")
 const Shapes = preload("res://look/item_shapes.gd")
 const Rules = preload("res://items/item_rules.gd")
+const PutSpot = preload("res://items/put_spot.gd")
 ## What can be in the hand, in the order of the wheel; "" is the empty hand.
 const TOOLS := ["", "spade", "lantern"]
 
@@ -110,37 +111,25 @@ func put_down(place: int, count: int) -> bool:
 	var rows := bag().rows()
 	if place < 0 or place >= rows.size(): return _refuse("put", "item_not_there")
 	var kind: String = rows[place].kind
+	var shape := loose.shape_of(kind, count if kind == "earth" else 1)
+	var first: Variant = PutSpot.find(_lab, shape, _lying(kind, 0))
+	if first == null: return _refuse("put", "put_no_room")
 	var result := bag().put_down(place, count)
 	if result.status != "ok": return _refuse("put", result.status)
 	_lab.avatar.act("fill")
-	for i in result.ids.size(): loose.appear(result.ids[i], _in_front(kind, i))
+	for i in result.ids.size():
+		var spot: Variant = first if i == 0 else PutSpot.find(_lab, shape, _lying(kind, i), i)
+		# where there is room for one only, they are piled up
+		if spot == null: spot = first.translated(Vector3.UP * (Shapes.size(kind).y + 0.03) * i)
+		loose.appear(result.ids[i], spot)
 	_check_hand()
 	_changed()
 	return true
 
-func _in_front(kind: String, index: int) -> Transform3D:
-	var ahead: Vector3 = -_lab.player.global_basis.z
-	var aside: Vector3 = _lab.player.global_basis.x
-	var feet: Vector3 = _lab.player.global_position + Vector3.DOWN * 0.9
-	var way := ahead * (Rules.PUT_AHEAD + 0.24 * int(index / 5.0)) + aside * (0.26 * ((index + 1) / 2) * (1 if index % 2 == 0 else -1) if index % 5 > 0 else 0.0)
-	# never into a wall or a bank
-	var chest := feet + Vector3.UP * 1.0
-	var wall: Dictionary = _lab._ray(chest, chest + way, _not_ground())
-	if not wall.is_empty(): way *= maxf(chest.distance_to(wall.position) - 0.2, 0.05) / way.length()
-	var at := feet + way
-	at.y = _lab._ground_height(chest + way, _not_ground(), feet.y) + Shapes.size(kind).y * 0.55 + 0.02 + 0.06 * int(index / 5.0)
-	# a spade is laid down, not stood up
-	var lie := Basis(Vector3.UP, _lab.player.rotation.y + 0.5 + index * 1.3)
-	if kind == "spade":
-		lie = lie * Basis(Vector3.RIGHT, PI * 0.5)
-		at.y -= Shapes.size(kind).y * 0.5 - 0.06
-	elif kind == "herb":
-		lie = lie * Basis(Vector3.RIGHT, PI * 0.45)
-		at.y -= Shapes.size(kind).y * 0.35
-	return Transform3D(lie, at)
-
-func _not_ground() -> Array[RID]:
-	return [_lab.player.get_rid()]
+## The turn a thing is laid down with: a spade lies on the ground and does not stand.
+func _lying(kind: String, index: int) -> Basis:
+	var turn: float = _lab.player.rotation.y + 0.5 + index * 1.3
+	return Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, Rules.LAID.get(kind, 0.0))
 
 ## A quick slot's key: throws the thing, or draws the mana out of a splinter.
 func use_quick(slot: int) -> bool:

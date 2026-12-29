@@ -8,6 +8,7 @@ const Pictures = preload("res://ui/item_pictures.gd")
 const Shapes = preload("res://look/item_shapes.gd")
 const Spots = preload("res://items/item_spots.gd")
 const Rules = preload("res://items/item_rules.gd")
+const PutSpot = preload("res://items/put_spot.gd")
 const Tokens = preload("res://ui/ui_tokens.gd")
 const BagPage = preload("res://screens/bag/bag_page.gd")
 var checks := 0
@@ -41,6 +42,8 @@ func _run() -> void:
 	_table_section()
 	await _taking_section()
 	await _putting_section()
+	await _room_section()
+	await _edge_section()
 	await _throwing_section()
 	await _tools_section()
 	await _digging_section()
@@ -107,6 +110,90 @@ func _putting_section() -> void:
 	check(bag.pick_up(fresh).status == "ok" and warm > 20 and bag.rows().filter(func(r: Dictionary) -> bool: return r.kind == "clay")[0].temperature > 20, "what is warm goes warm into the bag")
 	scene.handling.loose.refresh(fresh)
 
+## The evening light on lying things: on all of them, and it makes way for the one that would be taken.
+func _edge_section() -> void:
+	var loose = scene.handling.loose
+	loose.mean("")
+	await ticks(3)
+	var worn := func(id: String) -> Array: return loose._drawn(id).map(func(mesh: MeshInstance3D) -> Material: return mesh.material_overlay)
+	var cool: Array = loose.ids().filter(func(id: String) -> bool: return scene._heat_category(scene.model.target(id).temperature) == "cool")
+	check(cool.size() > 5 and cool.all(func(id: String) -> bool: return worn.call(id).all(func(on: Material) -> bool: return on == loose.evening_edge)), "everything that lies about has the evening light on its edges")
+	loose.mean(cool[0])
+	check(worn.call(cool[0]).all(func(on: Material) -> bool: return on == loose._edge), "the one that would be taken is lit in its own way")
+	loose.mean("")
+	check(worn.call(cool[0]).all(func(on: Material) -> bool: return on == loose.evening_edge), "and has the evening light back afterwards")
+
+## Every kind, in both views: put where the camera sees it, on the ground, not inside anything.
+func _room_section() -> void:
+	var kinds: Array = Belongings.kinds()
+	var handling = scene.handling
+	var spots := func(at: Vector3, turn: float) -> Array:
+		scene.player.position = at
+		scene.player.rotation.y = turn
+		await ticks(20)
+		var out := []
+		for kind: String in kinds: out.append(PutSpot.find(scene, handling.loose.shape_of(kind), handling._lying(kind, 0)))
+		return out
+	var free := func(found: Array) -> bool:
+		var space: PhysicsDirectSpaceState3D = scene.get_world_3d().direct_space_state
+		for i in kinds.size():
+			if found[i] == null: continue
+			var query := PhysicsShapeQueryParameters3D.new()
+			query.shape = handling.loose.shape_of(kinds[i])
+			query.transform = found[i]
+			query.exclude = [scene.player.get_rid()] as Array[RID]
+			if not space.intersect_shape(query, 1).is_empty(): return false
+		return true
+	var before := func(found: Array) -> bool:
+		return found.all(func(t: Variant) -> bool: return t != null and (scene.player.global_basis.inverse() * (t.origin - scene.player.global_position)).z < -0.6)
+	var seen := func(found: Array) -> bool:
+		return found.all(func(t: Variant) -> bool: return PutSpot._seen(scene, t.origin) and not scene.camera.is_position_behind(t.origin))
+	var was: bool = scene.view.third_person()
+	if not was: _press(Controls.TOGGLE_VIEW)
+	await ticks(40)
+	scene.camera.rotation.x = -0.25
+	var open: Array = await spots.call(Vector3(0, 0.95, 3), 0.0)
+	check(before.call(open) and seen.call(open) and free.call(open), "in third person every kind is put in front of the character, where the camera sees it past them")
+	_press(Controls.SWAP_SHOULDER)
+	await ticks(40)
+	open = await spots.call(Vector3(0, 0.95, 3), 0.0)
+	check(before.call(open) and seen.call(open), "and past the other shoulder too")
+	_press(Controls.SWAP_SHOULDER)
+	_press(Controls.TOGGLE_VIEW)
+	await ticks(40)
+	open = await spots.call(Vector3(0, 0.95, 3), 0.0)
+	check(before.call(open) and free.call(open), "in first person as well")
+	if was: _press(Controls.TOGGLE_VIEW)
+	await ticks(40)
+	# close against the slate, against the bank of the mound and all round the station: nothing ends inside something
+	var clear := true
+	var tried := 0
+	for at: Vector3 in [Vector3(0.9, 0.95, 0.4), Vector3(0, 0.95, -4.0), Vector3(3.0, 0.95, 2.0), Vector3(-1.2, 0.95, -0.6)]:
+		for k in 8:
+			var found: Array = await spots.call(at, TAU * k / 8.0)
+			tried += found.filter(func(t: Variant) -> bool: return t != null).size()
+			clear = clear and free.call(found)
+	check(clear and tried > 150, "beside stones, the table and the bank nothing is put inside anything (%d places)" % tried)
+	# shut in on all sides
+	var wall := StaticBody3D.new()
+	for k in 8:
+		var side := CollisionShape3D.new()
+		side.shape = BoxShape3D.new()
+		side.shape.size = Vector3(1.0, 3.0, 0.2)
+		side.transform = Transform3D(Basis(Vector3.UP, TAU * k / 8.0), Basis(Vector3.UP, TAU * k / 8.0) * Vector3(0, 1.0, -0.6))
+		wall.add_child(side)
+	wall.position = Vector3(0, 0, 3)
+	scene.add_child(wall)
+	scene.player.position = Vector3(0, 0.95, 3)
+	await ticks(4)
+	var grams := bag.grams()
+	check(not handling.put_down(bag.place_of("spade"), 1) and bag.grams() == grams, "with no room the thing stays in the bag")
+	wall.queue_free()
+	await ticks(4)
+	scene.player.rotation.y = 0.0
+	scene.camera.rotation.x = 0.0
+	await ticks(20)
+
 func _throwing_section() -> void:
 	var known: Array = scene.handling.loose.ids()
 	_press(Controls.QUICK_1)
@@ -140,7 +227,27 @@ func _digging_section() -> void:
 	check(cut.status == "ok" and bag.count("earth") == 1, "what is dug out is earth in the bag")
 	check(scene._work(cell, true, true).status == "ok" and bag.count("earth") == 0 and scene.terrain.is_solid(cell), "and filling takes it out again")
 	check(scene._work(Vector3i(7, 2, 11), true, true).status != "ok", "without earth nothing is filled")
+	await _hint_after_a_dig()
 	_press(Controls.TOOL_CUT)
+
+## A dig that worked takes the ground out from under the crosshair: the words then say to step closer, not to look for open ground.
+func _hint_after_a_dig() -> void:
+	var free: Array[RID] = [scene.player.get_rid()]
+	var there := Vector3(0.2, scene._ground_height(Vector3(0.2, 9, -6.2), free, 0.0), -6.2)
+	scene.player.position = Vector3(0, scene._ground_height(Vector3(0, 9, -4.4), free, 0.0) + 0.95, -4.4)
+	for i in 30:
+		var way: Vector3 = there - scene.camera.global_position
+		scene.player.rotation.y = atan2(-way.x, -way.z)
+		scene.camera.rotation.x = atan2(way.y, Vector2(way.x, way.z).length())
+		await ticks(1)
+	check(not scene.terrain_hit.is_empty(), "the spade has ground under the crosshair")
+	scene.cast_requested = true
+	await ticks(20)
+	check(bag.count("earth") == 1 and scene.terrain_hit.is_empty() and scene._no_ground() == "spade_too_far", "after a dig the ground is further off, and the hint says to step closer")
+	scene.camera.rotation.x = 1.2
+	await ticks(4)
+	check(scene._no_ground() == "spade_no_ground", "towards the sky it asks for open ground")
+	scene.camera.rotation.x = 0.0
 
 func _wheel_section() -> void:
 	var event := Controls.action_event(Controls.TOOL_WHEEL)

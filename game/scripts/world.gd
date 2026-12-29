@@ -135,6 +135,12 @@ func _aim() -> void:
 		# no working mark while somebody looks closely: it would lie in full colour on the grey ground
 		target_marker.visible = inspect.amount == 0.0
 
+## Why the spade has nothing under the crosshair, in words: too far (a dig moves the ground back, out of reach), not earth, or nothing at all.
+func _no_ground() -> String:
+	if view.aimed.collider == null: return "spade_no_ground"
+	if not terrain.is_terrain_hit({"collider": view.aimed.collider}): return "spade_not_earth"
+	return "spade_not_earth" if view.aimed.in_reach else "spade_too_far"
+
 func _aims_at_something() -> bool:
 	if tool == "spell": return super._aims_at_something()
 	return view.aimed.collider != null and view.aimed.distance <= Model.TOUCH_RANGE
@@ -153,7 +159,7 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 		return super._apply_cast(id, contact, direction)
 	cultivation.stand()
 	if terrain_hit.is_empty():
-		_report(Text.reason("no_terrain"), "refused")
+		_report(Text.t(_no_ground()), "refused")
 		hud.refuse()
 		EventLog.shared().record("terrain", {"outcome": "refused", "code": "no_terrain", "tool": tool})
 		return [{"status": "out_of_contact", "cost": 0}]
@@ -223,7 +229,7 @@ func _reticle() -> int:
 func _prompts() -> Array:
 	if tool == "spell" or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: return super._prompts()
 	if _aims_at_something() and view.aimed.blocked: return [{"text": Text.t("something_between")}]
-	if terrain_hit.is_empty(): return [{"text": Text.t("prompt_approach")}]
+	if terrain_hit.is_empty(): return [{"text": Text.t(_no_ground())}]
 	return [{"icon": "mouse_left", "text": Text.t("action_" + tool)}]
 
 func _debug_rows() -> Array:

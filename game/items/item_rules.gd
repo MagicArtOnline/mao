@@ -9,8 +9,8 @@ const FLIGHT_SECONDS := 0.34
 ## Metres per second a thing is thrown with, and the most for a heavy one: this many kilogram metres per second.
 const THROW := 10.0
 const THROW_IMPULSE := 9.0
-## How far in front of the feet a thing is put down.
-const PUT_AHEAD := 0.85
+## How far these are tipped over when they are put down; the others stand as they are drawn.
+const LAID := {"spade": PI * 0.5, "herb": PI * 0.45}
 ## Things nearer than this to a change of the ground wake up and fall.
 const WAKE := 4.0
 ## Time runs this much slower while the tool wheel is open; the world does not stop for it.

@@ -19,10 +19,13 @@ var _ground := Callable()
 
 var _meant := ""
 var _edge := ShaderMaterial.new()
+## On everything else that lies about, and on the tool in the hand: what the evening sky still lights of it.
+var evening_edge := ShaderMaterial.new()
 
 func _init(lab) -> void:
 	_lab = lab
 	_edge.shader = preload("res://items/meant.gdshader")
+	evening_edge.shader = preload("res://items/evening_edge.gdshader")
 	name = "loose_things"
 
 ## The ground is there: everything takes its place.
@@ -114,11 +117,14 @@ func _glint() -> MeshInstance3D:
 ## The one thing the key would take now is lit along its edges; "" for none.
 func mean(id: String) -> void:
 	if id == _meant: return
-	for mesh in _drawn(_meant):
-		if mesh.material_overlay == _edge: mesh.material_overlay = null
+	var before := _meant
 	_meant = id
+	for one in [before, id]: _light_edges(one)
+
+## Heat has the overlay to itself while it shows.
+func _light_edges(id: String) -> void:
 	for mesh in _drawn(id):
-		if mesh.material_overlay == null: mesh.material_overlay = _edge
+		if mesh.material_overlay == null or mesh.material_overlay in [_edge, evening_edge]: mesh.material_overlay = _edge if id == _meant else evening_edge
 
 func _drawn(id: String) -> Array:
 	return body(id).get_node("drawing").get_children() if body(id) != null else []
@@ -127,6 +133,10 @@ func _drawn(id: String) -> Array:
 func set_calm(on: bool) -> void:
 	_edge.set_shader_parameter("calm", float(on))
 	if _star != null: _star.material.set_shader_parameter("calm", float(on))
+
+## The collision shape of a thing that is not there yet.
+func shape_of(kind: String, count: int = 1) -> Shape3D:
+	return _shape({"kind": kind, "rooted": false, "count": count}, Shapes.size(kind) * (Shapes.earth_scale(count) if kind == "earth" else 1.0))
 
 ## A simple hull of the box, or of the drawing where the drawing is a stone.
 func _shape(row: Dictionary, size: Vector3) -> Shape3D:
@@ -157,6 +167,7 @@ func wake(at: Vector3) -> void:
 
 func _physics_process(_delta: float) -> void:
 	set_calm(_lab.fx.limiter.reduce)
+	evening_edge.set_shader_parameter("evening", float(_lab.look.time_of_day() == "dusk"))
 	for id: String in _handles:
 		var one := body(id)
 		if one is RigidBody3D and one.position.y < LOST_BELOW:
@@ -170,6 +181,7 @@ func _show_heat(id: String, one: Node3D) -> void:
 	var band: String = _lab._heat_category(temperature)
 	if _handles[id] != null: _lab.look.apply_heat(_handles[id], one, temperature, band)
 	_lab.fx.show_band(id, band)
+	_light_edges(id)
 
 # ------------------------------------------------------------------ saving
 

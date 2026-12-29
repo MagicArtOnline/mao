@@ -46,6 +46,7 @@ func show_tool(now: String) -> void:
 	_lab.avatar.give(HOLD[kind].carry, _fist)
 	_seen = ItemView.node(_lab.look, kind)
 	add_child(_seen)
+	for mesh: MeshInstance3D in _seen.get_children(): mesh.material_overlay = _lab.handling.loose.evening_edge
 	_near = ItemView.node(_lab.look, kind, 0, 1, false, false)
 	_lab.camera.add_child(_near)
 	if kind == "lantern":

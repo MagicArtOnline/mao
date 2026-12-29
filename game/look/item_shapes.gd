@@ -8,9 +8,9 @@ const Kit = preload("res://look/station/mesh_kit.gd")
 const BARK := Color("6b5443")
 const BARK_PALE := Color("a68c6c")
 const CUT := Color("cdb48c")
-const IRON := Color("6a6763")
-const IRON_WORN := Color("a8a49c")
-const ASH := Color("a3825a")
+const IRON := Color("7f7c77")
+const IRON_WORN := Color("cbc7be")
+const ASH := Color("bb9668")
 const LEATHER := Color("5a3f2c")
 const LEAF := Color("5f7147")
 const LEAF_LIGHT := Color("8a9a62")
@@ -326,7 +326,8 @@ static func _blade(kit: Kit) -> void:
 				var y := lerpf(-0.265, low, t)
 				var hollow := 0.020 * (1.0 - u * u) + 0.018 * t * t - 0.013 * exp(-pow(u / 0.16, 2.0)) * (1.0 - t)
 				var normal := Vector3(0.40 * u, -0.06, 1.0).normalized() * face
-				var worn := smoothstep(0.62, 1.0, t + 0.06 * sin(u * 9.0))
+				# polished along the cutting edge and up both sides
+				var worn := clampf(smoothstep(0.55, 0.9, t + 0.06 * sin(u * 9.0)) + smoothstep(0.80, 1.0, absf(u)), 0.0, 1.0)
 				ids.append(kit.vert(Vector3(u * half, y, -hollow + face * 0.0016 * (1.0 - 0.8 * t)), normal, Vector2(u * half, y), IRON.lerp(IRON_WORN, worn)))
 		for j in DOWN: for i in ACROSS:
 			var a: int = ids[j * (ACROSS + 1) + i]
