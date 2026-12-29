@@ -27,10 +27,21 @@ const MAX_SAVE_BYTES := 200000
 ## A saved place further out than this is damage, not travel.
 const MAX_DISTANCE := 4096.0
 const BODY_MASS := 70.0
+## Radians the view turns for one pixel of the mouse, at sensitivity 1.
+const MOUSE_TURN := 0.0025
 ## An object in plain view this close shows its name even when it is not aimed at.
 const NAME_RANGE := 3.6
 ## Where the caster's mana leaves in first person, in camera space: a hand held low and to the right, clear of the middle of the view.
 const HAND := Vector3(0.34, -0.4, -0.6)
+## Esc was pressed and nothing was open that it could close. Without a listener (the scene started alone) the mouse is released instead.
+signal menu_wanted
+## Set before the node enters the tree to build the world in steps (shell/world_loader.gd): _ready then only prepares, the caller runs
+## build_steps() one after the other and ends with begin().
+var staged := false
+## The player did something a save would keep, and it is not saved. Whoever adds state to the save sets it when that state changes.
+var unsaved := false
+## Radians per pixel of the mouse, sideways and up; a negative second number turns up into down.
+var mouse_turn := Vector2.ONE * MOUSE_TURN
 var model: RefCounted
 var workbench: Control
 ## Why the last load was refused: a stable code from scripts/workbench_text.gd ("" when it was not), plus an optional
@@ -72,17 +83,33 @@ func _ready() -> void:
 	Controls.install()
 	look = LookRegistry.create()
 	model = _new_model()
-	_build_room()
-	_build_player()
+	if staged:
+		set_physics_process(false)
+		set_process_input(false)
+		return
+	for step in build_steps(): step[1].call()
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+## What the world is built from, in order: [[text key of what is being made, what makes it], ...].
+func build_steps() -> Array:
+	return _room_steps() + [["load_player", _build_player], ["load_effects", _build_fx], ["load_screen", _build_hud], ["load_screen", _build_workbench]]
+
+func _room_steps() -> Array:
+	return [["load_land", _build_room]]
+
+## The end of a staged build: time starts to run. The loose things stood unplaced until now, so they are set down again, at rest.
+func begin() -> void:
+	_place_bodies()
+	for id in LabObjects.movable(): _put(id, spawns[id])
+	set_physics_process(true)
+
+func _build_fx() -> void:
 	fx = look.build_fx()
 	fx.bodies = objects
 	fx.limiter.reduce = FxSettings.reduce_flashes()
 	fx.feel.camera = camera
 	add_child(fx)
-	_build_hud()
-	_build_workbench()
-	if DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _build_room() -> void:
 	var environment := WorldEnvironment.new()
@@ -272,6 +299,7 @@ func workbench_apply_row(row: Dictionary, id: String, direction: Vector3) -> voi
 
 ## Workbench host API: one beat of the running spell has been committed; show it. targets says which body each step names.
 func workbench_show(trace: Dictionary, id: String, direction: Vector3, targets: Dictionary) -> void:
+	unsaved = true
 	_show_results(trace, id, direction, targets)
 
 ## The one way a spell result reaches the eye: after the commit, as plain events (scripts/spell_events.gd).
@@ -344,8 +372,9 @@ func _restart_fx() -> void:
 func _input(event: InputEvent) -> void:
 	if _page_swallows(event): return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		player.rotate_y(-event.relative.x * 0.0025)
-		camera.rotation.x = clampf(camera.rotation.x - event.relative.y * 0.0025, -1.45, 1.45)
+		# screen_relative: the same hand movement turns the same way at every window size
+		player.rotate_y(-event.screen_relative.x * mouse_turn.x)
+		camera.rotation.x = clampf(camera.rotation.x - event.screen_relative.y * mouse_turn.y, -1.45, 1.45)
 		view.place()
 	elif event is InputEventMouseButton and event.pressed:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and event.button_index == MOUSE_BUTTON_LEFT:
@@ -373,8 +402,12 @@ func _on_action(event: InputEvent) -> void:
 	elif Controls.pressed(event, Controls.DEBUG): hud.toggle_debug()
 	elif Controls.pressed(event, Controls.TIME_OF_DAY): _report(Text.t("time_of_day_" + look.next_time_of_day()))
 	elif Controls.pressed(event, Controls.REDUCE_FLASHES): _toggle_reduce_flashes()
-	elif Controls.pressed(event, Controls.RELEASE_CURSOR) and not inspect.stop(): Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif Controls.pressed(event, Controls.RELEASE_CURSOR) and not inspect.stop(): _want_menu()
 	_update_hud()
+
+func _want_menu() -> void:
+	if menu_wanted.get_connections().is_empty(): Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	else: menu_wanted.emit()
 
 func _toggle_fly() -> void:
 	mover.set_flying(player, not mover.flying)
@@ -507,6 +540,7 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 	EventLog.shared().record("cast", {"outcome": "ok" if all_ok else "refused", "rows": rows.size(), "beat": model.beat(), "source": "lab"})
 	_report("   ".join(messages), "ok" if all_ok else "refused")
 	if not all_ok: hud.refuse()
+	if rows.any(func(r): return r.status == "ok"): unsaved = true
 	_show_results({"rows": rows}, id, direction)
 	_update_hud()
 	return rows
@@ -614,32 +648,41 @@ func _note_refused() -> void:
 func _valid_transform(value: Variant) -> bool:
 	return value is Transform3D and value.is_finite() and value.origin.length() < MAX_DISTANCE and absf(value.basis.determinant() - 1.0) < 0.05
 
-func _save() -> void:
+## True when the file was written.
+func _save() -> bool:
 	var file := FileAccess.open(SAVE_FILE + ".tmp", FileAccess.WRITE)
 	if file == null:
-		_report(Text.reason("save_open_failed"), "refused"); _log_io("save", "save_open_failed"); return
+		_report(Text.reason("save_open_failed"), "refused"); _log_io("save", "save_open_failed"); return false
 	file.store_var(_capture_state(), false)
 	file.flush()
 	var error := file.get_error()
 	file.close()
 	if error != OK or DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE_FILE + ".tmp"), ProjectSettings.globalize_path(SAVE_FILE)) != OK:
-		_report(Text.reason("save_write_failed"), "refused"); _log_io("save", "save_write_failed"); return
+		_report(Text.reason("save_write_failed"), "refused"); _log_io("save", "save_write_failed"); return false
 	_report(Text.t("lab_saved"), "ok")
 	_log_io("save", "")
+	unsaved = false
+	return true
 
-func _load() -> void:
+## True when the save was taken over; else last_load_error says why, and nothing has changed.
+func _load() -> bool:
+	last_load_error = "no_valid_save"
+	last_load_detail = ""
 	var file := FileAccess.open(SAVE_FILE, FileAccess.READ)
 	if file == null or file.get_length() > MAX_SAVE_BYTES:
-		_report(Text.reason("no_valid_save"), "refused"); _log_io("load", "no_valid_save"); return
+		_report(Text.reason("no_valid_save"), "refused"); _log_io("load", "no_valid_save"); _note_refused(); return false
+	last_load_error = "not_a_save"
 	var data: Variant = file.get_var(false)
 	if data is Dictionary and _restore_state(data):
 		_report(Text.t("lab_loaded"), "ok")
 		_log_io("load", "")
-	else:
-		var code: String = last_load_error if last_load_error != "" else "not_a_save"
-		_report(Text.t("lab_load_refused", [Text.reason_with(code, last_load_detail)]), "refused")
-		_log_io("load", code)
-		_note_refused()
+		unsaved = false
+		return true
+	var code: String = last_load_error if last_load_error != "" else "not_a_save"
+	_report(Text.t("lab_load_refused", [Text.reason_with(code, last_load_detail)]), "refused")
+	_log_io("load", code)
+	_note_refused()
+	return false
 
 ## One save/load event: no code means it worked.
 func _log_io(kind: String, code: String) -> void:
@@ -658,4 +701,5 @@ func _reset() -> void:
 	if workbench != null: workbench.sync_to_model(Vector3.FORWARD, false)
 	_restart_fx()
 	_update_hud()
+	unsaved = false
 	_report(Text.t("lab_reset"))

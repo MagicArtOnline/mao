@@ -52,7 +52,7 @@ public partial class LandStream : Node3D
     private double _level;
     private long _originX, _originZ;
 
-    private sealed record Plan(double X, double Y, double Z, HashSet<ChunkRequest> Chunks, int Finest);
+    private sealed record Plan(double X, double Y, double Z, HashSet<ChunkRequest> Chunks, int Finest, double Reach);
     private Plan? _shownPlan, _nextPlan;
     private int _finest = Coarsest;
     private long _planned;
@@ -187,7 +187,7 @@ public partial class LandStream : Node3D
         var box = new Aabb(at - new Vector3(1, 1.6f, 1), new Vector3(2, 3.2f, 2)).Expand(at + velocity * 0.15f).Expand(at + Vector3.Down * GroundBelow);
         var ground = new Rect2(box.Position.X + _originX, box.Position.Z + _originZ, box.Size.X, box.Size.Z);
         if (_hole.Encloses(ground)) return false;
-        if (_shownPlan is { } shown && Math.Max(Math.Abs(at.X + _originX - shown.X), Math.Abs(at.Z + _originZ - shown.Z)) > Reach - EdgeMargin)
+        if (_shownPlan is { } shown && Math.Max(Math.Abs(at.X + _originX - shown.X), Math.Abs(at.Z + _originZ - shown.Z)) > shown.Reach - EdgeMargin)
         {
             _held++;
             return true;
@@ -399,10 +399,11 @@ public partial class LandStream : Node3D
             _finest = _velocity.Length() * _planSeconds > Lost * 2 ? Coarsest : Math.Min(_finest + 1, Coarsest);
             _nextPlan = null;
         }
-        if (_nextPlan == null && (_shownPlan == null || _shownPlan.Finest > _finest || Far(_shownPlan) > Stale))
+        if (_nextPlan != null && _nextPlan.Reach != Reach) _nextPlan = null; // another reach was asked for while running
+        if (_nextPlan == null && (_shownPlan == null || _shownPlan.Reach != Reach || _shownPlan.Finest > _finest || Far(_shownPlan) > Stale))
         {
             double px = x + ahead.X, py = y + ahead.Y, pz = z + ahead.Z;
-            _nextPlan = new Plan(px, py, pz, [.. ChunkLayout.Around(px, py, pz, Reach, _finest)], _finest);
+            _nextPlan = new Plan(px, py, pz, [.. ChunkLayout.Around(px, py, pz, Reach, _finest)], _finest, Reach);
             _planned = Stopwatch.GetTimestamp();
             var chunks = _nextPlan.Chunks;
             foreach (var (request, piece) in _ready.ToArray())
@@ -471,6 +472,16 @@ public partial class LandStream : Node3D
 
     /// <summary>True when everything around the viewer is there and nothing is being made.</summary>
     public bool Settled() => _shownPlan?.Finest == 0 && _nextPlan == null && _fade >= 1 && _workers!.Pending == 0 && _steps.Count + _urgentSteps.Count + _leaving.Count == 0 && _workers.Done.IsEmpty && _sinceAsked < 0.1;
+
+    /// <summary>How much of the first full picture is there, 0 to 1, for a loading screen. The coarse picture that comes first counts for a tenth.</summary>
+    public float Arrived()
+    {
+        if (_shownPlan?.Finest == 0) return 1;
+        if (_nextPlan == null || _nextPlan.Chunks.Count == 0) return _shownPlan == null ? 0 : 0.1f;
+        var there = _nextPlan.Chunks.Count(r => _shown.ContainsKey(r) || (_ready.TryGetValue(r, out var piece) && !(piece?.Missing > 0)));
+        var share = there / (float)_nextPlan.Chunks.Count;
+        return _shownPlan == null ? share * 0.1f : 0.1f + share * 0.9f;
+    }
 
     /// <summary>
     /// Chunks that the picture around a place of the scene lacks: 0 when every place within reach is covered exactly once by what is shown.

@@ -25,6 +25,10 @@ func build_environment(_host: Node3D, _camera_node: Node3D) -> Dictionary: retur
 ## Returns {"nodes": Array, "stats": Dictionary}. The lab floor collision is the world's, not the look's.
 func build_ground(_host: Node3D) -> Dictionary: return {}
 
+## The same work as build_ground in pieces, for a loading screen that must keep moving: Callables to call in order, each returning its part
+## of build_ground's result. A look whose ground takes more than a moment overrides it.
+func ground_steps(host: Node3D) -> Array[Callable]: return [build_ground.bind(host)]
+
 ## Dresses the generated land around the lab: an object that implements ILandDress (land/ILandDress.cs). Null for a look that cannot;
 ## the world then keeps the look's own closed scenery. around(x, z) is the height of that land in the scene. Called before build_ground.
 func dress_land(_around: Callable) -> Object: return null

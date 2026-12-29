@@ -3,7 +3,7 @@
 
     python tools/run_all.py            what CI runs: needs the .NET SDK 10 and Python 3.12+
     python tools/run_all.py --godot    also the Godot-dependent parts (parity --live, the game build, the
-                                       fifteen headless game tests, terrain backends live)
+                                       sixteen headless game tests, terrain backends live)
 
 Suites that build into shared folders run first, one after another; then the labs and the game tests, a few
 at a time. Every suite runs even when an earlier one fails. One verdict line per suite is printed, followed by the
@@ -83,10 +83,11 @@ def _steps() -> list[Step]:
         Step("game-build", "dotnet build game/MAO.WorldLab.csproj",
              [DOTNET, "build", "game/MAO.WorldLab.csproj", "-v", "q"], godot=True, in_counts=False),
     ]
-    for t in ("test_world", "test_movement", "test_graph_bridge", "test_graph_persist", "test_spell_workbench", "test_looks", "test_smooth_ground", "test_hud", "test_fx", "test_inspect", "test_view", "test_sky_light", "test_lab_objects", "test_open_land", "test_terrain_backends"):
+    for t in ("test_world", "test_movement", "test_graph_bridge", "test_graph_persist", "test_spell_workbench", "test_looks", "test_smooth_ground", "test_hud", "test_fx", "test_inspect", "test_view", "test_sky_light", "test_lab_objects", "test_open_land", "test_shell", "test_terrain_backends"):
         steps.append(Step(
             t, f"godot-mono --headless --path game --script res://tests/{t}.gd",
             [godot_mono(), "--headless", "--path", "game", "--script", f"res://tests/{t}.gd"],
+            keep=r"^RESULT ",  # the engine may still write warnings after it, while it closes
             godot=True, temp_user_dir=True, beside=True, needs_addon_free=(t in ("test_sky_light", "test_terrain_backends"))))
     steps.append(Step("terrain-backends", "tools/terrain/run_all.sh", ["__terrain_backends__"],
                       godot=True, in_counts=False))

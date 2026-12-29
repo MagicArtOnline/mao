@@ -42,6 +42,7 @@ const ROCK := Vector2(-11.2, -11.4)
 var _hills := FastNoiseLite.new()
 var _ridge := FastNoiseLite.new()
 var _mask: Image
+var _ground: ShaderMaterial
 ## Height of the generated land around the station at (x, z), when there is some. Then the station's own ground ends with the fine square.
 var around := Callable()
 
@@ -165,27 +166,41 @@ func _paint_mask() -> void:
 
 ## Builds the land under host. Returns the nodes and the triangle count.
 func build(host: Node3D, paint: Paint) -> Dictionary:
+	var built := {"nodes": [], "triangles": 0}
+	for step in build_steps(host, paint, built): step.call()
+	return built
+
+## The same in pieces, a strip of land each; they put what they made into built ({"nodes", "triangles"}).
+func build_steps(host: Node3D, paint: Paint, built: Dictionary) -> Array[Callable]:
+	var steps: Array[Callable] = [_prepare.bind(paint)]
+	for strip in int(SIZE / CHUNK): steps.append(_build_strip.bind(strip, host, paint, built))
+	steps.append(_build_rest.bind(host, paint, built))
+	return steps
+
+func _prepare(paint: Paint) -> void:
 	_paint_mask()
-	var nodes: Array = []
-	var triangles := 0
 	var corner := CENTER - Vector2.ONE * SIZE * 0.5
-	var ground := paint.mat("ground", {"mask": ImageTexture.create_from_image(_mask), "mask_rect": Vector4(corner.x, corner.y, SIZE, SIZE)})
+	_ground = paint.mat("ground", {"mask": ImageTexture.create_from_image(_mask), "mask_rect": Vector4(corner.x, corner.y, SIZE, SIZE)})
+
+func _build_strip(strip: int, host: Node3D, paint: Paint, built: Dictionary) -> void:
+	var corner := CENTER - Vector2.ONE * SIZE * 0.5
 	var across := int(SIZE / CHUNK)
-	for i in across * across:
+	for i in range(strip * across, (strip + 1) * across):
 		var square := Rect2(corner + Vector2(i % across, i / across) * CHUNK, Vector2.ONE * CHUNK)
 		var grid := heights(square)
 		var mesh := patch(square, grid, SITE)
 		if mesh == null: continue
 		# only a hillside throws a shadow worth drawing the land again for
-		nodes.append(Paint.add(host, mesh, ground, Transform3D.IDENTITY, mesh.get_aabb().size.y > 2.6))
-		triangles += mesh.surface_get_array_index_len(0) / 3
+		built.nodes.append(Paint.add(host, mesh, _ground, Transform3D.IDENTITY, mesh.get_aabb().size.y > 2.6))
+		built.triangles += mesh.surface_get_array_index_len(0) / 3
 		# the world owns the lab floor's collision, so the walkable land leaves the whole play space out
 		_collide(host, patch(square, grid, PLAY) if square.intersects(PLAY) else mesh)
+
+func _build_rest(host: Node3D, paint: Paint, built: Dictionary) -> void:
 	if not around.is_valid():
 		_outer_collision(host)
-		nodes.append(Paint.add(host, _far_mesh(), paint.mat("far"), Transform3D.IDENTITY, false))
-	nodes.append(Paint.add(host, _water_mesh(), paint.shared("water"), Transform3D.IDENTITY, false))
-	return {"nodes": nodes, "triangles": triangles}
+		built.nodes.append(Paint.add(host, _far_mesh(), paint.mat("far"), Transform3D.IDENTITY, false))
+	built.nodes.append(Paint.add(host, _water_mesh(), paint.shared("water"), Transform3D.IDENTITY, false))
 
 static func _collide(host: Node3D, mesh: ArrayMesh) -> void:
 	if mesh == null: return

@@ -7,14 +7,17 @@ extends SceneTree
 ## Nothing here writes model, terrain or body state directly.
 ##
 ## Environment: SHOT_OUT (output directory, required), SHOT_ONLY (comma separated state names, default all),
-## SHOT_SIZE ("1920x1080", default 1280x720),
+## SHOT_SIZE ("1920x1080", default 1280x720), SHOT_PAGES (1 = also the shell's other pages),
 ## SHOT_RENDERER ("compatibility" or "forward_plus": quit with 3 when another renderer is running; unset = no check),
 ## SHOT_LOOKS (comma separated look names, default every registered look). Each look is rendered in a fresh world into
 ## OUT/<look>/<state>.png and, when there are two or more, side by side into OUT/side_by_side/<state>.png.
 const World = preload("res://scenes/world.tscn")
+const ShellScene = preload("res://shell/shell.tscn")
 const Controls = preload("res://scripts/controls.gd")
 const LookRegistry = preload("res://look/look_registry.gd")
-const NAMES := ["lab_idle", "lab_aimed", "lab_heat", "lab_inspect", "lab_push", "lab_refused", "lab_carve", "lab_help", "lab_debug", "wb_empty", "wb_keepwarm", "wb_wires", "wb_dropdown", "wb_cast_trace", "wb_refused"]
+const NAMES := ["lab_idle", "lab_aimed", "lab_heat", "lab_inspect", "lab_push", "lab_refused", "lab_carve", "lab_help", "lab_debug", "wb_empty", "wb_keepwarm", "wb_wires", "wb_dropdown", "wb_cast_trace", "wb_refused", "title", "loading", "pause", "settings"]
+## States of the game around the world (shell/); they need a start of their own.
+const SHELL_NAMES := ["title", "loading", "pause", "settings"]
 var size := Vector2i(1280, 720)
 var lab: Node
 var out_dir := ""
@@ -101,7 +104,8 @@ func _look_at_point(point: Vector3) -> void:
 	var pitch := atan2(delta.y, Vector2(delta.x, delta.z).length())
 	var current_yaw: float = lab.player.rotation.y
 	var motion := InputEventMouseMotion.new()
-	motion.relative = Vector2(-(yaw - current_yaw) / 0.0025, -(pitch - lab.camera.rotation.x) / 0.0025)
+	motion.relative = Vector2(-(yaw - current_yaw), -(pitch - lab.camera.rotation.x)) / lab.mouse_turn
+	motion.screen_relative = motion.relative
 	root.push_input(motion, true)  # in layout units, whatever the window size
 	await _frames(3)
 	if absf(lab.player.rotation.y - yaw) > 0.05 or absf(lab.camera.rotation.x - pitch) > 0.05:
@@ -133,6 +137,9 @@ func _run() -> void:
 	for look_name in looks:
 		current_look = look_name
 		LookRegistry.forced = look_name
+		root.size = size
+		if SHELL_NAMES.any(_wanted): await _shell_states()
+		if NAMES.all(func(name: String) -> bool: return name in SHELL_NAMES or not _wanted(name)): continue
 		lab = World.instantiate()
 		root.add_child(lab)
 		await _frames(2)
@@ -154,6 +161,51 @@ func _run() -> void:
 			both.save_png(out_dir.path_join("side_by_side").path_join(state + ".png"))
 	print("DONE ", made.size(), " screenshots")
 	quit(0)
+
+## Title, loading, game menu and settings, reached as a player does. SHOT_PAGES also takes the pages nobody has to compare every time.
+func _shell_states() -> void:
+	var shell := ShellScene.instantiate()
+	root.add_child(shell)
+	root.size = size # the shell has fitted a first window to the screen
+	await _frames(3)
+	await _snap("title")
+	shell._new_world()
+	var seen := false
+	while shell.state == shell.State.LOADING:
+		if shell.loading.bar.value > 0.4 and not seen:
+			seen = true
+			await _snap("loading", 2)
+		await process_frame
+	await _wait(1.0)
+	shell.open_pause()
+	await _snap("pause")
+	shell._open_settings()
+	await _snap("settings")
+	if OS.get_environment("SHOT_PAGES") != "":
+		only.append_array(["settings_view", "settings_comfort", "controls", "credits", "question", "play_help", "play_workbench"])
+		for page in ["view", "comfort"]:
+			shell.pages.back().show_page(page)
+			await _snap("settings_" + page)
+		shell.pages.back().back()
+		shell._open_controls()
+		await _snap("controls")
+		shell.pages.back().back()
+		shell._push(shell.CreditsPage.new(shell._tokens))
+		await _snap("credits")
+		shell.pages.back().back()
+		shell.world.unsaved = true
+		shell.leave(shell._quit)
+		await _snap("question")
+		# in the shell the interface makes room for these two in a small window
+		shell.pages.back().back()
+		shell.resume()
+		await _press(Controls.HELP)
+		await _snap("play_help")
+		await _press(Controls.HELP)
+		await _press(Controls.WORKBENCH_OPEN)
+		await _snap("play_workbench")
+	shell.queue_free()
+	await _frames(5)
 
 func _states() -> void:
 	root.size = size

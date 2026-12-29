@@ -11,6 +11,7 @@ const View = preload("res://view/view.gd")
 const Model = preload("res://adapters/magic_model.gd")
 const Mover = preload("res://scripts/mover.gd")
 const Reticle = preload("res://ui/reticle.gd")
+const Book = preload("res://shell/settings_book.gd")
 const OpenLand = preload("res://scripts/open_land.gd")
 const MOST_TRIANGLES := 80000
 const MOST_DRAWS := 6
@@ -379,6 +380,7 @@ func _seated() -> void:
 	lab._reset()
 
 func _settings() -> void:
+	_player_page()
 	Settings.set_distance(99.0)
 	check(Settings.distance() == Settings.MAX_DISTANCE, "the distance has a limit")
 	Settings.set_distance(Settings.USUAL_DISTANCE)
@@ -389,6 +391,33 @@ func _settings() -> void:
 	await _view(true)
 	lab.view.move_closer(1)
 	check(is_equal_approx(Settings.distance(), Settings.USUAL_DISTANCE - View.DISTANCE_STEP), "the wheel brings the camera closer")
+
+## The settings and controls pages of the game menu (shell/).
+func _player_page() -> void:
+	var book := Book.new("user://test-view-settings.cfg")
+	Settings.set_distance(Settings.MAX_DISTANCE)
+	Settings.set_third_person(true)
+	Settings.set_right_shoulder(false)
+	check(["third_person", "view_distance", "right_shoulder"].all(func(id: String) -> bool: return id in Book.on_page("view")), "the settings page has the view's rows")
+	check(book.value("view_distance") == Settings.MAX_DISTANCE and Book.limits("view_distance") == Vector2(Settings.MIN_DISTANCE, Settings.MAX_DISTANCE), "with the values and limits of the view")
+	book.reset("view")
+	check(Settings.distance() == Settings.USUAL_DISTANCE and Settings.third_person() == Settings.THIRD_PERSON_BY_DEFAULT and Settings.right_shoulder(), "and its reset brings the usual values, which are kept in one place")
+	# another key for the view, and back
+	check(Controls.taken_by({"key": KEY_V}, Controls.JUMP) == Controls.TOGGLE_VIEW, "V counts as taken, whatever is held with it")
+	Controls.rebind(Controls.TOGGLE_VIEW, {"key": KEY_B, "shift": true})
+	check(Controls.label(Controls.TOGGLE_VIEW) == "Shift+B" and Controls.changed().has(Controls.TOGGLE_VIEW), "the view can have another key with Shift")
+	lab.view.apply_settings()
+	_key(KEY_V, true)
+	_key(KEY_B, false)
+	check(not lab.view.third_person(), "the old key and the new one without Shift do nothing")
+	_key(KEY_B, true)
+	check(lab.view.third_person(), "the new one with Shift switches")
+	var stored := Controls.changed()
+	Controls.reset_keys()
+	Controls.restore(stored)
+	check(Controls.label(Controls.TOGGLE_VIEW) == "Shift+B", "it is remembered with its Shift")
+	Controls.reset_keys()
+	check(Controls.label(Controls.TOGGLE_VIEW) == "Shift+V", "and the table's key comes back")
 
 ## In the open land the scene moves by 10 km at once when the player is far out. Nothing that is seen may notice.
 func _far_away() -> void:

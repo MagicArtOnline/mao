@@ -19,7 +19,7 @@ const SHOULDER := Vector2(0.40, 0.14)
 const LENGTH := 12.0
 const CHANGE_SECONDS := 0.32
 const SWAP_SECONDS := 0.28
-const DISTANCE_STEP := 0.15
+const DISTANCE_STEP := 0.1
 ## Turning towards a point also moves the camera round the character, so the turn is corrected this often.
 const AIM_ROUNDS := 8
 ## The character fades while the camera is between these distances from its head or back.

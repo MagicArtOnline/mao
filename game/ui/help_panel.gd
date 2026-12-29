@@ -34,6 +34,7 @@ const COLUMNS := [
 		["workbench", [Controls.WORKBENCH_OPEN]],
 		["help_title", [Controls.HELP]],
 		["help_debug", [Controls.DEBUG]],
+		["help_fullscreen", [Controls.FULLSCREEN]],
 		["help_reduce_flashes", [Controls.REDUCE_FLASHES]]]]],
 ]
 
