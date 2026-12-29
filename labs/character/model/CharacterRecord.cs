@@ -49,6 +49,17 @@ public sealed class CharacterRecord
     /// <summary>A slider as -1 to 1 around the average body.</summary>
     public float Centred(string key) => (this[key] - Schema.Middle) / (float)Schema.Middle;
 
+    /// <summary>The value of the right side: its own entry says how far it is from the left one.</summary>
+    public int RightOf(Field left) => Math.Clamp(this[left.Key] + this[left.Right!] - Schema.Middle, 0, Schema.SliderMax);
+
+    /// <summary>Sets one side of a pair and leaves the other where it is, as far as the entries reach.</summary>
+    public void SetSide(Field left, bool right, int value)
+    {
+        int other = right ? this[left.Key] : RightOf(left);
+        if (!right) this[left.Key] = value;
+        this[left.Right!] = Math.Clamp((right ? value - other : other - value) + Schema.Middle, 0, Schema.SliderMax);
+    }
+
     /// <summary>A slider as 0 to 1.</summary>
     public float Unit(string key) => this[key] / (float)Schema.SliderMax;
 

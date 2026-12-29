@@ -79,7 +79,7 @@ public static class BodyMeshes
     /// <summary>Two eyeballs with a raised clear front. Uv is the place on the front in eye radii, Uv2.x says which eye.</summary>
     public static MeshPart Eyes(BodyData body, ShapedBody shaped)
     {
-        const int rings = 18, sides = 28;
+        const int rings = 15, sides = 28;
         var part = new MeshPart();
         foreach (bool left in new[] { true, false })
         {

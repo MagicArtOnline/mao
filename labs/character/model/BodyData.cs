@@ -6,13 +6,13 @@ using System.Text.Json;
 namespace MAO.CharacterLab.Model;
 
 /// <summary>
-/// The baked body (data/body.bin, format mao.lab.body/1): one topology, its skeleton and every shape. Read once, shared
+/// The baked body (data/body.bin, format mao.lab.body/2): one topology, its skeleton and every shape. Read once, shared
 /// by all characters. "Stored" points carry shape deltas; "finer" points (cloth surface, skirt, underwear) are fixed
 /// mixes of stored points, so every shape carries over to them. Lengths are metres.
 /// </summary>
 public sealed class BodyData
 {
-    public const string Format = "mao.lab.body/1";
+    public const string Format = "mao.lab.body/2";
 
     public readonly string[] Shapes, Bones, Joints;
     public readonly int[] Parents;
@@ -90,13 +90,41 @@ public sealed class BodyData
         LashTriangles = Ints("lash_triangles");
         EyeLeft = Ints("eye_left");
         EyeRight = Ints("eye_right");
+        (UpperLip, LowerLip) = (Nearest(new(0, 0.6608f, 0.1553f)), Nearest(new(0, 0.6601f, 0.1540f)));
         _opStart = Read<int>("op_start");
         _opIndex = Read<ushort>("op_index");
         _opWeight = Read<float>("op_weight");
         _shapeStart = Read<int>("shape_start");
         _shapeIndex = Read<ushort>("shape_index");
-        _shapeDelta = Read<short>("shape_delta");
+        byte[] low = Read<byte>("shape_low");
+        sbyte[] high = Read<sbyte>("shape_high");
+        _shapeDelta = new short[low.Length];
+        for (int shape = 0; shape + 1 < _shapeStart.Length; shape++)
+        {
+            // stored as gaps between points, and as all x, then all y, then all z
+            int first = _shapeStart[shape], rows = _shapeStart[shape + 1] - first, point = 0;
+            for (int row = 0; row < rows; row++)
+            {
+                _shapeIndex[first + row] = (ushort)(point += _shapeIndex[first + row]);
+                for (int axis = 0; axis < 3; axis++)
+                {
+                    int from = 3 * first + axis * rows + row;
+                    _shapeDelta[3 * (first + row) + axis] = (short)(high[from] << 8 | low[from]);
+                }
+            }
+        }
         _shapeScale = Read<float>("shape_scale");
+    }
+
+    /// <summary>The points on the middle of the two lips where they meet.</summary>
+    public readonly int UpperLip, LowerLip;
+
+    /// <summary>The skin point nearest to a place on the average body.</summary>
+    public int Nearest(Vector3 home)
+    {
+        int best = 0;
+        for (int i = 1; i < SkinCount; i++) if (Vector3.DistanceSquared(Reference[i], home) < Vector3.DistanceSquared(Reference[best], home)) best = i;
+        return best;
     }
 
     public int Joint(string name) => JointFirst + Array.IndexOf(Joints, name);

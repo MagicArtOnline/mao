@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bake the CC0 MakeHuman/MPFB body data into data/body.bin (format mao.lab.body/1). Run only when the source changes:
+"""Bake the CC0 MakeHuman/MPFB body data into data/body.bin (format mao.lab.body/2). Run only when the source changes:
 
     git clone https://github.com/makehumancommunity/mpfb2 <dir> && git -C <dir> checkout <SOURCE_COMMIT>
     uv run --with numpy,scipy,pillow,trimesh,embreex tools/bake_body.py <dir>
@@ -31,6 +31,8 @@ SOURCE_COMMIT = "30c159e4632ce72a6c0c6ec9650987cf432608cc"
 OUT = Path(__file__).resolve().parent.parent / "data" / "body.bin"
 SCALE = 0.1  # the source uses decimetres
 BODY_END, SOURCE_POINTS = 13380, 19158
+STEP = 5e-6  # metres; shape deltas are whole steps, or coarser ones when a shape moves further than 16 bits of them
+FORBIDDEN = ("child", "baby", "genital", "penis", "pelvis", "bulge", "pregnant")
 
 # --- the shapes a character can use: name -> source targets that are summed -----------------------------------------
 
@@ -42,6 +44,7 @@ def both(path: str) -> list[str]:
 
 
 def shape_list() -> dict[str, list[str]]:
+    """A part is a source target, "path@l" or "path@r" for one side of it, or "path>z" for a push along z where it moves."""
     shapes: dict[str, list[str]] = {}
     for sex in ("female", "male"):
         for age in ("young", "old"):
@@ -83,55 +86,87 @@ def shape_list() -> dict[str, list[str]]:
          [f"arms/{side}-upperarm-shoulder-muscle-incr" for side in "lr"])
     scaled("muscle.chest", "torso/torso-muscle-pectoral")
     scaled("muscle.back", "torso/torso-muscle-dorsi")
-    pair("mouth_shut", ["mouth/mouth-lowerlip-middle-down", "mouth/mouth-upperlip-middle-up"],
-         ["mouth/mouth-lowerlip-middle-up", "mouth/mouth-upperlip-middle-down"])
-    scaled("neck", "neck/neck-scale-horiz")
-    scaled("neck_length", "neck/neck-scale-vert")
-    pair("legs", ["legs/upperlegs-height-decr", "legs/lowerlegs-height-decr"],
-         ["legs/upperlegs-height-incr", "legs/lowerlegs-height-incr"])
-    scaled("hands", "hands/hand-scale", True)
-    scaled("feet", "feet/foot-scale", True)
-    # the face
-    scaled("head_width", "head/head-scale-horiz")
-    scaled("head_length", "head/head-scale-vert")
-    scaled("head_fat", "head/head-fat")
-    shapes["head.square"], shapes["head.oval"] = ["head/head-square"], ["head/head-oval"]
-    shapes["head.round"], shapes["head.wedge"] = ["head/head-round"], ["head/head-invertedtriangular"]
-    scaled("brow_height", "eyebrows/eyebrows-trans", less="down", more="up")
-    scaled("brow_angle", "eyebrows/eyebrows-angle", less="down", more="up")
-    scaled("brow_ridge", "eyebrows/eyebrows-trans", less="backward", more="forward")
-    scaled("forehead", "forehead/forehead-scale-vert")
-    scaled("eye_size", "eyes/eye-scale", True)
-    scaled("eye_open", "eyes/eye-height2", True)
-    scaled("eye_tilt", "eyes/eye-corner2", True, "down", "up")
-    scaled("eye_spacing", "eyes/eye-trans", True, "in", "out")
-    scaled("eye_fold", "eyes/eye-epicanthus", True, "out", "in")
-    scaled("eye_bag", "eyes/eye-bag", True)
-    scaled("nose_width", "nose/nose-scale-horiz")
-    scaled("nose_length", "nose/nose-scale-vert")
-    scaled("nose_depth", "nose/nose-scale-depth")
-    scaled("nose_bridge", "nose/nose-hump")
+    # lengths, girths and single places of the body
+    for name, path in {
+        "neck": "neck/neck-scale-horiz", "neck_length": "neck/neck-scale-vert", "neck_depth": "neck/neck-scale-depth",
+        "neck_back": "neck/neck-back-scale-depth", "neck_double": "neck/neck-double",
+        "torso_length": "torso/torso-scale-vert", "torso_depth": "torso/torso-scale-depth",
+        "underbust": "torso/measure-underbust-circ", "hip_depth": "hip/hip-scale-depth", "hip_height": "hip/hip-scale-vert",
+        "upperarm_length": "arms/measure-upperarm-length", "forearm_length": "arms/measure-lowerarm-length",
+        "wrist": "hands/measure-wrist-circ", "thigh_length": "legs/upperlegs-height", "shin_length": "legs/lowerlegs-height",
+        "thigh_girth": "legs/measure-thigh-circ", "knee": "legs/measure-knee-circ", "calf_girth": "legs/measure-calf-circ",
+        "ankle": "feet/measure-ankle-circ",
+    }.items():
+        scaled(name, path)
+    scaled("waist_height", "hip/hip-waist", less="down", more="up")
+    scaled("navel", "stomach/stomach-navel", less="down", more="up")
+    scaled("head_carry", "head/head-trans", less="backward", more="forward")
+    for name, path in {"hands": "hands/hand-scale", "finger_length": "hands/hand-fingers-length",
+                       "finger_girth": "hands/hand-fingers-diameter", "feet": "feet/foot-scale",
+                       "foot_length": "feet/foot-scale-depth", "foot_width": "feet/foot-scale-horiz",
+                       "foot_height": "feet/foot-scale-vert", "leg_line": "legs/leg-valgus"}.items():
+        scaled(name, path, True)
+    # the face, both sides together
+    for name, path in {
+        "head_width": "head/head-scale-horiz", "head_length": "head/head-scale-vert", "head_depth": "head/head-scale-depth",
+        "head_back": "head/head-back-scale-depth", "head_fat": "head/head-fat", "forehead": "forehead/forehead-scale-vert",
+        "forehead_round": "forehead/forehead-nubian", "temples": "forehead/forehead-temple",
+        "nose_width": "nose/nose-scale-horiz", "nose_length": "nose/nose-scale-vert", "nose_depth": "nose/nose-scale-depth",
+        "nose_bridge": "nose/nose-hump", "nose_root": "nose/nose-greek", "nose_volume": "nose/nose-volume",
+        "nose_width_top": "nose/nose-width1", "nose_width_middle": "nose/nose-width2", "nose_width_low": "nose/nose-width3",
+        "nose_tip_width": "nose/nose-point-width", "nostrils": "nose/nose-flaring", "nostril_width": "nose/nose-nostrils-width",
+        "septum": "nose/nose-septumangle", "mouth_width": "mouth/mouth-scale-horiz", "mouth_size": "mouth/mouth-scale-vert",
+        "cupid": "mouth/mouth-cupidsbow", "cupid_width": "mouth/mouth-cupidsbow-width",
+        "philtrum": "mouth/mouth-philtrum-volume", "upper_lip_width": "mouth/mouth-upperlip-width",
+        "lower_lip_width": "mouth/mouth-lowerlip-width", "jaw_width": "chin/chin-width", "jaw_bone": "chin/chin-bones",
+        "jaw_drop": "chin/chin-jaw-drop", "jaw_forward": "chin/chin-prognathism", "chin_length": "chin/chin-height",
+        "chin_forward": "chin/chin-prominent", "cleft": "chin/chin-cleft",
+    }.items():
+        scaled(name, path)
+    for name, path in {"nose_height": "nose/nose-trans", "nose_tip": "nose/nose-point", "nose_base": "nose/nose-base",
+                       "nostril_angle": "nose/nose-nostrils-angle", "mouth_height": "mouth/mouth-trans",
+                       "mouth_corner": "mouth/mouth-angles"}.items():
+        scaled(name, path, less="down", more="up")
+    for name, path in {"nose_forward": "nose/nose-trans", "mouth_depth": "mouth/mouth-trans",
+                       "forehead_depth": "forehead/forehead-trans", "brow_ridge": "eyebrows/eyebrows-trans"}.items():
+        scaled(name, path, less="backward", more="forward")
     scaled("nose_curve", "nose/nose-curve", less="concave", more="convex")
-    scaled("nose_tip", "nose/nose-point", less="down", more="up")
-    scaled("nostrils", "nose/nose-flaring")
-    scaled("mouth_width", "mouth/mouth-scale-horiz")
-    scaled("mouth_height", "mouth/mouth-trans", less="down", more="up")
-    scaled("mouth_corner", "mouth/mouth-angles", less="down", more="up")
-    pair("lips", ["mouth/mouth-lowerlip-volume-decr", "mouth/mouth-upperlip-volume-decr",
-                  "mouth/mouth-lowerlip-height-decr", "mouth/mouth-upperlip-height-decr"],
-         ["mouth/mouth-lowerlip-volume-incr", "mouth/mouth-upperlip-volume-incr",
-          "mouth/mouth-lowerlip-height-incr", "mouth/mouth-upperlip-height-incr"])
-    scaled("cupid", "mouth/mouth-cupidsbow")
-    scaled("jaw_width", "chin/chin-width")
-    scaled("jaw_bone", "chin/chin-bones")
-    scaled("chin_length", "chin/chin-height")
-    scaled("chin_forward", "chin/chin-prominent")
-    scaled("cleft", "chin/chin-cleft")
-    scaled("cheekbones", "cheek/cheek-bones", True)
-    scaled("cheeks", "cheek/cheek-volume", True)
-    scaled("ear_size", "ears/ear-scale", True)
-    scaled("ear_out", "ears/ear-wing", True)
-    scaled("ear_lobe", "ears/ear-lobe", True)
+    scaled("dimples", "mouth/mouth-dimples", less="out", more="in")
+    scaled("mouth_folds", "mouth/mouth-laugh-lines", less="out", more="in")
+    pair("upper_lip", ["mouth/mouth-upperlip-volume-decr", "mouth/mouth-upperlip-height-decr"],
+         ["mouth/mouth-upperlip-volume-incr", "mouth/mouth-upperlip-height-incr"])
+    pair("lower_lip", ["mouth/mouth-lowerlip-volume-decr", "mouth/mouth-lowerlip-height-decr"],
+         ["mouth/mouth-lowerlip-volume-incr", "mouth/mouth-lowerlip-height-incr"])
+    pair("head_square", ["head/head-oval"], ["head/head-square"])
+    pair("head_diamond", ["head/head-round"], ["head/head-diamond"])
+    pair("head_heart", ["head/head-triangular"], ["head/head-invertedtriangular"])
+    # what sits on both sides of the face: one shape a side, so the two may differ
+    sided = {
+        "eye_size": ("eyes/{}-eye-scale", "decr", "incr"), "eye_open": ("eyes/{}-eye-height2", "decr", "incr"),
+        "eye_open_inner": ("eyes/{}-eye-height1", "decr", "incr"), "eye_open_outer": ("eyes/{}-eye-height3", "decr", "incr"),
+        "eye_tilt": ("eyes/{}-eye-corner2", "down", "up"), "eye_corner": ("eyes/{}-eye-corner1", "down", "up"),
+        "eye_spacing": ("eyes/{}-eye-trans", "in", "out"), "eye_height": ("eyes/{}-eye-trans", "down", "up"),
+        "eye_long_inner": ("eyes/{}-eye-push1", "in", "out"), "eye_long_outer": ("eyes/{}-eye-push2", "in", "out"),
+        "eye_fold": ("eyes/{}-eye-epicanthus", "out", "in"), "eye_lid": ("eyes/{}-eye-eyefold", "up", "down"),
+        "eye_lid_full": ("eyes/{}-eye-eyefold", "concave", "convex"),
+        "eye_lid_angle": ("eyes/{}-eye-eyefold-angle", "down", "up"),
+        "eye_bag": ("eyes/{}-eye-bag", "decr", "incr"), "eye_bag_height": ("eyes/{}-eye-bag-height", "decr", "incr"),
+        "cheekbones": ("cheek/{}-cheek-bones", "decr", "incr"), "cheek_height": ("cheek/{}-cheek-trans", "down", "up"),
+        "cheeks": ("cheek/{}-cheek-volume", "decr", "incr"), "cheek_inner": ("cheek/{}-cheek-inner", "decr", "incr"),
+        "ear_size": ("ears/{}-ear-scale", "decr", "incr"), "ear_long": ("ears/{}-ear-scale-vert", "decr", "incr"),
+        "ear_wide": ("ears/{}-ear-scale-depth", "decr", "incr"), "ear_out": ("ears/{}-ear-wing", "decr", "incr"),
+        "ear_flap": ("ears/{}-ear-flap", "decr", "incr"), "ear_lobe": ("ears/{}-ear-lobe", "decr", "incr"),
+        "ear_turn": ("ears/{}-ear-rot", "backward", "forward"), "ear_height": ("ears/{}-ear-trans", "down", "up"),
+        "ear_place": ("ears/{}-ear-trans", "backward", "forward"),
+        "ear_point": ("ears/{}-ear-shape", "round", "pointed"), "ear_corner": ("ears/{}-ear-shape", "square", "triangle"),
+    }
+    for side in "lr":
+        for name, (path, less, more) in sided.items():
+            pair(f"{name}.{side}", [f"{path.format(side)}-{less}"], [f"{path.format(side)}-{more}"])
+        # the source has no shape for the depth of an eye: the area its up-shape moves is pushed along z instead
+        pair(f"eye_depth.{side}", [f"eyes/{side}-eye-trans-up>-0.03"], [f"eyes/{side}-eye-trans-up>0.03"])
+        pair(f"brow_height.{side}", [f"eyebrows/eyebrows-trans-down@{side}"], [f"eyebrows/eyebrows-trans-up@{side}"])
+        pair(f"brow_angle.{side}", [f"eyebrows/eyebrows-angle-down@{side}"], [f"eyebrows/eyebrows-angle-up@{side}"])
     # small left/right differences that every real face has; -l and -r are the two directions
     for name, parts in {"skew_brow": ["brown-1"], "skew_eye": ["eye-1", "eye-4"], "skew_nose": ["nose-1", "nose-3"],
                         "skew_mouth": ["mouth-1", "mouth-2"], "skew_jaw": ["jaw-1", "jaw-2"],
@@ -177,7 +212,16 @@ class Source:
         return json.loads(self.open(name))
 
     def target(self, name: str) -> np.ndarray:
-        assert "child" not in name and "baby" not in name, "adult shapes only"
+        assert not any(word in name for word in FORBIDDEN), "adult shapes only, and nothing private"
+        if ">" in name:
+            path, reach = name.split(">")
+            moved = np.linalg.norm(self.target(path), axis=1)
+            return (moved / moved.max())[:, None] * np.array([0, 0, float(reach)])
+        if "@" in name:
+            path, side = name.split("@")
+            x = self.points[:, 0] * (1 if side == "l" else -1) / 0.04
+            t = np.clip(0.5 + 0.5 * x, 0, 1)
+            return self.target(path) * (t * t * (3 - 2 * t))[:, None]
         delta = np.zeros((SOURCE_POINTS, 3))
         for line in self.open(f"targets/{name}.target.gz").splitlines():
             p = line.split()
@@ -317,6 +361,20 @@ def underwear(p: np.ndarray, arm: np.ndarray) -> np.ndarray:
     return np.maximum(top, shorts)
 
 
+def lips_shut(src: "Source", p: np.ndarray) -> np.ndarray:
+    """Moves the two inner lip edges 1 mm towards each other; the source's face rests with its lips apart."""
+    def moved(lip: str) -> np.ndarray:
+        parts = [src.target(f"mouth/mouth-{lip}-{what}") for what in ("volume-incr", "volume-decr", "height-incr", "height-decr")]
+        return np.max([np.linalg.norm(d, axis=1) for d in parts], axis=0) > 1e-4
+    upper, lower = moved("upperlip"), moved("lowerlip")
+    x, y = np.abs(p[:, 0]) / 0.27, p[:, 1]
+    along = np.clip(1 - x ** 2, 0, 1)
+    delta = np.zeros_like(p)
+    delta[:, 1] = along * 0.01 * (np.where(lower & ~upper, np.clip((y - 6.45) / 0.14, 0, 1), 0)
+                                  - np.where(upper & ~lower, np.clip((6.77 - y) / 0.15, 0, 1), 0))
+    return delta
+
+
 def ambient(points: np.ndarray, normals: np.ndarray, tris: np.ndarray, rays: int = 160) -> np.ndarray:
     import trimesh
     from trimesh.ray.ray_pyembree import RayMeshIntersector
@@ -356,6 +414,7 @@ def bake(root: Path) -> None:
     shapes = {name: sum(src.target(t) for t in parts) for name, parts in shape_list().items()}
     average = [shapes[f"build.{s}.young.average.average"] for s in ("female", "male")]
     reference = src.points + sum(average) / 2
+    shapes["lips_shut"] = lips_shut(src, reference)
 
     point_uv = np.zeros((SOURCE_POINTS, 2))
     for f, t in zip(src.faces, src.face_uvs):
@@ -485,25 +544,28 @@ def bake(root: Path) -> None:
         "eye_left": new_index[eye_l].astype("<u2"),
         "eye_right": new_index[eye_r].astype("<u2"),
     }
-    # sparse shape deltas in micrometre-scale steps
+    # sparse shape deltas: rows as gaps, and all x, then all y, then all z of a shape, which packs far better
     starts, scales, ids_out, delta_out = [0], [], [], []
     for name, delta in shapes.items():
         d = (gather @ delta) * SCALE
-        big = max(np.abs(d).max(), 1e-6)
-        q = np.round(d / big * 32767).astype("<i2")
+        step = max(np.abs(d).max() / 32767, STEP)
+        q = np.round(d / step).astype("<i2")
         rows = np.flatnonzero(np.abs(d).max(axis=1) > 2e-5)
-        ids_out.append(rows.astype("<u2"))
-        delta_out.append(q[rows])
+        ids_out.append(np.diff(rows, prepend=0).astype("<u2"))
+        delta_out.append(q[rows].T.ravel())
         starts.append(starts[-1] + len(rows))
-        scales.append(big / 32767)
+        scales.append(step)
     sections["shape_start"] = np.array(starts, "<i4")
     sections["shape_scale"] = np.array(scales, "<f4")
     sections["shape_index"] = np.concatenate(ids_out)
-    sections["shape_delta"] = np.concatenate(delta_out)
+    flat = np.concatenate(delta_out)
+    # low and high bytes apart: the high ones are nearly all the same
+    sections["shape_low"] = (flat & 255).astype("u1")
+    sections["shape_high"] = (flat >> 8).astype("i1")
     assert stored + op.shape[0] < 65536
 
     header = {
-        "format": "mao.lab.body/1",
+        "format": "mao.lab.body/2",
         "source": "github.com/makehumancommunity/mpfb2 " + SOURCE_COMMIT,
         "licence": "CC0-1.0",
         "counts": {"stored": stored, "cloth": n_cloth, "skirt": n_skirt, "underwear": wear_op.shape[0],

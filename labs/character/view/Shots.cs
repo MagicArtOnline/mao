@@ -5,6 +5,7 @@ namespace MAO.CharacterLab.View;
 
 /// <summary>
 /// Takes pictures of characters for review:  godot --path . res://shots.tscn -- out=DIR who=0,1,random:7 view=front,side,face light=morning,dusk
+/// view=part:Eyes uses the camera of that page of the creator; bare=1 leaves only the underwear.
 /// "who" is a preset number, "average", random:SEED or a character code. pose=rest|idle|walk:0.25|hands, view=first is through the eyes.
 /// </summary>
 public partial class Shots : Node3D
@@ -38,6 +39,7 @@ public partial class Shots : Node3D
             string[] wish = who.Split('+');
             CharacterRecord record = Pick(wish[0]);
             foreach (string pair in wish.Skip(1).Concat(Arg("set", "").Split(',', StringSplitOptions.RemoveEmptyEntries))) record[pair.Split(':')[0]] = int.Parse(pair.Split(':')[1]);
+            if (Arg("bare", "") != "") record["top"] = record["legs_on"] = record["coat"] = record["boots"] = 0;
             view.Show(record);
             CharacterMeshes made = view.Meshes!;
             GD.Print($"{who}: {made.Body.Height:0.00} m, {made.Triangles} triangles, skin {made.Skin.Triangles.Count / 3} cloth {made.Cloth.Triangles.Count / 3} hair {made.Hair.Triangles.Count / 3}; {string.Join("; ", made.Body.Softened)}");
@@ -49,7 +51,7 @@ public partial class Shots : Node3D
                     Frame(camera, view, body, made, angle);
                     stage.Beside = angle.StartsWith("first");
                     for (int i = 0; i < 4; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                    string name = $"{who.Replace(':', '-').Replace('+', '_')}_{angle}_{light}.png";
+                    string name = $"{who.Replace(':', '-').Replace('+', '_')}_{angle.Replace(':', '-')}_{light}.png";
                     if (name.Length > 80) name = $"code{++_long}_{angle}_{light}.png";
                     GetViewport().GetTexture().GetImage().SavePng($"{folder}/{name}");
                 }
@@ -67,6 +69,17 @@ public partial class Shots : Node3D
 
     private static void Frame(Camera3D camera, CharacterView view, BodyData body, CharacterMeshes made, string angle)
     {
+        if (angle.StartsWith("part:"))
+        {
+            Part part = Schema.PartOf(angle[5..].Replace('_', ' '));
+            view.FirstPerson = false;
+            view.Rotation = Vector3.Zero;
+            // the page turns the person; here the camera goes round instead, so that the light stays where it is
+            Vector3 at = view.PlaceOf(part), from = new Vector3(-Mathf.Sin(part.Turn), 0.05f, Mathf.Cos(part.Turn)) * part.Far;
+            camera.Fov = Mathf.RadToDeg(2 * MathF.Atan(part.High / 2 / part.Far));
+            camera.LookAtFromPosition(at + from, at);
+            return;
+        }
         string[] parts = angle.Split('-');
         float turn = parts.Length > 1 ? parts[1] switch { "side" => 90, "back" => 180, "q" => 35, "q2" => -40, _ => float.Parse(parts[1]) } : 0;
         view.FirstPerson = parts[0] == "first";

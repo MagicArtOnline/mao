@@ -56,7 +56,7 @@ Check("fullest record round trip", RecordFormat.ToCode(RecordFormat.FromCode(ful
 Check("fullest code is small", fullCode.Length < 1200, $"{fullCode.Length} characters");
 
 string good = RecordFormat.ToCode(people[0].Record), goodJson = RecordFormat.ToJson(people[0].Record);
-Refused("unknown code version", "MAOC2", () => RecordFormat.FromCode("MAOC2." + good[6..]));
+Refused("unknown code version", "MAOC9", () => RecordFormat.FromCode("MAOC9." + good[6..]));
 Refused("unknown json version", "mao.lab.character/9", () => RecordFormat.FromJson(goodJson.Replace(RecordFormat.Name, "mao.lab.character/9")));
 Refused("not a code", "", () => RecordFormat.FromCode("hello"));
 Refused("empty", "", () => RecordFormat.FromCode(""));
@@ -64,10 +64,40 @@ Refused("changed character", "", () => RecordFormat.FromCode(good[..20] + (good[
 Refused("cut off", "", () => RecordFormat.FromCode(good[..^7]));
 Refused("too long", "", () => RecordFormat.FromCode(good + new string('A', RecordFormat.MaxText)));
 Refused("broken json", "", () => RecordFormat.FromJson("{"));
-Refused("unknown json entry", "wings", () => RecordFormat.FromJson(goodJson.Insert(goodJson.IndexOf("\"height\"", StringComparison.Ordinal), "\"wings\": 1, ")));
+Refused("unknown json entry", "wings", () => RecordFormat.FromJson(goodJson.Insert(goodJson.IndexOf("\"body_type\"", StringComparison.Ordinal), "\"wings\": 1, ")));
 Refused("value outside", "height", () => new CharacterRecord()["height"] = 201);
 Refused("ninth mark", "8", () => full.Copy().AddMark(full.Marks[0]));
 Refused("pen outside", "", () => new CharacterRecord().SetDrawing([new PenLine(4, [(0, 300)])]));
+
+// --- the rows of the schema and the older codes ----------------------------------------------------------------------
+
+Check("numbers and names are unique", Schema.Fields.Select(f => f.Id).Distinct().Count() == Schema.Fields.Count && Schema.Fields.Select(f => f.Key).Distinct().Count() == Schema.Fields.Count);
+Check("every entry has a page", Schema.Fields.All(f => Schema.Parts.Any(p => p.Name == f.Group)) && Schema.Parts.All(p => p.Name == "Marks" || Schema.Fields.Any(f => f.Group == p.Name)));
+Check("every pull is an entry", Pulls.Body.Concat(Pulls.Face).All(p => Schema.Has(p.Key)) && Pulls.Clashes.All(c => Schema.Has(c.One) && Schema.Has(c.Other)));
+Check("every handle pulls an entry", Schema.Handles.SelectMany(h => new[] { h.Out, h.Up, h.Forward }).Where(k => k != "").All(k => Schema.Has(k.TrimStart('-'))));
+Check("no shape of children or of private parts is in the data", !body.Shapes.Any(n => new[] { "child", "baby", "genital", "pelvis", "bulge" }.Any(n.Contains)));
+string plain = RecordFormat.ToCode(new CharacterRecord()), oneChange = RecordFormat.ToCode(With("eye_height:140"));
+Check("the average person has a very short code", plain.Length <= 14, plain);
+Check("one change costs a few letters", oneChange.Length <= plain.Length + 6, oneChange);
+Refused("an entry from the future", "newer", () => RecordFormat.FromCode(Coded([0xF1, 89, 100, 0, 0, 0])));
+foreach (string v1 in Old.Codes)
+{
+    CharacterRecord opened = RecordFormat.FromCode(v1);
+    Check("an old code opens and is written anew", RecordFormat.ToCode(RecordFormat.FromCode(RecordFormat.ToCode(opened))) == RecordFormat.ToCode(opened) && RecordFormat.ToCode(opened).StartsWith(RecordFormat.CodeStart));
+    Refused("a damaged old code", "", () => RecordFormat.FromCode(v1[..30] + (v1[30] == 'A' ? 'B' : 'A') + v1[31..]));
+}
+foreach ((int preset, int at) in new[] { (2, 0), (8, 1), (11, 2) })
+    Check($"old code of {People.All[preset].Name} is that person", RecordFormat.ToCode(RecordFormat.FromCode(Old.Codes[at])) == RecordFormat.ToCode(People.Person(preset)));
+Check("old json opens", RecordFormat.ToCode(RecordFormat.FromJson(Old.Json)) == RecordFormat.ToCode(People.Person(4)));
+Refused("old json with a gap", "missing", () => RecordFormat.FromJson(Old.Json.Replace("\"tone\":140,", "")));
+foreach ((int metres, int stored) in new[] { (155, 0), (172, 100), (195, 200) }) Check($"old height {metres}", Math.Abs(Schema.Metres(RecordV1.Today("height", stored)) * 100 - metres) < 0.2f);
+CharacterRecord sides = With("eye_size:120");
+sides.SetSide(Schema.Fields[Schema.Index("eye_size")], true, 60);
+Check("one side alone", sides["eye_size"] == 120 && sides.RightOf(Schema.Fields[Schema.Index("eye_size")]) == 60);
+sides.SetSide(Schema.Fields[Schema.Index("eye_size")], false, 90);
+Check("the other side stays", sides["eye_size"] == 90 && sides.RightOf(Schema.Fields[Schema.Index("eye_size")]) == 60);
+CharacterRecord kept = Randomiser.Next(before, 9, null, new HashSet<string> { "Nose", "Coat" });
+Check("locked pages stay", Schema.Fields.All(f => f.Group is not ("Nose" or "Coat") || before[f.Key] == kept[f.Key]) && before["eye_size"] != kept["eye_size"]);
 
 var noise = new Random(3);
 int odd = 0;
@@ -91,6 +121,18 @@ Check("redo", history.Redo()["height"] == 200 && history.Redo()["tone"] == 7 && 
 
 // --- bodies ----------------------------------------------------------------------------------------------------------
 
+static string Coded(byte[] values)
+{
+    // the same frame as RecordFormat writes, around chosen bytes
+    ushort crc = 0xFFFF;
+    foreach (byte b in values)
+    {
+        crc ^= (ushort)(b << 8);
+        for (int i = 0; i < 8; i++) crc = (ushort)((crc & 0x8000) != 0 ? crc << 1 ^ 0x1021 : crc << 1);
+    }
+    return RecordFormat.CodeStart + Convert.ToBase64String([.. values, (byte)(crc >> 8), (byte)crc]).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+}
+
 CharacterRecord With(string changes)
 {
     var r = new CharacterRecord();
@@ -111,7 +153,7 @@ foreach ((string name, CharacterRecord record) in people.Concat(random).Concat(e
     ShapedBody shaped = Shaper.Build(body, record);
     float chin = Enumerable.Range(0, body.SkinCount).Where(i => Math.Abs(body.Reference[i].X) < 0.01f && body.Reference[i].Z > 0.11f && body.Reference[i].Y is > 0.60f and < 0.66f).Min(i => shaped.Points[i].Y);
     float heads = shaped.Height / (shaped.Height - chin);
-    Check($"{name} body", shaped.Points.All(p => float.IsFinite(p.X + p.Y + p.Z)) && shaped.Height is >= Shaper.ShortestMetres - 0.01f and <= Shaper.TallestMetres + 0.01f, $"{shaped.Height:0.00} m");
+    Check($"{name} body", shaped.Points.All(p => float.IsFinite(p.X + p.Y + p.Z)) && shaped.Height is >= Schema.ShortestMetres - 0.01f and <= Schema.TallestMetres + 0.01f, $"{shaped.Height:0.00} m");
     Check($"{name} is an adult", heads is > 6.2f and < 9.2f, $"{heads:0.0} heads tall");
 }
 for (int t = 0; t < body.SkinTriangles.Length; t += 3)
@@ -132,6 +174,34 @@ int open = edges.Count(e => e.Value == 1 && plan.Arm(body.Reference[e.Key.Item1]
 Check("arms and hands have no holes", open == 0, $"{open} open edges");
 
 Check("no hair field below the head", Enumerable.Range(0, body.SkinCount).All(i => body.Reference[i].Y > 0.55f || (FaceMap.Scalp(body.Reference[i]) < -0.05f && FaceMap.Beard(body.Reference[i]) <= 0)));
+
+// every shape control must do something that can be seen, on its own part of the body, and on its own side
+Vector3[] Raw(CharacterRecord r) => body.Shape(Shaper.Weights(r, []));
+var controls = Schema.Fields.Where(f => f.Kind == FieldKind.Slider && (Schema.PartOf(f.Group).Section is "Body" or "Face") && f.Key != "height").ToList();
+foreach (Field f in controls)
+{
+    var (low, high) = (new CharacterRecord { [f.Key] = 0 }, new CharacterRecord { [f.Key] = f.Max });
+    if (f.Key.StartsWith("face_") && f.Key.Length == 6) foreach (string other in new[] { "face_a", "face_b", "face_c" }) if (other != f.Key) high[other] = 60;
+    Vector3[] a = Raw(low), b = Raw(high);
+    float biggest = 0, elsewhere = 0, otherSide = 0;
+    for (int i = 0; i < body.SkinCount; i++)
+    {
+        float moved = Vector3.Distance(a[i], b[i]);
+        biggest = Math.Max(biggest, moved);
+        if (body.Reference[i].Y < 0.50f) elsewhere = Math.Max(elsewhere, moved);
+        if (body.Reference[i].X > 0.012f) otherSide = Math.Max(otherSide, moved);
+    }
+    if (report) Console.WriteLine($"  {f.Id} {f.Key}: moves {biggest * 1000:0.0} mm");
+    Check($"{f.Key} can be seen", biggest > (f.Group is "Eyes" or "Mouth" or "Nose" ? 0.0015f : 0.004f), $"moves {biggest * 1000:0.0} mm");
+    if (Schema.PartOf(f.Group).Section == "Face") Check($"{f.Key} leaves the body alone", elsewhere < 0.002f, $"moves the body {elsewhere * 1000:0.0} mm");
+    if (f.IsRight) Check($"{f.Key} leaves the left side alone", otherSide < 0.0012f, $"moves it {otherSide * 1000:0.0} mm");
+}
+foreach (int cm in new[] { 145, 160, 172, 190, 210 })
+    foreach (int type in new[] { 0, 200 })
+    {
+        ShapedBody b = Shaper.Build(body, With($"body_type:{type} height:{Schema.HeightOf(cm / 100f)}"));
+        Check($"{cm} cm is {cm} cm", Math.Abs(b.Height * 100 - cm) < 0.7f, $"{b.Height * 100:0.0} cm");
+    }
 
 // the ends of the body sliders must be plain to see, and muscle and weight must not undo each other
 (float Belly, float Thigh, float Arm) Girth(int type, int muscle, int weight)
@@ -213,10 +283,12 @@ void Hang(string name, CharacterMeshes made, Pose pose)
     steepest = Math.Max(steepest, step);
     Check($"{name} outline has no shelf", step < Limits.OutlineSlope, $"steps out {step:0.00} m per metre down");
 }
+string largest = "";
 int most = 0, mostHair = 0, worstSkin = 0, worstHoles = 0, worstLayers = 0;
 void Look(string name, CharacterRecord record, params (Motion Motion, float Time)[] poses)
 {
     CharacterMeshes made = CharacterMeshes.Build(body, tailor, hairdresser, record);
+    if (made.Triangles > most) largest = $"{name}: skin {made.Skin.Triangles.Count / 3}, cloth {made.Cloth.Triangles.Count / 3}, hair {made.Hair.Triangles.Count / 3}";
     most = Math.Max(most, made.Triangles);
     mostHair = Math.Max(mostHair, made.Hair.Triangles.Count / 3);
     Check($"{name} mesh", new[] { made.Skin, made.Eyes, made.Lashes, made.Cloth, made.Hair }.All(m => m.Points.All(p => float.IsFinite(p.At.X + p.At.Y + p.At.Z + p.Normal.X + p.Normal.Y + p.Normal.Z)) && m.Triangles.All(i => i < m.Points.Count)));
@@ -240,12 +312,25 @@ foreach ((string name, string changes) in extremes)
         Look($"{name}, {outfit}", With($"{changes} {clothes} hair:{Math.Abs(name.Length + outfit.Length) % 8}"), (Motion.Idle, 0), (Motion.Walk, 0), (Motion.Walk, 0.25f), (Motion.Walk, 0.6f));
 foreach ((string name, CharacterRecord record) in people) Look(name, record, (Motion.Idle, 0), (Motion.Walk, 0.1f), (Motion.Walk, 0.25f), (Motion.Walk, 0.35f), (Motion.Walk, 0.75f));
 foreach ((string name, CharacterRecord record) in random) Look(name, record, (Motion.Idle, 0));
-Check("triangles in one character", most <= Limits.Triangles, $"{most}");
+Check("triangles in one character", most <= Limits.Triangles, $"{most}, {largest}");
 
 foreach (string f in failures.Take(40)) Console.WriteLine("FAIL " + f);
-Console.WriteLine($"most triangles {most} (limit {Limits.Triangles}), hair {mostHair}, 5 surfaces; longest code {longest} characters, fullest {fullCode.Length}; steepest outline {steepest:0.00}, deepest hand {deepest * 1000:0} mm; worst view: {worstSkin} pixels of covered skin, {worstLayers} of a covered layer, {worstHoles} of nothing, in 8 views");
+Console.WriteLine($"most triangles {most} (limit {Limits.Triangles}; {largest}), most hair {mostHair}, 5 surfaces; longest code {longest} characters, fullest {fullCode.Length}; steepest outline {steepest:0.00}, deepest hand {deepest * 1000:0} mm; worst view: {worstSkin} pixels of covered skin, {worstLayers} of a covered layer, {worstHoles} of nothing, in 8 views");
 Console.WriteLine($"character-checks: {passed} passed, {failures.Count} failed");
 return failures.Count == 0 ? 0 : 1;
+
+/// <summary>Written by the first version. They must open for ever.</summary>
+internal static class Old
+{
+    public static readonly string[] Codes =
+    [
+        "MAOC1.bpZGZFpkWmRaZGRkZGRkZGQoZLR6ZEZkZGRkgmSYTmRkZJiYZJFkZGQ8AKhuUABQPFoAAABkZGQGZGQAADwAZAIBD7laAgMKBQAyAblQAQsLADIBWsNaPAMCAgMAMgE8A1AAAE2w",
+        "MAOC1.vmQPRi1BLUYtZGRkZGRkZGS0ZGQ3oGRkZGRkTmQ3imRkZEY3ZGRkZK88AB5QUDxQPFoIBABkZGQClmQJADwAZAABHrlaAwAABQAyAblQAQoLADIBjMNaPAECAwMAMgE8A1AAACiG",
+        "MAOC1.c4xuZGRkWmRaZGRkZGRkZGRktGRkij5kgmRkRmRkir4-ZGRzZIpkZGQ8AGyMUABQWloCAABkZGQCPGQBADwyZAICULlaAQIFAwIyAblQAQMLADIAbsNaPAMEBwMAMgGMA1AAAKA6",
+        "MAOC1.WLQKqH6nbqF9MkhqbGqEVoqXhDFzKUZKhk1fSkRwUFlToUpNbGImVltTA7pjVltgNngJAAFaJY0Ga0IJAEIAfQIBGr5fAAIKBwCCAaxPAQYJAAcBhshOXAICAAQAXgE3A54AAIEg",
+    ];
+    public const string Json = """{"format":"mao.lab.character/1","values":{"height":78,"body_type":60,"age":22,"torso_muscle":150,"torso_weight":60,"arm_muscle":165,"arm_weight":60,"leg_muscle":150,"leg_weight":65,"shoulders":100,"hips":100,"waist":100,"bust":100,"belly":100,"legs":100,"neck":100,"hands":100,"face_a":40,"face_b":180,"face_c":100,"face_width":78,"face_length":100,"brow_height":100,"brow_angle":100,"brow_ridge":100,"eye_size":138,"eye_tilt":145,"eye_spacing":100,"eye_fold":100,"nose_width":130,"nose_length":100,"nose_bridge":62,"nose_tip":100,"mouth_width":100,"lips":145,"jaw":100,"chin":70,"cheekbones":168,"cheeks":100,"ears":100,"ears_out":100,"uneven":60,"uneven_kind":0,"tone":140,"undertone":100,"flush":80,"freckles":0,"shine":80,"lines":60,"lip_colour":90,"iris_left":0,"iris_right":0,"iris_pattern":0,"iris_light":100,"iris_ring":100,"lashes":100,"hair":7,"hair_length":100,"hair_volume":100,"hair_colour":0,"hair_roots":0,"hair_root_length":60,"grey":0,"brows":100,"beard":0,"top":1,"top_length":30,"top_sleeve":0,"top_fit":40,"top_collar":0,"top_fabric":0,"top_dye":5,"top_dye2":5,"top_pattern":0,"top_wear":50,"legs_on":1,"legs_length":185,"legs_fit":60,"legs_fabric":1,"legs_dye":7,"legs_dye2":11,"legs_pattern":0,"legs_wear":50,"coat":0,"coat_length":110,"coat_sleeve":195,"coat_fit":90,"coat_open":60,"coat_collar":3,"coat_fabric":4,"coat_dye":7,"coat_dye2":3,"coat_pattern":0,"coat_wear":50,"boots":1,"boots_height":30,"boots_dye":3,"boots_wear":80},"marks":[[0,5,0,94,125,71,0,0,31],[1,0,3,86,133,71,24,0,71]],"drawing":[]}""";
+}
 
 internal static class Limits
 {

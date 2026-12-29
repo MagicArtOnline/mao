@@ -415,6 +415,9 @@ public sealed class Tailor : IGarmentFitter
                     widest = Math.Max(reach[k][s], widest - step * 0.10f * (1.4f - inwards));
                     reach[k][s] = widest;
                 }
+            // a waist far narrower than the thighs: the cloth leaves it earlier instead of stepping out
+            for (int k = count - 1; k > 0; k--)
+                if (reach[k][s] > 0) reach[k - 1][s] = Math.Max(reach[k - 1][s], reach[k][s] - step * 0.6f);
         }
         return new Fall(top, step, centre, reach, inside);
     }
@@ -429,7 +432,7 @@ public sealed class Tailor : IGarmentFitter
             (float turn, float radius) = Polar(p.At, fall.Centre);
             float much = share * FaceMap.Smooth(0.43f, 0.34f, p.Home.Y);
             if (belted) much *= 1 - 0.65f * MathF.Exp(-Sq((p.Home.Y - 0.15f) / 0.055f));
-            if (goesOn) much += (1 - much) * FaceMap.Smooth(0.18f, BodyPlan.TubeStart + 0.002f, p.Home.Y);
+            if (goesOn) much += (1 - much) * FaceMap.Smooth(0.20f, BodyPlan.TubeStart + 0.002f, p.Home.Y);
             float reach = Math.Max(radius, radius + (fall.At(p.At.Y, turn) - radius) * much);
             reach = Math.Max(reach, fall.Under(p.At.Y, turn) + 0.010f * FaceMap.Smooth(0.44f, 0.40f, p.Home.Y));
             // the edges of an open front rest on what is under them
@@ -459,7 +462,7 @@ public sealed class Tailor : IGarmentFitter
         if (!closed || chain.Any(i => cloth.Points[i].Home.Y > start + 0.01f)) (chain, closed) = (LowerRun(cloth, chain, start), false);
         if (chain.Count < 6) return;
         float yStart = chain.Average(i => cloth.Points[i].At.Y), yEnd = Math.Max(0.05f, yStart + LegHeight(shaped, hem) - LegHeight(shaped, start)), centre = fall.Centre;
-        int rows = Math.Max(2, (int)((yStart - yEnd) / 0.035f));
+        int rows = Math.Max(2, (int)((yStart - yEnd) / Math.Max(0.037f, (yStart - yEnd) / 18)));
         int thighL = _body.Bone("thigh_l"), thighR = _body.Bone("thigh_r"), pelvis = _body.Bone("pelvis"), calfL = _body.Bone("calf_l"), calfR = _body.Bone("calf_r");
         int[] above = [.. chain];
         float[] reach = [.. chain.Select(i => Polar(cloth.Points[i].At, centre).Radius)];
