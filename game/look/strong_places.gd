@@ -10,6 +10,8 @@ const ROOTS := Vector2(ManaPlaces.ROWS.roots.at)
 const STAIN := ManaPlaces.FROST_STAIN
 const RINGS := 14
 const SPOKES := 56
+## The frost climbs no higher than this from one ring to the next, in metres: what stands on the ground keeps its foot white and no more.
+const CLIMB := 0.35
 ## Seconds of one slow swell of a place's own light, and how much of it swells. Far below anything that could flash.
 const SWELL := 5.5
 const SWELL_SHARE := 0.22
@@ -69,15 +71,18 @@ func _process(delta: float) -> void:
 
 func _stain(ground: Callable) -> void:
 	var kit := Kit.new(3)
-	for i in RINGS + 1:
-		var r := STAIN * i / RINGS
-		for k in SPOKES + 1:
-			var way := Vector2.from_angle(TAU * k / SPOKES)
-			var at: Vector3 = ground.call(FROST + way * r)
-			var along: Vector3 = ground.call(FROST + way * r + Vector2(0.3, 0)) - ground.call(FROST + way * r - Vector2(0.3, 0))
-			var across: Vector3 = ground.call(FROST + way * r + Vector2(0, 0.3)) - ground.call(FROST + way * r - Vector2(0, 0.3))
-			kit.vert(at, across.cross(along).normalized(), way * r, Color.WHITE)
 	var row := SPOKES + 1
+	var at := PackedVector3Array()
+	for i in (RINGS + 1) * row:
+		var spot: Vector3 = ground.call(FROST + _out(i))
+		var inward: float = spot.y if i < row else at[i - row].y
+		at.append(Vector3(spot.x, spot.y if spot.y - inward < CLIMB else inward, spot.z))
+	for i in at.size():
+		var ring := i / row
+		var k := i % row
+		var along := at[mini(ring + 1, RINGS) * row + k] - at[maxi(ring - 1, 0) * row + k]
+		var round_it := at[maxi(ring, 1) * row + (k + 1) % SPOKES] - at[maxi(ring, 1) * row + (k + SPOKES - 1) % SPOKES]
+		kit.vert(at[i], round_it.cross(along).normalized(), _out(i), Color.WHITE)
 	for i in RINGS:
 		for k in SPOKES: kit.quad(i * row + k, i * row + k + 1, (i + 1) * row + k + 1, (i + 1) * row + k)
 	_add(kit.mesh(), _shader("frost", preload("res://look/places/frost.gdshader"), {"radius": STAIN}), false)
@@ -88,6 +93,10 @@ func _stain(ground: Callable) -> void:
 		var size := _rng.randf_range(0.10, 0.30)
 		stones.rock(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(size, size * 0.7, size)), ground.call(FROST + way * (STAIN + _rng.randf_range(0.1, 0.5))) + Vector3.UP * size * 0.15), stones.stone_planes(), 3)
 	_add(stones.mesh(), _material("rock"))
+
+## Where a point of the stain's mesh lies from its middle.
+static func _out(i: int) -> Vector2:
+	return Vector2.from_angle(TAU * (i % (SPOKES + 1)) / SPOKES) * STAIN * (i / (SPOKES + 1)) / RINGS
 
 func _shard(ground: Callable) -> void:
 	var tool := SurfaceTool.new()
@@ -147,6 +156,9 @@ func _tree(ground: Callable) -> void:
 	var leaves := Kit.new(25)
 	var trunk := PackedVector3Array()
 	var radii := PackedFloat32Array()
+	# a deep foot, for ground that falls away
+	trunk.append(foot + Vector3(0, -1.3, -0.26))
+	radii.append(1.34)
 	for i in 10:
 		var t := i / 9.0
 		trunk.append(foot + Vector3(sin(t * 3.4) * 0.34, -0.45 + t * 4.4, cos(t * 2.6) * 0.26 - 0.26))
@@ -161,7 +173,7 @@ func _tree(ground: Callable) -> void:
 		var climb := PackedVector3Array()
 		for k in 5: climb.append(foot + way.rotated(Vector3.UP, sin(k * 1.1 + i) * 0.13) * (1.22 - 0.13 * k) + Vector3.UP * (0.12 + 0.24 * k) + Vector3(sin((0.1 + k * 0.055) * 3.4) * 0.34, 0, 0))
 		veins.tube(climb, PackedFloat32Array([0.012, 0.013, 0.011, 0.008, 0.003]), 5)
-	var top := trunk[9]
+	var top := trunk[-1]
 	var crown := foot + Vector3(0, 5.4, 0)
 	for i in 9:
 		var a := i * 2.4
