@@ -62,6 +62,12 @@ func _frames(n: int) -> void:
 func _wait(seconds: float) -> void:
 	await _frames(int(seconds * 60.0) + 2)
 
+## Nothing is drawn between pictures: on a software renderer that is most of the time. Godot still draws a frame whenever something new was
+## uploaded (land, effects), whatever the render loop says, so the 3D picture is left out of those.
+func _draw(on: bool) -> void:
+	RenderingServer.render_loop_enabled = on
+	root.disable_3d = not on
+
 func _wanted(name: String) -> bool:
 	return only.is_empty() or name in only
 
@@ -69,11 +75,10 @@ func _snap(name: String, settle: int = 6) -> void:
 	if not _wanted(name):
 		await _frames(settle)
 		return
-	# Nothing is drawn between pictures: on a software renderer that is most of the time. The last frames are, so that
-	# effects that build up over frames (anti-aliasing, fog) have something to build on.
-	RenderingServer.render_loop_enabled = true
+	# The last frames before a picture are drawn, so that effects that build up over frames (anti-aliasing, fog) have something to build on.
+	_draw(true)
 	await _frames(maxi(settle, 2))
-	RenderingServer.render_loop_enabled = false
+	_draw(false)
 	var image: Image = root.get_texture().get_image()
 	DirAccess.make_dir_recursive_absolute(out_dir.path_join(current_look))
 	var path := out_dir.path_join(current_look).path_join(name + ".png")
@@ -131,7 +136,7 @@ func _pick_example(example_name: String) -> void:
 	await _press_button("example_load")
 
 func _run() -> void:
-	RenderingServer.render_loop_enabled = false
+	_draw(false)
 	var looks: Array = LookRegistry.names()
 	if OS.get_environment("SHOT_LOOKS") != "": looks = Array(OS.get_environment("SHOT_LOOKS").split(","))
 	for look_name in looks:

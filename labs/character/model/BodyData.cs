@@ -1,6 +1,4 @@
-using System.IO.Compression;
 using System.Numerics;
-using System.Runtime.InteropServices;
 using System.Text.Json;
 
 namespace MAO.CharacterLab.Model;
@@ -31,42 +29,22 @@ public sealed class BodyData
     private readonly short[] _shapeDelta;
     private readonly Dictionary<string, int> _shapeByName = [];
 
-    public BodyData(byte[] file)
+    /// <summary>The new head, whose points follow after the body's own from FaceFirst on. The old head stays below it as an unseen carrier.</summary>
+    public readonly FaceData Face;
+    public readonly int FaceFirst;
+    /// <summary>The points that are drawn as skin, in order.</summary>
+    public readonly int[] SkinPoints;
+
+    public BodyData(byte[] file, byte[] face)
     {
-        using var unpacked = new MemoryStream();
-        using (var gzip = new GZipStream(new MemoryStream(file), CompressionMode.Decompress)) gzip.CopyTo(unpacked);
-        byte[] raw = unpacked.ToArray();
-        int headerSize = BitConverter.ToInt32(raw, 0);
-        using JsonDocument document = JsonDocument.Parse(raw.AsMemory(4, headerSize));
-        JsonElement header = document.RootElement;
-        string format = header.GetProperty("format").GetString() ?? "";
-        if (format != Format) throw new FormatException($"body data has format '{format}', this build reads '{Format}'");
-
-        T[] Read<T>(string name) where T : struct
-        {
-            JsonElement section = header.GetProperty("sections").GetProperty(name);
-            int count = section.GetProperty("count").GetInt32();
-            int offset = 4 + headerSize + section.GetProperty("offset").GetInt32();
-            return MemoryMarshal.Cast<byte, T>(raw.AsSpan(offset, count * Marshal.SizeOf<T>())).ToArray();
-        }
-
-        static Vector3[] Points(float[] v)
-        {
-            var result = new Vector3[v.Length / 3];
-            for (int i = 0; i < result.Length; i++) result[i] = new Vector3(v[3 * i], v[3 * i + 1], v[3 * i + 2]);
-            return result;
-        }
-
-        string[] Names(string name) => [.. header.GetProperty(name).EnumerateArray().Select(e => e.GetString()!)];
-        int[] Ints(string name) => [.. Read<ushort>(name).Select(v => (int)v)];
-
-        JsonElement counts = header.GetProperty("counts");
-        Shapes = Names("shapes");
+        var baked = new BakedFile(file, Format, "body");
+        JsonElement counts = baked.Header.GetProperty("counts");
+        Shapes = baked.Names("shapes");
         for (int i = 0; i < Shapes.Length; i++) _shapeByName[Shapes[i]] = i;
-        Bones = Names("bones");
-        Joints = Names("joints");
-        Parents = [.. header.GetProperty("parents").EnumerateArray().Select(e => e.GetInt32())];
-        JointFirst = header.GetProperty("joint_first").GetInt32();
+        Bones = baked.Names("bones");
+        Joints = baked.Names("joints");
+        Parents = [.. baked.Header.GetProperty("parents").EnumerateArray().Select(e => e.GetInt32())];
+        JointFirst = baked.Header.GetProperty("joint_first").GetInt32();
         StoredCount = counts.GetProperty("stored").GetInt32();
         ClothFirst = StoredCount;
         ClothCount = counts.GetProperty("cloth").GetInt32();
@@ -75,62 +53,46 @@ public sealed class BodyData
         UnderwearFirst = SkirtFirst + SkirtCount;
         PointCount = UnderwearFirst + counts.GetProperty("underwear").GetInt32();
         SkinCount = counts.GetProperty("skin").GetInt32();
-        _points = Points(Read<float>("points"));
-        Reference = Points(Read<float>("reference"));
-        BoneIndex = Read<byte>("bones");
-        BoneWeight = [.. Read<ushort>("bone_weights").Select(v => v / 65535f)];
-        Region = Read<byte>("region");
-        Paint = Read<byte>("paint");
-        float[] uv = Read<float>("lash_uv");
+        _points = baked.Points("points");
+        Reference = baked.Points("reference");
+        BoneIndex = baked.Read<byte>("bones");
+        BoneWeight = [.. baked.Read<ushort>("bone_weights").Select(v => v / 65535f)];
+        Region = baked.Read<byte>("region");
+        Paint = baked.Read<byte>("paint");
+        float[] uv = baked.Read<float>("lash_uv");
         LashUv = new Vector2[StoredCount];
         for (int i = 0; i < StoredCount; i++) LashUv[i] = new Vector2(uv[2 * i], uv[2 * i + 1]);
-        SkinTriangles = Ints("skin_triangles");
-        UnderwearTriangles = Ints("underwear_triangles");
-        ClothQuads = Ints("cloth_quads");
-        LashTriangles = Ints("lash_triangles");
-        EyeLeft = Ints("eye_left");
-        EyeRight = Ints("eye_right");
-        (UpperLip, LowerLip) = (Nearest(new(0, 0.6608f, 0.1553f)), Nearest(new(0, 0.6601f, 0.1540f)));
-        _opStart = Read<int>("op_start");
-        _opIndex = Read<ushort>("op_index");
-        _opWeight = Read<float>("op_weight");
-        _shapeStart = Read<int>("shape_start");
-        _shapeIndex = Read<ushort>("shape_index");
-        byte[] low = Read<byte>("shape_low");
-        sbyte[] high = Read<sbyte>("shape_high");
-        _shapeDelta = new short[low.Length];
-        for (int shape = 0; shape + 1 < _shapeStart.Length; shape++)
-        {
-            // stored as gaps between points, and as all x, then all y, then all z
-            int first = _shapeStart[shape], rows = _shapeStart[shape + 1] - first, point = 0;
-            for (int row = 0; row < rows; row++)
-            {
-                _shapeIndex[first + row] = (ushort)(point += _shapeIndex[first + row]);
-                for (int axis = 0; axis < 3; axis++)
-                {
-                    int from = 3 * first + axis * rows + row;
-                    _shapeDelta[3 * (first + row) + axis] = (short)(high[from] << 8 | low[from]);
-                }
-            }
-        }
-        _shapeScale = Read<float>("shape_scale");
+        SkinTriangles = baked.Ints("skin_triangles");
+        UnderwearTriangles = baked.Ints("underwear_triangles");
+        ClothQuads = baked.Ints("cloth_quads");
+        LashTriangles = baked.Ints("lash_triangles");
+        EyeLeft = baked.Ints("eye_left");
+        EyeRight = baked.Ints("eye_right");
+        _opStart = baked.Read<int>("op_start");
+        _opIndex = baked.Read<ushort>("op_index");
+        _opWeight = baked.Read<float>("op_weight");
+        _shapeStart = baked.Read<int>("shape_start");
+        (_shapeIndex, _shapeDelta) = baked.Moves("shape", _shapeStart);
+        _shapeScale = baked.Read<float>("shape_scale");
+        Face = new FaceData(face);
+        FaceFirst = PointCount;
+        if (Face.First != FaceFirst) throw new FormatException("face data belongs to another body");
+        Reference = [.. Reference, .. Face.Home];
+        BoneIndex = [.. Filled(BoneIndex, 4 * PointCount), .. Face.BoneIndex];
+        BoneWeight = [.. Filled(BoneWeight, 4 * PointCount), .. Face.BoneWeight];
+        Paint = [.. Filled(Paint, 4 * PointCount), .. Face.Paint];
+        Region = [.. Filled(Region, 3 * PointCount), .. Enumerable.Range(0, 3 * Face.PointCount).Select(i => (byte)(i % 3 == 2 ? 255 : 0))];
+        SkinTriangles = [.. Face.BodyTriangles, .. Face.Near];
+        SkinPoints = [.. SkinTriangles.Distinct().Order()];
     }
+
+    /// <summary>The older lists stop where their points have no such value.</summary>
+    private static T[] Filled<T>(T[] list, int count) => [.. list, .. new T[count - list.Length]];
 
     private Lids? _lids;
 
     /// <summary>The edges of the eyelids.</summary>
     public Lids Lids => _lids ??= new Lids(this);
-
-    /// <summary>The points on the middle of the two lips where they meet.</summary>
-    public readonly int UpperLip, LowerLip;
-
-    /// <summary>The skin point nearest to a place on the average body.</summary>
-    public int Nearest(Vector3 home)
-    {
-        int best = 0;
-        for (int i = 1; i < SkinCount; i++) if (Vector3.DistanceSquared(Reference[i], home) < Vector3.DistanceSquared(Reference[best], home)) best = i;
-        return best;
-    }
 
     public int Joint(string name) => JointFirst + Array.IndexOf(Joints, name);
 
@@ -142,7 +104,7 @@ public sealed class BodyData
         public Weight(string shape, float everywhere) : this(shape, everywhere, everywhere, everywhere, everywhere) { }
     }
 
-    /// <summary>All points of the body for the given shape weights, not yet standing on the ground.</summary>
+    /// <summary>All points of the body, without the new head, for the given shape weights, not yet standing on the ground.</summary>
     public Vector3[] Shape(IEnumerable<Weight> weights)
     {
         var at = new Vector3[PointCount];

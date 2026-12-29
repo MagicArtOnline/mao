@@ -7,6 +7,8 @@ public sealed class ShapedBody
 {
     public required Vector3[] Points { get; init; }
     public required float Height { get; init; }
+    /// <summary>Centre (x, y, z) and radius of the left and the right eyeball.</summary>
+    public required Vector4[] Eyes { get; init; }
     /// <summary>Which wishes were softened to keep the body believable; empty when nothing was.</summary>
     public required IReadOnlyList<string> Softened { get; init; }
 }
@@ -30,13 +32,12 @@ public static class Shaper
         var softened = new List<string>();
         List<BodyData.Weight> weights = Weights(record, softened);
         Vector3[] at = body.Shape(weights);
-        // the lips meet, whatever was chosen for them: a full shape closes 2 mm in the middle
-        float open = at[body.UpperLip].Y - at[body.LowerLip].Y;
-        if (open > 0) weights.Add(new("lips_shut", Math.Min(open / 0.002f, 4)));
+        // the drawn head stands a little higher or lower than the old one that carries it
+        float crown = Top(body, FaceShaper.Build(body, record, at).Points) - Extent(body, at).Top;
         (float floor, float top) = Extent(body, at);
 
         // height last: the tall and short shapes are linear, so the share that gives the wished height follows directly
-        float target = Schema.Metres(record["height"]);
+        float target = Schema.Metres(record["height"]) - crown;
         string way = target < top - floor ? "min" : "max";
         (float m, float old) = (record.Unit("body_type"), record.Unit("age"));
         List<BodyData.Weight> Grown(float share) =>
@@ -48,11 +49,14 @@ public static class Shaper
         (float floor1, float top1) = Extent(body, body.Shape(Grown(1)));
         float change = top1 - floor1 - (top - floor);
         float part = Math.Abs(change) < 1e-4f ? 0 : Math.Clamp((target - (top - floor)) / change, 0, 1.6f);
-        at = body.Shape(Grown(part));
-        (floor, top) = Extent(body, at);
+        (at, Vector4[] eyes) = FaceShaper.Build(body, record, body.Shape(Grown(part)));
+        (floor, _) = Extent(body, at);
         for (int i = 0; i < at.Length; i++) at[i].Y -= floor;
-        return new ShapedBody { Points = at, Height = top - floor, Softened = softened };
+        for (int e = 0; e < eyes.Length; e++) eyes[e].Y -= floor;
+        return new ShapedBody { Points = at, Eyes = eyes, Height = Top(body, at), Softened = softened };
     }
+
+    private static float Top(BodyData body, Vector3[] at) => body.SkinPoints.Max(i => at[i].Y);
 
     /// <summary>How clearly muscles are drawn on the skin of torso, arms and legs: strong ones under little fat, 0 to 1.</summary>
     public static Vector3 Definition(CharacterRecord r)

@@ -2,14 +2,17 @@ using Godot;
 
 namespace MAO.CharacterLab.View;
 
-/// <summary>The light a character is judged in: dusk, a clear morning, or beside a fire at night. Colours follow the station look.</summary>
+/// <summary>The light a character is judged in: dusk, a clear morning, beside a fire at night, or a dark studio
+/// for portraits. Colours follow the station look.</summary>
 public partial class Stage : Node3D
 {
-    public static readonly string[] Lights = ["morning", "dusk", "firelight"];
+    public static readonly string[] Lights = ["morning", "dusk", "firelight", "studio"];
 
     private readonly DirectionalLight3D _sun = new() { ShadowEnabled = true, ShadowBias = 0.03f, ShadowNormalBias = 2.2f, DirectionalShadowMaxDistance = 9, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, DirectionalShadowFadeStart = 1 };
     private readonly DirectionalLight3D _fill = new() { LightSpecular = 0.25f };
     private readonly OmniLight3D _fire = new() { ShadowEnabled = true, OmniRange = 7, OmniAttenuation = 1.1f, ShadowBias = 0.03f, ShadowNormalBias = 1.0f };
+    /// <summary>From behind, only in the studio: it draws the edge of hair and jaw.</summary>
+    private readonly DirectionalLight3D _rim = new() { ShadowEnabled = true, ShadowBias = 0.03f, ShadowNormalBias = 2.2f, DirectionalShadowMaxDistance = 9, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, LightColor = new Color(0.9f, 0.95f, 1) };
     private readonly Godot.Environment _air = new();
     private double _clock;
     private float _fireEnergy;
@@ -32,6 +35,7 @@ public partial class Stage : Node3D
         AddChild(_sun);
         AddChild(_fill);
         AddChild(_fire);
+        AddChild(_rim);
         _air.BackgroundMode = Godot.Environment.BGMode.Color;
         _air.AmbientLightSource = Godot.Environment.AmbientSource.Color;
         _air.TonemapMode = Godot.Environment.ToneMapper.Agx;
@@ -58,12 +62,16 @@ public partial class Stage : Node3D
         {
             "dusk" => (new Vector3(-0.75f, 0.42f, 0.55f), new Color(1, 0.74f, 0.57f), 1.7f, new Color(0.44f, 0.47f, 0.60f), 0.75f, 0.5f, new Color(0.20f, 0.20f, 0.25f), 1.25f),
             "firelight" => (new Vector3(0.3f, 0.7f, -0.6f), new Color(0.45f, 0.55f, 0.8f), 0.35f, new Color(0.36f, 0.31f, 0.32f), 0.95f, 0.30f, new Color(0.055f, 0.06f, 0.085f), 1.25f),
+            "studio" => (new Vector3(-1.3f, 0.6f, 1.1f), new Color(1, 0.86f, 0.72f), 1.45f, new Color(0.62f, 0.72f, 0.86f), 0.12f, 0.24f, new Color(0.225f, 0.225f, 0.228f), 1.0f),
             _ => (new Vector3(0.55f, 0.75f, 0.65f), new Color(1, 0.95f, 0.88f), 1.75f, new Color(0.60f, 0.68f, 0.76f), 0.62f, 0.35f, new Color(0.44f, 0.48f, 0.50f), 0.80f),
         };
         _sun.LookAtFromPosition(from.Normalized() * 6, Vector3.Zero);
         _sun.LightColor = sun;
         _sun.LightEnergy = power * strength;
-        _fill.LookAtFromPosition(new Vector3(-from.X, 0.4f, -from.Z * 0.6f).Normalized() * 6, Vector3.Zero);
+        _rim.Visible = light == "studio";
+        _rim.LookAtFromPosition(new Vector3(0.9f, 0.9f, -1.3f).Normalized() * 6, Vector3.Zero);
+        _rim.LightEnergy = 0.8f * strength;
+        _fill.LookAtFromPosition((light == "studio" ? new Vector3(1.5f, 0.1f, 1) : new Vector3(-from.X, 0.4f, -from.Z * 0.6f)).Normalized() * 6, Vector3.Zero);
         _fill.LightColor = shade;
         _fill.LightEnergy = fill * strength;
         _air.AmbientLightColor = shade;
