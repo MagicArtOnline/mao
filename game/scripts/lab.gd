@@ -11,6 +11,8 @@ const SpellEvents = preload("res://scripts/spell_events.gd")
 const FxSettings = preload("res://look/fx/fx_settings.gd")
 const LookRegistry = preload("res://look/look_registry.gd")
 const Inspect = preload("res://scripts/inspect.gd")
+const Cultivation = preload("res://scripts/cultivation.gd")
+const StrongPlaces = preload("res://look/strong_places.gd")
 const Hud = preload("res://ui/hud.gd")
 const Reticle = preload("res://ui/reticle.gd")
 const SAVE_FILE := "user://magic-sandbox-v1.save"
@@ -18,7 +20,7 @@ const SAVE_FILE := "user://magic-sandbox-v1.save"
 ## (the run record) and lets "model" be a magic snapshot with running graph instances (version 2 or 3). Version 1 is
 ## read and migrated (no running spell). 3: "bodies" may hold every movable body of scripts/lab_objects.gd (1 and 2 hold exactly
 ## OLD_BODIES) and "model" a magic snapshot of version 5. A body a save does not name is at its starting place. Anything newer is
-## refused by name. Saves are always written as 3.
+## refused by name. Saves are always written as 3; the magic snapshot inside has its own version, 6 once mana was absorbed.
 const LAB_SAVE_VERSION := 3
 const OLD_BODIES := ["amber", "slate"]
 const MAX_SAVE_BYTES := 200000
@@ -50,6 +52,9 @@ var look
 var fx: Node3D
 ## The closer look at one object (scripts/inspect.gd).
 var inspect: Inspect
+## Mana coming in from the world, and sitting down for more of it (scripts/cultivation.gd).
+var cultivation: Cultivation
+var strong_places: StrongPlaces
 var cast_requested := false
 var read_requested := false
 var last_target: String = ""
@@ -73,7 +78,10 @@ func _ready() -> void:
 	fx.limiter.reduce = FxSettings.reduce_flashes()
 	fx.feel.camera = camera
 	add_child(fx)
+	strong_places = StrongPlaces.new(look, fx)
+	add_child(strong_places)
 	_build_hud()
+	cultivation = Cultivation.new(self)
 	_build_workbench()
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -170,6 +178,7 @@ func _place_bodies() -> void:
 	var bodies: Array[RID] = [player.get_rid()]
 	for id in objects: bodies.append(objects[id].get_rid())
 	var ground := func(at: Vector3) -> float: return _ground_height(at + Vector3.UP * 6.0, bodies, 0.0)
+	strong_places.settle(ground)
 	for id in objects:
 		spawns[id] = LabObjects.spawn(id, ground, spawns)
 		objects[id].transform = spawns[id]
@@ -254,6 +263,7 @@ func workbench_env(id: String) -> Dictionary:
 	return {"contact": contact, "reaction_valid": direction.length_squared() > 0.01, "direction": direction}
 
 func workbench_apply_row(row: Dictionary, id: String, direction: Vector3) -> void:
+	cultivation.stand()
 	if row.get("action", "") == "push" and objects.has(id) and objects[id] is RigidBody3D and direction.length_squared() > 0.01:
 		objects[id].apply_central_impulse(direction.normalized() * row.impulse)
 		recoil -= direction.normalized() * row.impulse / BODY_MASS
@@ -316,6 +326,7 @@ func _restart_fx() -> void:
 	if fx == null: return
 	fx.clear()
 	inspect.drop()
+	cultivation.drop()
 	_refresh_waits()
 
 func _input(event: InputEvent) -> void:
@@ -342,6 +353,7 @@ func _on_action(event: InputEvent) -> void:
 	elif Controls.pressed(event, Controls.LOAD): _load()
 	elif Controls.pressed(event, Controls.RESET): _reset()
 	elif Controls.pressed(event, Controls.TOGGLE_FLY): _toggle_fly()
+	elif Controls.pressed(event, Controls.CULTIVATE): cultivation.sit()
 	elif Controls.pressed(event, Controls.DEBUG): hud.toggle_debug()
 	elif Controls.pressed(event, Controls.TIME_OF_DAY): _report(Text.t("time_of_day_" + look.next_time_of_day()))
 	elif Controls.pressed(event, Controls.REDUCE_FLASHES): _toggle_reduce_flashes()
@@ -369,13 +381,17 @@ func _wish() -> Vector3:
 ## False while the ground around the player is not there yet: they wait in place.
 func _may_move() -> bool: return true
 
+## False while the scene shows another part of the world than the lab.
+func _at_lab() -> bool: return true
+
 func _physics_process(delta: float) -> void:
 	_place_bodies()
 	if workbench != null: workbench.tick(delta)
 	if _may_move(): mover.step(player, camera.global_basis, _wish(), Controls.held(Controls.RUN), recoil, delta)
+	cultivation.step(delta)
 	recoil = recoil.move_toward(Vector3.ZERO, 8.0 * delta)
 	_aim()
-	hud.set_aim(_reticle(), _prompts())
+	hud.set_aim(_reticle(), cultivation.prompts(_prompts()))
 	hud.set_tags(_name_tags())
 	if hud.debug.visible: hud.debug.set_rows(_debug_rows())
 	if cast_requested:
@@ -456,6 +472,7 @@ func _heat_category(temperature: int) -> String:
 	return "hot"
 
 func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
+	cultivation.stand()
 	var rows: Array = model.cast(recipe, id, contact, direction.length_squared() > 0.01)
 	var messages: PackedStringArray = []
 	for row in rows:
@@ -477,7 +494,7 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 	return rows
 
 func _update_hud() -> void:
-	if hud != null: hud.set_state({"mana": model.mana, "max_mana": Model.MAX_MANA, "slot": _slot(), "available": _available(), "material": _material_shown()})
+	if hud != null: hud.set_state({"mana": model.mana, "max_mana": model.capacity(), "slot": _slot(), "available": _available(), "material": _material_shown()})
 
 ## The slot that is selected: 0 heat, 1 push, 2 both (either order), -1 for an empty recipe. The world adds the tools.
 func _slot() -> int:
@@ -499,7 +516,7 @@ func _material_shown() -> int:
 func _debug_rows() -> Array:
 	var at := player.global_position
 	return [
-		["Magic core", model.backend_name()], ["Look", look.id()], ["Mana", "%d / %d" % [model.mana, Model.MAX_MANA]],
+		["Magic core", model.backend_name()], ["Look", look.id()], ["Mana", "%d / %d" % [model.mana, model.capacity()]],
 		["Recipe", str(recipe)], ["Beat", model.beat()], ["Running spells", model.active_instances()],
 		["Target", "%s (%s)" % [last_target, "contact" if last_contact else "no contact"] if last_target != "" else "-"],
 		["Position", "%.1f  %.1f  %.1f" % [at.x, at.y, at.z]], ["Frames per second", int(Engine.get_frames_per_second())],

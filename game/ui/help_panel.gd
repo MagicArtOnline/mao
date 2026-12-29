@@ -10,6 +10,7 @@ const COLUMNS := [
 		["help_move", [Controls.MOVE_FORWARD, Controls.MOVE_LEFT, Controls.MOVE_BACK, Controls.MOVE_RIGHT]],
 		["help_run", [Controls.RUN]],
 		["help_jump", [Controls.JUMP]],
+		["help_cultivate", [Controls.CULTIVATE]],
 		["help_fly", [Controls.TOGGLE_FLY]],
 		["help_fly_down", [Controls.FLY_DOWN]],
 		["help_look", []],

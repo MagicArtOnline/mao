@@ -121,6 +121,7 @@ func _ground_at(cell: Vector3i) -> bool:
 func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 	if tool == "spell":
 		return super._apply_cast(id, contact, direction)
+	cultivation.stand()
 	if terrain_hit.is_empty():
 		_report(Text.reason("no_terrain"), "refused")
 		hud.refuse()
@@ -143,6 +144,8 @@ func _work(cell: Vector3i, fill: bool, contact: bool) -> Dictionary:
 	return site_work.apply(model, terrain, cell, fill, contact, player_box.intersects(cell_box))
 
 func _may_move() -> bool: return open_land == null or not open_land.hold(player, camera)
+
+func _at_lab() -> bool: return open_land == null or open_land.at_lab
 
 ## Out of reach of everything in the lab while the scene is somewhere else.
 func workbench_env(id: String) -> Dictionary:

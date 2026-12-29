@@ -2,6 +2,7 @@ extends Control
 ## The HUD over the world, assembled from the small controls in this folder and drawn from a look's tokens. It shows what it
 ## is handed and nothing else: it reads no model, keeps no game state and decides no rule. The lab (scripts/lab.gd) tells it
 ## the state, what is aimed at and what happened.
+const BreathGuide = preload("res://ui/breath_guide.gd")
 const Controls = preload("res://scripts/controls.gd")
 const Text = preload("res://scripts/workbench_text.gd")
 const Icons = preload("res://ui/icons.gd")
@@ -18,6 +19,8 @@ const ToastStack = preload("res://ui/toast_stack.gd")
 ## Icon, name and key of the slots, in the order of the lab's slot numbers.
 const SLOTS := [["heat", "action_heat", Controls.RECIPE_HEAT], ["push", "action_push", Controls.RECIPE_PUSH], ["both", "action_both", Controls.RECIPE_BOTH], ["dig", "action_cut", Controls.TOOL_CUT], ["fill", "action_fill", Controls.TOOL_FILL]]
 const INTRO_SECONDS := 10.0
+## How far the slots step back while the player sits.
+const SEATED_FADE := 0.75
 
 var tokens
 var gauge: ManaGauge
@@ -25,6 +28,7 @@ var slots: Array = []
 var toasts: ToastStack
 var reticle: Reticle
 var prompts: KeyPrompts
+var breath_guide: BreathGuide
 var help: HelpPanel
 var debug: DebugOverlay
 var inspect_panel: InspectPanel
@@ -46,6 +50,9 @@ func _init(ui_tokens) -> void:
 	reticle = Reticle.new(tokens)
 	add_child(reticle)
 	reticle.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	breath_guide = BreathGuide.new(tokens)
+	add_child(breath_guide)
+	breath_guide.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	prompts = KeyPrompts.new(tokens)
 	_pin(prompts, Control.PRESET_CENTER, Vector2(0, 74))
 	_build_cluster()
@@ -133,6 +140,11 @@ func set_state(state: Dictionary) -> void:
 	material_chip.visible = state.material >= 0
 	_material_count.text = str(maxi(state.material, 0))
 	_place_chip.call_deferred()
+
+## The breath of a seated player (ui/breath_guide.gd); what they cannot use while they sit steps back.
+func show_breath(shown: float, level: float, calm: float, steady: bool) -> void:
+	breath_guide.set_breath(shown, level, calm, steady)
+	_slot_row.modulate.a = 1.0 - SEATED_FADE * shown
 
 ## What the player is looking at: a Reticle state and the prompts that apply right now (KeyPrompts.show_prompts).
 func set_aim(reticle_state: int, prompt_list: Array) -> void:

@@ -40,6 +40,7 @@ A look extends `look.gd` and implements:
 | `apply_heat(handle, body, temperature, band)` | show heat; `band` is `cool`, `warm` or `hot`; called every physics frame |
 | `push_burst(host, at, direction, strength)` | optional: the look's own extra answer to a push (grass that bends); the shared effect is drawn anyway. An override takes all four parameters |
 | `fx_tokens()`, `ground_tint(at)`, `build_fx()` | optional: the spell effects, see below |
+| `place_material(kind)` | optional: the look's own material for the scenery of the strong places (`wood`, `leaf` and so on, see `look/strong_places.gd`); null takes the plain one |
 | `watch_site(solid, size, corner)`, `site_changed(cells)` | optional: read the cells of the editable site once, then hear which changed, whatever backend draws them; for what a look works out besides the mesh, such as light |
 | `cell_material()` | optional: what a backend that draws plain cells itself draws them with |
 | `dress_land(around)`, `own_ground()`, `show_site(here)` | optional: an object that dresses the streamed land around the lab (`game/land/ILandDress.cs`); the rectangle the look still draws itself; hear when the lab itself is out of view. Without `dress_land()` the look keeps its closed scenery |
@@ -156,6 +157,14 @@ with "reduce flashes", which also stops the kick, the zoom and the flicker (F4, 
 give the same picture. Bending the view needs Forward+; Compatibility draws the same effects without it. Outside Compatibility light is also a little
 brighter than white (`hdr_gain`), so that a look with glow picks them up.
 
+## Strong places and incoming mana
+
+`game/look/strong_places.gd` builds the strong places for every look: the white stain with the shard, and the old tree with veins in its roots. Their
+shaders are in `game/look/places/`. They are lab scenery with colliders, outside every save, and each has one light without shadow that swells slowly.
+`fx/mana_flow.gd` draws mana on its way to a seated player: at most 18 threads (`fx/thread.gdshader`) and a few motes from the shared pool. Nobody seated, a
+few motes drift toward the nearest strong place, which is how it is found. Grass leans toward a seated player through the shader global
+`mao_draw`, read in the station's `wind.gdshaderinc`. Nothing in it is quicker than a breath, and "reduce flashes" makes it fainter still.
+
 ## The interface (`game/ui/`)
 
 There is **one** HUD and one workbench, shared by every look. A look does not draw them; it only returns tokens, and
@@ -171,7 +180,7 @@ plates with a brass hairline over the world, paper cards on the workbench. It is
 | `icons.gd` | every icon, written as SVG in this project and rasterised by the engine |
 | `inspect_panel.gd`, `inspect_lens.gdshader` | the closer look: the panel beside the object, and the one full-screen pass that softens and dims the rest (hidden, so free, when nothing is inspected). `scripts/inspect.gd` runs it |
 | `hud.gd` | puts the HUD together; the lab hands it state, it reads no model |
-| `mana_gauge.gd`, `spell_slot.gd`, `reticle.gd`, `name_tag.gd`, `toast_stack.gd`, `key_prompts.gd`, `key_cap.gd`, `help_panel.gd`, `debug_overlay.gd` | the HUD's parts |
+| `breath_guide.gd`, `calm_veil.gdshader`, `mana_gauge.gd`, `spell_slot.gd`, `reticle.gd`, `name_tag.gd`, `toast_stack.gd`, `key_prompts.gd`, `key_cap.gd`, `help_panel.gd`, `debug_overlay.gd` | the HUD's parts |
 | `step_book.gd`, `spell_card.gd`, `spell_board.gd`, `trace_timeline.gd` | the workbench's parts |
 
 Rules for the interface: every word comes from `game/scripts/workbench_text.gd` (names of things from `lab_objects.gd`); meaning is never shown by colour alone (an

@@ -52,6 +52,12 @@ static class AbsorptionChecks
         var near = Emptied(); var far = Emptied(); var outside = Emptied(); var plain = Emptied();
         for (var i = 0; i < 600; i++) { near.Absorb("frost", 100, Posture.Resting); far.Absorb("frost", 40, Posture.Resting); outside.Absorb("frost", -5, Posture.Resting); plain.Absorb("no such place", 100, Posture.Resting); }
         h.Check(near.Mana > far.Mana && far.Mana > outside.Mana && outside.Mana == plain.Mana, "a place fades with its reach down to ordinary ground, and an unknown place is ordinary ground");
+        foreach (var (place, reach) in new[] { ("open", 0), ("roots", 60), ("frost", 100) })
+        {
+            var tick = Emptied();
+            tick.Absorb(place, reach, Posture.Resting);
+            h.Check(tick.Mana * Tunables.GrainsPerMana + tick.Remainder == MagicModel.Flow(place, reach, Posture.Resting), $"the rate shown for {place} is what a tick brings");
+        }
 
         foreach (var source in new[] { SourceProfile.Pool, SourceProfile.LedgerPaced, SourceProfile.LedgerNarrow })
         {

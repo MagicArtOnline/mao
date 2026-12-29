@@ -17,6 +17,7 @@ const MOVE_RIGHT := "mao_move_right"
 const RUN := "mao_run"
 const JUMP := "mao_jump"
 const FLY_DOWN := "mao_fly_down"
+const CULTIVATE := "mao_cultivate"
 const TOGGLE_FLY := "mao_toggle_fly"
 const RECIPE_HEAT := "mao_recipe_heat"
 const RECIPE_PUSH := "mao_recipe_push"
@@ -51,6 +52,7 @@ const BINDINGS := {
 	JUMP: {"scope": "lab", "what": "Jump; rise while flying", "keys": [{"key": KEY_SPACE}]},
 	FLY_DOWN: {"scope": "lab", "what": "Sink while flying", "keys": [{"key": KEY_CTRL}]},
 	TOGGLE_FLY: {"scope": "lab", "what": "Lab flight on or off (a lab tool, not a spell)", "keys": [{"key": KEY_F}]},
+	CULTIVATE: {"scope": "lab", "what": "Sit down and draw in mana; then hold it to breathe in, or just sit", "keys": [{"key": KEY_C}]},
 	RECIPE_HEAT: {"scope": "lab", "what": "Select heat", "keys": [{"key": KEY_1}]},
 	RECIPE_PUSH: {"scope": "lab", "what": "Select push", "keys": [{"key": KEY_2}]},
 	RECIPE_BOTH: {"scope": "lab", "what": "Select heat then push", "keys": [{"key": KEY_3}]},

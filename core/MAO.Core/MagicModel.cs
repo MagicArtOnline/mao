@@ -116,6 +116,14 @@ public sealed class MagicModel : IGraphWorld
         return _absorption.Tick(_mana, row, reach, posture, steadyBreath);
     }
 
+    /// <summary>Grains one tick would bring to a store with room for them: how strongly a place is felt. Changes nothing.</summary>
+    public static int Flow(string? place, int reach, Posture posture)
+    {
+        ManaPlaces.TryGet(place, out var row);
+        var (open, extra) = Absorption.Flow(row, reach, posture);
+        return open + extra;
+    }
+
     public int CastCount { get; private set; }
 
     public bool TryGetTarget(string id, out TargetState state)

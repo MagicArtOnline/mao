@@ -51,6 +51,11 @@ click to cast, actions by name from `scripts/controls.gd`), the workbench's own 
 as `tests/test_spell_workbench.gd` does) and public lab fields to read positions. It never writes model, terrain or body
 state directly.
 
+## Mana from the world
+
+`SHOT_DRIVER=mana tools/screenshot/run.sh` sits the player down in the meadow and at each strong place and shows the gauge empty and
+after training (`mana.gd` lists the names for `SHOT_ONLY`). Use `SHOT_LOOKS`, `SHOT_SIZE`, `SHOT_RENDERER` and `MAO_TIME_OF_DAY` as elsewhere.
+
 ## The open land
 
 `MAO_LAND=open SHOT_DRIVER=land SHOT_RENDERER=forward_plus tools/screenshot/run.sh` renders the land around the lab: each direction, 200 m,

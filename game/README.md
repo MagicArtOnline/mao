@@ -91,6 +91,15 @@ a fixed point low in the view, there is no body or hand model; flames on a hot t
 RMB opens the closer look (`scripts/inspect.gd`, `ui/inspect_panel.gd`): one reading by touch, kept as it was felt, shown as a coarse band and never as a
 number. `tests/test_inspect.gd` covers what it says, what it calls unknown and every way it ends.
 
+## Mana from the world
+
+`scripts/cultivation.gd` counts whole ticks of world time (the lab's physics step, so none while paused or closed) and tells the core where the
+player is and what they do; the core decides what arrives and what sitting trains ([DESIGN 3.8](../docs/magic-graph/DESIGN.md)). `scripts/mana_places.gd`
+holds where the strong places are and how far they reach, the core's `ManaPlaces` what they bring: a new kind of place is a row in each, and a
+thing to look at in `look/strong_places.gd`. `scripts/breath.gd` is the rhythm: it runs by itself, or follows the player's own. Doing nothing trains too,
+so no timing is ever needed. `tests/test_cultivation.gd` covers rates, both ways of concentrating, every way of getting up, the larger store, saves and
+the pause. Limits: the streams are a picture of the rate, not of single mana; there is no body to sit down yet, only the eye sinks; places do not run dry.
+
 ## Input actions, refusal codes, the local log
 
 - **Input**: every key is an Input Map action named in one table, `scripts/controls.gd` (the list with default keys is in

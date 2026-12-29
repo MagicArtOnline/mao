@@ -31,6 +31,7 @@ instead of falling back.
 | WASD / mouse | Walk, look (click the window first to capture the mouse); looking up or down does not change where W walks |
 | Space / Shift | Jump / run |
 | F | Lab flight on or off: W goes where you look, Space rises, Ctrl sinks (a lab tool, not a spell) |
+| C | Sit down and draw in mana; then hold it to breathe in, or just sit. Walking or jumping gets you up |
 | 1 / 2 / 3 | Heat / push / heat then push |
 | Q / E | Toggle heat / push in the recipe; insertion order is execution order |
 | 4 / 5 | Experimental excavate / fill tools |
@@ -52,6 +53,13 @@ brackets over one in reach; names appear on what you aim at or stand next to.
 **Heat** lands harder the hotter the thing already is: a few sparks while it stays cool, a burst and steam when it is warm, a fireball when
 it is hot; a hot thing keeps burning until it cools. The flames are only a picture of "hot": nothing is used up and nothing spreads. **Push** is a
 pressure front that throws dust, bends the grass and kicks the view a little. A cast that is refused fizzles out in grey.
+
+**Mana comes in from the world**, always and slowly: least while you walk, more when you stand still, most when you sit (C). In a strong
+place it is far quicker. Two are near the start; follow the drifting lights, or look for what glows. The light that runs up the gauge
+runs more often where more comes in. While you sit, breathe along with the circle by holding C as you breathe in and letting go as you breathe
+out, at any calm pace of your own, or do nothing at all: both deepen the calm (the thin ring), breathing along only does it sooner. Once the ring
+is full, sitting slowly makes the store itself a little larger, each time by less. Walking, jumping, casting or a shove gets you up; you
+lose nothing by it but the calm. Nothing comes in while the game is closed. All rates are lab values.
 
 **Looking closely (RMB)**: the view leans in, the rest goes soft, and a panel beside the object says what it is made of, how warm it felt
 (cool, warm or hot, never a number), when, and what is not known. It is one reading, not a live gauge: look again for a new one. A thing out of
@@ -83,6 +91,7 @@ wins. There is no rebinding screen. Mouse buttons are not actions.
 | `mao_jump` | Space | lab | Jump; rise while flying |
 | `mao_fly_down` | Ctrl | lab | Sink while flying |
 | `mao_toggle_fly` | F | lab | Lab flight on or off (a lab tool, not a spell) |
+| `mao_cultivate` | C | lab | Sit down and draw in mana; then hold it to breathe in, or just sit |
 | `mao_recipe_heat` | 1 | lab | Select heat |
 | `mao_recipe_push` | 2 | lab | Select push |
 | `mao_recipe_both` | 3 | lab | Select heat then push |
