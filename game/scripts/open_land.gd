@@ -6,9 +6,11 @@ extends RefCounted
 ## moves to them; the lab then lies outside the scene, so it is hidden and stands still until they come back.
 const LandStream = preload("res://land/LandStream.cs")
 const CHOICES := ["open", "closed"]
-## The land when nothing asks for another one. Closed until a real graphics card has shown that open land is fast enough:
-## it draws more than the closed scenery.
-const DEFAULT := "closed"
+## The land when nothing asks for another one. Open land draws more than the closed scenery and has not been timed on a real
+## graphics card yet; closed stays available to compare the two.
+const DEFAULT := "open"
+## Asks for a land when starting an exported build: MAO-Lab.exe -- --land=closed
+const ARGUMENT := "--land="
 ## The world everybody gets. Proposed, not decided.
 const SEED := 16
 ## Set by a test before the world is built.
@@ -21,7 +23,10 @@ var _world: Node3D
 var _parked: Array[Node3D] = []
 
 static func requested() -> String:
-	var asked := forced if forced != "" else OS.get_environment("MAO_LAND")
+	var asked := forced
+	for argument in OS.get_cmdline_user_args():
+		if asked == "" and argument.begins_with(ARGUMENT): asked = argument.trim_prefix(ARGUMENT)
+	if asked == "": asked = OS.get_environment("MAO_LAND")
 	if asked == "": asked = str(ProjectSettings.get_setting("mao/land/name", DEFAULT))
 	if asked in CHOICES: return asked
 	push_warning("Unknown land '%s'; using %s" % [asked, DEFAULT])

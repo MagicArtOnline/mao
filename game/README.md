@@ -53,9 +53,9 @@ hybrid's base boxes use it). The table comes from `contracts/terrain/baseline-fi
 
 ## Open land around the lab (experiment)
 
-`MAO_LAND`, else the project setting `mao/land/name`, else `DEFAULT` in `scripts/open_land.gd` chooses: `open` shows generated
-land in every direction, `closed` (the default) the scenery of the look alone. Open land draws more and has not been measured on a
-graphics card yet, so it has to be asked for: `MAO_LAND=open`. A look that cannot dress land always has closed scenery.
+The start argument `-- --land=closed`, else `MAO_LAND`, else the project setting `mao/land/name`, else `DEFAULT` in
+`scripts/open_land.gd` chooses: `open` (the default) shows generated land in every direction, `closed` the scenery of the look
+alone. Open land draws more and has not been measured on a graphics card yet; `closed` is there to compare. A look that cannot dress land always has closed scenery.
 This does not decide how the game represents terrain: the land is only seen and walked on. It cannot be dug, and it is not saved.
 
 - **The land** is seed 16 of [MAO.WorldGen](../labs/worldgen/README.md); the lab is a `Site` of that world, so its floor and
