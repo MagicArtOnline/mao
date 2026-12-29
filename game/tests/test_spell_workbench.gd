@@ -305,7 +305,7 @@ func _controls_section() -> void:
 	var clashes: Array = []
 	for action in Controls.BINDINGS:
 		for row in Controls.BINDINGS[action].keys:
-			var id := "%s/%s/%s" % [row.key, row.get("ctrl", false), row.get("shift", false)]
+			var id := "%s/%s/%s/%s" % [row.key, row.get("ctrl", false), row.get("shift", false), row.get("alt", false)]
 			if seen.has(id) and not ([seen[id], action] in Controls.SHARED_KEYS or [action, seen[id]] in Controls.SHARED_KEYS):
 				clashes.append([seen[id], action])
 			seen[id] = action
