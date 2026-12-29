@@ -254,6 +254,8 @@ server would run the same validation. In first person the head is not drawn and 
   length nothing to a bun.
 - **Clothes**: folds are those of a person standing still; they turn with the bones and do not form anew when an arm lifts. Sleeves bunch
   hard in the armpit. One hood, lying down; it cannot be worn up. A tailor's eye for the cut is still missing.
+  Rough close up: lapel points and the inner edge of coat fronts, the upper edge of the sole at the toes, the side folds of the cloak, trousers over
+  the boot top on heavy legs, the seam down the front of skirt and robe. Checks do not test hands against a cloak.
 - **Shapes**: some controls are quiet (ribcage width, back muscle, upper arm weight, back of the neck) and a few look alike
   (square jaw and wide chin). The edge of the underwear at the neckline is slightly jagged close up.
 - **Hands and feet** have few controls, because the source has few shapes for them; there are none for nails.
