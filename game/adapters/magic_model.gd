@@ -24,6 +24,9 @@ func target(id: String) -> Dictionary:
 	return bridge.GetTarget(id)
 func backend_name() -> String:
 	return bridge.BackendName()
+## What one "heat" or "push" takes from the store.
+func cost_of(action: String) -> int:
+	return bridge.CostOf(action)
 ## The untrained store.
 func max_mana() -> int:
 	return bridge.MaxMana()
@@ -40,6 +43,15 @@ func remainder() -> float:
 	return bridge.RemainderShare()
 func calm() -> float:
 	return bridge.CalmShare()
+## The character did something it can learn from (DESIGN 3.10): {experience, first, levels, store}.
+func learn(kind: String, subject: String, when: int, where: String) -> Dictionary:
+	return bridge.Learn(kind, subject, when, where)
+## {level, experience, into, needed, first_store, by_level, by_training}.
+func growth() -> Dictionary:
+	return bridge.Growth()
+## [{kind, subject, count, when, where, experience}], in the order of the first times.
+func deeds() -> Array:
+	return bridge.Deeds()
 func cast(actions: Array, target_id: String, contact: bool, reaction_valid: bool = true) -> Array:
 	return bridge.Cast(actions, target_id, contact, reaction_valid)
 func try_spend(amount: int) -> bool:

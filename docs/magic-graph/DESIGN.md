@@ -251,6 +251,21 @@ the store, breathing and concentration make the store itself a little larger, an
 - **The ledger** (8.7) has no refill and is not changed: its adapter carries the committed state onto a ledger with the larger balance. A
   destroyed source takes nothing in.
 
+### 3.10 Experience and level (temporary prototype choices)
+
+A character learns from what it does for the first time, and grows a level with enough of it `[D61][D62][D66]`. The rules are in `Growth.cs`, the kinds
+of deed in `DeedKinds.cs` (one row each), every number in `Tunables.cs`. **All numbers here are lab values, none is approved.**
+
+- **Deeds.** The caller tells the core what was done: `Learn(kind, subject, when, where)`, for example `heat` with `stone`. It tells only what took
+  place, never a refused cast. The moment and the land are kept for the player's own list and never read by a rule; the core has no clock.
+- **Variety.** Each pair of kind and subject counts for itself. The first time gives the kind's full experience, each further time half of the
+  time before, down to nothing. A land and a strong place are found once.
+- **One truth.** Only the deeds are state. Experience, level and what the level adds follow from them, so a save cannot claim more.
+- **Level.** Each level costs more than the one before and there is no last one. It never goes down and locks no magic and no knowledge.
+- **What it gives.** Only the mana store grows, by a share of itself for each level. The store gets larger, not fuller: the new room is filled by
+  absorbing. Health, stamina and agility do not exist in the lab, so nothing pretends to raise them.
+- **Beside training** (3.8). The store is `MaxMana` + levels + training. Training keeps its own cost and its own cap, and neither reads the other.
+
 ---
 
 ## 4. Port type system
@@ -596,7 +611,13 @@ capacity, mobility or temperature the body cannot have.
 its `bodies` now possibly empty, plus
 `"absorption": {"remainder": 400, "capacity_gain": 1, "progress": 12, "calm": 300, "taken": {"open": 280000, "roots": 1000}}`.
 Versions 1 to 5 still load, with an untrained store. Restore refuses a missing or empty block, the block in an older version, mana above the
-saved capacity, a part of a mana in a full store, training past the next step or the cap, and an unknown place. Version 7 and above are refused.
+saved capacity, a part of a mana in a full store, training past the next step or the cap, and an unknown place.
+
+**Version 7** (written once anything was learned, 3.10; otherwise the older versions are written exactly as before) is version 6, its
+`absorption` block now optional, plus `"growth": {"deeds": {"heat:stone": {"count": 3, "when": 1767225600, "where": "hills"}}}`.
+Versions 1 to 6 still load, at level 1. Experience, level and the larger store are not in the save: they follow from the deeds. Restore refuses
+a missing or empty block, the block in an older version, an unknown kind of deed, a malformed subject or land, a count or a moment outside its
+bounds, and mana above the store those deeds give. Version 8 and above are refused.
 
 ### 10.2 Rules
 
@@ -849,6 +870,21 @@ temporary lab values, none a balance or product decision. The table below is gen
 | `TrainingCostStep` | `60` | 3.8 |
 | `MaxCapacityGain` | `30` | 3.8 |
 | `MaxTakenGrains` | `1000000000000000` | 10.2 |
+| `HeatDeed` | `20` | 3.10 |
+| `HotDeed` | `25` | 3.10 |
+| `PushDeed` | `20` | 3.10 |
+| `ReadDeed` | `15` | 3.10 |
+| `ShapeDeed` | `15` | 3.10 |
+| `CalmDeed` | `50` | 3.10 |
+| `LandDeed` | `60` | 3.10 |
+| `PlaceDeed` | `80` | 3.10 |
+| `LevelFirstCost` | `60` | 3.10 |
+| `LevelCostStep` | `30` | 3.10 |
+| `LevelStorePercent` | `5` | 3.10 |
+| `LargestStore` | `1000000` | 3.10 |
+| `MaxDeeds` | `512` | 10.2 |
+| `MaxDeedCount` | `1000000000` | 10.2 |
+| `LatestStamp` | `253402300799` | 10.2 |
 | `MaxDepth` | `12` | 6 |
 | `MinWaitBeats` | `1` | 6 |
 | `MaxWaitBeats` | `10` | 6 |

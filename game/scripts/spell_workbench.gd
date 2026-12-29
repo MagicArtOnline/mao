@@ -626,32 +626,43 @@ func save_graph() -> bool:
 	return true
 
 func load_graph_file() -> bool:
+	var read := _read_file(editor)
+	_say(read.words)
+	EventLog.shared().record("graph_load", {"outcome": "ok"} if read.code == "" else {"outcome": "refused", "code": read.code})
+	if read.code == "": refresh()
+	return read.code == ""
+
+## Lays one of the worked examples on the table. What lay there is gone, as with the button of the bar.
+func lay_example(example_name: String) -> void:
+	for i in _examples.item_count:
+		if _examples.get_item_metadata(i) == example_name: _examples.select(i)
+	_on_example()
+
+## The spell in the workbench's file as a document of its own, or null without a usable one. The spell on the table stays as it is.
+func saved_document() -> RefCounted:
+	var document := EditorModel.new()
+	return document if _read_file(document).code == "" else null
+
+## Reads the file into a document. {code, words}: code is empty when it worked, and then only did the document change.
+func _read_file(document: RefCounted) -> Dictionary:
 	var file := FileAccess.open(save_path, FileAccess.READ)
-	if file == null or file.get_length() > MAX_FILE:
-		_say(t("no_save")); EventLog.shared().record("graph_load", {"outcome": "refused", "code": "no_valid_save"}); return false
+	if file == null or file.get_length() > MAX_FILE: return {"code": "no_valid_save", "words": t("no_save")}
 	var parser := JSON.new()
 	var data: Variant = parser.data if parser.parse(file.get_as_text()) == OK else null
 	file.close()
 	var format := str(data.get("format", "")) if data is Dictionary else ""
 	if not data is Dictionary or (format != FORMAT and format != FORMAT_V1) or not data.get("graph") is Dictionary:
-		_say(t("bad_file", [str(data.get("format", "?")) if data is Dictionary else "not JSON"]))
-		EventLog.shared().record("graph_load", {"outcome": "refused", "code": "save_malformed"}); return false
+		return {"code": "save_malformed", "words": t("bad_file", [str(data.get("format", "?")) if data is Dictionary else "not JSON"])}
 	var layout: Variant = data.get("layout", {})
 	var layout_data: Dictionary = layout if layout is Dictionary else {}
 	var result: Dictionary
 	if format == FORMAT_V1:
-		result = editor.load_graph(data.graph, layout_data)
+		result = document.load_graph(data.graph, layout_data)
 	else:
 		# A version 2 file must carry a readable order of a version this build knows; anything else is refused, not guessed.
 		var order: Variant = data.get("order")
-		if not order is Array or int(data.get("order_version", -1)) != editor.order_version():
-			_say(t("load_refused", [Text.reason("BadOrder")]))
-			EventLog.shared().record("graph_load", {"outcome": "refused", "code": "BadOrder"}); return false
-		result = editor.load_graph_with_order(data.graph, layout_data, order)
-	if not result.ok:
-		_say(t("load_refused", [Text.reason(str(result.reason), str(result.get("where", "")))]))
-		EventLog.shared().record("graph_load", {"outcome": "refused", "code": str(result.reason)}); return false
-	_say(t("loaded"))
-	EventLog.shared().record("graph_load", {"outcome": "ok"})
-	refresh()
-	return true
+		if not order is Array or int(data.get("order_version", -1)) != document.order_version():
+			return {"code": "BadOrder", "words": t("load_refused", [Text.reason("BadOrder")])}
+		result = document.load_graph_with_order(data.graph, layout_data, order)
+	if not result.ok: return {"code": str(result.reason), "words": t("load_refused", [Text.reason(str(result.reason), str(result.get("where", "")))])}
+	return {"code": "", "words": t("loaded")}

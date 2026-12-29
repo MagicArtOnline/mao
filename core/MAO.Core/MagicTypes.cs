@@ -85,8 +85,10 @@ public sealed class MagicSnapshot
     public IReadOnlyDictionary<string, TargetState> Zones { get; }
     /// <summary>Version 5 and later: the bodies beyond the first three that differ from untouched (DESIGN 3.7); empty in every older version.</summary>
     public IReadOnlyDictionary<string, TargetState> Bodies { get; }
-    /// <summary>Version 6: what was absorbed and trained (DESIGN 3.8); null in every other version.</summary>
+    /// <summary>Version 6, and version 7 of a character that also absorbed: what was absorbed and trained (DESIGN 3.8); null otherwise.</summary>
     public AbsorptionSnapshot? Absorption { get; }
+    /// <summary>Version 7: what the character learned from (DESIGN 3.10); null in every older version.</summary>
+    public GrowthSnapshot? Growth { get; }
 
     public MagicSnapshot(int version, int mana, int castCount, IReadOnlyDictionary<string, TargetState> targets)
         : this(version, mana, castCount, targets, 0, 1, null)
@@ -120,9 +122,10 @@ public sealed class MagicSnapshot
 
     public MagicSnapshot(int version, int mana, int castCount, IReadOnlyDictionary<string, TargetState> targets,
         int beat, int nextInstanceId, IEnumerable<InstanceInfo>? instances, IReadOnlyDictionary<string, TargetState>? zones, SourceSnapshot? source,
-        IReadOnlyDictionary<string, TargetState>? bodies, AbsorptionSnapshot? absorption)
+        IReadOnlyDictionary<string, TargetState>? bodies, AbsorptionSnapshot? absorption, GrowthSnapshot? growth = null)
     {
         Absorption = absorption;
+        Growth = growth;
         Source = source;
         if (targets is null) throw new ArgumentNullException(nameof(targets));
         Version = version;

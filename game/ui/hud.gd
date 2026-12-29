@@ -7,6 +7,9 @@ const Controls = preload("res://scripts/controls.gd")
 const Text = preload("res://scripts/workbench_text.gd")
 const Icons = preload("res://ui/icons.gd")
 const ThemeBuilder = preload("res://ui/theme_builder.gd")
+const FindingNotes = preload("res://ui/finding_notes.gd")
+const LevelRing = preload("res://ui/level_ring.gd")
+const TitleCard = preload("res://ui/title_card.gd")
 const DebugOverlay = preload("res://ui/debug_overlay.gd")
 const HelpPanel = preload("res://ui/help_panel.gd")
 const InspectPanel = preload("res://ui/inspect_panel.gd")
@@ -19,11 +22,17 @@ const ToastStack = preload("res://ui/toast_stack.gd")
 ## Icon, name and key of the slots, in the order of the lab's slot numbers.
 const SLOTS := [["heat", "action_heat", Controls.RECIPE_HEAT], ["push", "action_push", Controls.RECIPE_PUSH], ["both", "action_both", Controls.RECIPE_BOTH], ["dig", "action_cut", Controls.TOOL_CUT], ["fill", "action_fill", Controls.TOOL_FILL]]
 const INTRO_SECONDS := 10.0
+## Distance of the two lower corners from the edge of the picture.
+const EDGE := Vector2(30, 26)
+const SLOT_GAP := 14
 ## How far the slots step back while the player sits.
 const SEATED_FADE := 0.75
 
 var tokens
 var gauge: ManaGauge
+var level: LevelRing
+var notes: FindingNotes
+var cards: TitleCard
 var slots: Array = []
 var toasts: ToastStack
 var reticle: Reticle
@@ -55,9 +64,12 @@ func _init(ui_tokens) -> void:
 	breath_guide.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	prompts = KeyPrompts.new(tokens)
 	_pin(prompts, Control.PRESET_CENTER, Vector2(0, 74))
-	_build_cluster()
+	_build_corners()
+	cards = TitleCard.new(tokens)
+	add_child(cards)
+	cards.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_intro = KeyPrompts.new(tokens)
-	_pin(_intro, Control.PRESET_BOTTOM_RIGHT, Vector2(-24, -24))
+	_pin(_intro, Control.PRESET_TOP_RIGHT, Vector2(-EDGE.x, EDGE.y))
 	inspect_panel = InspectPanel.new(tokens)
 	add_child(inspect_panel)
 	inspect_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -88,35 +100,37 @@ func _layer(parent: Control) -> Control:
 func _pin(control: Control, preset: int, offset: Vector2) -> void:
 	add_child(control)
 	control.set_anchors_preset(preset)
-	control.grow_horizontal = Control.GROW_DIRECTION_BEGIN if preset == Control.PRESET_BOTTOM_RIGHT else Control.GROW_DIRECTION_BOTH
-	control.grow_vertical = Control.GROW_DIRECTION_BEGIN if preset == Control.PRESET_BOTTOM_RIGHT else Control.GROW_DIRECTION_BOTH
+	control.grow_horizontal = Control.GROW_DIRECTION_BEGIN if preset == Control.PRESET_TOP_RIGHT else Control.GROW_DIRECTION_BOTH
+	control.grow_vertical = Control.GROW_DIRECTION_END if preset == Control.PRESET_TOP_RIGHT else Control.GROW_DIRECTION_BOTH
 	control.offset_left = offset.x
 	control.offset_right = offset.x
 	control.offset_top = offset.y
 	control.offset_bottom = offset.y
 
-## Bottom centre: messages, the mana gauge, then the slots; the material count hangs off the right end of the slots.
-func _build_cluster() -> void:
-	var margin := MarginContainer.new()
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_theme_constant_override("margin_bottom", 30)
-	add_child(margin)
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var stack := VBoxContainer.new()
-	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stack.alignment = BoxContainer.ALIGNMENT_END
-	stack.add_theme_constant_override("separation", 9)
-	margin.add_child(stack)
-	toasts = ToastStack.new(tokens)
-	stack.add_child(toasts)
+## The two lower corners, so that the figure in the middle stays free. Left, what the character is: the level, the mana, and over them what was
+## just found. Right, what the hands can do: the slots, over them what the last deed did; the material count hangs off their left end.
+func _build_corners() -> void:
+	var left := _corner(BoxContainer.ALIGNMENT_BEGIN)
+	notes = FindingNotes.new(tokens)
+	notes.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	left.add_child(notes)
+	var self_row := HBoxContainer.new()
+	self_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	self_row.add_theme_constant_override("separation", 12)
+	left.add_child(self_row)
+	level = LevelRing.new(tokens)
+	self_row.add_child(level)
 	gauge = ManaGauge.new(tokens)
-	gauge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	stack.add_child(gauge)
+	gauge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	self_row.add_child(gauge)
+	var right := _corner(BoxContainer.ALIGNMENT_END)
+	toasts = ToastStack.new(tokens)
+	right.add_child(toasts)
 	_slot_row = HBoxContainer.new()
 	_slot_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_slot_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_slot_row.add_theme_constant_override("separation", 9)
-	stack.add_child(_slot_row)
+	_slot_row.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_slot_row.add_theme_constant_override("separation", SLOT_GAP)
+	right.add_child(_slot_row)
 	for row in SLOTS:
 		var slot := SpellSlot.new(tokens, row[0], Controls.label(row[2]), Text.t(row[1]))
 		_slot_row.add_child(slot)
@@ -136,11 +150,27 @@ func _build_cluster() -> void:
 	material_chip.visible = false
 	add_child(material_chip)
 	_slot_row.item_rect_changed.connect(_place_chip)
-	margin.resized.connect(_place_chip)
+	right.resized.connect(_place_chip)
+
+## A column that grows up from a lower corner.
+func _corner(side: int) -> VBoxContainer:
+	var margin := MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for edge in ["left", "right"]: margin.add_theme_constant_override("margin_" + edge, int(EDGE.x))
+	margin.add_theme_constant_override("margin_bottom", int(EDGE.y))
+	add_child(margin)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var stack := VBoxContainer.new()
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.alignment = BoxContainer.ALIGNMENT_END
+	stack.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN if side == BoxContainer.ALIGNMENT_BEGIN else Control.SIZE_SHRINK_END
+	stack.add_theme_constant_override("separation", 16)
+	margin.add_child(stack)
+	return stack
 
 func _place_chip() -> void:
 	var row := _slot_row.get_global_rect()
-	material_chip.position = Vector2(row.end.x + 14, row.position.y + (row.size.y - material_chip.size.y) / 2.0) - global_position
+	material_chip.position = Vector2(row.position.x - material_chip.size.x - 16, row.position.y + (row.size.y - material_chip.size.y) / 2.0) - global_position
 
 ## state: {mana, max_mana, slot (-1 none), available: [bool per slot], material: int, or -1 when it does not apply now}.
 func set_state(state: Dictionary) -> void:
@@ -168,7 +198,7 @@ func set_aim(reticle_state: int, prompt_list: Array) -> void:
 ## While something is looked at closely its panel speaks for it: crosshair, prompts and name tags step back.
 ## amount: 0 play, 1 all attention on the thing.
 func set_inspecting(amount: float) -> void:
-	for control in [reticle, prompts, _tag_layer, breath_guide]: control.modulate.a = 1.0 - amount
+	for control in [reticle, prompts, _tag_layer, breath_guide, cards]: control.modulate.a = 1.0 - amount
 
 ## tags: {id: {title, note, at (screen point)}}; a tag that is no longer listed fades out.
 func set_tags(tags: Dictionary) -> void:
@@ -187,6 +217,20 @@ func visible_tags() -> Array:
 ## A short message; kind is "ok", "refused" or "info".
 func toast(text: String, kind: String = "info") -> void:
 	toasts.push(text, kind)
+
+## Something was found or done for the first time. A great one is told large in the middle, the others small at the side.
+func discovered(icon: String, caption: String, title: String, experience: int, great: bool) -> void:
+	if great: cards.push(caption, title, Text.t("gain_long", [experience]), tokens.accent)
+	else: notes.push(icon, caption, title, experience)
+
+func level_reached(new_level: int, store: int) -> void:
+	gauge.grow()
+	cards.push(Text.t("level_up"), Text.t("level_n", [new_level]), Text.t("level_store", [store]), tokens.mana)
+
+## What was told belongs to a moment that is gone (a load, a reset).
+func forget_news() -> void:
+	notes.clear()
+	cards.clear()
 
 ## An action was refused: the gauge and the crosshair answer at once, the toast says why.
 func refuse() -> void:

@@ -92,6 +92,7 @@ func start(resume: bool) -> void:
 func _adopt(made: Node3D) -> void:
 	world = made
 	apply.adopt(world)
+	world.learning.awake = true
 	world.menu_wanted.connect(open_pause)
 	world.screen_wanted.connect(open_screen)
 	_watch_guests()

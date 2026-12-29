@@ -70,11 +70,17 @@ If it is still slow, lower **Render scale** next: the text stays sharp.
 | T | Change the time of day, dusk or clear morning (only the picture; not saved) |
 | F4 | Reduce flashes: calmer spell effects, no camera kick or zoom, no wave when you look closely, on or off (kept for the next start, not part of a save) |
 
-On screen: the mana gauge and the five action slots at the bottom (the open paper one is selected; a crossed-out one cannot
+On screen: your level and the mana gauge at the lower left (the ring round the number fills with experience), and the five action slots at
+the lower right (the light one is selected; a crossed-out one cannot
 work right now, for example Fill with no material), the material count beside them while a terrain tool is selected, and
 short messages above for what a cast did or why it was refused. The crosshair is a ring over a stone that is too far, and
 brackets over one in reach. Look steadily at a thing for a moment and its name appears, with the keys that work on it; nothing else is
 named, and nothing through a wall or from far away.
+
+**Level and experience.** What you do for the first time teaches the most: heating, pushing or feeling a new material, entering a new land,
+finding a strong place, coming to full calm. The same again gives half each time, soon nothing. A note at the side says what was new. Each level
+makes the mana store larger; there is no last level, and no level opens or closes anything. **I** shows your figure (drag to turn it), the level,
+what your store is made of and the list of what you found; **K** shows the spells with their price. Both are part of the save.
 
 **Heat** lands harder the hotter the thing already is: a few sparks while it stays cool, a burst and steam when it is warm, a fireball when
 it is hot; a hot thing keeps burning until it cools. The flames are only a picture of "hot": nothing is used up and nothing spreads. **Push** is a
