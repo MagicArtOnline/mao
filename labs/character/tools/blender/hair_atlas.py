@@ -23,6 +23,7 @@ from tiles import HEIGHT, SCALE, SIZES, TILES, WIDTH  # noqa: E402
 OUT = Path(__file__).resolve().parents[2] / "data" / "textures" / "hair.png"
 STEPS = 48
 THINNEST = 1.5  # pixels
+SOFT = {"short": 0.9, "baby": 0.7}  # hair on bare skin may melt into a shade instead: thick single strokes look like scales there
 rng = np.random.default_rng(20)
 T = np.linspace(0, 1, STEPS)
 
@@ -100,15 +101,19 @@ def wisp(name: str, wave: float = 0.0) -> Tile:
 
 
 def ringlet(name: str, strands: int, turns: float, reach: float) -> Tile:
-    """A ribbon of strands wound round an invisible stick."""
+    """Some thin bundles wound round one invisible stick. They part and meet again, and a few hairs go their own way: as one
+    closed band a curl would look like a wood shaving."""
     tile = Tile(name)
-    for _ in range(strands):
-        s, t1, ring = rng.uniform(-0.75, 0.75), rng.uniform(0.80, 1.0), rng.uniform(0.75, 1.0)
-        t = np.linspace(0, t1, 260)
-        a = t * turns * 6.283 + s
-        size = reach * ring * smooth(-0.05, 0.12, t) * (1 - 0.45 * smooth(0.7, 1, t))
+    bundles = [(p + rng.normal(0, 0.1), rng.uniform(0.80, 1.0), rng.normal(0, 0.35), rng.uniform(0.78, 1.0)) for p in (-0.95, -0.35, 0.30, 0.95)]
+    for i in range(strands):
+        place, ring, apart, end = bundles[i % len(bundles)]
+        stray = rng.random() < 0.16
+        s = place + rng.normal(0, 0.60 if stray else 0.13)
+        t = np.linspace(0, end * rng.uniform(0.88, 1.0), 260)
+        a = t * turns * 6.283 + s + apart * np.sin(t * 9 + place * 3)
+        size = reach * ring * (rng.uniform(0.7, 1.15) if stray else rng.uniform(0.93, 1.04)) * smooth(-0.05, 0.12, t) * (1 - 0.45 * smooth(0.7, 1, t))
         x, high = 0.5 + size * np.sin(a) + 0.03 * np.sin(t * 7), 0.5 + 0.38 * np.cos(a) + 0.12 * rng.uniform(-1, 1)
-        tile.add(x, t + 0.012 * s, high, 1.15 * rng.uniform(0.7, 1.2) * (1 - 0.8 * smooth(0.85, 1, t / t1)))
+        tile.add(x, t + 0.012 * s, high, (0.75 if stray else 1.0) * rng.uniform(0.7, 1.2) * (1 - 0.8 * smooth(0.75, 1, t / t[-1])))
     return tile
 
 
@@ -201,7 +206,7 @@ def at_size(tile: Tile, size: int) -> list:
     order, chosen = np.random.default_rng(7).random(len(tile.strands)), []
     for turn, (points, radius, values) in zip(order, tile.strands):
         wide = 2 * radius.max() * per_unit
-        grow = max(1.0, THINNEST / wide)
+        grow = max(1.0, SOFT.get(tile.name, THINNEST) / wide)
         if turn * grow <= 1.0 or turn <= np.sort(order)[1]:
             chosen.append((points, radius * grow, values))
     return chosen

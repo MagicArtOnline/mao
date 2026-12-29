@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import numpy as np
 
-from flows import face_guard, fan, front_of, hairline, rooted, sky, swirl_line
+from flows import face_guard, fan, front_of, hairline, rooted, short_cover, sky, swirl_line
 from groom import ARCH, DOWN, FLAT, LEADS, RIDES, TUBE, Groom
 from head import SKULL, scalp, smooth, unit
+from long_hair import lane
 from tied_hair import band, drawn_to, turn_out
 
 
@@ -95,6 +96,7 @@ def cornrows(g: Groom) -> None:
         s.width = 0.0125 * (0.55 + 0.45 * smooth(0, 0.12, np.linspace(0, 1, 18)))
         end = path[-1]
         hang, _ = falling(g, end, unit(path[-1] - path[-4]) + 0.3 * across * u * 0, 0.11 + 0.02 * g.rng.random(), 0.006)
+        hang[:, 0] *= 1 - 0.45 * smooth(0, 0.8, np.linspace(0, 1, len(hang)))  # the ends hang together
         s = g.strip(hang, 7, 0.0095, "braid", TUBE, 0, root=1, tip=0.7)
     hairline(g, 170, 0.009, lambda q, t: np.array([0, 0.3, -1.0]), 0.0008, tile="baby", width=0.007, where=lambda p: p[:, 1] > 0.772)
 
@@ -108,21 +110,27 @@ def cords(g: Groom, count: int, size: float, tile: str, end: float, lift: float,
         up = size * 0.55 + lift * (0.25 + 0.75 * high) * (0.35 + chance)
 
         behind, down = float(smooth(0.050, 0.005, p[2])), fan(p)
+        chest, wide = p[2] + 0.02 * (chance - 0.5) > 0.062, 0.055 + 0.050 * g.rng.random() if p[2] > 0.05 else 0.105
 
-        def flow(q, t, away=away, front=front, off=off, behind=behind, down=down):
+        def flow(q, t, away=away, front=front, off=off, behind=behind, down=down, chest=chest, wide=wide):
             on_top = smooth(0.78, 0.83, q[1])
             over = unit(np.array([away * 0.8, 0.1, -0.55 - 0.5 * front])) * (1 - behind) + down * behind
             fall = np.array([away * 0.04, -1, -0.45 * front * smooth(0.70, 0.76, q[1]) - 0.05])
+            if end < 0.55:
+                low = smooth(0.715, 0.66, q[1])
+                fall = unit(fall) * (1 - low) + unit(lane(q, away, chest, wide)) * low
             return unit(fall) * (1 - on_top) + unit(over) * on_top + off
 
         stop_at = end + 0.03 * chance
-        path = g.grow(p, n, 0.60, flow, lambda t: 0.001 + up * smooth(0, 0.12, t), hold=0.35, step=0.0085, guard=face_guard(away, 0.068 + 0.012 * chance), stop=lambda q: q[1] < stop_at)
+        path = g.grow(p, n, 0.60, flow, lambda t: 0.001 + up * (0.55 * smooth(0, 0.05, t) + 0.45 * smooth(0.12, 0.32, t)), hold=0.35, step=0.0085, guard=face_guard(away, 0.068 + 0.012 * chance), stop=lambda q: q[1] < stop_at)
         if len(path) < 4:
             continue
         for _ in range(12):
             path[1:-1] = (path[:-2] + 2 * path[1:-1] + path[2:]) / 4
         s = g.strip(g.relax(path, lambda t: size * 0.6), points, size, tile, TUBE, 0 if chance < 0.6 else 1, root=0.7, tip=0.85, early=1.25)
         s.width[-1] *= 0.45  # round ends
+    # short coils between the roots, or the crown looks bare
+    short_cover(g, 420, 0.007, swirl_line, 0.0008, width=0.013, tile="small coils", rank=2)
     hairline(g, 120, 0.009, swirl_line, 0.0008)
 
 

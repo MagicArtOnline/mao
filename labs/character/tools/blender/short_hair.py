@@ -15,7 +15,7 @@ def cropped(g: Groom) -> None:
 
 
 def buzz(g: Groom) -> None:
-    short_cover(g, 1900, 0.0075, swirl, 0.0018, width=0.011)
+    short_cover(g, 3900, 0.0065, swirl, 0.0016, width=0.0105)
     hairline(g, 160, 0.006, swirl, 0.0008)
 
 
@@ -61,7 +61,7 @@ def swept_back(g: Groom, keep=lambda p: (p[:, 1] > 0.768) | ((p[:, 2] < 0.015) &
 
 def shaved_sides(g: Groom) -> None:
     swept_back(g, keep=lambda p: (p[:, 1] > 0.797) | ((p[:, 2] < 0.0) & (p[:, 1] > 0.785)), length=0.15, lift=0.021, sides=False)
-    short_cover(g, 1200, 0.0065, swirl, 0.0013, width=0.0105, keep=lambda p: p[:, 1] < 0.803)
+    short_cover(g, 2300, 0.0065, swirl, 0.0013, width=0.0105, keep=lambda p: p[:, 1] < 0.803)
 
 
 def fringe_short(g: Groom) -> None:
