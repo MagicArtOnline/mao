@@ -53,7 +53,7 @@ If it is still slow, lower **Render scale** next: the text stays sharp.
 | Space / Shift | Jump / run |
 | F | Lab flight on or off: W goes where you look, Space rises, Ctrl sinks (a lab tool, not a spell) |
 | C | Sit down and draw in mana; then hold it to breathe in, or just sit. Walking or jumping gets you up |
-| Shift + V | First or third person (kept for the next start, not part of a save); works while running, V alone does nothing |
+| Shift + V | First or third person; the game starts in third person (your choice is kept for the next start, not part of a save); works while running, V alone does nothing |
 | X / mouse wheel | Third person: look over the other shoulder / closer or further |
 | 1 / 2 / 3 | Heat / push / heat then push |
 | Q / E | Toggle heat / push in the recipe; insertion order is execution order |

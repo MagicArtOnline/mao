@@ -1,6 +1,7 @@
 extends SceneTree
 ## Names and the grey world, headless: a name for the one thing really looked at and never another (scripts/gaze.gd, near_aim.gd, lab.gd), and
 ## what the closer look does to the picture and puts back (look/reading/grey_world.gd). How it LOOKS is for tools/screenshot.
+const ViewSettings = preload("res://view/view_settings.gd")
 const World = preload("res://scenes/world.tscn")
 const Gaze = preload("res://scripts/gaze.gd")
 const LabObjects = preload("res://scripts/lab_objects.gd")
@@ -20,6 +21,7 @@ func check(ok: bool, description: String) -> void:
 		push_error("FAIL " + description)
 
 func _initialize() -> void:
+	ViewSettings.starts_in_third = false  # this suite places the camera at the eyes
 	call_deferred("_run")
 
 func _run() -> void:

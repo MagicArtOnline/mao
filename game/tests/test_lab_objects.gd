@@ -3,6 +3,7 @@ extends SceneTree
 ## the same bodies; heat, push and read work on every one of them, aimed at with the lab's own ray; an equal push sends a light
 ## stone further than a heavy one; a fixed thing refuses a push without cost; save, load and reset keep every body; saves of the
 ## older lab versions load with the newer bodies at their places. It says nothing about how anything looks.
+const ViewSettings = preload("res://view/view_settings.gd")
 const World = preload("res://scenes/world.tscn")
 const LabObjects = preload("res://scripts/lab_objects.gd")
 const Model = preload("res://adapters/magic_model.gd")
@@ -20,6 +21,7 @@ func check(ok: bool, description: String) -> void:
 		push_error("FAIL " + description)
 
 func _initialize() -> void:
+	ViewSettings.starts_in_third = false  # this suite places the camera at the eyes
 	call_deferred("_run")
 
 func ticks(n: int) -> void:

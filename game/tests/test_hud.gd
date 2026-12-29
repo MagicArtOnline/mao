@@ -1,6 +1,7 @@
 extends SceneTree
 ## The HUD and the shared interface parts (ui/), headless: the lab's own keys and casts drive them, and what they show must be
 ## what the model says. How they LOOK is for tools/screenshot.
+const ViewSettings = preload("res://view/view_settings.gd")
 const Rules = preload("res://scripts/focus_rules.gd")
 const World = preload("res://scenes/world.tscn")
 const Controls = preload("res://scripts/controls.gd")
@@ -23,6 +24,7 @@ func check(ok: bool, description: String) -> void:
 		push_error("FAIL " + description)
 
 func _initialize() -> void:
+	ViewSettings.starts_in_third = false  # this suite places the camera at the eyes
 	call_deferred("_run")
 
 func _run() -> void:

@@ -19,7 +19,9 @@ var checks := 0
 var failures := 0
 var lab: Node
 
-func _initialize() -> void: call_deferred("_run")
+func _initialize() -> void:
+	Settings.starts_in_third = false  # this suite places the camera at the eyes
+	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
 	checks += 1
@@ -113,7 +115,10 @@ func _wall(size: Vector3, at: Vector3) -> StaticBody3D:
 # ------------------------------------------------------------------ the parts
 
 func _first_person() -> void:
-	check(not Settings.THIRD_PERSON_BY_DEFAULT and not lab.view.third_person(), "the lab starts in first person")
+	Settings.starts_in_third = Settings.THIRD_PERSON_BY_DEFAULT
+	check(View.new(lab).third_person(), "a player who never chose starts in third person")
+	Settings.starts_in_third = false
+	check(not lab.view.third_person(), "who chose first person starts in it")
 	check(lab.camera.position.is_equal_approx(View.EYE), "the camera is at the eyes")
 	check(lab.view.eye() == lab.camera.global_position and lab.view.direction() == -lab.camera.global_basis.z, "a look starts at the camera and goes where it points")
 	check(lab.avatar.body._surface.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, "of the own body only the shadow is there")
@@ -406,6 +411,7 @@ func _player_page() -> void:
 	check(Controls.taken_by({"key": KEY_V}, Controls.JUMP) == Controls.TOGGLE_VIEW, "V counts as taken, whatever is held with it")
 	Controls.rebind(Controls.TOGGLE_VIEW, {"key": KEY_B, "shift": true})
 	check(Controls.label(Controls.TOGGLE_VIEW) == "Shift+B" and Controls.changed().has(Controls.TOGGLE_VIEW), "the view can have another key with Shift")
+	Settings.set_third_person(false)
 	lab.view.apply_settings()
 	_key(KEY_V, true)
 	_key(KEY_B, false)
