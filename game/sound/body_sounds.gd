@@ -59,6 +59,7 @@ func drop() -> void:
 
 ## One foot meets the ground: where, and how hard, 0 to 1. The only place that turns a step into a sound.
 func footfall(at: Vector3, strength: float) -> void:
+	if _quiet > 0.0: return
 	_voices.play("step_" + Ground.under(_lab, at), at, RUN_DB * (strength - 0.5) * 2.0)
 	_voices.play("cloth", _waist(), 8.0 * strength - 4.0)
 
