@@ -35,6 +35,7 @@ func _run() -> void:
 		if id == LookRegistry.names()[0]:
 			await _names_section()
 			await _shell_section()
+			await _third_person_section()
 		await _grey_section(id)
 		lab.queue_free()
 		await process_frame
@@ -221,3 +222,43 @@ func _shell_section() -> void:
 	lab.menu_wanted.disconnect(ask)
 	inspect.drop()
 	await process_frame
+
+# ------------------------------------------------------------------ over the shoulder
+
+func _over_shoulder(at: Vector3) -> void:
+	for i in 8:
+		lab.view._look_at(at)
+		lab.view.place()
+
+func _third_person_section() -> void:
+	lab.gaze.clear()
+	lab.view.toggle()
+	var stone: Vector3 = lab.objects.amber.global_position
+	_stand(stone + Vector3(0, 0.5, 1.7), stone)
+	await _steady(0.8)
+	_over_shoulder(stone)
+	await _steady(0.4)
+	var tags: Dictionary = lab._name_tags()
+	check(lab.view.amount == 1.0 and tags.keys() == ["amber"] and lab.last_contact and lab.hud.prompts.is_visible_in_tree(), "over the shoulder a steady look names the same one thing: %s" % str(tags.keys()))
+	lab.inspect.start("amber", "cool")
+	var character: Array = lab.avatar.find_children("*", "MeshInstance3D", true, false)
+	check(not character.is_empty() and character.all(func(part: Node) -> bool: return part not in lab.inspect.grey.parts and part.get_child_count() == 0), "the character stands in the grey world like everything else")
+	lab.inspect.drop()
+	# it covers the eyes but ends short of the shoulder the camera looks over
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(1.0, 2.4, 0.06)
+	wall.add_child(shape)
+	lab.add_child(wall)
+	wall.global_position = Vector3(stone.x - 0.32, 1.2, stone.z + 1.25)
+	_over_shoulder(stone + Vector3(0.12, 0.1, 0))
+	await _steady()
+	tags = lab._name_tags()
+	check(lab.view.aimed.blocked and tags.has("amber") and tags.amber.note == Text.t("something_between"), "a name says when something is in the way of the hand")
+	lab._look_closely()
+	check(lab.inspect.facts.get("band", "?") == "" and lab.inspect.facts.reason == Text.t("read_blocked"), "and so does the closer look, which then does not know the warmth")
+	lab.inspect.drop()
+	wall.queue_free()
+	lab.view.toggle()
+	await _steady(0.8)

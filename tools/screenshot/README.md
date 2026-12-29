@@ -66,7 +66,13 @@ state directly.
 ## Names and the closer look
 
 `SHOT_DRIVER=focus` renders things before and while they are read, steps of the wave, a hot thing, a thing out of reach, calm effects and the
-dug tunnel; `focus.gd` has the names for `SHOT_ONLY`. `MAO_TIME_OF_DAY=morning` changes the light.
+dug tunnel; `focus.gd` has the names for `SHOT_ONLY`. `MAO_TIME_OF_DAY=morning` changes the light, `SHOT_VIEW=third` looks over the shoulder.
+
+## The character and third person
+
+`SHOT_DRIVER=view tools/screenshot/run.sh` renders what the player sees in third person: poses, casts, near a wall, in a tunnel. A name like
+`run@side` (or `front`, `back`, `quarter`, degrees) shows the character from another camera, `run@strip` eight moments of it.
+`SHOT_TIME=morning` or `dusk` sets the light. The names are in [view.gd](view.gd).
 
 ## What it does not prove
 

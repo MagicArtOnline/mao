@@ -44,7 +44,7 @@ func start(target: String, band: String, reason: String = "") -> void:
 	id = target
 	_stood = lab.player.global_position
 	_age = 0.0
-	facts = {"title": lab._object_name(target), "material": Text.t("material_" + Materials.name_of(lab.objects[target])), "band": band, "reason": Text.t("read_out_of_reach", [Text.reason(reason)]) if band == "" else "",
+	facts = {"title": lab._object_name(target), "material": Text.t("material_" + Materials.name_of(lab.objects[target])), "band": band, "reason": _why_unknown(reason) if band == "" else "",
 		"beat": lab.model.beat(), "unknown": (["inspect_how_warm"] if band == "" else ["inspect_exact"]) + ["inspect_inside", "inspect_weight"]}
 	var body: Node3D = lab.objects[target]
 	var box: AABB = lab.fx.box_of(body)
@@ -52,6 +52,9 @@ func start(target: String, band: String, reason: String = "") -> void:
 	grey.begin(body, lab.look.parts_of(target, body), box, touch, lab.camera.global_transform, band, Bands.color(band, lab.hud.tokens))
 	_surface = _other_place(body, box, touch)
 	lab.hud.inspect_panel.show_facts(facts)
+
+func _why_unknown(reason: String) -> String:
+	return Text.t("read_blocked") if reason == "blocked" else Text.t("read_out_of_reach", [Text.reason(reason)])
 
 ## Ends it; the colour flows back. Returns false when there was nothing to end.
 func stop() -> bool:

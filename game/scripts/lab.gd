@@ -10,12 +10,14 @@ const EventLog = preload("res://scripts/event_log.gd")
 const SpellEvents = preload("res://scripts/spell_events.gd")
 const FxSettings = preload("res://look/fx/fx_settings.gd")
 const LookRegistry = preload("res://look/look_registry.gd")
-const FirstPersonAim = preload("res://scripts/first_person_aim.gd")
+const NearAim = preload("res://scripts/near_aim.gd")
 const FocusRules = preload("res://scripts/focus_rules.gd")
 const Gaze = preload("res://scripts/gaze.gd")
 const Inspect = preload("res://scripts/inspect.gd")
 const Hud = preload("res://ui/hud.gd")
 const Reticle = preload("res://ui/reticle.gd")
+const View = preload("res://view/view.gd")
+const Avatar = preload("res://body/avatar.gd")
 const SAVE_FILE := "user://magic-sandbox-v1.save"
 ## Lab save versions. 1: model (magic snapshot version 1), bodies, player, pitch, recoil, recipe. 2: adds "workbench"
 ## (the run record) and lets "model" be a magic snapshot with running graph instances (version 2 or 3). Version 1 is
@@ -30,7 +32,7 @@ const MAX_DISTANCE := 4096.0
 const BODY_MASS := 70.0
 ## Radians the view turns for one pixel of the mouse, at sensitivity 1.
 const MOUSE_TURN := 0.0025
-## Where the caster's mana leaves, in camera space: a hand held low and to the right, clear of the middle of the view.
+## Where the caster's mana leaves in first person, in camera space: a hand held low and to the right, clear of the middle of the view.
 const HAND := Vector3(0.34, -0.4, -0.6)
 ## Esc was pressed and nothing was open that it could close. Without a listener (the scene started alone) the mouse is released instead.
 signal menu_wanted
@@ -49,6 +51,10 @@ var last_load_error := ""
 var last_load_detail := ""
 var player: CharacterBody3D
 var camera: Camera3D
+## First and third person: where the camera is and what is aimed at (view/view.gd).
+var view: View
+## The player's character as it is seen (body/avatar.gd).
+var avatar: Avatar
 var mover := Mover.new()
 var objects: Dictionary = {}
 var materials: Dictionary = {}
@@ -62,9 +68,7 @@ var look
 var fx: Node3D
 ## The closer look at one object (scripts/inspect.gd).
 var inspect: Inspect
-## Where the player aims (first_person_aim.gd says the shape), this step's answer, and the one thing really looked at.
-var view = FirstPersonAim.new(self)
-var aimed := {}
+## The one thing really looked at, which alone gets a name (scripts/gaze.gd).
 var gaze := Gaze.new()
 var cast_requested := false
 var read_requested := false
@@ -240,6 +244,12 @@ func _build_player() -> void:
 	camera.position.y = 0.55
 	camera.current = true
 	player.add_child(camera)
+	avatar = Avatar.new(player)
+	player.add_child(avatar)
+	look.dress_character(avatar.body.give)
+	view = View.new(self)
+	view.near = NearAim.find
+	avatar.body.set_shadow_only(view.amount == 0.0)
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
@@ -278,11 +288,11 @@ func _page_swallows(event: InputEvent) -> bool:
 		return true
 	return help_open
 
-## Workbench host API: contact is a lab proxy (the camera is within reach of the target's centre or of its near side).
+## Workbench host API: contact is a lab proxy (the character's eye is within reach of the target's centre or of its near side).
 func workbench_env(id: String) -> Dictionary:
-	var direction: Vector3 = -camera.global_basis.z
-	var contact: bool = objects.has(id) and (camera.global_position.distance_to(objects[id].global_position) <= Model.TOUCH_RANGE + 0.5
-		or camera.global_position.distance_to(_contact_place(id).target) <= Model.TOUCH_RANGE)
+	var direction: Vector3 = view.direction()
+	var contact: bool = objects.has(id) and (view.eye().distance_to(objects[id].global_position) <= Model.TOUCH_RANGE + 0.5
+		or view.eye().distance_to(_contact_place(id).target) <= Model.TOUCH_RANGE)
 	return {"contact": contact, "reaction_valid": direction.length_squared() > 0.01, "direction": direction}
 
 func workbench_apply_row(row: Dictionary, id: String, direction: Vector3) -> void:
@@ -298,14 +308,25 @@ func workbench_show(trace: Dictionary, id: String, direction: Vector3, targets: 
 
 ## The one way a spell result reaches the eye: after the commit, as plain events (scripts/spell_events.gd).
 func _show_results(trace: Dictionary, id: String, direction: Vector3, targets: Dictionary = {}) -> void:
-	var forward := direction.normalized() if direction.length_squared() > 0.01 else -camera.global_basis.z
-	var view := {"beat": model.beat(), "target_id": id, "source": camera.global_transform * HAND, "anchor": _ground_under_player(), "direction": forward,
+	var forward: Vector3 = direction.normalized() if direction.length_squared() > 0.01 else view.direction()
+	var seen := {"beat": model.beat(), "target_id": id, "source": _hand(_deed(trace), forward), "anchor": _ground_under_player(), "direction": forward,
 		"aim": _aim_point()}
-	var events: Array = SpellEvents.from_trace(trace, view, _contact_place, targets)
+	var events: Array = SpellEvents.from_trace(trace, seen, _contact_place, targets)
 	fx.play(events)
 	for event in events:
 		if event.kind == "push" and event.status == "applied": look.push_burst(self, event.base, event.direction, event.impulse)
 	_refresh_waits()
+
+## What the hands do for a trace: the one word body/avatar.gd knows it by, "" for a mere look. A push needs both hands, whatever else is cast.
+func _deed(trace: Dictionary) -> String:
+	var actions: Array = trace.get("rows", []).map(func(row: Dictionary) -> String: return str(row.get("action", "")))
+	return "push" if "push" in actions else "heat" if "heat" in actions else ""
+
+## Starts what the character does for a cast and says where its mana leaves: the hand that is seen, or the old low place in first person.
+func _hand(deed: String, direction: Vector3) -> Vector3:
+	avatar.act(deed)
+	if view.amount == 0.0: return camera.global_transform * HAND
+	return avatar.hand_at_release(deed, direction) if deed != "" else avatar.hand()
 
 ## The ground where the caster stands, or the feet in the air when it is far below.
 func _ground_under_player() -> Vector3:
@@ -315,8 +336,8 @@ func _ground_under_player() -> Vector3:
 
 ## Where a cast that has no target ends: the first thing in the way within reach, else the air at arm's length.
 func _aim_point() -> Vector3:
-	var eye := camera.global_position
-	var end := eye - camera.global_basis.z * Model.TOUCH_RANGE
+	var eye: Vector3 = view.eye()
+	var end: Vector3 = eye + view.direction() * Model.TOUCH_RANGE
 	return _ray(eye, end, [player.get_rid()]).get("position", end)
 
 func _ray(from: Vector3, to: Vector3, leave_out: Array) -> Dictionary:
@@ -329,11 +350,11 @@ func _ray(from: Vector3, to: Vector3, leave_out: Array) -> Dictionary:
 func _contact_place(id: String) -> Dictionary:
 	if not objects.has(id): return {}
 	var center: Vector3 = objects[id].global_position
-	var eye := camera.global_position
+	var eye: Vector3 = view.eye()
 	var place := {"target": center, "normal": (eye - center).normalized(), "base": Vector3(center.x, _ground_height(center, [player.get_rid(), objects[id].get_rid()], center.y - 0.35), center.z),
 		"band": _heat_category(model.target(id).temperature), "material": str(objects[id].get_meta("material", "stone"))}
 	# the aimed point first, else the side of the object that faces the caster
-	for toward in [eye - camera.global_basis.z * 12.0, center]:
+	for toward in [eye + view.direction() * View.LENGTH, center]:
 		var hit := _ray(eye, toward, [player.get_rid()])
 		if hit.get("collider") == objects[id]:
 			place.target = hit.position
@@ -348,6 +369,7 @@ func _refresh_waits() -> void:
 func _restart_fx() -> void:
 	if fx == null: return
 	fx.clear()
+	avatar.start_afresh()
 	inspect.drop()
 	gaze.clear()
 	_refresh_waits()
@@ -358,6 +380,7 @@ func _input(event: InputEvent) -> void:
 		# screen_relative: the same hand movement turns the same way at every window size
 		player.rotate_y(-event.screen_relative.x * mouse_turn.x)
 		camera.rotation.x = clampf(camera.rotation.x - event.screen_relative.y * mouse_turn.y, -1.45, 1.45)
+		view.place()
 	elif event is InputEventMouseButton and event.pressed:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and event.button_index == MOUSE_BUTTON_LEFT:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -365,6 +388,8 @@ func _input(event: InputEvent) -> void:
 			cast_requested = true
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			read_requested = true
+		elif event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and view.third_person():
+			view.move_closer(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
 	elif (event is InputEventKey or event is InputEventAction) and event.is_pressed() and not event.is_echo():
 		_on_action(event)
 
@@ -377,6 +402,8 @@ func _on_action(event: InputEvent) -> void:
 	elif Controls.pressed(event, Controls.LOAD): _load()
 	elif Controls.pressed(event, Controls.RESET): _reset()
 	elif Controls.pressed(event, Controls.TOGGLE_FLY): _toggle_fly()
+	elif Controls.pressed(event, Controls.TOGGLE_VIEW): _toggle_view()
+	elif Controls.pressed(event, Controls.SWAP_SHOULDER): view.swap_shoulder()
 	elif Controls.pressed(event, Controls.DEBUG): hud.toggle_debug()
 	elif Controls.pressed(event, Controls.TIME_OF_DAY): _report(Text.t("time_of_day_" + look.next_time_of_day()))
 	elif Controls.pressed(event, Controls.REDUCE_FLASHES): _toggle_reduce_flashes()
@@ -390,6 +417,10 @@ func _want_menu() -> void:
 func _toggle_fly() -> void:
 	mover.set_flying(player, not mover.flying)
 	_report(Text.t("fly_on" if mover.flying else "fly_off"))
+
+func _toggle_view() -> void:
+	view.toggle()
+	_report(Text.t("view_third" if view.third_person() else "view_first"))
 
 ## Calmer spell effects, kept for the next start (look/fx/fx_settings.gd).
 func _toggle_reduce_flashes() -> void:
@@ -413,6 +444,9 @@ func _physics_process(delta: float) -> void:
 	if workbench != null: workbench.tick(delta)
 	if _may_move(): mover.step(player, camera.global_basis, _wish(), Controls.held(Controls.RUN), recoil, delta)
 	recoil = recoil.move_toward(Vector3.ZERO, 8.0 * delta)
+	avatar.look_closely = inspect.active()
+	avatar.advance(mover.flying, view.direction(), view.amount == 0.0, delta)
+	view.advance(delta)
 	_aim()
 	gaze.update(delta, _gaze_candidate())
 	hud.set_aim(_reticle(), _prompts())
@@ -421,7 +455,7 @@ func _physics_process(delta: float) -> void:
 	if cast_requested:
 		cast_requested = false
 		inspect.stop()
-		_apply_cast(last_target, last_contact, -camera.global_basis.z)
+		_apply_cast(last_target, last_contact, view.direction())
 	if read_requested:
 		read_requested = false
 		if not inspect.stop(): _look_closely()
@@ -432,9 +466,9 @@ func _physics_process(delta: float) -> void:
 
 ## RMB: feel the thing aimed at. A thing in sight but out of reach is looked at too, and its warmth is said to be unknown.
 func _look_closely() -> void:
-	_show_results({"reads": [{"node": "", "target": last_target, "absent": not last_contact}]}, last_target, -camera.global_basis.z)
+	_show_results({"reads": [{"node": "", "target": last_target, "absent": not last_contact}]}, last_target, view.direction())
 	if last_contact: inspect.start(last_target, _heat_category(model.target(last_target).temperature))
-	elif last_target != "": inspect.start(last_target, "", "OutOfContact")
+	elif last_target != "": inspect.start(last_target, "", "blocked" if view.aimed.blocked else "OutOfContact")
 	else: _report(Text.t("read_out_of_reach", [Text.reason("OutOfContact")]), "refused")
 
 ## Shows a stone's heat: the glowing texture variant fades in with the temperature and warm stones steam, hot ones throw
@@ -445,9 +479,14 @@ func _look_thermal(id: String, temperature: int) -> void:
 	fx.show_band(id, band)
 
 func _aim() -> void:
-	aimed = view.aim()
+	var aimed: Dictionary = view.aim()
 	last_target = aimed.id
-	last_contact = aimed.in_reach
+	last_contact = aimed.id != "" and aimed.in_reach
+	hud.set_block(aimed.block_point if aimed.blocked and _aims_at_something() else Vector3.INF, camera)
+
+## False while nothing the hand could reach is meant, so that nothing can be in the way either.
+func _aims_at_something() -> bool:
+	return last_target != ""
 
 func _object_name(id: String) -> String:
 	return LabObjects.title(id)
@@ -455,6 +494,7 @@ func _object_name(id: String) -> String:
 ## How the crosshair answers to what is aimed at.
 func _reticle() -> int:
 	if last_target.is_empty(): return Reticle.IDLE
+	if view.aimed.blocked: return Reticle.BLOCKED
 	return Reticle.REACH if last_contact else Reticle.FAR
 
 ## The keys that do something right now, for the strip under the crosshair (ui/key_prompts.gd).
@@ -470,7 +510,7 @@ func _recipe_name() -> String:
 
 ## What the gaze may settle on now: the thing aimed at, near enough for its size to be told by name.
 func _gaze_candidate() -> String:
-	return last_target if last_target != "" and aimed.distance <= FocusRules.name_range(LabObjects.of(last_target).size) else ""
+	return last_target if last_target != "" and view.aimed.distance <= FocusRules.name_range(LabObjects.of(last_target).size) else ""
 
 ## The one name tag: of the thing that is really looked at (scripts/gaze.gd), over it, or at the aimed place when its top is out of view.
 func _name_tags() -> Dictionary:
@@ -479,8 +519,9 @@ func _name_tags() -> Dictionary:
 	var top := body.global_position + (Vector3(0, 0.5, 0) if body is RigidBody3D else body.global_basis * LabObjects.tag(gaze.id))
 	if camera.is_position_behind(top) or not get_viewport().get_visible_rect().has_point(camera.unproject_position(top)):
 		if last_target != gaze.id: return {}
-		top = aimed.point
-	return {gaze.id: {"title": _object_name(gaze.id), "note": "" if last_target != gaze.id else Text.t("in_reach" if last_contact else "out_of_reach"), "at": camera.unproject_position(top)}}
+		top = view.aimed.point
+	return {gaze.id: {"title": _object_name(gaze.id), "note": "" if last_target != gaze.id else Text.t("in_reach" if last_contact else "something_between" if view.aimed.blocked else "out_of_reach"), "at": camera.unproject_position(top)}}
+
 
 func _heat_category(temperature: int) -> String:
 	if temperature < 35: return "cool"

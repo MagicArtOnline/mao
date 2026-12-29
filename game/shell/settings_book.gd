@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## Row: page; kind "toggle", "choice" (options: [[value, text key, text arguments?], ...]) or "range" (from, to, step, show: format of the number, times: what it
 ## is multiplied with to be read); default. next_world: true when it takes effect with the next world. owner: a script that keeps the value itself, with the names of its
-## static functions to read and write it; a row whose owner does not exist in this build is not there.
+## static functions to read and write it, and of its constants for the limits and the default; a row whose owner does not exist in this build is not there.
 const Controls = preload("res://scripts/controls.gd")
 const FxSettings := "res://look/fx/fx_settings.gd"
 const ViewSettings := "res://view/view_settings.gd"
@@ -22,8 +22,8 @@ const ROWS := {
 	"mouse_speed": {"page": "view", "kind": "range", "default": 1.0, "from": 0.1, "to": 4.0, "step": 0.05, "times": 100.0, "show": "%d%%"},
 	"invert_y": {"page": "view", "kind": "toggle", "default": false},
 	"fov": {"page": "view", "kind": "range", "default": 75.0, "from": 55.0, "to": 95.0, "step": 1.0, "times": 1.0, "show": "%d°"},
-	"third_person": {"page": "view", "kind": "toggle", "default": false, "owner": ViewSettings, "read": "third_person", "write": "set_third_person"},
-	"view_distance": {"page": "view", "kind": "range", "default": 3.0, "from": "MIN_DISTANCE", "to": "MAX_DISTANCE", "step": 0.1, "times": 1.0, "show": "%.1f m", "owner": ViewSettings, "read": "distance", "write": "set_distance"},
+	"third_person": {"page": "view", "kind": "toggle", "default": "THIRD_PERSON_BY_DEFAULT", "owner": ViewSettings, "read": "third_person", "write": "set_third_person"},
+	"view_distance": {"page": "view", "kind": "range", "default": "USUAL_DISTANCE", "from": "MIN_DISTANCE", "to": "MAX_DISTANCE", "step": 0.1, "times": 1.0, "show": "%.1f m", "owner": ViewSettings, "read": "distance", "write": "set_distance"},
 	"right_shoulder": {"page": "view", "kind": "toggle", "default": true, "owner": ViewSettings, "read": "right_shoulder", "write": "set_right_shoulder"},
 	"ui_scale": {"page": "comfort", "kind": "range", "default": 1.0, "from": 0.8, "to": 1.6, "step": 0.1, "times": 100.0, "show": "%d%%"},
 	"reduce_flashes": {"page": "comfort", "kind": "toggle", "default": false, "owner": FxSettings, "read": "reduce_flashes", "write": "set_reduce_flashes", "env": "MAO_REDUCE_FLASHES"},
@@ -55,17 +55,24 @@ static func available(id: String) -> bool:
 	if row.has("env") and OS.get_environment(row.env) != "": return false
 	return not row.has("argument") or not Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with(row.argument))
 
+static func default_of(id: String) -> Variant:
+	var row: Dictionary = ROWS[id]
+	return _constants(row.owner).get(row.default) if row.has("owner") and row.default is String else row.default
+
+static func _constants(owner: String) -> Dictionary:
+	return (load(owner) as GDScript).get_script_constant_map()
+
 ## The two ends of a range; an owner's limits are named constants of its script.
 static func limits(id: String) -> Vector2:
 	var row: Dictionary = ROWS[id]
 	if row.from is String:
-		var constants: Dictionary = (load(row.owner) as GDScript).get_script_constant_map()
+		var constants := _constants(row.owner)
 		return Vector2(constants[row.from], constants[row.to])
 	return Vector2(row.from, row.to)
 
 func value(id: String) -> Variant:
 	var row: Dictionary = ROWS[id]
-	if row.has("owner"): return load(row.owner).call(row.read) if ResourceLoader.exists(row.owner) else row.default
+	if row.has("owner"): return load(row.owner).call(row.read) if ResourceLoader.exists(row.owner) else default_of(id)
 	return _values.get(id, row.default)
 
 ## Takes a value that fits the row; anything else changes nothing and gives false.
@@ -88,7 +95,7 @@ static func fits(id: String, wanted: Variant) -> bool:
 	return wanted >= ends.x - 0.0001 and wanted <= ends.y + 0.0001
 
 func reset(page: String) -> void:
-	for id in on_page(page): set_value(id, ROWS[id].default)
+	for id in on_page(page): set_value(id, default_of(id))
 
 # ------------------------------------------------------------------ the file
 

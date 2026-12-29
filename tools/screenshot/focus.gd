@@ -1,6 +1,6 @@
 extends "driver.gd"
 ## Pictures of names and of the close look (SHOT_DRIVER=focus): each thing before and while it is read, steps of the wave, a reading out of
-## reach, calm effects, a raised brightness, the dug tunnel, and the generated land. MAO_TIME_OF_DAY chooses dusk or morning. Same public paths as driver.gd; only the player and the passage
+## reach, calm effects, a raised brightness, the dug tunnel, and the generated land. MAO_TIME_OF_DAY chooses dusk or morning, SHOT_VIEW=third looks over the shoulder. Same public paths as driver.gd; only the player and the passage
 ## are put in place directly.
 
 ## Name: [thing, where the player stands from it (x, z), aim offset].
@@ -33,6 +33,10 @@ func _at(id: String, offset: Vector2) -> Vector3:
 	place.y = lab._ground_height(place, leave_out, 0.0) + 0.95
 	return place
 
+## Over the shoulder the camera moves with the turn, so the turn is corrected a few times.
+func _look_at_point(point: Vector3) -> void:
+	for i in 6 if lab.view.third_person() else 1: await super._look_at_point(point)
+
 func _any(names: Array) -> bool:
 	return names.any(_wanted)
 
@@ -40,6 +44,9 @@ func _states() -> void:
 	root.size = size
 	await _frames(30)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if OS.get_environment("SHOT_VIEW") == "third":
+		await _press(Controls.TOGGLE_VIEW)
+		await _wait(0.8)
 	for view in VIEWS:
 		if not _any([view + "_before", view + "_read"]): continue
 		var row: Array = VIEWS[view]

@@ -52,6 +52,8 @@ If it is still slow, lower **Render scale** next: the text stays sharp.
 | WASD / mouse | Walk, look; looking up or down does not change where W walks |
 | Space / Shift | Jump / run |
 | F | Lab flight on or off: W goes where you look, Space rises, Ctrl sinks (a lab tool, not a spell) |
+| Shift + V | First or third person (kept for the next start, not part of a save); works while running, V alone does nothing |
+| X / mouse wheel | Third person: look over the other shoulder / closer or further |
 | 1 / 2 / 3 | Heat / push / heat then push |
 | Q / E | Toggle heat / push in the recipe; insertion order is execution order |
 | 4 / 5 | Experimental excavate / fill tools |
@@ -118,6 +120,8 @@ wins. Players change the `lab` and `world` keys on the Controls page (Esc except
 | `mao_save` | F5 | lab | Save the world |
 | `mao_load` | F9 | lab | Load the saved world |
 | `mao_reset` | R | lab | Reset the world (the save is kept) |
+| `mao_toggle_view` | Shift+V | lab | First or third person |
+| `mao_swap_shoulder` | X | lab | Third person: look over the other shoulder |
 | `mao_release_cursor` | Esc | lab | Close what is open, else the game menu |
 | `mao_help` | F1 | lab | Show or hide the controls page |
 | `mao_debug` | F3 | lab | Show or hide the debug overlay |

@@ -28,6 +28,8 @@ var _solid := Callable()
 ## Lowest corner of the sky light's texture in the scene.
 var _sky_corner := Vector3.ZERO
 var _fx: SpellFx
+## Hands values to the character's materials.
+var _character := Callable()
 ## Scenery that is also a target, by id: the meshes its heat shows on.
 var drawn := {}
 ## Small parts of that scenery that no heat shows on: panes, lamps, instruments.
@@ -54,7 +56,7 @@ func own_ground() -> Rect2:
 func show_site(here: bool) -> void:
 	var corner := _sky_corner if here else Vector3.ONE * 1.0e7
 	paint.give("sky_corner", corner)
-	if is_instance_valid(_fx): _fx.give({"sky_corner": corner})
+	for give in _lit(): give.call({"sky_corner": corner})
 	if daylight != null: daylight.show_site(here)
 
 func build_ground(host: Node3D) -> Dictionary:
@@ -112,9 +114,21 @@ func build_fx() -> SpellFx:
 	_light_fx()
 	return _fx
 
-## Dust and vapour in a dug place are as dark as the place.
+func dress_character(give: Callable) -> void:
+	_character = give
+	_light_fx()
+
+## What is no part of the scenery but stands in its light.
+func _lit() -> Array:
+	var out := []
+	if is_instance_valid(_fx): out.append(_fx.give)
+	if _character.is_valid(): out.append(_character)
+	return out
+
+## Dust, vapour and people in a dug place are as dark as the place.
 func _light_fx() -> void:
-	if _solid.is_valid() and is_instance_valid(_fx): _fx.give({"sky_cells": sky_light.texture, "sky_corner": _sky_corner, "sky_known": true})
+	if not _solid.is_valid(): return
+	for give in _lit(): give.call({"sky_cells": sky_light.texture, "sky_corner": _sky_corner, "sky_known": true})
 
 func site_changed(cells: Array) -> void:
 	if _solid.is_valid(): sky_light.change(_solid, cells)

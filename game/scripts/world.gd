@@ -107,17 +107,18 @@ func _aim() -> void:
 	terrain_hit = {}
 	target_marker.visible = false
 	if tool == "spell": return
-	var origin := camera.global_position
-	var query := PhysicsRayQueryParameters3D.create(origin, origin - camera.global_basis.z * Model.TOUCH_RANGE)
-	query.exclude = [player.get_rid()]
-	var found := get_world_3d().direct_space_state.intersect_ray(query)
-	if not found.is_empty() and terrain.is_terrain_hit(found):
+	var found := {"collider": view.aimed.collider, "position": view.aimed.point, "normal": view.aimed.normal}
+	if view.aimed.in_reach and terrain.is_terrain_hit(found):
 		var cell := _surface_cell(found.position, found.normal, tool == "fill")
 		if cell == CellPick.NONE: return
 		terrain_hit = found
 		target_marker.global_position = TERRAIN_ORIGIN + Vector3(cell) + Vector3.ONE * 0.5
 		# no working mark while somebody looks closely: it would lie in full colour on the grey ground
 		target_marker.visible = inspect.amount == 0.0
+
+func _aims_at_something() -> bool:
+	if tool == "spell": return super._aims_at_something()
+	return view.aimed.collider != null and view.aimed.distance <= Model.TOUCH_RANGE
 
 ## The cell a hit on the terrain means: the nearest one to dig, or to fill (scripts/cell_pick.gd).
 func _surface_cell(at: Vector3, normal: Vector3, fill: bool) -> Vector3i:
@@ -138,7 +139,9 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 		return [{"status": "out_of_contact", "cost": 0}]
 	var result := _work(_surface_cell(terrain_hit.position, terrain_hit.normal, tool == "fill"), tool == "fill", true)
 	var action := Text.t("action_" + tool)
-	if result.status == "ok": _report(Text.t("action_done", [action, result.cost]), "ok")
+	if result.status == "ok":
+		avatar.act(tool)
+		_report(Text.t("action_done", [action, result.cost]), "ok")
 	else:
 		_report(Text.t("refused_plain", [action, Text.reason(str(result.status))]), "refused")
 		hud.refuse()
@@ -178,10 +181,12 @@ func _material_shown() -> int:
 
 func _reticle() -> int:
 	if tool == "spell": return super._reticle()
+	if _aims_at_something() and view.aimed.blocked: return Reticle.BLOCKED
 	return Reticle.IDLE if terrain_hit.is_empty() else Reticle.CELL
 
 func _prompts() -> Array:
 	if tool == "spell" or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: return super._prompts()
+	if _aims_at_something() and view.aimed.blocked: return [{"text": Text.t("something_between")}]
 	if terrain_hit.is_empty(): return [{"text": Text.t("prompt_approach")}]
 	return [{"icon": "mouse_left", "text": Text.t("action_" + tool)}]
 
