@@ -42,10 +42,22 @@ public static class Surfaces
         return Pictures["hair"] = ImageTexture.CreateFromImage(Image.CreateFromData(w, h, true, Image.Format.Rgba8, [.. all]));
     }
 
-    /// <summary>Where the skin under a beard is painted dark: upper lip, chin, jaw, cheeks beside the ear.</summary>
-    private static Vector4 Shadow(string beard) => beard switch
+    private static readonly string[] SkinPictures = ["skin_fine", "skin_grain", "skin_mottle", "head_tone", "head_form", "head_lines", "hand"];
+
+    /// <summary>Moves patches, freckles and moles. Taken from entries of the face, so a face keeps its own when only colours change.</summary>
+    private static Vector3 PatchesOf(CharacterRecord r)
     {
-        "none" => default,
+        int seed = r["face_one"] * 37 + r["face_two"] * 11 + r["face_mix"];
+        return new Vector3(seed * 0.377f % 1, seed * 0.618f % 1, seed * 0.241f % 1);
+    }
+
+    /// <summary>The shade a shaved beard leaves on masculine faces.</summary>
+    private static float Shaved(CharacterRecord r) => 0.42f * FaceMap.Smooth(0.60f, 0.95f, r.Unit("body_type"));
+
+    /// <summary>Where the skin under a beard is painted dark: upper lip, chin, jaw, cheeks beside the ear.</summary>
+    private static Vector4 Shadow(string beard, float shaved) => beard switch
+    {
+        "none" => new(shaved, shaved, shaved, 0.6f * shaved),
         "stubble" => new(0.75f, 0.75f, 0.75f, 0.75f),
         "goatee" => new(0.9f, 0.9f, 0, 0),
         "moustache" or "long moustache" => new(0.9f, 0, 0, 0),
@@ -70,16 +82,17 @@ public static class Surfaces
         skin.SetShaderParameter("beard", beard.Lerp(white, 0.8f * grey));
         skin.SetShaderParameter("flush", r.Unit("flush"));
         skin.SetShaderParameter("freckles", r.Unit("freckles"));
-        skin.SetShaderParameter("fine", Picture("skin"));
-        skin.SetShaderParameter("face", Picture("face"));
+        foreach (string picture in SkinPictures) skin.SetShaderParameter(picture, Picture(picture));
+        skin.SetShaderParameter("person", PatchesOf(r));
         skin.SetShaderParameter("texture_depth", r.Unit("texture"));
         skin.SetShaderParameter("shine", r.Unit("shine"));
-        skin.SetShaderParameter("lines", r.Unit("lines") * (0.25f + 1.6f * r.Unit("age")));
+        skin.SetShaderParameter("lines", Wrinkles.OfAge(r).ToGodot());
+        skin.SetShaderParameter("lines_give", Wrinkles.Give(r));
         skin.SetShaderParameter("muscle", Shaper.Definition(r).ToGodot());
         skin.SetShaderParameter("darkness", tone);
         skin.SetShaderParameter("scalp_cover", style?.Cover ?? 0.12f);
         skin.SetShaderParameter("brow_cover", 0.55f + 0.45f * r.Unit("brows"));
-        skin.SetShaderParameter("beard_cover", Shadow(Schema.Beards[r["beard"]]));
+        skin.SetShaderParameter("beard_cover", Shadow(Schema.Beards[r["beard"]], Shaved(r)));
 
         foreach (bool left in new[] { true, false })
         {
@@ -87,6 +100,7 @@ public static class Surfaces
             eyes.SetShaderParameter(left ? "iris_left" : "iris_right", outer.ToColor());
             eyes.SetShaderParameter(left ? "inner_left" : "inner_right", inner.ToColor());
         }
+        eyes.SetShaderParameter("picture", Picture("eye"));
         eyes.SetShaderParameter("pattern", r["iris_pattern"]);
         eyes.SetShaderParameter("ring", r.Unit("iris_ring"));
         eyes.SetShaderParameter("age", r.Unit("age"));

@@ -8,6 +8,15 @@ vec3 lin(vec3 c) {
 #endif
 }
 
+// A factor that darkens or tints a colour, written for linear light, in the space this renderer lights in.
+vec3 tint(vec3 share) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return pow(max(share, vec3(0.0)), vec3(1.0 / 2.2));
+#else
+	return share;
+#endif
+}
+
 float hash13(vec3 p) {
 	p = fract(p * 0.1031);
 	p += dot(p, p.zyx + 31.32);

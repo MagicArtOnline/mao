@@ -49,6 +49,9 @@ public partial class Stage : Node3D
     public override void _Ready()
     {
         if (!FullQuality) return;
+        // the game evens out its soft shadows over several pictures (TAA); single pictures need more samples instead
+        RenderingServer.DirectionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftUltra);
+        RenderingServer.PositionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftUltra);
         _air.SsaoEnabled = true;
         _air.SsaoRadius = 0.35f;
         _air.SsaoIntensity = 1.6f;
