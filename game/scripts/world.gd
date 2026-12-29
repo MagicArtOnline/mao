@@ -140,16 +140,19 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 	if terrain_hit.is_empty():
 		_report(Text.reason("no_terrain"), "refused")
 		hud.refuse()
+		sound.spells.refuse(avatar.hand())
 		EventLog.shared().record("terrain", {"outcome": "refused", "code": "no_terrain", "tool": tool})
 		return [{"status": "out_of_contact", "cost": 0}]
 	var result := _work(_surface_cell(terrain_hit.position, terrain_hit.normal, tool == "fill"), tool == "fill", true)
 	var action := Text.t("action_" + tool)
 	if result.status == "ok":
 		avatar.act(tool)
+		sound.work(tool, terrain_hit.position)
 		_report(Text.t("action_done", [action, result.cost]), "ok")
 	else:
 		_report(Text.t("refused_plain", [action, Text.reason(str(result.status))]), "refused")
 		hud.refuse()
+		sound.spells.refuse(avatar.hand())
 	if result.status == "ok":
 		unsaved = true
 		learning.did("shape", tool)

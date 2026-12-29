@@ -11,7 +11,7 @@ const FxSettings := "res://look/fx/fx_settings.gd"
 const ViewSettings := "res://view/view_settings.gd"
 const FILE := "user://mao-settings.cfg"
 const VERSION := 1
-const PAGES := ["picture", "view", "comfort", "world"]
+const PAGES := ["picture", "view", "sound", "comfort", "world"]
 const ROWS := {
 	"window": {"page": "picture", "kind": "choice", "default": "windowed", "options": [["windowed", "window_windowed"], ["borderless", "window_borderless"], ["fullscreen", "window_fullscreen"]]},
 	"quality": {"page": "picture", "kind": "choice", "default": "high", "options": [["low", "quality_low"], ["medium", "quality_medium"], ["high", "quality_high"]]},
@@ -25,6 +25,12 @@ const ROWS := {
 	"third_person": {"page": "view", "kind": "toggle", "default": "THIRD_PERSON_BY_DEFAULT", "owner": ViewSettings, "read": "third_person", "write": "set_third_person"},
 	"view_distance": {"page": "view", "kind": "range", "default": "USUAL_DISTANCE", "from": "MIN_DISTANCE", "to": "MAX_DISTANCE", "step": 0.1, "times": 1.0, "show": "%.1f m", "owner": ViewSettings, "read": "distance", "write": "set_distance"},
 	"right_shoulder": {"page": "view", "kind": "toggle", "default": true, "owner": ViewSettings, "read": "right_shoulder", "write": "set_right_shoulder"},
+	"volume_master": {"page": "sound", "kind": "range", "default": 1.0, "from": 0.0, "to": 1.0, "step": 0.05, "times": 100.0, "show": "%d%%"},
+	"volume_world": {"page": "sound", "kind": "range", "default": 1.0, "from": 0.0, "to": 1.0, "step": 0.05, "times": 100.0, "show": "%d%%"},
+	"volume_magic": {"page": "sound", "kind": "range", "default": 1.0, "from": 0.0, "to": 1.0, "step": 0.05, "times": 100.0, "show": "%d%%"},
+	"volume_interface": {"page": "sound", "kind": "range", "default": 1.0, "from": 0.0, "to": 1.0, "step": 0.05, "times": 100.0, "show": "%d%%"},
+	"breath_sound": {"page": "sound", "kind": "toggle", "default": true},
+	"mono": {"page": "sound", "kind": "toggle", "default": false},
 	"ui_scale": {"page": "comfort", "kind": "range", "default": 1.0, "from": 0.8, "to": 1.6, "step": 0.1, "times": 100.0, "show": "%d%%"},
 	"reduce_flashes": {"page": "comfort", "kind": "toggle", "default": false, "owner": FxSettings, "read": "reduce_flashes", "write": "set_reduce_flashes", "env": "MAO_REDUCE_FLASHES"},
 	"camera_shake": {"page": "comfort", "kind": "range", "default": 1.0, "from": 0.0, "to": 1.0, "step": 0.1, "times": 100.0, "show": "%d%%"},
