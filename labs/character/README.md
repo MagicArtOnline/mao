@@ -87,23 +87,29 @@ In pictures: `res://shots.tscn -- who=0 view=portrait,eye,mouth light=studio fac
 
 ## Hair, beards, brows, lashes, skin and eyes
 
-All of it is our own work, made by scripts in `tools/blender/` with Blender 5.3 (its licence does not cover what is made
-with it). No hair or skin pack, scan, photo or add-on was used; the only outside data is the CC0 head above.
+All of it is our own work, made by scripts: hair in `tools/blender/` with Blender 5.3 (its licence does not cover what is made
+with it), skin and eyes in `tools/skin/` with numpy, scipy and pillow. No hair or skin pack, scan, photo or add-on was used; the only outside data is the CC0 head above.
 
 ```sh
 cd labs/character
 blender -b --factory-startup -P tools/blender/hair_atlas.py            # data/textures/hair.png
 blender -b --factory-startup -P tools/blender/hair.py                  # data/hair.bin, all styles, a few minutes
 blender -b --factory-startup -P tools/blender/hair.py -- locs "bun"    # only these, the rest stays
-blender -b --factory-startup -P tools/blender/skin.py                  # data/textures/skin.png and face.png
+uv run --with numpy,scipy,pillow tools/bake_skin.py                    # all skin and eye pictures, about two minutes
+uv run --with numpy,scipy,pillow tools/bake_skin.py head               # only the head's; also: skin, eye
 ```
 
 | File | Bytes | SHA-256 |
 |---|---|---|
 | `data/hair.bin` | 1491342 | `91f70e35fb70969e65391654b6741eb31bfc4367f833b084f2d2920c511b23a8` |
 | `data/textures/hair.png` | 808602 | `902678b5528a8954dfe6ca067c07225b5d4fd7d0610847266334aad0859a3b13` |
-| `data/textures/skin.png` | 601318 | `c1df395bbef52da429a772f164f8b8ff51427949e0b26be163090f4ade8db406` |
-| `data/textures/face.png` | 162262 | `8b0e1acc6b8263b96494e82cc69eb652610c5c2487a97d9336a5d2284205dfc8` |
+| `data/textures/skin_fine.png` | 1853012 | `2f251e2fd720c84659dc3571063c0051cc3ed5d22676af747bb6d51ec9e98ee9` |
+| `data/textures/skin_grain.png` | 2066668 | `3ee55c0c9795a3a3aedcce8027ea9e48deb0438aa4cdf89880e8f29dc5d37afa` |
+| `data/textures/skin_mottle.png` | 481017 | `a0c28e4a65d3f0bd2f733467c8091ae71816a7f12cc028c40f719f5fb5b6befe` |
+| `data/textures/head_tone.png` | 933422 | `b859aeecdafd1a677632305e8cc0230167ae5951b91cf1ae47c2bc71b070cba6` |
+| `data/textures/head_form.png` | 397872 | `37e881438f83283cbcc9c3e2256bccef764c1175eae5fc1341ceb4ce502c7699` |
+| `data/textures/head_lines.png` | 75969 | `c6334be8ca0767699a7de8f9f5507d860fc90f74e88cdf97456f98905361fa9e` |
+| `data/textures/eye.png` | 284841 | `35dcad9b89b1e408792154d0321bb1eccf1746ddeb318a70f27f957d3fcff8f5` |
 
 - **Hair**: `styles.py` grows guide lines from the scalp of the average head and turns them into strips with a baked strand
   picture. Fine hairs along the hairline soften the edge. `HairFit` lays the strips on the shaped head, keeps them out of
@@ -114,9 +120,17 @@ blender -b --factory-startup -P tools/blender/skin.py                  # data/te
 - Hair and beard together have a limit (`Hairdresser.MostTriangles`); a very full pair loses some finer strips evenly.
 - One draw holds all four. `Hairdresser.Simpler` 1 leaves out the finest strips, 2 keeps only the closed layer, for distance.
   Nothing chooses it by distance yet.
-- **Skin**: pores and fine lines computed at a high resolution and baked down to a repeating picture, a second picture for the
-  folds, blood and shine of a face, soft red light at the edge of shadows, and muscles as slopes that follow the sliders.
-- **Eyes**: an iris that lies behind a clear front, the shadow of the lids, and the line of tears.
+- **Skin** is painted by place on the average body, so it follows every shape, weight and age. Three pictures repeat over the
+  whole body (net of fine furrows, pores, freckles, shaved hairs, uneven blood and pigment); three are the average head unrolled
+  (blood, pigment, shine, pores; small relief, roundness and open sky; furrows).
+- **No picture holds a skin colour.** Blood and pigment darken the person's own tone, so one set serves all tones. Each person's
+  patches, freckles and moles lie elsewhere, by a number made from the record.
+- **Light in skin**: the edge of a shadow is softened as far as light travels in skin, by how round the place is; red goes
+  furthest. Two shines, a dry broad one and a thin sharper film, set by region.
+- **Furrows** (`Wrinkles.cs`): what the years left, and what the face does now. Forehead, frown, nose, crow's feet and smile
+  lines deepen with the same muscle groups that move the face, each side for itself.
+- **Eyes**: an iris picture of threads without colour behind a clear front that bends the view, the shadow of the lids and
+  lashes, small vessels in the white, flesh in the corner, and the line of tears.
 
 ## Controls are data
 
@@ -184,6 +198,6 @@ server would run the same validation. In first person the head is not drawn and 
   (square jaw and wide chin). The edge of the underwear at the neckline is slightly jagged close up.
 - **Hands and feet** have few controls, because the source has few shapes for them; there are none for nails.
 - **Faces**: made from statistics, so real single features (a scar, a broken nose, a strong fold) need a hand. Speech is guessed
-  from letters, not from sound. Teeth and tongue are the same for all people. Skin wrinkles do not deepen with an expression.
+  from letters, not from sound. Teeth and tongue are the same for all people.
 - **Motion**: idle and walk are simple formulas to judge shapes in motion, not animation. Cloth does not simulate.
 - Distance versions of clothes, hats, jewellery and gloves do not exist.
