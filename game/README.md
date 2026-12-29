@@ -5,12 +5,38 @@ repository restructure this folder **is** the Godot project (open `game/project.
 it references [MAO.Core](../core/MAO.Core/README.md) through a ProjectReference in
 `MAO.WorldLab.csproj`. The former `build.py` file-copy assembly is gone.
 
-Layout: `scripts/` (lab, world, chunk view, site work, the spell workbench view and its text table), `scenes/`,
+Layout: `shell/` (title, menus, settings; below), `scripts/` (lab, world, chunk view, site work, the spell workbench view and its text table), `scenes/`,
 `adapters/` (`MagicBridge` + its GDScript wrapper, the only code that touches MAO.Core;
 `TerrainBridge` + `terrain_port.gd`, the only code that touches MAO.Terrain; the two Voxel
 Tools views), `tests/`. `scripts/lab.gd` and `chunk_view.gd` began as copies of the frozen
 spikes in `labs/` and are the game's own now: nothing outside `labs/` and `tools/` may
 depend on `labs/`.
+
+## The shell: title, loading, menu, settings
+
+`shell/shell.tscn` is the main scene. `shell/shell.gd` holds the one state the player is in (title, loading, playing, paused), starts and
+frees `scenes/world.tscn`, and is the only place that stops time, holds the mouse, or quits. The world scene still starts alone, for tests.
+
+| File in `shell/` | Job |
+|---|---|
+| `shell.gd` | states, the stack of open pages, leaving with unsaved changes, focus loss, F11 |
+| `world_loader.gd`, `warm_up.gd` | build the world a step a frame, wait for the land, draw every spell effect once behind the loading screen |
+| `settings_book.gd`, `settings_apply.gd`, `quality.gd` | the table of settings and its file; making them true; the three presets |
+| `window_keeper.gd` | window mode, place, and how large the interface is drawn |
+| `menu_page.gd`, `menu_list.gd`, `menu_theme.gd` | what the pages share; the rest are the pages themselves |
+
+What other parts of the game have to know:
+
+- **Pausing** is `get_tree().paused` plus `Engine.time_scale = 0`. World nodes are pausable; use `_process`, `_physics_process` or
+  tweens and timers of the tree, never the wall clock.
+- **`lab.unsaved = true`** when something changes that a save keeps.
+- **Group `warm_up`** for effects that are normally hidden (a full-screen shader): they are shown for a few frames while loading.
+- **A new setting** is a row in `ROWS`, its words (`set_<id>`, `set_<id>_hint`) and a line in `settings_apply.gd`. A setting that
+  something else already stores names it as `owner`. Brightness needs `adjustment_enabled` of the environment.
+- **A long building step** is split in `build_steps()` (lab, world) or `ground_steps()` (look), so that the loading screen keeps moving.
+
+The title picture, the boot picture and the icon come from the game: `tools/screenshot/shell_art.gd`. `tests/test_shell.gd` covers the behaviour;
+a real mouse, a real window and pipeline compilation on a graphics card are not covered.
 
 ## Terrain: the lab runs on the Terrain port
 

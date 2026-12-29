@@ -240,7 +240,6 @@ func _shader(place: String, shader: Shader, values: Dictionary = {}) -> ShaderMa
 	material.set_shader_parameter("noise_tex", _fx.noise)
 	material.set_shader_parameter("mana", _fx.tokens.mana)
 	material.set_shader_parameter("deep", _fx.tokens.mana_edge)
-	material.set_shader_parameter("gain", _fx.tokens.hdr_gain if _fx.bends else 1.0)
 	for key in values: material.set_shader_parameter(key, values[key])
 	_glow.append(material)
 	return material

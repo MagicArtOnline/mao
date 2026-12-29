@@ -6,7 +6,6 @@ uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec4 mana : source_color;
 uniform vec4 deep : source_color;
 uniform float glow = 1.0;
-uniform float gain = 1.0;
 varying float seen;
 
 void vertex() {

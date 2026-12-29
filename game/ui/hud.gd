@@ -58,13 +58,22 @@ func _init(ui_tokens) -> void:
 	_build_cluster()
 	_intro = KeyPrompts.new(tokens)
 	_pin(_intro, Control.PRESET_BOTTOM_RIGHT, Vector2(-24, -24))
-	_intro.show_prompts([{"key": Controls.label(Controls.HELP), "text": Text.t("help_title")}, {"key": Controls.label(Controls.WORKBENCH_OPEN), "text": Text.t("workbench")}])
 	inspect_panel = InspectPanel.new(tokens)
 	add_child(inspect_panel)
 	inspect_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	debug = DebugOverlay.new(tokens, Text.t("debug_title", [Controls.label(Controls.DEBUG)]))
 	add_child(debug)
 	debug.position = Vector2(20, 20)
+	_show_keys()
+
+## The player has changed keys: everything that names one is written again.
+func refresh_keys() -> void:
+	for i in slots.size(): slots[i].set_key(Controls.label(SLOTS[i][2]))
+	help.queue_free()
+	_show_keys()
+
+func _show_keys() -> void:
+	_intro.show_prompts([{"key": Controls.label(Controls.HELP), "text": Text.t("help_title")}, {"key": Controls.label(Controls.WORKBENCH_OPEN), "text": Text.t("workbench")}])
 	help = HelpPanel.new(tokens)
 	add_child(help)
 

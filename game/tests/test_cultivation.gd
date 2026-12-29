@@ -187,7 +187,11 @@ func _test_waiting() -> void:
 func _test_sitting() -> void:
 	await _put(MEADOW)
 	var eye: float = lab.camera.position.y
+	lab.unsaved = false
+	_pass(3.0)
+	check(not lab.unsaved, "mana that comes in by itself is nothing to be asked about when leaving")
 	_press(Controls.CULTIVATE)
+	check(lab.unsaved, "sitting down is")
 	await _live(1.2)
 	check(sitting.seated and sitting.seat == 1.0 and lab.camera.position.y < eye - 0.4 and lab.hud.breath_guide.visible, "the key sits the player down: the view sinks and the breath appears")
 	check(sitting.prompts([]).size() == 2 and sitting.prompts([])[1].text == Text.t("prompt_stand"), "what to do is said once")

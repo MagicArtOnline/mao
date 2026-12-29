@@ -57,6 +57,7 @@ func sit() -> void:
 		lab._report(Text.t("sit_on_ground"))
 		return
 	seated = true
+	lab.unsaved = true
 	_since = 0.0
 	_stood = lab.player.global_position
 	breath.begin(Controls.held(Controls.CULTIVATE))
@@ -65,6 +66,7 @@ func sit() -> void:
 func stand() -> void:
 	if not seated: return
 	seated = false
+	lab.unsaved = true
 	if lab.get("avatar") != null: lab.avatar.sit(false)
 
 ## At once, for a load or a reset.
@@ -98,6 +100,7 @@ func _tick() -> void:
 	var got: Dictionary = lab.model.absorb(place.id, place.reach, posture, seated and breath.steady)
 	if got.mana > 0 or got.grew: lab._update_hud()
 	if got.grew:
+		lab.unsaved = true
 		lab.hud.gauge.grow()
 		lab._report(Text.t("store_grew", [lab.model.capacity()]), "ok")
 

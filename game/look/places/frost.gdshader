@@ -7,7 +7,6 @@ uniform vec4 mana : source_color;
 uniform vec4 deep : source_color;
 uniform float radius = 5.2;
 uniform float glow = 1.0;
-uniform float gain = 1.0;
 
 void vertex() {
 	vec3 at = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -33,6 +32,6 @@ void fragment() {
 	SPECULAR = 0.6;
 	// cracks of light between the needles, strongest by the shard
 	float crack = 1.0 - smoothstep(0.0, 0.045, abs(texture(noise_tex, UV * 0.17 + 0.61).r - 0.5));
-	EMISSION = mix(deep.rgb, mana.rgb, 0.6) * crack * pow(max(inner, 0.0), 1.4) * 0.9 * glow * gain;
+	EMISSION = mix(deep.rgb, mana.rgb, 0.6) * crack * pow(max(inner, 0.0), 1.4) * 0.6 * glow;
 	ALPHA = edge * mix(0.16, 0.94, smoothstep(0.20, 0.85, cover));
 }

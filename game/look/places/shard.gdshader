@@ -4,7 +4,6 @@ uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec4 mana : source_color;
 uniform vec4 deep : source_color;
 uniform float glow = 1.0;
-uniform float gain = 1.0;
 varying vec3 at;
 varying vec3 facing;
 
@@ -31,7 +30,7 @@ void fragment() {
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	float rise = mix(1.0, 0.45, COLOR.r);
 	vec3 light = deep.rgb * (halo * 0.55 + rim * 0.35) + mix(mana.rgb, vec3(1.0), 0.25) * vein;
-	EMISSION = light * rise * glow * gain;
+	EMISSION = light * rise * glow;
 	// frost has climbed its foot
 	float white = smoothstep(0.42, 0.16, COLOR.r + (fine - 0.5) * 0.25);
 	ALBEDO = mix(ALBEDO, vec3(0.52, 0.60, 0.70), white * 0.85);

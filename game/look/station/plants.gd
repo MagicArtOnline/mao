@@ -9,6 +9,7 @@ const TILE := 16.0
 ## where it is thickest: at the edge.
 const PLACE_CLEAR := 1.0
 const FROST_LEFT := 0.55
+const GRASS_STRIPS := int(Land.SIZE / TILE)
 ## Squares of forest: small ones that swap to simpler trees with the distance, big ones too far away for more than the simplest.
 const GROVE := 32.0
 const FOREST := 96.0
@@ -196,8 +197,14 @@ func _forest(bark: ShaderMaterial) -> void:
 ## A calm meadow over the finely drawn land. amount: 1 for the full picture, less for a lighter one.
 func grass(amount: float) -> int:
 	var planted := 0
-	var across := int(Land.SIZE / TILE)
-	for i in across * across:
+	for strip in GRASS_STRIPS: planted += grass_strip(strip, amount)
+	return planted
+
+## One strip of the grass, so that a loading screen can move between them.
+func grass_strip(strip: int, amount: float) -> int:
+	var planted := 0
+	var across := GRASS_STRIPS
+	for i in range(strip * across, (strip + 1) * across):
 		var square := Rect2(Land.CENTER - Vector2.ONE * Land.SIZE * 0.5 + Vector2(i % across, i / across) * TILE, Vector2.ONE * TILE)
 		# the near layer in quarters: it is gone after a few steps, so less of it is drawn in vain
 		for quarter in 4: planted += _plant(Rect2(square.position + Vector2(quarter % 2, quarter / 2) * TILE * 0.5, square.size * 0.5), amount, true)

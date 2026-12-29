@@ -6,6 +6,8 @@ const Stage = preload("res://look/fx/fx_stage.gd")
 ## Grass and leaves lean towards the person (look/station/shaders/wind.gdshaderinc): (x, z, metres, strength).
 const DRAW := "mao_draw"
 const DRAW_REACH := 3.4
+## No brighter than white even where a look glows: this is no spell.
+const GAIN := 1.0
 const STRANDS := 18
 ## Seconds a strand takes to arrive, and the seconds between two at the slowest and at the strongest rate.
 const TRAVEL := Vector2(3.6, 5.4)
@@ -103,7 +105,7 @@ func _send(now: Dictionary, amount: float) -> void:
 	strand.life = _rng.randf_range(TRAVEL.x, TRAVEL.y) * lerpf(1.1, 0.85, amount)
 	strand.width = _rng.randf_range(WIDTH.x, WIDTH.y) * lerpf(0.8, 1.35, amount)
 	strand.strength = lerpf(0.70, 1.0, amount) * _rng.randf_range(0.75, 1.0)
-	Stage.tune(strand.node, {"seed": _rng.randf(), "body_color": stage.tokens.mana.lerp(stage.tokens.mana_edge, _rng.randf() * 0.5)})
+	Stage.tune(strand.node, {"seed": _rng.randf(), "gain": GAIN, "body_color": stage.tokens.mana.lerp(stage.tokens.mana_edge, _rng.randf() * 0.5)})
 
 func _draw(strand: Strand, now: Dictionary, weight: float) -> void:
 	var t := strand.age / strand.life
