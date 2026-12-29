@@ -114,7 +114,7 @@ void fragment() {
 	vec3 w = sides(), q = p + person * 0.16;
 	vec4 mx = texture(skin_mottle, q.zy * 6.25), my = texture(skin_mottle, q.xz * 6.25), mz = texture(skin_mottle, q.xy * 6.25);
 	vec4 mottle = mx * w.x + my * w.y + mz * w.z;
-	vec4 tone = vec4(0.0, 0.5, 0.34, 0.35), form = vec4(0.5, 0.24, 1.0, 0.0), furrows = vec4(EVEN), deep = vec4(0.0);
+	vec4 tone = vec4(0.0, 0.5, 0.16, 0.35), form = vec4(0.5, 0.24, 1.0, 0.0), furrows = vec4(EVEN), deep = vec4(0.0);
 	vec2 bent = vec2(0.0); // slope of the head's own relief, per pixel across and down
 	if (head) {
 		vec2 at = vec2(atan(p.x, p.z - AXIS) / TAU + 0.5, (TOP - p.y) / (TOP - LOW));
@@ -153,24 +153,24 @@ void fragment() {
 	float red = flush * (0.72 * tone.r + joints + 0.35 * (head ? 0.0 : COLOR.b)) + (mottle.r - 0.5) * (0.16 + 0.34 * flush);
 	vec3 c = own * pow(blood / max(own, vec3(0.001)), vec3(clamp(red, -0.35, 1.2)));
 	float brown = (tone.g - 0.5) * 2.2 + (mottle.g - 0.5) * 0.45 + hands.g * 0.35 * (1.0 - inside) + 0.25 * knee;
-	c *= pow(mix(vec3(0.68, 0.54, 0.44), vec3(0.56, 0.50, 0.47), darkness), vec3(brown));
+	c *= tint(pow(mix(vec3(0.68, 0.54, 0.44), vec3(0.56, 0.50, 0.47), darkness), vec3(brown)));
 
 	if (freckles > 0.0) {
 		float where = head ? 0.35 + 0.65 * smoothstep(0.66, 0.70, p.y) * smoothstep(0.775, 0.735, p.y) * smoothstep(0.08, 0.11, p.z) : 0.55 * smoothstep(0.35, 0.6, mottle.g) * (1.0 - inside);
 		float rank = all_round(skin_grain, q * 13.0, w).b, first = 0.95 - 0.95 * freckles * where;
 		float spots = smoothstep(first, first + 0.45, rank) * (0.35 + 0.65 * rank);
-		c *= mix(vec3(1.0), mix(vec3(0.62, 0.42, 0.30), vec3(0.60, 0.52, 0.47), darkness), spots * 0.85);
+		c *= tint(mix(vec3(1.0), mix(vec3(0.62, 0.42, 0.30), vec3(0.60, 0.52, 0.47), darkness), spots * 0.85));
 	}
 	{ // a few moles, different on every person
 		vec3 cell = floor(q * 48.0), centre = vec3(hash13(cell + 5.0), hash13(cell + 15.0), hash13(cell + 27.0)) * 0.7 + 0.15;
 		float big = 0.022 + 0.040 * pow(hash13(cell + 37.0), 2.0), far = length(fract(q * 48.0) - centre) + (mottle.g - 0.5) * 0.02;
 		float mole = step(0.945, hash13(cell + 45.0)) * (1.0 - smoothstep(big * 0.55, big, far)) * (1.0 - COLOR.r) * (1.0 - inside);
-		c = mix(c, c * mix(vec3(0.42, 0.27, 0.20), vec3(0.45, 0.40, 0.38), darkness), mole * 0.85);
+		c = mix(c, c * tint(mix(vec3(0.42, 0.27, 0.20), vec3(0.45, 0.40, 0.38), darkness)), mole * 0.85);
 		height += mole * 0.00012;
 	}
 
 	float furrow = dot((furrows - EVEN) / (1.0 - EVEN), deep);
-	c *= pow(mix(vec3(0.62, 0.50, 0.45), vec3(0.50, 0.43, 0.41), darkness), vec3(clamp(furrow, 0.0, 1.2) * 0.30));
+	c *= tint(pow(mix(vec3(0.62, 0.50, 0.45), vec3(0.50, 0.43, 0.41), darkness), vec3(clamp(furrow, 0.0, 1.2) * 0.30)));
 
 	if (muscle != vec3(0.0) && !head) {
 		float m = relief(p);
@@ -179,11 +179,11 @@ void fragment() {
 	}
 
 	// shine: a film of oil on nose, forehead, lids and chin over drier skin
-	float rough = mix(0.66, 0.42, shine) - (tone.b - 0.34) * mix(0.18, 0.40, shine) + (mottle.g - 0.5) * 0.10;
+	float rough = mix(0.55, 0.40, shine) - (tone.b - 0.34) * mix(0.24, 0.40, shine) + (mottle.g - 0.5) * 0.10;
 	float lip = smoothstep(0.18, 0.95, COLOR.r + (mottle.r - 0.5) * 0.35);
 	if (lip > 0.0) {
 		float fold = clamp(0.5 - form.r, 0.0, 0.5) * 2.0;
-		vec3 l = lips * mix(vec3(0.94, 0.88, 0.88), vec3(1.05, 1.09, 1.09), mottle.r) * mix(vec3(1.0), vec3(0.80, 0.70, 0.70), fold);
+		vec3 l = lips * tint(mix(vec3(0.94, 0.88, 0.88), vec3(1.05, 1.09, 1.09), mottle.r) * mix(vec3(1.0), vec3(0.80, 0.70, 0.70), fold));
 		c = mix(c, l, lip * 0.86);
 		rough = mix(rough, 0.36 + 0.14 * fold + (mottle.g - 0.5) * 0.16, lip);
 	}
@@ -209,7 +209,7 @@ void fragment() {
 		float in_net = mix(0.75, 0.40, form.a) * (1.0 - lip * 0.7) * much, in_pores = form.a * tone.a * (1.0 - lip) * 1.1 * much;
 		slope += slopes(x.rg, y.rg, z.rg, w) * in_net + slopes(x.ba, y.ba, z.ba, w) * in_pores;
 		float hollow = grain.r * in_net * 0.45 + grain.g * in_pores;
-		c *= pow(vec3(0.74, 0.60, 0.55), vec3(hollow * 0.55));
+		c *= tint(pow(vec3(0.74, 0.60, 0.55), vec3(hollow * 0.40)));
 		rough += hollow * 0.12;
 	}
 	rough += 0.05 * tone.a * (1.0 - near); // far off the pores are too small to see but still scatter the shine
@@ -247,18 +247,18 @@ void fragment() {
 	rough = mix(rough, 0.75, brow * 0.6);
 	float stubble = max(UV.y, 0.0) * mix(mix(mix(beard_cover.z, beard_cover.y, chin), beard_cover.x, upper), beard_cover.w, beside_ear);
 	// shaved hairs: a cool shade from the roots under the skin, and near by the single ends
-	float ends = smoothstep(1.0 - stubble, 1.35 - stubble, grain.a) * near;
-	c = mix(c, mix(c, beard, 0.55), stubble * mix(0.62, 0.36, near));
+	float ends = clamp(grain.a * stubble * mix(2.5, 9.0, smoothstep(0.00005, 0.00030, px)), 0.0, 1.0) * near;
+	c = mix(c, mix(c, beard, 0.55), stubble * mix(1.25, 0.55, near));
 	c = mix(c, beard, ends * 0.80);
 	rough = mix(rough, 0.72, stubble * 0.6);
 
 	// light that finds its way into a hollow has met skin on the way: it is redder, not greyer
 	float dim = smoothstep(0.02, 0.72, open_);
-	ALBEDO = c * SHADE_WARMTH * mix(vec3(0.62, 0.40, 0.36), vec3(1.0), vec3(dim, sqrt(dim), sqrt(dim)));
+	ALBEDO = c * tint(SHADE_WARMTH * mix(vec3(0.62, 0.40, 0.36), vec3(1.0), vec3(dim, sqrt(dim), sqrt(dim))));
 	AO = mix(0.25, 1.0, open_);
 	AO_LIGHT_AFFECT = 0.30;
 	ROUGHNESS = clamp(rough, 0.12, 1.0);
-	SPECULAR = 0.42;
+	SPECULAR = 0.50;
 	glint = smoothstep(0.1, 0.85, open_) * (1.0 - 0.5 * min(1.0, grain.g * form.a));
 	spread = clamp(REACH * max(round_, 12.0), 0.02, 0.5);
 	soft_normal = normalize(NORMAL);
@@ -285,9 +285,10 @@ void light() {
 	}
 	float shade = mix(glint, seen, smoothstep(-0.06, 0.12, smooth_nl));
 	vec3 cast = vec3(mix(shade, sqrt(shade), 0.18), shade, shade);
+	cast = mix(cast, vec3(1.0), vec3(0.075, 0.030, 0.018)); // lit skin beside a shadow lends it some of its light, mostly red
 	float through = pow(clamp(dot(VIEW, -normalize(LIGHT + NORMAL * 0.35)), 0.0, 1.0), 4.0) * thin * 0.28;
 	soft *= cast * mix(0.20, 1.0, glint);
-	DIFFUSE_LIGHT += LIGHT_COLOR / PI * (soft * mix(vec3(1.0), 1.0 / SHADE_WARMTH, smoothstep(0.0, 0.5, soft)) + vec3(0.9, 0.22, 0.12) * through * ATTENUATION);
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * (soft * mix(vec3(1.0), 1.0 / tint(SHADE_WARMTH), smoothstep(0.0, 0.5, soft)) + vec3(0.9, 0.22, 0.12) * through * ATTENUATION);
 	vec3 h = normalize(VIEW + LIGHT);
 	float nh = clamp(dot(NORMAL, h), 0.0, 1.0), nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	// two shines: the dry skin itself, broad, and the thin film of oil on it, sharper

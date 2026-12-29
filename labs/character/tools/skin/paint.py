@@ -20,7 +20,7 @@ class Canvas:
         y = self.y - cy - lean * x
         return np.exp(-((x / rx) ** 2 + (y / ry) ** 2))
 
-    def furrow(self, points, wide: float, deep: float, seed: int, bulge: float = 0.35) -> np.ndarray:
+    def furrow(self, points, wide: float, deep: float, seed: int, bulge: float = 0.20) -> np.ndarray:
         """A furrow through places (x, y): thin at both ends, uneven, with the skin raised beside it. 1 is the deepest."""
         rng = np.random.default_rng(seed)
         line = bow(points)

@@ -50,25 +50,24 @@ void fragment() {
 	else if (pattern == 2) wave = 0.5 + 0.5 * cos(r * 24.0 + 3.0 * noise3(vec3(dir * 4.0, turn)));
 	else if (pattern == 3) wave = smoothstep(0.62, 0.70, noise3(vec3(q * 30.0, turn)));
 	if (pattern == 1) collar = mix(collar, 1.0 - smoothstep(0.42, 0.68, r + (wave - 0.5) * 0.34), 0.7);
-	vec3 iris = base * mix(0.42, 1.50, thread);
-	iris = mix(iris, inner * mix(0.50, 1.45, thread), collar * 0.75);
+	vec3 iris = base * tint(vec3(mix(0.42, 1.50, thread)));
+	iris = mix(iris, inner * tint(vec3(mix(0.50, 1.45, thread))), collar * 0.75);
 	if (pattern >= 2) iris = mix(iris, inner * 1.15, (pattern == 2 ? wave * 0.35 : wave * 0.7) * (1.0 - collar));
-	iris *= 1.0 - 0.55 * drawn.b;
-	iris = mix(vec3(dot(iris, vec3(0.3, 0.6, 0.1))), iris, 0.80);
-	iris *= mix(1.5, 0.85, smoothstep(0.02, 0.14, dot(base, vec3(0.3, 0.6, 0.1)))); // threads are grey between the colour
-	iris *= 1.0 - (0.40 + 0.45 * ring) * smoothstep(0.72, 1.0, r);
+	iris *= tint(vec3(1.0 - 0.55 * drawn.b));
+	iris = mix(vec3(dot(iris, vec3(0.3, 0.6, 0.1))), iris, 0.80) * tint(vec3(0.80)); // threads are grey between the colour
+	iris *= tint(vec3(1.0 - (0.40 + 0.45 * ring) * smoothstep(0.72, 1.0, r)));
 	// light that enters above gathers on the far side of the bowl
-	iris *= mix(1.40, 0.50, smoothstep(-0.75, 0.55, (q.y + 0.25 * q.x) / IRIS));
+	iris *= tint(vec3(mix(1.40, 0.50, smoothstep(-0.75, 0.55, (q.y + 0.25 * q.x) / IRIS))));
 	// the pupil has a soft dark rim and is never cut out
 	float hole = 1.0 - smoothstep(pupil - 0.045, pupil + 0.045, r + (thread - 0.5) * 0.03);
-	iris *= mix(0.55, 1.0, smoothstep(pupil, pupil + 0.16, r));
+	iris *= tint(vec3(mix(0.55, 1.0, smoothstep(pupil, pupil + 0.16, r))));
 	iris = mix(iris, vec3(0.003), hole);
 
 	// the white is not white: ivory, greyer near the iris, pink and full of small vessels towards the corners
 	vec3 white = lin(mix(vec3(0.775, 0.735, 0.705), vec3(0.735, 0.665, 0.575), age));
 	float out_ = smoothstep(0.42, 0.98, length(UV * vec2(1.0, 0.9)));
 	float vein = texture(picture, vec2(UV.x, -UV.y) * 0.5 + 0.5).a;
-	white *= pow(vec3(1.0, 0.70, 0.64), vec3(0.75 * out_ + vein * (0.9 + 0.8 * age)));
+	white *= tint(pow(vec3(1.0, 0.70, 0.64), vec3(0.75 * out_ + vein * (0.9 + 0.8 * age))));
 	white = mix(white, white * vec3(1.0, 0.62, 0.55), 0.60 * (1.0 - smoothstep(0.0, 0.16, above_lower)));
 	white *= mix(vec3(0.80, 0.84, 0.90), vec3(1.0), smoothstep(1.0, 1.35, r)); // the dark iris shows through its edge
 	float edge = smoothstep(0.86, 1.10, r + (noise3(vec3(dir * 6.0, 2.0)) - 0.5) * 0.07);
@@ -86,7 +85,7 @@ void fragment() {
 	open = clamp((1.0 - upper) * (1.0 - low), 0.04, 1.0) * mix(0.42, 1.0, smoothstep(0.98, 0.40, abs(seen.x)));
 	// the line of tears on the lower lid: a small lying mirror
 	float wet = smoothstep(0.085, 0.045, above_lower) * smoothstep(-0.01, 0.02, above_lower);
-	ALBEDO = c * mix(vec3(open), vec3(sqrt(open), open, open), 0.25 * edge);
+	ALBEDO = c * tint(mix(vec3(open), vec3(sqrt(open), open, open), 0.25 * edge));
 	AO = open;
 	AO_LIGHT_AFFECT = 0.55;
 	NORMAL = normalize(NORMAL + wet * (VIEW_MATRIX * vec4(side_y, 0.0)).xyz * 0.9);

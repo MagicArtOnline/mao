@@ -107,8 +107,8 @@ uv run --with numpy,scipy,pillow tools/bake_skin.py head               # only th
 | `data/textures/skin_grain.png` | 2066668 | `3ee55c0c9795a3a3aedcce8027ea9e48deb0438aa4cdf89880e8f29dc5d37afa` |
 | `data/textures/skin_mottle.png` | 481017 | `a0c28e4a65d3f0bd2f733467c8091ae71816a7f12cc028c40f719f5fb5b6befe` |
 | `data/textures/head_tone.png` | 933422 | `b859aeecdafd1a677632305e8cc0230167ae5951b91cf1ae47c2bc71b070cba6` |
-| `data/textures/head_form.png` | 398400 | `3cab4a2fa09d6e30906e343a0db8b809f01175bf61dc3453f850a17ce74f4910` |
-| `data/textures/head_lines.png` | 75255 | `1f2ca9fbd74a78288b872ed0d0883762f7526d68bd6c79f734da14b311accd7c` |
+| `data/textures/head_form.png` | 398021 | `3d5f98fcb27a2a82fffeb604f826268a1ed07261ee641b1bf3d65136324f9b54` |
+| `data/textures/head_lines.png` | 69592 | `4eeb8ddb94a92fd6dde4591c4c27cc64cded59fe7f3e0b43042cb1963515a8e1` |
 | `data/textures/hand.png` | 215006 | `29d74b55472158283b6824d69892b27a00277f0a5ae8287b6ebdbf560a75ba13` |
 | `data/textures/eye.png` | 284841 | `35dcad9b89b1e408792154d0321bb1eccf1746ddeb318a70f27f957d3fcff8f5` |
 

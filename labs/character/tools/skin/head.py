@@ -78,7 +78,7 @@ def form(c: Canvas, s: Unrolled, lips: np.ndarray) -> np.ndarray:
     sky = np.maximum(sky, sky[:, ::-1])  # the inside of one nostril shows through the wing; the other side is right
     wings = c.spot(0.0095, 0.6862, 0.0075, 0.0045)  # little light turns the corner at the edge of a nostril
     sky = sky + smooth(0.35, 0.7, wings) * (blur(minimum_filter(sky, 13), 2) - sky)
-    shade = sky * (1 - 0.35 * np.clip(-curve / 260, 0, 1)) * (1 - 0.5 * c.spot(0.0262, 0.6603, 0.0028, 0.0022))
+    shade = sky * (1 - 0.35 * np.clip(-curve / 260, 0, 1)) * (1 - 0.45 * c.spot(0.0262, 0.6606, 0.0034, 0.0022))
     pits = np.clip(c.spot(0, 0.700, 0.022, 0.018) + c.spot(0.036, 0.699, 0.020, 0.018) + 0.6 * c.spot(0, 0.632, 0.022, 0.012) + 0.35 * c.spot(0, 0.775, 0.04, 0.02), 0, 1)
     return np.stack([0.5 + relief, bend, blur(shade, 1), pits], axis=2)
 
