@@ -91,6 +91,7 @@ With Godot 4.8 (the .NET build), without the Voxel Tools addon (with the addon `
 | test_open_land | `godot-mono --headless --path game --script res://tests/test_open_land.gd` | RESULT 39/39 checks passed |
 | test_cultivation | `godot-mono --headless --path game --script res://tests/test_cultivation.gd` | RESULT 72/72 checks passed |
 | test_shell | `godot-mono --headless --path game --script res://tests/test_shell.gd` | RESULT 66/66 checks passed |
+| test_screens | `godot-mono --headless --path game --script res://tests/test_screens.gd` | RESULT 18/18 checks passed |
 | test_terrain_backends | `godot-mono --headless --path game --script res://tests/test_terrain_backends.gd` | RESULT 85/85 checks passed |
 <!-- counts:godot:end -->
 

@@ -64,6 +64,7 @@ If it is still slow, lower **Render scale** next: the text stays sharp.
 | Esc | End the closer look or close what is open, else open the game menu |
 | F11 / Alt+Enter | Full screen or window |
 | Tab | Open the spell workbench (see below) |
+| I / K | Open the game screen at Character / Spells; Q and E change the section, Esc or the same key closes it |
 | F1 | Show or hide the controls page (Esc closes it too) |
 | F3 | Show or hide the debug overlay (off by default) |
 | T | Change the time of day, dusk or clear morning (only the picture; not saved) |
@@ -137,6 +138,10 @@ wins. Players change the `lab` and `world` keys on the Controls page (Esc except
 | `mao_time_of_day` | T | lab | Change the time of day (visual only) |
 | `mao_reduce_flashes` | F4 | lab | Calmer spell effects (reduce flashes) on or off |
 | `mao_workbench_open` | Tab | lab | Open the spell workbench |
+| `mao_screen_character` | I | lab | Open the game screen at Character; again to close it |
+| `mao_screen_spells` | K | lab | Open the game screen at Spells; again to close it |
+| `mao_screen_previous` | Q | screen | Game screen: the section to the left (gamepad: left shoulder) |
+| `mao_screen_next` | E | screen | Game screen: the section to the right (gamepad: right shoulder) |
 | `mao_workbench_close` | Esc | workbench | Close the workbench |
 | `mao_workbench_undo` | Ctrl+Z | workbench | Undo a structural edit |
 | `mao_workbench_redo` | Ctrl+Y | workbench | Redo |

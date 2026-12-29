@@ -13,6 +13,7 @@ func _init(ui_tokens, has_save: bool, actions: Dictionary) -> void:
 	label(column, Text.t("menu_paused_note"), "HintLabel")
 	gap(14)
 	entry("menu_resume", actions.resume)
+	entry("screen_character", actions.screen)
 	entry("menu_save", actions.save)
 	entry("menu_load", actions.load)
 	can_load(has_save)

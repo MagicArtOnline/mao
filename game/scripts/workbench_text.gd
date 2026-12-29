@@ -91,6 +91,9 @@ const S := {
 	"param_beats": "beats", "param_repeat": "times", "param_type": "kind", "param_value": "value", "param_id": "what", "param_property": "what",
 	"param_op": "is this", "param_cell": "cell", "param_source": "source", "param_empty": "spell target",
 	"choice_lt": "below that", "choice_le": "at most that", "choice_gt": "above that", "choice_ge": "at least that",
+	# ---- the game screen (screens/): its sections and their pages
+	"screen_character": "Character", "screen_spells": "Spells", "help_sections": "Section left / right",
+	"hint_sections": "Sections", "hint_world": "Back to the world", "hint_menu": "Back to the menu",
 	# ---- the shell (shell/): title, loading, game menu, settings, controls, credits
 	"game_short": "MAO", "game_long": "Magic Art Online",
 	"menu_continue": "Continue", "menu_new": "New world", "menu_settings": "Settings", "menu_controls": "Controls", "menu_credits": "Credits and licences",
@@ -127,6 +130,7 @@ const S := {
 	"keys_kept": "Nothing changed.", "keys_reserved": "That key belongs to the menus or the system. Press another one.",
 	"keys_done": "%s is now on %s.", "keys_swapped": "%s is now on %s; %s moved to %s.", "keys_defaults": "All keys are back to their defaults.",
 	"credits_game": "MAO - Magic Art Online is an experimental build. The code, the pictures and the drawings of the game are made by its team.",
+	"credits_font_head": "LETTERING", "credits_font": "Titles and numbers are set in Seshat by Sora Sagano (dotcolon.net), given to everyone under CC0 1.0.",
 	"credits_engine_head": "ENGINE", "credits_engine": "This game uses Godot Engine %s, available under the following licence:",
 	"credits_parts_head": "PARTS OF THE ENGINE", "credits_parts": "Godot Engine contains software by others. These are their notices and licences:",
 	"credits_dotnet_head": "RUNTIME", "credits_dotnet": "The rules of the world run on .NET, copyright (c) .NET Foundation and Contributors, under the MIT licence (the same text as Godot's, above).",

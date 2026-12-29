@@ -212,7 +212,7 @@ plates with a brass hairline over the world, paper cards on the workbench. It is
 Rules for the interface: every word comes from `game/scripts/workbench_text.gd` (names of things from `lab_objects.gd`); meaning is never shown by colour alone (an
 icon, a shape or a word goes with it); nothing is shown that the model or the lab does not provide, so a slot is dimmed only
 when the lab's own data proves the action cannot work. The lettering is Godot's built-in font with adjusted weight and
-spacing; no font file is shipped.
+spacing; titles and large numbers are set in Seshat (CC0, `game/ui/fonts/SOURCES.md`).
 
 ## Adding another look
 
