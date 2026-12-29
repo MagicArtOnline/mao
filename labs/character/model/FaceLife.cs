@@ -9,13 +9,23 @@ namespace MAO.CharacterLab.Model;
 public sealed class FaceLife(FaceData face)
 {
     /// <summary>How many muscle groups may work at once. The skin material adds this many moves per point.</summary>
-    public const int Most = 24;
+    public const int Most = 32;
     /// <summary>How far eyes turn at most, in radians, and how far the source's look shapes go.</summary>
     private const float MostSide = 0.60f, MostUp = 0.38f, MostDown = 0.52f, LidRange = 0.52f;
     private const float BlinkEvery = 3.7f, FixEvery = 1.15f;
 
     public Mood Mood { get; set; }
     public float MoodStrength { get; set; } = 1;
+    /// <summary>Seconds from one mood to the next.</summary>
+    private const float MoodChange = 0.45f;
+    private Mood _before;
+    private float _since = float.NegativeInfinity;
+
+    /// <summary>Goes over to another mood from this moment on.</summary>
+    public void Feel(Mood mood, float now) => (_before, Mood, _since) = (Mood, mood, now);
+
+    public void Say(string text, float now) => (Speech, SpeechStart) = (new Speech(text), now);
+
     /// <summary>Where the eyes look, in radians to the person's left and up.</summary>
     public Vector2 Look { get; set; }
     public Speech? Speech { get; set; }
@@ -43,7 +53,10 @@ public sealed class FaceLife(FaceData face)
     public void Set(float time)
     {
         Array.Clear(Weights);
-        Add(Expressions.Of(Mood), MoodStrength);
+        float arrived = FaceMap.Smooth(0, MoodChange, time - _since);
+        Add(Expressions.Of(Mood), MoodStrength * arrived);
+        if (arrived < 1) Add(Expressions.Of(_before), MoodStrength * (1 - arrived));
+        if (Speech is not null && time - SpeechStart > Speech.Length) Speech = null;
         if (Speech is not null) Add(Speech.At(time - SpeechStart), 1);
         Add(Extra.Select(e => (e.Key, e.Value)), 1);
         if (Speech is null && Mood is not (Mood.Laughing or Mood.Surprised or Mood.Afraid or Mood.Disgusted)) KeepShut();

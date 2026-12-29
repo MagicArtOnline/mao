@@ -7,7 +7,7 @@ public static class Lashes
 {
     /// <summary>What the hair material reads from Paint.y.</summary>
     public const float Part = 0.75f;
-    private const int Upper = 34, Lower = 22;
+    private const int Upper = 34, Lower = 15;
 
     public static void Add(MeshPart part, BodyData body, ShapedBody shaped, HairData.Tile tile, HairData.Tile full, float length)
     {
@@ -24,10 +24,10 @@ public static class Lashes
                 Vector3 root = Lids.Along(shaped, lid.Roots, t), way = Vector3.Normalize(root - BodyMeshes.Eye(shaped, lid.Left).Centre);
                 Vector3 along = Vector3.Normalize(Lids.Along(shaped, lid.Roots, t + 0.04f) - Lids.Along(shaped, lid.Roots, t - 0.04f));
                 // longest towards the outer corner, and there they lean outwards
-                float size = (lid.Upper ? 0.0068f + 0.0034f * MathF.Sin(MathF.Min(1, t * 1.15f) * 2.2f) : 0.0029f) * (0.45f + 0.9f * length) * (0.8f + 0.4f * chance);
+                float size = (lid.Upper ? 0.0068f + 0.0034f * MathF.Sin(MathF.Min(1, t * 1.15f) * 2.2f) : 0.0027f) * (0.45f + 0.9f * length) * (lid.Upper ? 0.8f + 0.4f * chance : 0.5f + chance);
                 way = Vector3.Normalize(way + along * (0.9f * (t - 0.42f) + 0.5f * (chance - 0.5f)) + new Vector3(0, lid.Upper ? -0.15f : -0.10f, 0.70f));
                 Vector3 up = new(0, lid.Upper ? 1 : -1, 0);
-                Card(part, head, At(t), tile, root, way, up * (lid.Upper ? 0.95f : 0.40f), along, size, lid.Upper ? 0.0034f : 0.0015f, chance);
+                Card(part, head, At(t), tile, root, way, up * (lid.Upper ? 0.95f : 0.40f), along, size, lid.Upper ? 0.0034f : 0.0011f, chance);
             }
             Line(part, head, At, full, shaped, lid);
         }

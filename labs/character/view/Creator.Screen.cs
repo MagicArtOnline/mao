@@ -98,6 +98,10 @@ public partial class Creator
         Toggle(two, "Walk", false, on => { _walking = on; Move(); });
         Toggle(two, "Underwear only", false, on => { _bare = on; Present(); });
 
+        var three = Add(bottom, new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center });
+        OneOf(three, [.. Enum.GetValues<Mood>().Select(m => (m.ToString(), m.ToString()))], nameof(Mood.Calm), m => _view.Feel(Enum.Parse<Mood>(m)));
+        Press(three, "Talk", () => _view.Say("Hello there. This is how I look when I speak to you."), "", "", "Only to try the face: moods and speech are not part of the look");
+
         var middle = Add(root, new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore });
         middle.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         middle.OffsetLeft = PanelWidth;

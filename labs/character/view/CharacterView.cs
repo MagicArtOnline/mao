@@ -21,6 +21,8 @@ public partial class CharacterView : Node3D
     public CharacterMeshes? Meshes { get; private set; }
     /// <summary>Mood, look and speech of the face.</summary>
     public FaceLife Life => _face.Life;
+    public void Feel(Mood mood) => Life.Feel(mood, _clock);
+    public void Say(string text) => Life.Say(text, _clock);
     public Motion Motion { get; set; } = Motion.Idle;
     /// <summary>Fixed time for pictures; below 0 the clock runs.</summary>
     public float FixedTime { get; set; } = -1;

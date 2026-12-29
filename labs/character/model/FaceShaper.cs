@@ -157,7 +157,7 @@ public static class FaceShaper
     {
         // full cheeks hang, thin ones fall in
         float full = r.Unit("torso_weight");
-        Shift(face, at, Sags, FaceMap.Smooth(0.22f, 1.0f, r.Unit("age")), s => s.Y == 627 ? 0.6f + 0.9f * full : s.Y == 668 ? 1.5f - 1.2f * full : 1);
+        Shift(face, at, Sags, 1.25f * FaceMap.Smooth(0.22f, 1.0f, r.Unit("age")), s => s.Y == 627 ? 0.6f + 0.9f * full : s.Y == 668 ? 1.5f - 1.2f * full : 1);
     }
 
     private static void Shift(FaceData face, Vector3[] at, Sag[] table, float much, Func<Sag, float>? share = null)

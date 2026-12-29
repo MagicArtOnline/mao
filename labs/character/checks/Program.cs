@@ -87,9 +87,16 @@ foreach (string v1 in Old.Codes)
     Check("an old code opens and is written anew", RecordFormat.ToCode(RecordFormat.FromCode(RecordFormat.ToCode(opened))) == RecordFormat.ToCode(opened) && RecordFormat.ToCode(opened).StartsWith(RecordFormat.CodeStart));
     Refused("a damaged old code", "", () => RecordFormat.FromCode(v1[..30] + (v1[30] == 'A' ? 'B' : 'A') + v1[31..]));
 }
+// starting faces and resting looks came later: an old record has none, everything else must be the same
+CharacterRecord WithoutFace(int preset)
+{
+    CharacterRecord record = People.Person(preset);
+    foreach (Field f in Schema.Fields.Where(f => f.Id is >= 700 and <= 711)) record[f.Key] = f.Default;
+    return record;
+}
 foreach ((int preset, int at) in new[] { (2, 0), (8, 1), (11, 2) })
-    Check($"old code of {People.All[preset].Name} is that person", RecordFormat.ToCode(RecordFormat.FromCode(Old.Codes[at])) == RecordFormat.ToCode(People.Person(preset)));
-Check("old json opens", RecordFormat.ToCode(RecordFormat.FromJson(Old.Json)) == RecordFormat.ToCode(People.Person(4)));
+    Check($"old code of {People.All[preset].Name} is that person", RecordFormat.ToCode(RecordFormat.FromCode(Old.Codes[at])) == RecordFormat.ToCode(WithoutFace(preset)));
+Check("old json opens", RecordFormat.ToCode(RecordFormat.FromJson(Old.Json)) == RecordFormat.ToCode(WithoutFace(4)));
 Refused("old json with a gap", "missing", () => RecordFormat.FromJson(Old.Json.Replace("\"tone\":140,", "")));
 foreach ((int metres, int stored) in new[] { (155, 0), (172, 100), (195, 200) }) Check($"old height {metres}", Math.Abs(Schema.Metres(RecordV1.Today("height", stored)) * 100 - metres) < 0.2f);
 CharacterRecord sides = With("eye_size:120");
@@ -292,7 +299,10 @@ void Hang(string name, CharacterMeshes made, Pose pose)
     steepest = Math.Max(steepest, step);
     Check($"{name} outline has no shelf", step < Limits.OutlineSlope, $"steps out {step:0.00} m per metre down");
 }
-int hairMost = HairChecks.Run(Path.GetDirectoryName(file)!, body, hair, [.. extremes.Select(e => (e.Name, With(e.Changes))), .. faces.Select(f => (f.Name, With(f.Changes))), .. random.Take(10)], (name, good, detail) => Check(name, good, detail), report);
+(string Name, CharacterRecord Record)[] headed = [.. extremes.Select(e => (e.Name, With(e.Changes))), .. faces.Select(f => (f.Name, With(f.Changes))), .. random.Take(10)];
+FaceChecks.Run(Path.Combine(Path.GetDirectoryName(file)!, "..", "shaders"), body, headed, (name, good, detail) => Check(name, good, detail), report);
+if (args.Contains("--face")) { foreach (string f in failures) Console.WriteLine("FAIL " + f); Console.WriteLine($"face only: {passed} passed, {failures.Count} failed"); return failures.Count == 0 ? 0 : 1; }
+int hairMost = HairChecks.Run(Path.GetDirectoryName(file)!, body, hair, headed, (name, good, detail) => Check(name, good, detail), report);
 if (args.Contains("--hair")) { foreach (string f in failures) Console.WriteLine("FAIL " + f); Console.WriteLine($"hair only: {passed} passed, {failures.Count} failed"); return failures.Count == 0 ? 0 : 1; }
 // over the limit the light head is drawn; what clothes cover of the body is already left out
 int lightSkin(CharacterMeshes made) => BodyMeshes.Skin(body, made.Body, p => made.Outfit.Any(g => g.Hides(p)), light: true).Triangles.Count / 3;

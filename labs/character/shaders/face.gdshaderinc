@@ -1,12 +1,12 @@
 // The moving face, shared by skin and hair. Every muscle group is a list of moves of the head's points, kept in two pictures: a
 // point has the same number on every person (view/LivingFace.cs). All sums are made on the resting head, then turned with it.
 const int FACE_WIDE = 2048;
-const int FACE_ACTS = 24;
+const int FACE_ACTS = 32;
 uniform sampler2D face_moves : filter_nearest, repeat_disable; // metres
 uniform sampler2D face_turns : filter_nearest, repeat_disable; // change of the normal, halved, round 0.5
 uniform int face_rows = 1;
 uniform int face_act_count = 0;
-uniform vec4 face_acts[24]; // muscle group, strength, 1 for a blink
+uniform vec4 face_acts[32]; // muscle group, strength, 1 for a blink
 uniform mat4 head_now = mat4(1.0); // from the resting head to the present one
 uniform mat4 head_back = mat4(1.0);
 uniform vec4 eye_ball[2]; // on the resting head: centre, radius
