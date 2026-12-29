@@ -4,10 +4,16 @@
 global uniform float mao_drain;
 // what magic holds on to: its traces stay faintly visible
 const float MAGIC_KEEP = 0.45;
-const vec3 DEAD_TINT = vec3(0.90, 0.985, 1.09);
 const float DEAD_LIGHT = 0.84;
 // how much of that is given back where it is dark already, so that a tunnel stays a place and does not turn black
+// The renderers treat the darkest tones differently, so each has its own amount and its own cold.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 const float DARK_LIFT = 1.0;
+const vec3 DEAD_TINT = vec3(0.90, 0.985, 1.09);
+#else
+const float DARK_LIFT = 0.2;
+const vec3 DEAD_TINT = vec3(0.84, 0.985, 1.20);
+#endif
 // how much more a bright place loses than a dim one: a sunny morning has to die as well
 const float BRIGHT_LOSS = 0.45;
 
