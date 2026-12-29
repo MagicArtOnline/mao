@@ -146,13 +146,13 @@ void fragment() {
 	vec4 hands = vec4(0.5, 0.0, 0.0, 0.0);
 	if (!head && p.y < 0.36 && p.y > 0.0) hands = hand_paint(p, toward, px, bent);
 	bool foot = p.y < -0.70;
-	float knee = head ? 0.0 : smoothstep(0.06, 0.02, abs(p.y + 0.37)) * smoothstep(0.1, 0.7, toward.z), toes = foot ? smoothstep(0.10, 0.17, p.z) : 0.0;
-	float joints = hands.g + (0.30 * knee + 0.45 * toes) * (0.5 + mottle.r);
+	float knee = head ? 0.0 : smoothstep(0.075, 0.0, abs(p.y + 0.37)) * smoothstep(0.1, 0.7, toward.z), toes = foot ? smoothstep(0.10, 0.17, p.z) : 0.0;
+	float joints = hands.g + (0.20 * knee + 0.45 * toes) * (0.5 + mottle.r);
 	float inside = max(hands.b, foot ? smoothstep(-0.25, -0.75, toward.y) * smoothstep(-0.785, -0.80, p.y) : 0.0);
 	vec3 own = mix(skin, palm, inside * 0.80);
 	float red = flush * (0.72 * tone.r + joints + 0.35 * (head ? 0.0 : COLOR.b)) + (mottle.r - 0.5) * (0.22 + 0.36 * flush);
 	vec3 c = own * pow(blood / max(own, vec3(0.001)), vec3(clamp(red, -0.35, 1.2)));
-	float brown = (tone.g - 0.5) * 2.2 + (mottle.g - 0.5) * 0.45 + hands.g * 0.35 * (1.0 - inside) + 0.25 * knee;
+	float brown = (tone.g - 0.5) * 2.2 + (mottle.g - 0.5) * 0.45 + hands.g * 0.35 * (1.0 - inside) + 0.12 * knee;
 	c *= tint(pow(mix(vec3(0.68, 0.54, 0.44), vec3(0.56, 0.50, 0.47), darkness), vec3(brown)));
 
 	if (freckles > 0.0) {
@@ -245,7 +245,7 @@ void fragment() {
 	float brow = max(-UV.y, 0.0) * brow_cover;
 	c = mix(c, mix(c, beard * 0.5, 0.88), smoothstep(0.05, 0.70, brow + (noise3(p * vec3(1500.0, 700.0, 900.0)) - 0.5) * 0.35 * brow) * 0.85);
 	rough = mix(rough, 0.75, brow * 0.6);
-	float stubble = max(UV.y, 0.0) * mix(mix(mix(beard_cover.z, beard_cover.y, chin), beard_cover.x, upper), beard_cover.w, beside_ear);
+	float stubble = max(UV.y, 0.0) * mix(mix(mix(beard_cover.z, beard_cover.y, chin), beard_cover.x, upper), beard_cover.w, beside_ear) * (1.0 - smoothstep(0.1, 0.4, COLOR.b));
 	// shaved hairs: a cool shade from the roots under the skin, and near by the single ends
 	float ends = clamp(grain.a * stubble * mix(2.5, 9.0, smoothstep(0.00005, 0.00030, px)), 0.0, 1.0) * near;
 	c = mix(c, mix(c, beard, 0.55), stubble * mix(1.25, 0.55, near));
