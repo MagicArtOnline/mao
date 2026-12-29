@@ -121,15 +121,16 @@ func _fire_and_force() -> void:
 	await _go(Vector2(3.4, 3.4))
 	await _cast(["heat"], "jar", 1.6)
 	await _cast(["push"], "jar", 2.5)
-	_say("earth is cut and filled")
-	await _go(Vector2(2.6, 0.6))
-	await _go(Vector2(2.6, -1.0))
+	_say("earth is cut; filling the same place is refused")
+	await _go(Vector2(0.0, 1.2))
+	await _go(Vector2(0.0, -5.0))
 	for tool in ["cut", "fill"]:
 		lab.tool = tool
-		await _look(Vector3(2.6, 0.0, -3.0))
+		await _look(Vector3(0.0, 0.0, -6.8))
 		lab.cast_requested = true
 		await _wait(1.3)
 	lab.tool = "spell"
+	await _go(Vector2(0.0, 1.2), true)
 
 func _closer_look() -> void:
 	await _go(Vector2(-2.9, 0.9))

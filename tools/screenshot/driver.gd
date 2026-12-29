@@ -187,8 +187,8 @@ func _shell_states() -> void:
 	shell._open_settings()
 	await _snap("settings")
 	if OS.get_environment("SHOT_PAGES") != "":
-		only.append_array(["settings_view", "settings_comfort", "controls", "credits", "question", "play_help", "play_workbench"])
-		for page in ["view", "comfort"]:
+		only.append_array(["settings_view", "settings_sound", "settings_comfort", "controls", "credits", "question", "play_help", "play_workbench"])
+		for page in ["view", "sound", "comfort"]:
 			shell.pages.back().show_page(page)
 			await _snap("settings_" + page)
 		shell.pages.back().back()
