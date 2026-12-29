@@ -1,6 +1,7 @@
 extends SceneTree
 ## The closer look (scripts/inspect.gd, ui/inspect_panel.gd), headless: RMB as the mouse sends it, what the panel says against what the
 ## model holds, and every way it ends. How it LOOKS is for tools/screenshot.
+const ViewSettings = preload("res://view/view_settings.gd")
 const World = preload("res://scenes/world.tscn")
 const Controls = preload("res://scripts/controls.gd")
 const FxSettings = preload("res://look/fx/fx_settings.gd")
@@ -20,6 +21,7 @@ func check(ok: bool, description: String) -> void:
 		push_error("FAIL " + description)
 
 func _initialize() -> void:
+	ViewSettings.starts_in_third = false  # this suite places the camera at the eyes
 	call_deferred("_run")
 
 func _run() -> void:
