@@ -2,6 +2,7 @@
 // tear; turned to the camera, but with no disc or star to see.
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, skip_vertex_transform, shadows_disabled, fog_disabled;
+#include "res://look/reading/dead.gdshaderinc"
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 center;
 uniform float size = 0.1;        // radius in metres
@@ -41,6 +42,6 @@ void fragment() {
 	float a = clamp(body * body + middle, 0.0, 1.0) * strength;
 	vec3 tint = mix(edge_color.rgb, body_color.rgb, smoothstep(0.08, 0.5, body));
 	tint = mix(tint, core_color.rgb, clamp(middle * 1.3 + smoothstep(0.75, 1.0, body) * 0.4 * core, 0.0, 1.0));
-	ALBEDO = tint * gain * a * (0.7 + middle);
+	ALBEDO = drained(tint * gain * a * (0.7 + middle), MAGIC_KEEP);
 	ALPHA = a * cover;
 }

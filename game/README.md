@@ -93,6 +93,15 @@ This does not decide how the game represents terrain: the land is only seen and 
 - **Far away** the scene stays near its own origin: beyond 7.5 km everything moves by whole steps of 10 km. Saves hold places relative to the lab.
 - `tests/test_open_land.gd` flies 3 km straight and in circles and checks ground, holes, hand-over, limits, saves and the shift.
 
+## View and character
+
+- `view/view.gd` places the camera and says what is aimed at, in both views; `view/boom.gd` keeps the camera out of walls. Third person only
+  moves the camera: looking, walking, reach and saves are the same. The crosshair finds the point, then a second ray from the character's
+  eyes decides about reach and about what is in the way.
+- `view/view_settings.gd` holds the player's choices and, in `THIRD_PERSON_BY_DEFAULT`, the view a new player starts with.
+- `body/` is the character that is seen: see [body/README.md](body/README.md).
+- `tests/test_view.gd` checks the key, equal aim in both views, reach, walls, the camera in narrow places, feet, hands and settings.
+
 ## Spell workbench
 
 Tab opens an in-lab editor for Magic Graph spells (controls and limits in [PLAY.md](PLAY.md)). It is split so the rules stay in
@@ -115,7 +124,12 @@ step). `tests/test_fx.gd` covers the mapping, refusals, order against commits, l
 a fixed point low in the view, there is no body or hand model; flames on a hot thing are a picture of its band, not a burning rule; a heated zone without a body in the lab shows nothing.
 
 RMB opens the closer look (`scripts/inspect.gd`, `ui/inspect_panel.gd`): one reading by touch, kept as it was felt, shown as a coarse band and never as a
-number. `tests/test_inspect.gd` covers what it says, what it calls unknown and every way it ends.
+number. `tests/test_inspect.gd` covers what it says, what it calls unknown and every way it ends. The grey world around it is
+`look/reading/` ([docs/LOOKS.md](../docs/LOOKS.md)).
+
+One name at a time: `lab.gd` asks `view.aim()` once per physics step what is under the crosshair (`view/view.gd`, with a small
+tolerance from `near_aim.gd`), and `scripts/gaze.gd` names it only after a steady look. Name, key prompt, crosshair, reading and cast
+all use that one answer. Every time, distance and angle, for names and for the reading, is in `scripts/focus_rules.gd`. `tests/test_focus.gd` covers both.
 
 ## Input actions, refusal codes, the local log
 

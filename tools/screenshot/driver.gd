@@ -139,7 +139,7 @@ func _run() -> void:
 		LookRegistry.forced = look_name
 		root.size = size
 		if SHELL_NAMES.any(_wanted): await _shell_states()
-		if NAMES.all(func(name: String) -> bool: return name in SHELL_NAMES or not _wanted(name)): continue
+		if not only.is_empty() and Array(only).all(func(name: String) -> bool: return name in SHELL_NAMES): continue
 		lab = World.instantiate()
 		root.add_child(lab)
 		await _frames(2)

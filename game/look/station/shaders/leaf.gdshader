@@ -6,6 +6,8 @@ uniform sampler2D leaf_tex : filter_linear_mipmap, repeat_disable;
 uniform vec3 dark : source_color = vec3(0.20, 0.25, 0.15);
 uniform vec3 light : source_color = vec3(0.46, 0.50, 0.27);
 uniform float sway = 0.35;
+// Leaves this near the camera (metres) shrink away: nobody wants to look at the inside of a tree.
+uniform vec2 clear_near = vec2(0.5, 1.5);
 varying vec3 tint;
 void vertex() {
 	vec2 push = wind_push(VERTEX.xz * 0.35, TIME, sway) * COLOR.b;
@@ -16,6 +18,7 @@ void vertex() {
 void fragment() {
 	vec4 t = texture(leaf_tex, UV);
 	ALPHA = t.a;
+	if (!IN_SHADOW_PASS) ALPHA *= smoothstep(clear_near.x, clear_near.y, length(VERTEX));
 	ALPHA_SCISSOR_THRESHOLD = 0.42;
 	ALBEDO = tint * (0.62 + 0.62 * t.r);
 	ROUGHNESS = 0.8;

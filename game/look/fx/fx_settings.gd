@@ -9,7 +9,7 @@ static func reduce_flashes() -> bool:
 	var env := OS.get_environment("MAO_REDUCE_FLASHES")
 	if env != "": return env != "0"
 	var config := ConfigFile.new()
-	if config.load(FILE) == OK and config.get_value(SECTION, KEY, null) is bool: return config.get_value(SECTION, KEY)
+	if config.load(FILE) == OK and config.has_section_key(SECTION, KEY) and config.get_value(SECTION, KEY) is bool: return config.get_value(SECTION, KEY)
 	return bool(ProjectSettings.get_setting("mao/fx/reduce_flashes", false))
 
 static func set_reduce_flashes(on: bool) -> void:

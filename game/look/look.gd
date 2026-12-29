@@ -36,6 +36,10 @@ func dress_land(_around: Callable) -> Object: return null
 ## The rectangle seen from above (x, z) that build_ground covers itself when there is generated land around it.
 func own_ground() -> Rect2: return Rect2()
 
+## The player's character stands in this look's light: give(values) hands shader values to all of its materials. The bodies understand
+## sky_known, sky_cells and sky_corner (look/station/shaders/sky_light.gdshaderinc). Default: nothing to say.
+func dress_character(_give: Callable) -> void: pass
+
 ## Whether the lab is where the scene shows it. It is not while the player is so far away that the scene's origin has moved.
 func show_site(_here: bool) -> void: pass
 
@@ -72,6 +76,10 @@ func cell_material() -> Material: return null
 ## or cloth). The ids are those of scripts/lab_objects.gd; for one it does not know a look can fall back on plain_props.gd. Returns a
 ## handle that apply_heat receives. size is the box around the body.
 func build_prop(_body: Node3D, _id: String, _size: Vector3) -> Object: return null
+
+## The meshes that show the thing with this id, so that it can stay in colour while the rest goes grey. Default: whatever hangs under its body.
+func parts_of(_id: String, body: Node3D) -> Array:
+	return body.find_children("*", "MeshInstance3D", true, false)
 
 ## Shows a stone's heat. temperature is the model's, band the coarse category "cool" | "warm" | "hot" (the lab's own, the same
 ## one the read-out uses). Called every physics frame; cheap and idempotent.

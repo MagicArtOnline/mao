@@ -143,14 +143,20 @@ func set_state(state: Dictionary) -> void:
 	_material_count.text = str(maxi(state.material, 0))
 	_place_chip.call_deferred()
 
-## What the player is looking at: a Reticle state and the prompts that apply right now (KeyPrompts.show_prompts).
+## Marks the place where something stands in the way of the character's hand, a point in the world; Vector3.INF for no mark.
+func set_block(place: Vector3, camera: Camera3D) -> void:
+	var seen := place.is_finite() and not camera.is_position_behind(place)
+	reticle.set_block(camera.unproject_position(place) - get_viewport_rect().size * 0.5 if seen else Vector2.INF)
+
+## What the player is looking at: a Reticle state and the prompts that apply right now (KeyPrompts.offer).
 func set_aim(reticle_state: int, prompt_list: Array) -> void:
 	reticle.set_state(reticle_state)
-	prompts.show_prompts([] if help.visible else prompt_list)
+	prompts.offer([] if help.visible else prompt_list)
 
 ## While something is looked at closely its panel speaks for it: crosshair, prompts and name tags step back.
-func set_inspecting(on: bool) -> void:
-	for control in [reticle, prompts, _tag_layer]: control.modulate.a = 0.0 if on else 1.0
+## amount: 0 play, 1 all attention on the thing.
+func set_inspecting(amount: float) -> void:
+	for control in [reticle, prompts, _tag_layer]: control.modulate.a = 1.0 - amount
 
 ## tags: {id: {title, note, at (screen point)}}; a tag that is no longer listed fades out.
 func set_tags(tags: Dictionary) -> void:

@@ -2,6 +2,7 @@
 // glows at night. INSTANCE_CUSTOM: ground, density (above 1: a solid chip), bounce, how much it swells.
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform, specular_disabled, diffuse_lambert_wrap, shadows_disabled;
+#include "res://look/reading/dead.gdshaderinc"
 #include "motes.gdshaderinc"
 #include "matter_light.gdshaderinc"
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
@@ -34,14 +35,14 @@ void fragment() {
 		float angle = atan(p.y, p.x);
 		float edge = 0.62 + 0.2 * cos(angle * 2.0 + mote_seed * 9.0) + 0.1 * cos(angle * 3.0 - mote_seed * 30.0);
 		NORMAL = normalize((VIEW_MATRIX * vec4(0.3, 1.0, 0.2, 0.0)).xyz + vec3(p.x, -p.y, 0.4) * 0.7);
-		ALBEDO = COLOR.rgb * mix(0.55, 1.15, step(0.0, p.x * cos(mote_seed * 40.0) + p.y * sin(mote_seed * 40.0)));
+		ALBEDO = drained(COLOR.rgb * mix(0.55, 1.15, step(0.0, p.x * cos(mote_seed * 40.0) + p.y * sin(mote_seed * 40.0))), 0.0);
 		ALPHA = (1.0 - smoothstep(edge - 0.12, edge, d)) * (1.0 - smoothstep(0.8, 1.0, age01));
 	} else {
 		float n = texture(noise_tex, UV * 0.42 + vec2(mote_seed * 7.3, mote_seed * 3.1 + age01 * 0.08)).r * 0.65
 			+ texture(noise_tex, UV * 1.1 - vec2(mote_seed * 2.7, age01 * 0.12)).r * 0.35;
 		float body = 1.0 - smoothstep(0.05, 1.0, d + (0.5 - n) * (1.1 + 0.9 * age01));
 		NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz + vec3(p.x, -p.y, 0.5) * 0.5);
-		ALBEDO = COLOR.rgb * mix(0.8, 1.08, n);
+		ALBEDO = drained(COLOR.rgb * mix(0.8, 1.08, n), 0.0);
 		ALPHA = body * body * density * smoothstep(0.0, 0.06, age01) * pow(1.0 - age01, 1.3) * smoothstep(1.0, 0.8, d);
 	}
 }
