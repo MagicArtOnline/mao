@@ -121,7 +121,7 @@ def coils(name: str, springs: int, radius: tuple[float, float], strands: int, lo
         if rng.random() < smooth(fade, 1.0, np.hypot(x0 / tile.w - 0.5, y0 / tile.h - 0.5) * 2):
             continue
         r, size, start, bend = rng.uniform(*radius), rng.uniform(*long), rng.random() * 6.3, rng.normal(0, 0.6)
-        turns, level = size / (r * rng.uniform(1.3, 2.0)), rng.uniform(0, 0.5)
+        turns, level = size / (r * rng.uniform(2.6, 3.8)), rng.uniform(0, 0.5)
         t = np.linspace(0, 1, 110)
         ahead = way + bend * t
         ax, ay = np.cumsum(np.sin(ahead)) * size / len(t), np.cumsum(np.cos(ahead)) * size / len(t)
@@ -133,7 +133,7 @@ def coils(name: str, springs: int, radius: tuple[float, float], strands: int, lo
             continue
         made += 1
         for _ in range(strands):
-            s, w = rng.uniform(-0.55, 0.55), rng.uniform(0.85, 1.1)
+            s, w = rng.uniform(-0.40, 0.40), rng.uniform(0.85, 1.12)
             x = x0 + ax - ax[55] + slim * w * np.sin(a + s) * np.cos(ahead) + 0.35 * r * s * np.sin(ahead)
             y = y0 + ay - ay[55] - slim * w * np.sin(a + s) * np.sin(ahead) + 0.35 * r * s * np.cos(ahead)
             tile.add(x / tile.w, y / tile.h, level + 0.25 + 0.25 * np.cos(a + s) + rng.uniform(-0.05, 0.05), rng.uniform(0.6, 1.0) * (1 - 0.7 * smooth(0.8, 1, t)), inside=False)
@@ -226,9 +226,9 @@ def bake() -> None:
         dense("dense", 6, 0.0, 2), middle("middle", 4, 0.0, 2), wisp("wisp"),
         dense("wavy dense", 5, 0.035, 2.5), middle("wavy", 4, 0.055, 2.5), wisp("wavy wisp", 0.09),
         ringlet("ringlet", 80, 6, 0.40), ringlet("loose curl", 60, 3.5, 0.36),
-        coils("coils", 46, (5.0, 9.0), 4, (40, 80), 0.25), coils("small coils", 30, (3.2, 5.5), 3, (20, 42), 0.25),
+        coils("coils", 52, (7.0, 12.0), 5, (45, 90), 0.30), coils("small coils", 34, (4.0, 7.0), 4, (22, 48), 0.30),
         short("short", 150, 0.07, 1.1), short("baby", 40, 0.12, 0.8, start=(0, 0.35), size=(0.4, 0.65), edge=0.2),
-        short("beard", 210, 0.14, 1.15), short("brow", 6, 0.05, 1.1, start=(0, 0.12), size=(0.7, 0.88), edge=0.9),
+        short("beard", 210, 0.14, 1.15), short("brow", 13, 0.10, 0.85, start=(0, 0.30), size=(0.5, 0.72), edge=0.7),
         braid("braid", 5), loc("loc"), lash("lash"),
     ]
     pictures.clear()

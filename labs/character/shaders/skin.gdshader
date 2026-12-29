@@ -3,6 +3,7 @@ render_mode cull_back;
 #include "common.gdshaderinc"
 #include "muscle.gdshaderinc"
 #include "face.gdshaderinc"
+#include "hair_on_skin.gdshaderinc"
 // Skin. CUSTOM0 = place on the average body (m) and open sky; COLOR = lips, nails (on the head: wet edge of the lids), ears, arm; UV = scalp field (m), beard field (below 0: brow).
 // Every painted detail is placed by CUSTOM0.xyz, so it follows all body shapes and movement. Pictures (tools/blender/skin.py):
 // "fine" repeats every 4 cm (slope across, slope down, hollow); "face" is the front of the average face (creases, blood, oil,
@@ -163,8 +164,8 @@ void fragment() {
 	}
 
 	// hair that is only painted: scalp under the hair, and the shade under a beard
-	float root = smoothstep(-0.002, 0.010, UV.x + (noise3(p * 420.0) - 0.5) * 0.008);
 	float dots = noise3(p * vec3(2500.0, 1500.0, 2500.0));
+	float root = under_hair(UV.x, noise3(p * 420.0), dots);
 	// under hair the scalp lies in shade and does not shine, so gaps between locks read as depth
 	float pale = clamp(dot(hair, vec3(0.3, 0.6, 0.1)) * 4.0, 0.0, 1.0); // light hair lets light down to the scalp
 	c = mix(c, hair * mix(mix(0.35, 0.65, pale), mix(0.75, 1.0, pale), dots), root * scalp_cover * (0.75 + 0.25 * dots));

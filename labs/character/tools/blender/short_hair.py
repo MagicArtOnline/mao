@@ -3,14 +3,14 @@ from __future__ import annotations
 
 import numpy as np
 
-from flows import face_guard, front_of, hairline, rooted, short_cover, swirl, swirl_line, top_of
+from flows import edge_row, face_guard, front_of, hairline, rooted, short_cover, swirl, swirl_line, top_of
 from groom import ARCH, FLAT, Groom
 from head import scalp, smooth, unit
 
 
 def cropped(g: Groom) -> None:
-    short_cover(g, 1500, lambda p: 0.013 + 0.012 * top_of(p), swirl, 0.004, width=0.014)
-    short_cover(g, 700, lambda p: 0.014 + 0.016 * top_of(p), swirl, 0.0075, width=0.013, seed=8, spread=0.28)
+    short_cover(g, 2300, lambda p: 0.012 + 0.012 * top_of(p), swirl, 0.004, width=0.011, spread=0.20)
+    short_cover(g, 1100, lambda p: 0.014 + 0.016 * top_of(p), swirl, 0.0075, width=0.0095, seed=8, spread=0.32)
     hairline(g, 150, 0.010, swirl)
 
 
@@ -32,13 +32,13 @@ def side_part(g: Groom, line: float = 0.030, top_length: float = 0.135, sides: f
         return flow, away, top, front
 
     for (count, high, tile, wide, shape, seed, rank) in ((260, 0.45, wave + "dense", 0.021, ARCH, 1, 0), (240, 0.8, wave.strip() + ("" if wave else "middle"), 0.017, ARCH, 2, 1), (110, 1.0, wave + "wisp", 0.009, FLAT, 4, 2)):
-        for p, n in rooted(g, count, seed, lambda p: (scalp(p) > 0.002) & (p[:, 1] > 0.735), line if rank == 0 else None):
+        for p, n in [*rooted(g, count, seed, lambda p: (scalp(p) > 0.002) & (p[:, 1] > 0.735), line if rank == 0 else None), *(edge_row(g, 70) if rank == 1 else ())]:
             flow, away, top, front = flow_of(p)
             size = (sides * (1 - top) + top_length * top * (0.7 if away > 0 else 1.0)) * g.rng.uniform(0.85, 1.15)
             up = (0.003 + lift * top * (0.6 + 0.5 * front)) * high * g.rng.uniform(0.8, 1.2)
             path = g.grow(p, n, size, flow, lambda t: 0.001 + up * smooth(0, 0.45, t), hold=0.5, step=0.005, guard=face_guard(away, 0.066))
             g.strip(path, 7 if top > 0.3 else 4, wide * (0.75 + 0.25 * top), tile, shape, rank, g.rng.normal(0, 0.12), root=0.8, early=1.2)
-    short_cover(g, 620, 0.016, swirl, 0.0035, keep=lambda p: p[:, 1] < 0.785)
+    short_cover(g, 1150, 0.018, swirl, 0.004, width=0.010, spread=0.2, keep=lambda p: p[:, 1] < 0.800)
     hairline(g, 120, 0.016, lambda q, t: flow_of(q)[0](q, t) if q[1] > 0.77 else swirl(q))
 
 
@@ -54,7 +54,7 @@ def swept_back(g: Groom, keep=lambda p: (p[:, 1] > 0.768) | (p[:, 2] < 0.015), l
                           lambda t: 0.001 + up * smooth(0, 0.3, t), hold=0.5, step=0.0055)
             g.strip(path, 7, wide, tile, ARCH if layer < 2 else FLAT, layer, g.rng.normal(0, 0.12), root=0.8)
     if sides:
-        short_cover(g, 420, 0.018, swirl, 0.003, keep=lambda p: (p[:, 1] < 0.782) & (p[:, 2] > 0.0))
+        short_cover(g, 700, 0.020, swirl, 0.004, width=0.010, keep=lambda p: (p[:, 1] < 0.782) & (p[:, 2] > 0.0))
     hairline(g, 110, 0.016, lambda q, t: np.array([0.2 * np.sign(q[0]), 0.5 if q[1] > 0.77 else -0.5, -1.0]))
 
 
@@ -65,8 +65,8 @@ def shaved_sides(g: Groom) -> None:
 
 def fringe_short(g: Groom) -> None:
     """Short layers combed forward to a soft fringe."""
-    for layer, (count, tile, wide) in enumerate(((260, "dense", 0.019), (260, "middle", 0.016), (130, "wisp", 0.008))):
-        for p, n in zip(*g.head.spread(g.head.scalp_triangles, count, 91 + layer, lambda p: scalp(p) > 0.002)):
+    for layer, (count, tile, wide) in enumerate(((250, "dense", 0.015), (290, "middle", 0.012), (190, "wisp", 0.007))):
+        for p, n in zip(*g.head.spread(g.head.scalp_triangles, count, 91 + layer, lambda p: (scalp(p) > 0.002) & (p[:, 1] > 0.780))):
             top, _front, off = top_of(p), front_of(p), g.rng.normal(0, 0.16, 3)
             up = (0.003 + 0.012 * top) * (0.5, 0.9, 1.2)[layer] * g.rng.uniform(0.8, 1.25)
             size = (0.030 + 0.034 * top) * g.rng.uniform(0.8, 1.2)
@@ -74,4 +74,6 @@ def fringe_short(g: Groom) -> None:
                           stop=lambda q: q[2] > 0.10 and q[1] < 0.768)
             if len(path) >= 4:
                 g.strip(path, 5, wide, tile, ARCH if layer < 2 else FLAT, layer, g.rng.normal(0, 0.15), root=0.8)
+    short_cover(g, 1000, 0.024, swirl, 0.006, width=0.011, keep=lambda p: p[:, 1] < 0.797, spread=0.2)
+    short_cover(g, 450, 0.026, swirl, 0.009, width=0.009, keep=lambda p: p[:, 1] < 0.797, seed=9, rank=2, spread=0.3)
     hairline(g, 110, 0.012, swirl_line)

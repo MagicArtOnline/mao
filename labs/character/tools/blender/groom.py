@@ -195,7 +195,7 @@ class Groom:
             far = ((s.points[:, None] - at[None]) ** 2).sum(axis=2)
             w = np.exp(-far / reach ** 2)
             around = (w @ own) / w.sum(axis=1)
-            s.light = 0.4 * own[first:first + len(s.points)] + 0.6 * around
+            s.light = 0.28 + 0.72 * (0.4 * own[first:first + len(s.points)] + 0.6 * around)  # light also comes through hair
             first += len(s.points)
 
     def _even_short(self, reach: float = 0.007) -> None:
@@ -206,7 +206,8 @@ class Groom:
         at, own = np.array([s.points.mean(axis=0) for s in short]), np.array([s.light.mean() for s in short])
         for s, p in zip(short, at):
             w = np.exp(-((at - p) ** 2).sum(axis=1) / reach ** 2)
-            s.light = (0.45 + 0.55 * (w @ own) / w.sum()) * (1.0 if "coils" in s.tile else np.linspace(0.84, 1.0, len(s.points)))
+            low, root = (0.62, 1.0) if "coils" in s.tile else (0.85, 1.0) if s.tile == "baby" else (0.45, 0.92)
+            s.light = (low + (1 - low) * (w @ own) / w.sum()) * np.linspace(root, 1.0, len(s.points))
 
     @property
     def triangles(self) -> int:

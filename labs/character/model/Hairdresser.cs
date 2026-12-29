@@ -27,7 +27,7 @@ public sealed class Hairdresser(BodyData body, HairData data)
         HairData.Strip[] strips = [.. hair?.Strips ?? [], .. beard?.Strips ?? []];
         float drop = Math.Max(0, strips.Sum(Triangles) - MostTriangles) / Math.Max(1f, strips.Where(s => s.Rank > 0).Sum(Triangles));
         if (hair is not null) Lay(part, head, hair, drop, r.Unit("hair_length"), r.Unit("hair_volume"), HairPart);
-        if (beard is not null) Lay(part, head, beard, drop, r.Unit("beard_length"), r.Unit("beard_length"), BeardPart);
+        if (beard is not null) Lay(part, head, beard, drop, r.Unit("beard_length"), r.Unit("beard_length"), BeardPart, hair is { Swell: true } ? 1.35f : 1);
         if (data.Find("brow", Schema.BrowShapes[r["brow_shape"]]) is { } brows) Lay(part, head, brows, 0, 1, 0.5f, BrowPart, 1 + 0.45f * r.Centred("brows"));
         Lashes.Add(part, body, shaped, data.Tiles.First(t => t.Name == "lash"), data.Tiles.First(t => t.Name == "dense"), r.Unit("lashes"));
         return part;
@@ -89,7 +89,8 @@ public sealed class Hairdresser(BodyData body, HairData data)
 
     /// <summary>1 where hair ends on the skin, 0 further in: there fewer hairs grow, and each begins at its own place.</summary>
     private static float Thin(Vector3 root, float kind) =>
-        kind == HairPart ? FaceMap.Smooth(0.016f, -0.001f, FaceMap.Scalp(root)) : kind == BeardPart ? FaceMap.Smooth(0.95f, 0.25f, FaceMap.Beard(root)) : 0;
+        kind == HairPart ? FaceMap.Smooth(0.016f, -0.001f, FaceMap.Scalp(root)) : kind == BeardPart ? FaceMap.Smooth(0.95f, 0.25f, FaceMap.Beard(root))
+        : 0.8f * Math.Max(FaceMap.Smooth(0.021f, 0.011f, Math.Abs(root.X)), FaceMap.Smooth(0.042f, 0.056f, Math.Abs(root.X)));
 
     private void Ribbon(MeshPart part, HairFit.Head head, HairData.Style style, in HairData.Strip s, Vector3[] at, Vector3[] outward, float[] above, float cut, Vector3 shift, float kind, float size)
     {
@@ -103,7 +104,7 @@ public sealed class Hairdresser(BodyData body, HairData data)
         Vector3 last = default;
         // a hair goes where its root goes
         int carrier = kind == HairPart ? 0 : 1 + head.FacePoint(style, s.First);
-        float thin = woven ? 0 : Thin(style.Points[s.First].At, kind);
+        float thin = woven ? 0 : Thin(style.Points[s.First].At, kind) * (tile.Name == "baby" ? 0.4f : 1);
         for (int k = 0; k < s.Count; k++)
         {
             float t = k / (s.Count - 1f), place = t * cut * (s.Count - 1);

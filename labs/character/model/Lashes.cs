@@ -7,7 +7,7 @@ public static class Lashes
 {
     /// <summary>What the hair material reads from Paint.y.</summary>
     public const float Part = 0.75f;
-    private const int Upper = 23, Lower = 13;
+    private const int Upper = 23, Lower = 17;
 
     public static void Add(MeshPart part, BodyData body, ShapedBody shaped, HairData.Tile tile, HairData.Tile full, float length)
     {
@@ -24,10 +24,10 @@ public static class Lashes
                 Vector3 root = Lids.Along(shaped, lid.Roots, t), way = Vector3.Normalize(root - BodyMeshes.Eye(shaped, lid.Left).Centre);
                 Vector3 along = Vector3.Normalize(Lids.Along(shaped, lid.Roots, t + 0.04f) - Lids.Along(shaped, lid.Roots, t - 0.04f));
                 // longest towards the outer corner, and there they lean outwards
-                float size = (lid.Upper ? 0.0068f + 0.0034f * MathF.Sin(MathF.Min(1, t * 1.15f) * 2.2f) : 0.0036f) * (0.45f + 0.9f * length) * (lid.Upper ? 0.8f + 0.4f * chance : 0.5f + chance);
-                way = Vector3.Normalize(way + along * (0.9f * (t - 0.42f) + 0.5f * (chance - 0.5f)) + new Vector3(0, lid.Upper ? -0.15f : -0.10f, 0.70f));
+                float size = (lid.Upper ? 0.0068f + 0.0034f * MathF.Sin(MathF.Min(1, t * 1.15f) * 2.2f) : 0.0036f) * (0.45f + 0.9f * length) * (lid.Upper ? 0.8f + 0.4f * chance : 0.35f + 1.1f * chance);
+                way = Vector3.Normalize(way + along * (0.9f * (t - 0.42f) + 0.5f * (chance - 0.5f)) + new Vector3(0, lid.Upper ? -0.15f : -0.45f, lid.Upper ? 0.70f : 0.40f));
                 Vector3 up = new(0, lid.Upper ? 1 : -1, 0);
-                Card(part, head, At(t), tile, root, way, up * (lid.Upper ? 0.95f : 0.40f), along, size, lid.Upper ? 0.0026f : 0.0018f, chance);
+                Card(part, head, At(t), tile, root, way, up * (lid.Upper ? 0.95f : 0.40f), along, size, lid.Upper ? 0.0026f : 0.0011f, chance, lid.Upper ? 0 : 0.7f);
             }
             Line(part, head, At, full, shaped, lid);
         }
@@ -45,7 +45,7 @@ public static class Lashes
         }
     }
 
-    private static void Card(MeshPart part, Bind bind, Hang hang, HairData.Tile tile, Vector3 root, Vector3 way, Vector3 curl, Vector3 along, float size, float width, float chance)
+    private static void Card(MeshPart part, Bind bind, Hang hang, HairData.Tile tile, Vector3 root, Vector3 way, Vector3 curl, Vector3 along, float size, float width, float chance, float thin)
     {
         const int steps = 3;
         int first = part.Points.Count;
@@ -56,7 +56,7 @@ public static class Lashes
             foreach (float x in new[] { -0.5f, 0.5f })
                 part.Add(new MeshPoint
                 {
-                    At = p + along * x * width * (1 + 0.25f * t), Normal = n, Along = dir, Bind = bind, Uv2 = new Vector2(hang.Second, 1),
+                    At = p + along * x * width * (1 + 0.25f * t), Normal = n, Along = dir, Bind = bind, Uv2 = new Vector2(hang.Second, 1 + thin),
                     Uv = new Vector2(float.Lerp(tile.From.X, tile.To.X, x + 0.5f), float.Lerp(tile.From.Y, tile.To.Y, 0.04f + 0.96f * t)), Paint = new Vector4(chance, Part, t, hang.Blink), Place = new Vector4(root, hang.First),
                 });
         }

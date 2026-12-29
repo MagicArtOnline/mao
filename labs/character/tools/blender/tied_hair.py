@@ -8,11 +8,16 @@ from groom import ARCH, DOWN, FLAT, SHORTENS, STAYS, Groom
 from head import scalp, smooth, unit
 
 
+def sideburn(p) -> np.ndarray:
+    """The short hair in front of the ear, which no band catches: drawn back it would run through the ear."""
+    return (p[:, 1] < 0.738) & (p[:, 2] > 0.040)
+
+
 def drawn_to(g: Groom, knot: np.ndarray, lift: float, keep=None, counts=(190, 200, 60), tiles=("dense", "middle", "wisp"), line=None) -> None:
     """All hair lies close and runs to a knot."""
     g.cut = STAYS
     for layer, count in enumerate(counts):
-        for p, n in zip(*g.head.spread(g.head.scalp_triangles, count, 31 + layer, lambda p: (scalp(p) > 0.001) & (keep(p) if keep else True))):
+        for p, n in zip(*g.head.spread(g.head.scalp_triangles, count, 31 + layer, lambda p: (scalp(p) > 0.001) & ~sideburn(p) & (keep(p) if keep else True))):
             way = np.linalg.norm(knot - p)
             if way < 0.018:
                 continue
@@ -21,19 +26,19 @@ def drawn_to(g: Groom, knot: np.ndarray, lift: float, keep=None, counts=(190, 20
 
             def flow(q, t, off=off, p=p):
                 # round the ear, not through it
-                ear = smooth(0.030, 0.012, np.hypot(q[1] - 0.722, q[2] - 0.052)) if abs(q[0]) > 0.055 else 0
+                ear = smooth(0.038, 0.018, np.hypot(q[1] - 0.722, q[2] - 0.052)) if abs(q[0]) > 0.055 else 0
                 part = np.array([np.sign(p[0] - line) * 0.9, 0, 0]) * smooth(0.25, 0.0, t) if line is not None else 0
-                return unit(knot - q) + off + part + np.array([0, 0.9 * ear, -0.2 * ear])
+                return unit(knot - q) + off + part + np.array([0, 1.4 * ear, -0.2 * ear])
 
             path = g.grow(p, n, way * 1.45, flow, lambda t: 0.001 + up * np.sin(min(1, t * 1.6) * 1.5708), hold=0.7, step=0.006, stop=lambda q: np.linalg.norm(q - knot) < 0.011)
             if len(path) >= 4:
                 g.strip(path, 7, (0.020, 0.016, 0.008)[layer], tiles[layer], ARCH if layer < 2 else FLAT, layer, g.rng.normal(0, 0.10), root=0.8, tip=0.55)
     # a closed row of roots along the edge, and fine hairs that run in with them
-    for p, n in zip(*g.head.spread(g.head.scalp_triangles, 110, 37, lambda p: (np.abs(scalp(p) - 0.003) < 0.0028) & (keep(p) if keep else True), 0.7)):
+    for p, n in zip(*g.head.spread(g.head.scalp_triangles, 110, 37, lambda p: (np.abs(scalp(p) - 0.003) < 0.0028) & ~sideburn(p) & (keep(p) if keep else True), 0.7)):
         way = np.linalg.norm(knot - p)
         path = g.grow(p, n, min(0.075, way), lambda q, t: unit(knot - q) + g.rng.normal(0, 0.03, 3), lambda t: 0.0012 + 0.6 * lift * smooth(0, 0.6, t), hold=0.7, step=0.005)
         g.strip(path, 6, 0.017, "middle", ARCH, 1, 0, root=0.8, tip=0.7)
-    hairline(g, 170, 0.026, lambda q, t: knot - q, depth=0.006)
+    hairline(g, 340, 0.026, lambda q, t: DOWN + 0.2 * unit(knot - q) if sideburn(q[None])[0] else knot - q, depth=0.007)
     g.cut = SHORTENS
 
 
@@ -86,14 +91,14 @@ def tied_back(g: Groom) -> None:
     face_strands(g)
 
 
-def face_strands(g: Groom, count: int = 26, length: float = 0.085) -> None:
+def face_strands(g: Groom, count: int = 18, length: float = 0.075) -> None:
     """A few fine strands at the temples that the band did not catch."""
     g.cut = STAYS
     for p, n in zip(*g.head.spread(g.head.scalp_triangles, count, 47, lambda p: (np.abs(scalp(p) - 0.003) < 0.004) & (np.abs(p[:, 0]) > 0.040) & (p[:, 2] > 0.055), 0.2)):
         side, off = np.sign(p[0]), g.rng.normal(0, 0.12, 3)
         path = g.grow(p, n, length * g.rng.uniform(0.4, 1.0), lambda q, t: np.array([side * 0.35 * (1 - 2 * t), -1, 0.30 * (1 - 2.2 * t)]) + off,
-                      lambda t: 0.001 + 0.007 * np.sin(t * 2.4), hold=0.35, step=0.005)
-        g.strip(path, 7, 0.0055, "wisp", FLAT, 2, g.rng.normal(0, 0.3), root=1, tip=0.4)
+                      lambda t: 0.001 + 0.004 * np.sin(t * 2.4), hold=0.35, step=0.005)
+        g.strip(path, 7, 0.0085, "wisp", FLAT, 2, g.rng.normal(0, 0.3), root=1, tip=0.4)
     g.cut = SHORTENS
 
 

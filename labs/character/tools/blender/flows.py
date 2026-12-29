@@ -55,6 +55,11 @@ def parting(g: Groom, line: float, apart: float = 0.0045) -> tuple[np.ndarray, n
     return np.array(points), np.array(normals)
 
 
+def edge_row(g: Groom, count: int, seed: int = 19):
+    """A closed row at the forehead and temples, or skin shows between locks that part there."""
+    return zip(*g.head.spread(g.head.scalp_triangles, count, seed, lambda p: (np.abs(scalp(p) - 0.006) < 0.003) & (p[:, 2] > 0.045), 0.6))
+
+
 def rooted(g: Groom, count: int, seed: int, keep, line: float | None, apart: float = 0.0045):
     """Roots all over the scalp, and for the closed layer (line given) also along the parting."""
     p, n = g.head.spread(g.head.scalp_triangles, count, seed, keep)

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from flows import face_guard, fan, front_of, hairline, rooted
+from flows import edge_row, face_guard, fan, front_of, hairline, rooted
 from groom import ARCH, FLAT, SHORTENS, STAYS, Groom, Lock
 from head import scalp, smooth, unit
 
@@ -24,7 +24,10 @@ def loose(g: Groom, line: float, end: float, lift: float, tiles: tuple[str, str,
     """Hair that falls from a parting to the height `end`; at the middle of the length slider a fifth is cut off. `layers`: how much shorter upper hair is; `inward`: ends turn to the neck."""
     locks = []
     for layer, (count, tile, wide) in enumerate(zip(counts, tiles, widths)):
-        for p, n in rooted(g, count, 11 + layer, lambda p: scalp(p) > 0.002, line if layer == 0 else None):
+        roots = list(rooted(g, count, 11 + layer, lambda p: scalp(p) > 0.002, line if layer == 0 else None))
+        if layer == 1:
+            roots += edge_row(g, 70)
+        for p, n in roots:
             if skip is not None and skip(p):
                 continue
             away, high, front = (1.0 if p[0] > line else -1.0), float(smooth(0.70, 0.845, p[1])), front_of(p)
@@ -38,26 +41,26 @@ def loose(g: Groom, line: float, end: float, lift: float, tiles: tuple[str, str,
             def flow(q, t, away=away, front=front, behind=behind, off=off, phase=phase, chest=chest, wide_at=wide_at, down=down):
                 on_top = smooth(0.785, 0.83, q[1])
                 over = unit(np.array([away, -0.20, -0.25 - 0.45 * front])) * (1 - behind) + down * behind
-                fall = np.array([away * 0.04 * (1 - behind), -1, -0.36 * front * smooth(0.70, 0.76, q[1])])
+                fall = np.array([away * (0.04 - 0.24 * smooth(0.750, 0.700, q[1])) * (1 - behind), -1, -0.36 * front * smooth(0.70, 0.76, q[1])])
                 low = smooth(0.715, 0.66, q[1])
                 rest = lane(q, away, chest, wide_at) if end < 0.55 else np.array([-q[0] * 9 * inward, -1, (0.035 - q[2]) * 9 * inward])
                 sway = curl * np.array([np.sin(t * 15 + phase), 0, np.cos(t * 13 + phase)]) * smooth(0.2, 0.5, t)
                 return unit(unit(fall) * (1 - low) + unit(rest) * low) * (1 - on_top) + unit(over) * on_top + off * (1 - 0.6 * low) + sway
 
             path = g.grow(p, n, 0.62, flow, lambda t: 0.001 + up * smooth(0, 0.13, t), hold=0.45, step=0.0075,
-                          guard=face_guard(away, 0.064 + 0.007 * chance), stop=lambda q: q[1] < stop_at)
+                          guard=face_guard(away, 0.065 + 0.012 * chance), stop=lambda q: q[1] < stop_at)
             if len(path) >= 4:
-                locks.append(Lock(path, points, wide * g.rng.uniform(0.85, 1.15), tile, ARCH if layer == 0 else FLAT, layer, g.rng.normal(0, 0.14), 0.8, 0.6, 1.4))
+                locks.append(Lock(path, points + (0, 3, 5)[layer], wide * g.rng.uniform(0.85, 1.15), tile, ARCH if layer == 0 else FLAT, layer, g.rng.normal(0, 0.14), 0.8, 0.6, 1.3))
     g.lay(locks, clumps, together)
-    hairline(g, 150, 0.022, lambda q, t: np.array([np.sign(q[0] - line) * 0.8, 0.1 if q[1] > 0.77 else -1, -0.7]))
+    hairline(g, 260, 0.028, lambda q, t: np.array([np.sign(q[0] - line) * 0.8, 0.1 if q[1] > 0.77 else -1, -0.7]))
 
 
-def fringe(g: Groom, low: float, seed: int = 41, count: int = 78, wide: float = 0.047, part: float = 0.25) -> None:
+def fringe(g: Groom, low: float, seed: int = 41, count: int = 84, wide: float = 0.052, part: float = 0.25) -> None:
     """Thin strands over the forehead, through which it shows; longer towards the temples."""
     locks = []
     for p, n in zip(*g.head.spread(g.head.scalp_triangles, count, seed, lambda p: (scalp(p) > 0.002) & (p[:, 2] > 0.080) & (np.abs(p[:, 0]) < wide))):
         chance, off, out = g.rng.random(), g.rng.normal(0, 0.06, 3), p[0] / 0.05
-        stop_at = low - 0.45 * max(0.0, abs(p[0]) - 0.026) + 0.012 * chance ** 2
+        stop_at = low - 0.45 * max(0.0, abs(p[0]) - 0.026) + 0.026 * g.rng.random() ** 2
         path = g.grow(p, n, 0.16, lambda q, t, off=off, out=out: np.array([part * out + 0.25 * out * t, 0.25 - 1.5 * smooth(0.05, 0.45, t), 1.0 * smooth(0.6, 0.0, t) - 0.12]) + off,
                       lambda t, chance=chance: 0.001 + (0.004 + 0.006 * chance) * smooth(0, 0.3, t), hold=0.5, step=0.005, stop=lambda q: q[1] < stop_at)
         if len(path) >= 4:
@@ -87,4 +90,4 @@ def short_wavy(g: Groom) -> None:
 def bob(g: Groom) -> None:
     loose(g, 0.0, 0.590, 0.015, ("dense", "middle", "wisp"), counts=(150, 230, 80), points=10, inward=1.0, together=0.3,
           skip=lambda p: p[2] > 0.092 and abs(p[0]) < 0.040)
-    fringe(g, 0.752)
+    fringe(g, 0.7520)
