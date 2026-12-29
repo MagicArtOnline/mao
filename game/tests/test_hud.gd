@@ -1,6 +1,7 @@
 extends SceneTree
 ## The HUD and the shared interface parts (ui/), headless: the lab's own keys and casts drive them, and what they show must be
 ## what the model says. How they LOOK is for tools/screenshot.
+const Rules = preload("res://scripts/focus_rules.gd")
 const World = preload("res://scenes/world.tscn")
 const Controls = preload("res://scripts/controls.gd")
 const Text = preload("res://scripts/workbench_text.gd")
@@ -116,12 +117,10 @@ func _play_section(scene) -> void:
 	stack.queue_free()
 	# aim at amber as the mouse would, and let the lab's own ray decide
 	scene.camera.look_at(scene.objects.amber.global_position)
-	await physics_frame
-	await physics_frame
-	check(scene.last_target == "amber" and hud.reticle.state == (Reticle.REACH if scene.last_contact else Reticle.FAR) and "amber" in hud.visible_tags(), "the aimed stone gets its name tag and the crosshair answers")
+	for i in ceili(Rules.DWELL * Engine.physics_ticks_per_second) + 2: await physics_frame
+	check(scene.last_target == "amber" and hud.reticle.state == (Reticle.REACH if scene.last_contact else Reticle.FAR) and "amber" in hud.visible_tags(), "the stone that is looked at gets its name tag and the crosshair answers")
 	scene.camera.look_at(scene.camera.global_position + Vector3(0.1, 5, 0.1))
-	await physics_frame
-	await physics_frame
+	for i in ceili(Rules.LINGER * Engine.physics_ticks_per_second) + 2: await physics_frame
 	check(hud.reticle.state == Reticle.IDLE and hud.visible_tags().is_empty(), "looking at the sky: plain crosshair, no tags")
 
 # ------------------------------------------------------------------ the workbench board

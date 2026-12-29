@@ -2,6 +2,7 @@
 // always turned to the camera and covers only the part of the path between tail and head.
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, skip_vertex_transform, shadows_disabled, fog_disabled;
+#include "res://look/reading/dead.gdshaderinc"
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 p0;
 uniform vec3 p1;
@@ -56,6 +57,6 @@ void fragment() {
 	float core = pow(body, 2.5) * smoothstep(0.35, 1.0, along);
 	vec3 tint = mix(body_color.rgb, turn_color.rgb, smoothstep(1.0 - turned, 1.25 - turned, along + 0.25 * turned));
 	float a = body * strength * near_fade * smoothstep(1.0, 0.75, abs(side));
-	ALBEDO = mix(tint, core_color.rgb, core * 0.75) * gain * (0.55 + 0.9 * core) * a;
+	ALBEDO = drained(mix(tint, core_color.rgb, core * 0.75) * gain * (0.55 + 0.9 * core) * a, MAGIC_KEEP);
 	ALPHA = a * 0.72;
 }

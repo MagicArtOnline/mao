@@ -9,6 +9,7 @@ const Scenery = preload("res://look/voxel/scenery.gd")
 const PlainProps = preload("res://look/plain_props.gd")
 const Rig = preload("res://look/toon/toon_rig.gd")
 const TOON_SHADER = preload("res://look/toon/toon.gdshader")
+const CLEAR_SHADER = preload("res://look/toon/toon_clear.gdshader")
 const OUTLINE_SHADER = preload("res://look/toon/outline.gdshader")
 const FLORA_SHADER = preload("res://look/toon/flora.gdshader")
 const CHUNK := 16
@@ -230,6 +231,7 @@ func _water(host: Node3D) -> Node3D:
 	instance.name = "pond"
 	instance.mesh = painted
 	var material := _toon(Color.WHITE, false)
+	material.shader = CLEAR_SHADER
 	material.set_shader_parameter("alpha", 0.72)
 	material.set_shader_parameter("rim_amount", 0.5)
 	instance.material_override = material

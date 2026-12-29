@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+#include "res://look/reading/dead.gdshaderinc"
 #include "wind.gdshaderinc"
 uniform sampler2D noise_tex : repeat_enable;
 uniform float power = 3.2;
@@ -30,6 +31,6 @@ void fragment() {
 	float heat = f * (1.15 - p.y * 0.75);
 	vec3 c = mix(vec3(0.85, 0.10, 0.015), vec3(1.0, 0.38, 0.06), smoothstep(0.15, 0.55, heat));
 	c = mix(c, vec3(1.0, 0.78, 0.42), smoothstep(0.55, 1.0, heat));
-	ALBEDO = c * f * power;
+	ALBEDO = drained(c * f * power, 0.0);
 	ALPHA = f * 0.55;
 }

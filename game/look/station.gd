@@ -32,6 +32,8 @@ var _fx: SpellFx
 var _character := Callable()
 ## Scenery that is also a target, by id: the meshes its heat shows on.
 var drawn := {}
+## Small parts of that scenery that no heat shows on: panes, lamps, instruments.
+var fittings := {}
 
 func id() -> String: return "station"
 func title() -> String: return "Measuring station (designed shapes, real light; procedural)"
@@ -86,6 +88,7 @@ func _build_scenery(host: Node3D, built: Dictionary) -> void:
 	var camp := Camp.new(scenery, paint, land)
 	camp.build()
 	drawn = {"wall": buildings.hut_work, "mast": buildings.mast_work, "rock": [camp.split_rock], "hearth": camp.hearth, "potside": [camp.pot]}
+	fittings = {"wall": buildings.hut_fittings, "mast": buildings.mast_fittings}
 	var plants := Plants.new(scenery, paint, land)
 	plants.trees()
 	if daylight != null: daylight.adopt([buildings, camp, plants], buildings.window)
@@ -135,6 +138,9 @@ func cell_material() -> Material: return paint.shared("cells")
 func build_prop(body: Node3D, prop_id: String, size: Vector3) -> Object:
 	if prop_id in ["amber", "slate"]: return Stones.build(paint, body, prop_id, size)
 	return Objects.build(paint, body, prop_id, size, drawn.get(prop_id, []))
+
+func parts_of(prop_id: String, body: Node3D) -> Array:
+	return super.parts_of(prop_id, body) + drawn.get(prop_id, []) + fittings.get(prop_id, [])
 
 func site_margin() -> int: return Earth.MARGIN
 func has_own_ground() -> bool: return true

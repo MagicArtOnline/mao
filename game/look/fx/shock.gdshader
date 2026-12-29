@@ -2,6 +2,7 @@
 // little pale vapour out of the air. Compatibility has no bending, only the vapour.
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform, specular_disabled, diffuse_lambert_wrap, shadows_disabled, fog_disabled;
+#include "res://look/reading/dead.gdshaderinc"
 #include "matter_light.gdshaderinc"
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
@@ -52,7 +53,7 @@ void fragment() {
 	// vapour is lit like any other matter; the bent picture behind it is already lit
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	ALBEDO = body_color.rgb;
+	ALBEDO = drained(body_color.rgb, 0.0);
 	ALPHA = mist;
 #else
 	float push = (band + veil * 0.35) * bend * near;
@@ -62,8 +63,8 @@ void fragment() {
 	behind *= 1.0 + (0.5 - smoothstep(0.80, 0.95, ring)) * 0.35 * push;
 	float seen = max(smoothstep(0.0, 0.15, push), mist);
 	float share = mist / max(seen, 0.001);
-	ALBEDO = body_color.rgb * share;
-	EMISSION = behind * (1.0 - share);
+	ALBEDO = drained(body_color.rgb * share, 0.0);
+	EMISSION = drained(behind * (1.0 - share), 0.0);
 	ALPHA = seen;
 #endif
 }

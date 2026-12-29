@@ -2,6 +2,7 @@
 // the object, on whatever surface is behind it; nothing outside the object's own box is touched.
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, depth_test_disabled, cull_front, shadows_disabled, fog_disabled;
+#include "res://look/reading/dead.gdshaderinc"
 #include "surface.gdshaderinc"
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform mat4 to_local;           // world to the object
@@ -65,8 +66,9 @@ void fragment() {
 #else
 		lift = 0.22;
 #endif
-		a *= 0.8;
+		// in a closer look the wave of the grey says it (look/reading), and the band would show on the ground behind the thing
+		a *= 0.8 * step(mao_drain, 0.0);
 	}
-	ALBEDO = color * lift * a;
+	ALBEDO = drained(color * lift * a, MAGIC_KEEP);
 	ALPHA = clamp(max(sweep >= 0.0 ? 0.0 : a * 0.5, dark * inside), 0.0, 1.0);
 }

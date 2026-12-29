@@ -5,6 +5,8 @@ var window: StandardMaterial3D
 ## What a spell can heat (objects.gd): the hut's timber, roof and stones, and the mast.
 var hut_work: Array = []
 var mast_work: Array = []
+var hut_fittings: Array = []
+var mast_fittings: Array = []
 var _at: Transform3D
 
 ## A one-room hut of thick, slightly crooked timber under a sagging shingle roof; door, two lit windows, chimney, lantern.
@@ -156,8 +158,8 @@ func hut() -> void:
 	window.emission = Color(1.0, 0.52, 0.18)
 	var pane := QuadMesh.new()
 	pane.size = Vector2(0.84, 0.78)
-	add(pane, window, _at * Transform3D(Basis(), Vector3(1.11, 1.3, d * 0.5 + 0.01)), false)
-	add(pane, window, _at * Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-w * 0.5 - 0.01, 1.3, 0)), false)
+	hut_fittings.append(add(pane, window, _at * Transform3D(Basis(), Vector3(1.11, 1.3, d * 0.5 + 0.01)), false))
+	hut_fittings.append(add(pane, window, _at * Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-w * 0.5 - 0.01, 1.3, 0)), false))
 	var lan := Kit.new(3)
 	var lt := Vector3(0.52, 1.72, d * 0.5 + 0.52)
 	lan.rod(lt + Vector3(0, 0.34, -0.5), lt + Vector3(0, 0.34, 0.06), 0.022, Color("3a3632"))
@@ -167,13 +169,13 @@ func hut() -> void:
 	for k in 4:
 		var a := TAU * k / 4 + 0.4
 		lan.rod(lt + Vector3(cos(a) * 0.085, -0.11, sin(a) * 0.085), lt + Vector3(cos(a) * 0.085, 0.10, sin(a) * 0.085), 0.008, Color("4a4038"), 4)
-	add(lan.mesh(), paint.mat("wood", {"grain": 0.0, "rough": 0.5, "metal": 0.6}), _at, false)
+	hut_fittings.append(add(lan.mesh(), paint.mat("wood", {"grain": 0.0, "rough": 0.5, "metal": 0.6}), _at, false))
 	var bulb := SphereMesh.new()
 	bulb.radius = 0.05
 	bulb.height = 0.13
 	bulb.radial_segments = 10
 	bulb.rings = 6
-	add(bulb, window, _at * Transform3D(Basis(), lt - Vector3(0, 0.03, 0)), false)
+	hut_fittings.append(add(bulb, window, _at * Transform3D(Basis(), lt - Vector3(0, 0.03, 0)), false))
 	light(_at * Vector3(-0.2, 1.75, -0.1), Color(1.0, 0.62, 0.30), 5.5, 3.6, 0.8)
 	light(_at * (lt + Vector3(0, -0.04, 0.12)), Color(1.0, 0.64, 0.32), 5.0, 1.8, 0.0)
 	puffs(_at * Vector3(2.55, 4.85, -0.75), {"amount": 26, "life": 7.0, "radius": 0.10, "speed": 0.7, "size": Vector2(0.4, 0.7), "grow": 3.6, "params": {"density": 0.20}})
@@ -232,7 +234,7 @@ func mast() -> void:
 	m.ring(Transform3D(Basis(Vector3.BACK, 0.95) * Basis(Vector3.RIGHT, 0.3), head), 0.53, 0.022, bronze)
 	m.lathe(Transform3D(Basis(), head), PackedVector2Array([Vector2(0, 0.13), Vector2(0.09, 0.09), Vector2(0.13, 0), Vector2(0.09, -0.09), Vector2(0, -0.13)]), 12, bronze)
 	m.rod(head - Vector3.UP * 0.55, head + Vector3.UP * 0.75, 0.02, bronze)
-	add(m.mesh(), paint.mat("wood", {"grain": 0.0, "rough": 0.42, "metal": 0.75}), Transform3D.IDENTITY, false)
+	mast_fittings.append(add(m.mesh(), paint.mat("wood", {"grain": 0.0, "rough": 0.42, "metal": 0.75}), Transform3D.IDENTITY, false))
 	# spinning cups on the middle yard, wind vane on the lower one
 	var spinner := Node3D.new()
 	spinner.position = base + Vector3(0.08, 8.35, 0.04) + Vector3(cos(2.1), 0, sin(2.1)) * -1.12
@@ -246,7 +248,7 @@ func mast() -> void:
 		cups.rod(Vector3.ZERO, e, 0.012, bronze, 5)
 		cups.lathe(Transform3D(Basis(Vector3(cos(a), 0, sin(a)), PI * 0.5), e), PackedVector2Array([Vector2(0.0, -0.10), Vector2(0.07, -0.07), Vector2(0.10, 0.0), Vector2(0.09, 0.0), Vector2(0.0, -0.08)]), 10, bronze)
 	var metal := paint.mat("wood", {"grain": 0.0, "rough": 0.42, "metal": 0.75})
-	add(cups.mesh(), metal, Transform3D(), false, spinner)
+	mast_fittings.append(add(cups.mesh(), metal, Transform3D(), false, spinner))
 	var vane := Node3D.new()
 	vane.position = base + Vector3(0.08, 5.65, 0.04) + Vector3(cos(0.5), 0, sin(0.5)) * -1.42
 	root.add_child(vane)

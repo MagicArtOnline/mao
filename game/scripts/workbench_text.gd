@@ -27,7 +27,7 @@ const S := {
 	"action_done": "%s applied (-%d mana)",
 	"in_reach": "in reach", "out_of_reach": "out of reach, move closer", "something_between": "something is in the way",
 	"band_cool": "cool", "band_warm": "warm", "band_hot": "hot",
-	"read_out_of_reach": "%s: move closer to read",
+	"read_out_of_reach": "%s: move closer to read", "read_blocked": "Something is in the way of the hand",
 	"prompt_look": "Click to look around", "prompt_cast": "Cast %s", "prompt_read": "Look closely", "prompt_read_end": "Look away", "prompt_approach": "Approach an exposed terrain face",
 	"material_stone": "stone", "material_wood": "wood", "material_metal": "metal", "material_clay": "clay", "material_cloth": "cloth",
 	"inspect_material": "Made of", "inspect_warmth": "WARMTH", "inspect_sensed": "Sensed by", "inspect_by_touch": "touch", "inspect_when": "When",
