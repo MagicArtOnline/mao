@@ -8,6 +8,7 @@ godot-mono --headless --path game --import                  # once
 tools/screenshot/run.sh [OUT_DIR]                           # default: tools/screenshot/out (git-ignored)
 SHOT_ONLY=lab_idle,wb_empty tools/screenshot/run.sh         # a subset
 SHOT_SIZE=1920x1080 tools/screenshot/run.sh                 # another window size (default 1280x720)
+SHOT_LIMIT=300 tools/screenshot/run.sh                     # stop after so many seconds (default 900): the engine sometimes does not end
 ```
 
 `SHOT_RENDERER=forward_plus` uses Godot's Forward+ renderer on software Vulkan (lavapipe; Ubuntu: `apt-get install

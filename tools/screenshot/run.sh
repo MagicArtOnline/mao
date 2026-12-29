@@ -30,7 +30,8 @@ case "$RENDERER" in
   *) echo "SHOT_RENDERER must be compatibility or forward_plus, not '$RENDERER'" >&2; exit 2 ;;
 esac
 mkdir -p "$OUT"
+# With the software Vulkan the engine sometimes never ends after the last picture; SHOT_LIMIT (seconds) stops it, with exit code 124.
 # A throwaway user dir keeps every save untouched; LIBGL_ALWAYS_SOFTWARE forces llvmpipe.
 SHOT_OUT="$OUT" SHOT_SIZE="$SIZE" SHOT_RENDERER="$RENDERER" LIBGL_ALWAYS_SOFTWARE=1 XDG_DATA_HOME="$(mktemp -d)" \
   xvfb-run -a -s "-screen 0 ${SIZE}x24" \
-  "$G" --path "$ROOT/game" "${flags[@]}" --fixed-fps 60 --resolution "$SIZE" -s "$ROOT/tools/screenshot/${SHOT_DRIVER:-driver}.gd"
+  timeout -k 5 "${SHOT_LIMIT:-900}" "$G" --path "$ROOT/game" "${flags[@]}" --fixed-fps 60 --resolution "$SIZE" -s "$ROOT/tools/screenshot/${SHOT_DRIVER:-driver}.gd"

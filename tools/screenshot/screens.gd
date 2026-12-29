@@ -45,9 +45,6 @@ func _run() -> void:
 		await process_frame
 	await _bag()
 	print("DONE screens")
-	shell.queue_free()  # as the game itself does it: the world ends first, then the engine
-	RenderingServer.render_loop_enabled = true
-	for i in 5: await process_frame
 	quit()
 
 ## The bag with what a first walk brings home, at some of its things; "bag_few" as it is at the start.
