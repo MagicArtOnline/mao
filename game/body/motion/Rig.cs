@@ -20,6 +20,8 @@ public sealed class Rig
     private readonly Vector3[] _rest;
     private readonly Quaternion[] _turn;
     private readonly Vector3[] _at;
+    /// <summary>The eyes hang on the head; the living face turns them (body/figure/LivingFace.cs).</summary>
+    private readonly bool[] _eye;
     private readonly int _root, _pelvis, _spine1, _spine2, _spine3, _neck, _head;
     private readonly Limb _left, _right;
 
@@ -27,7 +29,7 @@ public sealed class Rig
 
     private sealed class Limb
     {
-        public int Side, Clavicle, Upper, Fore, Hand, Thigh, Calf, Foot, Ball, Eye;
+        public int Side, Clavicle, Upper, Fore, Hand, Thigh, Calf, Foot, Ball;
         public readonly int[,] Finger = new int[4, 3];
         public readonly int[] Thumb = new int[3];
         public Vector3 Fingers, Palm, Heel, Toe;
@@ -38,8 +40,10 @@ public sealed class Rig
         _skeleton = skeleton;
         int count = skeleton.GetBoneCount();
         (_parent, _rest, _turn, _at) = (new int[count], new Vector3[count], new Quaternion[count], new Vector3[count]);
+        _eye = new bool[count];
         for (int b = 0; b < count; b++)
         {
+            _eye[b] = skeleton.GetBoneName(b).StartsWith("eye_");
             _parent[b] = skeleton.GetBoneParent(b);
             _rest[b] = skeleton.GetBoneGlobalRest(b).Origin;
         }
@@ -66,7 +70,7 @@ public sealed class Rig
         var limb = new Limb
         {
             Side = sign, Clavicle = Bone("clavicle_" + side), Upper = Bone("upperarm_" + side), Fore = Bone("lowerarm_" + side), Hand = Bone("hand_" + side),
-            Thigh = Bone("thigh_" + side), Calf = Bone("calf_" + side), Foot = Bone("foot_" + side), Ball = Bone("ball_" + side), Eye = _skeleton.FindBone("eye_" + side),
+            Thigh = Bone("thigh_" + side), Calf = Bone("calf_" + side), Foot = Bone("foot_" + side), Ball = Bone("ball_" + side),
         };
         for (int f = 0; f < 4; f++)
             for (int k = 0; k < 3; k++) limb.Finger[f, k] = Bone($"{Fingers[f]}_0{k + 1}_{side}");
@@ -105,8 +109,6 @@ public sealed class Rig
         SolveArm(_right, f.RightArm, chest);
         SolveLeg(_left, f.LeftLeg);
         SolveLeg(_right, f.RightLeg);
-        if (_left.Eye >= 0) Put(_left.Eye, head);
-        if (_right.Eye >= 0) Put(_right.Eye, head);
     }
 
     private void Put(int bone, Quaternion turn)
@@ -189,7 +191,7 @@ public sealed class Rig
     public void Show(Quaternion tilt)
     {
         for (int b = 0; b < _turn.Length; b++)
-            if (b != _root) _skeleton.SetBonePoseRotation(b, _parent[b] < 0 ? _turn[b] : (_turn[_parent[b]].Inverse() * _turn[b]).Normalized());
+            if (b != _root && !_eye[b]) _skeleton.SetBonePoseRotation(b, _parent[b] < 0 ? _turn[b] : (_turn[_parent[b]].Inverse() * _turn[b]).Normalized());
         _skeleton.SetBonePosePosition(_pelvis, _at[_pelvis] - _at[_root]);
         Vector3 pivot = _at[_pelvis];
         _skeleton.SetBonePoseRotation(_root, tilt);

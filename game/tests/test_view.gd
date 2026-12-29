@@ -285,7 +285,7 @@ func _the_body() -> void:
 	check(skeleton.find_bone("pelvis") >= 0 and skeleton.get_bone_count() >= 53, "the body has the 53 bones of the character")
 	check(lab.avatar.body.triangles() <= MOST_TRIANGLES, "and at most %d triangles (%d)" % [MOST_TRIANGLES, lab.avatar.body.triangles()])
 	check(lab.avatar.body._surface.mesh.get_surface_count() <= MOST_DRAWS, "drawn in few pieces")
-	check(not lab.avatar.body.wear(""), "a preset says that it cannot wear another record")
+	check(not lab.avatar.body.wear(""), "a body says that it cannot wear what is no record")
 	# it turns to where it goes, and to the aim when it acts
 	await _view(true)
 	await _stand(Vector3(0, 0.95, 4), PI)

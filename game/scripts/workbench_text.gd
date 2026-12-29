@@ -190,6 +190,7 @@ const REASONS := {
 	"lab_state_invalid": "The saved lab state is invalid",
 	"terrain_refused": "The saved terrain was refused",
 	"material_mismatch": "Retained material does not match the terrain edits",
+	"person_refused": "The saved character cannot be read",
 	"run_record_missing": "Run record missing",
 	"run_record_bad": "Run record has a bad direction",
 	"not_a_save": "Not a save",

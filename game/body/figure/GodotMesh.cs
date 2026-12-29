@@ -19,7 +19,7 @@ public static class GodotMesh
     public static Color ToColor(this N.Vector3 v, float a = 1) => new(v.X, v.Y, v.Z, a);
 
     /// <summary>Adds a finished surface to a mesh. The model winds triangles the other way round from Godot.</summary>
-    public static void AddSurface(ArrayMesh mesh, MeshPart part, string name, Material material)
+    public static void AddSurface(ArrayMesh mesh, MeshPart part, string name)
     {
         if (part.Triangles.Count == 0) return;
         int n = part.Points.Count;
@@ -63,7 +63,6 @@ public static class GodotMesh
         var format = (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift);
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, null, farther, format);
         mesh.SurfaceSetName(mesh.GetSurfaceCount() - 1, name);
-        mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
     }
 
     private static int[] Turned(IReadOnlyList<int> triangles)

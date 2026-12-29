@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_back;
 #include "common.gdshaderinc"
+#include "in_world.gdshaderinc"
 #include "muscle.gdshaderinc"
 #include "face.gdshaderinc"
 #include "hair_on_skin.gdshaderinc"
@@ -46,7 +47,7 @@ uniform mat4 mark_frame[8];
 uniform vec4 mark_shape[8]; // radius of the limb (below 0: not on an arm), size, turn, kind (0 ink, 1 scar)
 uniform vec4 mark_ink[8]; // colour, strength
 varying vec3 home;
-varying float sky;
+varying float open_sky;
 varying vec3 facing; // the average body's own direction, roughly: which way to lay the repeating picture
 varying vec3 soft_normal; // without pores and lines: light inside the skin does not see them
 varying float thin; // ears let light through
@@ -61,7 +62,7 @@ const vec3 REACH = vec3(0.0042, 0.0015, 0.0008); // metres light travels in skin
 
 void vertex() {
 	home = CUSTOM0.xyz;
-	sky = CUSTOM0.w;
+	open_sky = CUSTOM0.w;
 	thin = COLOR.b;
 	kind = max(UV2.y, 0.0);
 	if (UV2.x >= 0.0) {
@@ -93,19 +94,20 @@ vec3 slopes(vec2 x, vec2 y, vec2 z, vec3 w) {
 }
 
 void fragment() {
+	if (!IN_SHADOW_PASS && faded_out(FRAGCOORD.xy)) discard;
 	vec3 p = home;
-	if (first_person && p.y > 0.60 && abs(p.x) < 0.11) discard;
+	if (first_person && !IN_SHADOW_PASS && p.y > 0.60 && abs(p.x) < 0.11) discard;
 	if (kind > 0.5) {
 		bool tooth = kind > 2.5;
 		float spots = noise3(p * 900.0), front = smoothstep(0.112, 0.148, p.z);
 		vec3 wet_skin = mix(blood, vec3(0.45, 0.11, 0.10), 0.5) * mix(0.85, 1.08, spots) * mix(vec3(0.95), vec3(1.45, 1.45, 1.40), smoothstep(1.0, 2.0, kind));
 		if (kind < 1.5) wet_skin *= mix(1.0, 0.30, smoothstep(0.014, 0.024, abs(p.x))); // the walls behind the corners of the mouth
 		// light that reaches the side teeth has come off red flesh
-		ALBEDO = (tooth ? mix(vec3(0.42, 0.24, 0.20), vec3(1.0), front) * lin(vec3(0.88, 0.80, 0.67)) * mix(0.95, 1.03, spots) : wet_skin) * mix(0.10, 1.0, smoothstep(0.0, 0.75, sky)) * mix(0.12, 1.0, smoothstep(0.080, 0.125, p.z)); // the throat is dark
-		AO = sky * mix(0.12, 1.0, front);
+		ALBEDO = (tooth ? mix(vec3(0.42, 0.24, 0.20), vec3(1.0), front) * lin(vec3(0.88, 0.80, 0.67)) * mix(0.95, 1.03, spots) : wet_skin) * mix(0.10, 1.0, smoothstep(0.0, 0.75, open_sky)) * mix(0.12, 1.0, smoothstep(0.080, 0.125, p.z)); // the throat is dark
+		AO = open_sky * mix(0.12, 1.0, front);
 		AO_LIGHT_AFFECT = 0.7;
 		ROUGHNESS = tooth ? 0.30 : 0.38;
-		SPECULAR = (tooth ? 0.3 : 0.5) * sky;
+		SPECULAR = (tooth ? 0.3 : 0.5) * open_sky;
 		soft_normal = normalize(NORMAL);
 		spread = tooth ? vec3(0.10) : vec3(0.35, 0.15, 0.10);
 		glint = 1.0;
@@ -140,7 +142,7 @@ void fragment() {
 		vec2 ax = dFdx(at), ay = dFdy(at);
 		if (abs(ax.x) + abs(ay.x) < 0.5) bent = vec2(dot(rise, ax), dot(rise, ay));
 	}
-	float round_ = form.g * form.g * 250.0, open_ = min(sky, form.b), height = 0.0;
+	float round_ = form.g * form.g * 250.0, open_ = min(open_sky, form.b), height = 0.0;
 
 	// blood near the surface: cheeks, nose, ears, lids, chin, knuckles and fingertips, knees and toes
 	vec3 toward = normalize(facing);
@@ -265,6 +267,7 @@ void fragment() {
 	soft_normal = normalize(NORMAL);
 	NORMAL = bump_by(NORMAL, VERTEX, dFdx(height) + bent.x + dot(slope, dFdx(p)), dFdy(height) + bent.y + dot(slope, dFdy(p)));
 	}
+	AO *= open_air((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 }
 
 // The edge between light and shade on skin: light is spread as far as it travels inside, which is much on a nostril and little on a
@@ -278,13 +281,13 @@ void light() {
 	float nl = dot(NORMAL, LIGHT), smooth_nl = dot(soft_normal, LIGHT);
 	vec3 soft = edge_of_light(mix(vec3(nl), vec3(smooth_nl), vec3(0.75, 0.35, 0.20)), spread);
 	// where the skin turns away from the light the shadow map only sees the skin's own steps; there the angle alone decides
-	float seen = ATTENUATION;
+	float lit_part = ATTENUATION;
 	// the soft shadow of the sun is a pattern of dots on alternate pixels; four neighbours together are even
 	if (LIGHT_IS_DIRECTIONAL) {
 		vec2 half_ = 0.5 - step(0.5, fract(FRAGCOORD.xy * 0.5));
-		seen = clamp(seen + half_.x * dFdx(ATTENUATION) + half_.y * dFdy(ATTENUATION), 0.0, 1.0);
+		lit_part = clamp(lit_part + half_.x * dFdx(ATTENUATION) + half_.y * dFdy(ATTENUATION), 0.0, 1.0);
 	}
-	float shade = mix(glint, seen, smoothstep(-0.06, 0.12, smooth_nl));
+	float shade = mix(glint, lit_part, smoothstep(-0.06, 0.12, smooth_nl));
 	vec3 cast = vec3(mix(shade, sqrt(shade), 0.18), shade, shade);
 	cast = mix(cast, vec3(1.0), vec3(0.090, 0.034, 0.018)); // lit skin beside a shadow lends it some of its light, mostly red
 	float through = pow(clamp(dot(VIEW, -normalize(LIGHT + NORMAL * 0.35)), 0.0, 1.0), 4.0) * thin * 0.18;

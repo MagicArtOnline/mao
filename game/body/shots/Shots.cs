@@ -29,8 +29,8 @@ public partial class Shots : Node3D
         var args = OS.GetCmdlineUserArgs().Select(a => a.Split('=', 2)).Where(a => a.Length == 2).ToDictionary(a => a[0], a => a[1]);
         string Arg(string name, string normal) => args.TryGetValue(name, out string? v) ? v : normal;
         string folder = Arg("out", "user://");
-        var body = new BodyData(Godot.FileAccess.GetFileAsBytes("res://body/data/body.bin"), Godot.FileAccess.GetFileAsBytes("res://body/data/face.bin"));
-        var view = new CharacterView(body);
+        var body = Workshop.Body;
+        var view = new CharacterView();
         var stage = new Stage();
         var camera = new Camera3D { Near = 0.05f, Far = 40 };
         AddChild(stage);

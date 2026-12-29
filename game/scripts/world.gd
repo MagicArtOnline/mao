@@ -8,6 +8,8 @@ const WORLD_SAVE := preload("res://scripts/save_files.gd").WORLD
 ## Save versions. 1: the lab's private GDScript terrain snapshot (Vector3i-keyed dictionary). 2: our delta list as text.
 ## 1 is read and migrated; anything newer than 2 is refused by name. Saves are always written as 2. The lab state
 ## inside has its own version (lab.gd LAB_SAVE_VERSION): version 2 world saves written before it carry lab version 1.
+## "person" is who the player is (body/person.gd), a text that names its own version. Saves from before there was a choice have none:
+## they open with the default character. A person this build cannot read refuses the save, like any other part of it.
 const SAVE_VERSION := 2
 const TERRAIN_ORIGIN := Vector3(-8, -2, -18)
 const START := Transform3D(Basis.IDENTITY, Vector3(0, 0.95, 1))
@@ -206,7 +208,7 @@ func _capture_world() -> Dictionary:
 	# Terrain is our delta list as canonical text, whatever backend shows it. The view is never saved.
 	var lab := super._capture_state()
 	if open_land != null: lab.player = open_land.place_to_save(player, START)
-	return {"version": SAVE_VERSION, "lab": lab, "terrain": terrain.export_json(), "material": site_work.material}
+	return {"version": SAVE_VERSION, "lab": lab, "terrain": terrain.export_json(), "material": site_work.material, "person": person}
 
 ## Version 1 stored {"version","site","edits": {Vector3i: bool}}; the same edits as a delta list.
 func _delta_from_v1(snapshot: Dictionary) -> String:
@@ -237,6 +239,9 @@ func _restore_world(data: Dictionary) -> bool:
 		if not data.get("terrain") is String:
 			return _refuse("save_malformed")
 		text = data.terrain
+	var who: Variant = data.get("person", Person.DEFAULT)
+	if not who is String: return _refuse("save_malformed")
+	if Person.refusal(who) != "": return _refuse("person_refused", Person.refusal(who))
 	var previous: String = terrain.export_json()
 	var imported: Dictionary = terrain.import_json(text)
 	if not imported.accepted:
@@ -249,6 +254,7 @@ func _restore_world(data: Dictionary) -> bool:
 		terrain.import_json(previous)
 		return false
 	site_work.material = data.material
+	become(who)
 	if open_land != null: open_land.return_to_lab()
 	# A saved player could be inside restored terrain after a corrupt physics pose;
 	# take the safe deterministic approach for this lab.

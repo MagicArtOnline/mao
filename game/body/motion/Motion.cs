@@ -32,6 +32,7 @@ public partial class Motion : RefCounted
     private Vector3 _feet, _aim = Vector3.Forward, _slowVelocity, _look;
     private float _height, _time, _breathTime, _air, _fly, _rise, _speed, _seat, _closely, _facing, _deedTime = 99, _deedWeight, _fallSpeed;
     private Quaternion _lean = Quaternion.Identity;
+    private Figure _figure;
     private Deed _deed;
     private bool _started, _grounded = true, _sitting;
 
@@ -50,7 +51,8 @@ public partial class Motion : RefCounted
         _rig = new Rig(skeleton);
         _gait = new Gait(_rig);
         _notGround = [player.GetRid()];
-        _started = false;
+        // another build in the middle of play goes on in the pose the last one had, so its rest pose is never seen
+        if (_started) Pose();
     }
 
     /// <summary>The body was put somewhere by hand (a load, a reset): it stands there, facing the way its player looks.</summary>
@@ -105,7 +107,13 @@ public partial class Motion : RefCounted
         _tilt.Advance(across * leaning, delta);
         _lean = _tilt.Value.Length() > 0.01f ? Turns.About(_tilt.Value.Normalized(), _tilt.Value.Length()) : Quaternion.Identity;
 
-        _rig.Solve(Compose(velocity, yaw, delta));
+        _figure = Compose(velocity, yaw, delta);
+        Pose();
+    }
+
+    private void Pose()
+    {
+        _rig.Solve(_figure);
         _rig.Show(_lean);
     }
 

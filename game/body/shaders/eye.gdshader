@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "common.gdshaderinc"
+#include "in_world.gdshaderinc"
 // The eye. UV = place on the front in eye radii, UV2.x = 0 left, 1 right, CUSTOM0.xyz = direction from
 // its centre. The edges of the lids come as curves, new for every picture, because both eye and lids move. The iris is a shallow bowl under a clear front: the view is bent at the front and followed down to it.
 // picture (tools/character/skin/eye.py): threads, share of the inner colour and gaps of the iris; vessels of the white in alpha.
@@ -27,12 +28,13 @@ void vertex() {
 }
 
 void fragment() {
-	if (first_person) discard;
+	if (!IN_SHADOW_PASS && faded_out(FRAGCOORD.xy)) discard;
+	if (first_person && !IN_SHADOW_PASS) discard;
 	bool right = UV2.x > 0.5;
-	vec3 seen = mat3(eye_in_head[right ? 1 : 0]) * way;
-	float step_ = clamp((seen.x + 1.0) * 0.5 * float(STEPS - 1), 0.0, float(STEPS - 1) - 0.001), part = fract(step_);
+	vec3 ahead = mat3(eye_in_head[right ? 1 : 0]) * way;
+	float step_ = clamp((ahead.x + 1.0) * 0.5 * float(STEPS - 1), 0.0, float(STEPS - 1) - 0.001), part = fract(step_);
 	vec4 edges = mix(lid_edges[int(step_)], lid_edges[int(step_) + 1], part);
-	float below_upper = (right ? edges.z : edges.x) - seen.y, above_lower = seen.y - (right ? edges.w : edges.y);
+	float below_upper = (right ? edges.z : edges.x) - ahead.y, above_lower = ahead.y - (right ? edges.w : edges.y);
 	mat3 turned = mat3(MODEL_MATRIX) * mat3(eye_now[right ? 1 : 0]);
 	vec3 side_x = normalize(turned[0]), side_y = normalize(turned[1]), front = normalize(turned[2]);
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), into = refract(normalize((INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz), n, 1.0 / 1.336);
@@ -74,7 +76,7 @@ void fragment() {
 	vec3 c = mix(iris, white, edge);
 
 	// the small red flesh in the corner beside the nose, wet and uneven
-	float inwards = right ? seen.x : -seen.x;
+	float inwards = right ? ahead.x : -ahead.x;
 	float corner = smoothstep(0.64, 0.80, inwards + 0.05 * noise3(way * 22.0));
 	c = mix(c, lin(vec3(0.66, 0.36, 0.33)) * mix(0.75, 1.15, noise3(way * 40.0)), corner * 0.9);
 
@@ -82,7 +84,7 @@ void fragment() {
 	// lower lid, and the ball turns away into both corners
 	float upper = 0.50 * (1.0 - smoothstep(0.0, 0.46, below_upper)) + 0.42 * (1.0 - smoothstep(0.0, 0.10, below_upper));
 	float low = 0.40 * (1.0 - smoothstep(0.0, 0.09, above_lower));
-	open = clamp((1.0 - upper) * (1.0 - low), 0.04, 1.0) * mix(0.42, 1.0, smoothstep(0.98, 0.40, abs(seen.x)));
+	open = clamp((1.0 - upper) * (1.0 - low), 0.04, 1.0) * mix(0.42, 1.0, smoothstep(0.98, 0.40, abs(ahead.x)));
 	// the line of tears on the lower lid: a small lying mirror
 	float wet = smoothstep(0.085, 0.045, above_lower) * smoothstep(-0.01, 0.02, above_lower);
 	ALBEDO = c * tint(mix(vec3(open), vec3(sqrt(open), open, open), 0.25 * edge));
@@ -92,6 +94,7 @@ void fragment() {
 	clear_ = 1.0 - edge;
 	ROUGHNESS = mix(mix(0.09, 0.20, edge), 0.12, wet);
 	SPECULAR = 0.5 * mix(smoothstep(0.0, 0.16, below_upper), 1.0, wet);
+	AO *= open_air((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 }
 
 // Light goes into the white and comes out softly; light on the clear front is bent down to the iris, which so stays lit when the

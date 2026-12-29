@@ -12,7 +12,7 @@ namespace MAO.WorldLab.Figure;
 public static class Surfaces
 {
     private static readonly Lazy<HairData> Strips = new(() => new HairData(Godot.FileAccess.GetFileAsBytes("res://body/data/hair.bin")));
-    private static readonly Dictionary<string, ImageTexture> Pictures = [];
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, ImageTexture> Pictures = [];
 
     /// <summary>All hair, read once and shared by all characters.</summary>
     public static HairData HairStrips => Strips.Value;
@@ -47,6 +47,13 @@ public static class Surfaces
     }
 
     private static readonly string[] SkinPictures = ["skin_fine", "skin_grain", "skin_mottle", "head_tone", "head_form", "head_lines", "hand"];
+
+    /// <summary>Reads all pictures ahead of time, on any thread.</summary>
+    public static void Read()
+    {
+        _ = HairStrips;
+        Parallel.ForEach(SkinPictures.Append("eye").Append("hair"), name => { if (name == "hair") StrandPicture(); else Picture(name); });
+    }
 
     /// <summary>Moves patches, freckles and moles. Taken from entries of the face, so a face keeps its own when only colours change.</summary>
     private static Vector3 PatchesOf(CharacterRecord r)

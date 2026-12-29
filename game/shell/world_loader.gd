@@ -4,9 +4,12 @@ extends Node
 ## when "finished" comes. shell.gd owns the
 ## result; when loading is broken off, freeing this node is enough.
 const WarmUp = preload("res://shell/warm_up.gd")
+const SaveFiles = preload("res://scripts/save_files.gd")
+const Person = preload("res://body/person.gd")
+const CharacterView = preload("res://body/figure/CharacterView.cs")
 const SCENE := "res://scenes/world.tscn"
 ## About how long each part takes compared with the others (measured once, headless, in milliseconds): only the bar's pace hangs on it.
-const WEIGHTS := {"load_open": 700, "load_sky": 50, "load_site": 150, "load_land": 3000, "load_things": 100, "load_player": 50, "load_effects": 100, "load_screen": 200, "load_save": 100, "load_settle": 4000, "load_warm": 1500}
+const WEIGHTS := {"load_open": 700, "load_sky": 50, "load_site": 150, "load_land": 3000, "load_things": 100, "load_player": 1500, "load_effects": 100, "load_screen": 200, "load_save": 100, "load_settle": 4000, "load_warm": 1500}
 ## Milliseconds a frame the land may use while nobody plays.
 const LAND_BUDGET := 12.0
 ## Seconds until a slow machine starts to play in the coarse picture of the land, the finer one then comes during play; and until play starts
@@ -24,8 +27,12 @@ signal finished(world: Node3D, load_error: String)
 var _done := 0.0
 var _all := 0.0
 
-## host: the node the world becomes a child of. resume: take over the save.
-func start(host: Node, resume: bool, prepare: Callable = Callable()) -> void:
+## host: the node the world becomes a child of. resume: take over the save. person: who the player is in a new world (body/person.gd).
+func start(host: Node, resume: bool, prepare: Callable = Callable(), person: String = Person.last()) -> void:
+	# made on other threads meanwhile, so nothing waits for it later
+	if resume: person = SaveFiles.person()
+	if Person.refusal(person) != "": person = Person.DEFAULT
+	CharacterView.Prepare(person)
 	for key in WEIGHTS: _all += WEIGHTS[key] if resume or key != "load_save" else 0
 	var scene: PackedScene = await _open()
 	if scene == null:
@@ -33,6 +40,7 @@ func start(host: Node, resume: bool, prepare: Callable = Callable()) -> void:
 		return
 	var world: Node3D = scene.instantiate()
 	world.staged = true
+	world.person = person
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	host.add_child(world)
 	await _build(world)
@@ -72,6 +80,7 @@ func _build(world: Node3D) -> void:
 	for step in steps:
 		_tell(step[0], 0.0)
 		await _frame()
+		while step[0] == "load_player" and not CharacterView.Prepared(world.person): await _frame()
 		step[1].call()
 		_count(step[0], of_key[step[0]])
 	for i in PHYSICS_FRAMES: await get_tree().physics_frame

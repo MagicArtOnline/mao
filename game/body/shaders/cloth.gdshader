@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "common.gdshaderinc"
+#include "in_world.gdshaderinc"
 // All clothes in one draw. COLOR.r = slot, .g = second colour, .b = inside of the cloth. UV = along the weave in metres,
 // UV2.x = metres to the nearest hem, UV2.y = metres to the nearest seam. CUSTOM0 = place on the average body.
 uniform vec3 dye[8] : source_color;
@@ -45,10 +46,10 @@ float weave(int fabric, vec2 p, float px, inout float shade, inout float rough) 
 		vec2 q = p * vec2(200.0, 250.0);
 		float column = fract(q.x) - 0.5, v = fract(q.y + abs(column) * 1.1);
 		float stitch = smoothstep(0.0, 0.35, v) * smoothstep(1.0, 0.65, v) * smoothstep(0.5, 0.36, abs(column)) * smoothstep(0.0, 0.10, abs(column));
-		float seen = 1.0 - smoothstep(0.0010, 0.0032, px);
-		shade *= mix(0.86, 0.68 + 0.42 * stitch, seen);
+		float near_by = 1.0 - smoothstep(0.0010, 0.0032, px);
+		shade *= mix(0.86, 0.68 + 0.42 * stitch, near_by);
 		rough = 0.92;
-		return seen * stitch * 0.0009;
+		return near_by * stitch * 0.0009;
 	}
 	if (fabric == 4) {
 		float crease = noise3(vec3(p * 34.0, 6.0)) * 0.6 + noise3(vec3(p * 90.0, 7.0)) * 0.4;
@@ -84,6 +85,7 @@ float pattern_of(int pattern, vec2 p, float edge, float px) {
 }
 
 void fragment() {
+	if (!IN_SHADOW_PASS && faded_out(FRAGCOORD.xy)) discard;
 	float px = max(length(dFdx(UV)), length(dFdy(UV)));
 	px = min(px, 0.01);
 	vec4 k = kind[slot];
@@ -137,4 +139,5 @@ void fragment() {
 	RIM = fabric == 2 || fabric == 3 ? 0.30 : 0.05;
 	RIM_TINT = 0.8;
 	NORMAL = bump(NORMAL, VERTEX, height);
+	AO *= open_air((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 }

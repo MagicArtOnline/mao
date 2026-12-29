@@ -4,7 +4,7 @@ extends SceneTree
 ##   <state>            what the player sees, in third person
 ##   <pose>@<angle>     the character alone from another camera: front, side, back, or degrees; e.g. run@side
 ##   <pose>@strip       a row of moments of that pose from the side, one picture each
-## SHOT_TIME=morning or dusk; SHOT_LOOKS as for driver.gd (one look).
+## SHOT_PERSON=a share code of the creator (default: who a new player is); SHOT_TIME=morning or dusk; SHOT_LOOKS as for driver.gd (one look).
 const World = preload("res://scenes/world.tscn")
 const Controls = preload("res://scripts/controls.gd")
 const LookRegistry = preload("res://look/look_registry.gd")
@@ -24,10 +24,11 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
-	RenderingServer.render_loop_enabled = false
+	_draw(false)
 	root.size = size
 	LookRegistry.forced = OS.get_environment("SHOT_LOOKS")
 	lab = World.instantiate()
+	if OS.get_environment("SHOT_PERSON") != "": lab.person = OS.get_environment("SHOT_PERSON")
 	root.add_child(lab)
 	watch = Camera3D.new()
 	watch.fov = 27.0
@@ -46,6 +47,11 @@ func _run() -> void:
 			await _save(name)
 		for action in [Controls.MOVE_FORWARD, Controls.MOVE_BACK, Controls.MOVE_LEFT, Controls.MOVE_RIGHT, Controls.RUN, Controls.JUMP]: Input.action_release(action)
 	quit(0)
+
+## Godot draws a frame after every upload, whatever the render loop says (driver.gd), so the 3D picture is left out of those.
+func _draw(on: bool) -> void:
+	RenderingServer.render_loop_enabled = on
+	root.disable_3d = not on
 
 func _wait(seconds: float) -> void:
 	for i in int(seconds * 60.0): await physics_frame
@@ -169,9 +175,9 @@ func _from(degrees: float) -> void:
 func _save(name: String, watched: bool = false) -> void:
 	lab.avatar.body.set_seen(1.0) if watched else null
 	if watched: watch.make_current()
-	RenderingServer.render_loop_enabled = true
-	for i in 2: await process_frame
-	RenderingServer.render_loop_enabled = false
+	_draw(true)
+	for i in 3: await process_frame
+	_draw(false)
 	root.get_texture().get_image().save_png(out.path_join(name + ".png"))
 	print("SHOT ", name, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	lab.camera.make_current()

@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, alpha_to_coverage_and_one, depth_draw_always, depth_prepass_alpha;
 #include "common.gdshaderinc"
+#include "in_world.gdshaderinc"
 #include "face.gdshaderinc"
 // All hair in one draw. UV = place in the strand picture (data/textures/hair.png: height, chance, lean, cover).
 // UV2 = metres from the root, and 1 to 2: how thin hair grows at this root (below 0 if the strip is mirrored). COLOR = chance per strip, part (0 hair, 0.5 beard, 0.75 lashes, 1 brow), place
@@ -47,7 +48,8 @@ vec3 mix_light(vec3 a, vec3 b, float share) {
 }
 
 void fragment() {
-	if (first_person) discard;
+	if (!IN_SHADOW_PASS && faded_out(FRAGCOORD.xy)) discard;
+	if (first_person && !IN_SHADOW_PASS) discard;
 	vec4 s = texture(strands, UV);
 	vec2 texels = UV * vec2(textureSize(strands, 0));
 	float blur = max(0.0, 0.5 * log2(max(dot(dFdx(texels), dFdx(texels)), dot(dFdy(texels), dFdy(texels)))));
@@ -86,6 +88,7 @@ void fragment() {
 	NORMAL = normalize(n + b * (s.r - 0.5) * 0.25);
 	ROUGHNESS = 0.6;
 	SPECULAR = 0.25;
+	AO *= open_air((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 }
 
 float shine_of(vec3 t, vec3 h, float power) {

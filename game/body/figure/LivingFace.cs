@@ -29,6 +29,7 @@ public sealed class LivingFace
         Life = new FaceLife(body.Face);
         _wrinkles = new Wrinkles(body.Face.Expressions);
         _isBlink = [.. body.Face.Expressions.Select(e => e.StartsWith("eyeBlink"))];
+        Read(body.Face);
         (ImageTexture moves, ImageTexture turns) = Pictures(body.Face);
         foreach (ShaderMaterial m in new[] { materials.Skin, materials.Hair })
         {
@@ -41,6 +42,14 @@ public sealed class LivingFace
     private static int Rows(FaceData face) => (face.PointCount + Wide - 1) / Wide;
 
     private static (ImageTexture, ImageTexture)? _made;
+
+    /// <summary>Makes the shared pictures ahead of time, on any thread.</summary>
+    public static void Read(FaceData face)
+    {
+        lock (Making) Pictures(face);
+    }
+
+    private static readonly object Making = new();
 
     /// <summary>All characters share the two pictures.</summary>
     private static (ImageTexture Moves, ImageTexture Turns) Pictures(FaceData face)

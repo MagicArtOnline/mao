@@ -14,6 +14,11 @@ public sealed class Materials
 
     private static ShaderMaterial Make(string name) => new() { Shader = GD.Load<Shader>($"res://body/shaders/{name}.gdshader") };
 
+    public ShaderMaterial[] All => [Skin, Eyes, Cloth, Hair];
+
+    /// <summary>The material of a surface by its name in the mesh.</summary>
+    public ShaderMaterial Of(string surface) => surface switch { "skin" => Skin, "eyes" => Eyes, "cloth" => Cloth, "hair" => Hair, _ => throw new ArgumentException(surface) };
+
     public void Set(CharacterRecord r, BodyData body)
     {
         Surfaces.Set(Skin, Eyes, Hair, r);

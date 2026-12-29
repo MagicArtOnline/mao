@@ -20,6 +20,7 @@ const Hud = preload("res://ui/hud.gd")
 const Reticle = preload("res://ui/reticle.gd")
 const View = preload("res://view/view.gd")
 const Avatar = preload("res://body/avatar.gd")
+const Person = preload("res://body/person.gd")
 const SAVE_FILE := "user://magic-sandbox-v1.save"
 ## Lab save versions. 1: model (magic snapshot version 1), bodies, player, pitch, recoil, recipe. 2: adds "workbench"
 ## (the run record) and lets "model" be a magic snapshot with running graph instances (version 2 or 3). Version 1 is
@@ -57,6 +58,8 @@ var camera: Camera3D
 var view: View
 ## The player's character as it is seen (body/avatar.gd).
 var avatar: Avatar
+## Who that is (body/person.gd): set before the node enters the tree, afterwards with become().
+var person := Person.last()
 var mover := Mover.new()
 var objects: Dictionary = {}
 var materials: Dictionary = {}
@@ -269,12 +272,19 @@ func _build_player() -> void:
 	camera.position.y = 0.55
 	camera.current = true
 	player.add_child(camera)
-	avatar = Avatar.new(player)
+	avatar = Avatar.new(player, person)
 	player.add_child(avatar)
 	look.dress_character(avatar.body.give)
 	view = View.new(self)
 	view.near = NearAim.find
 	avatar.body.set_shadow_only(view.amount == 0.0)
+
+## The player is somebody else from now on. False, and no change, when the code is no character. What is seen follows when it is made.
+func become(code: String) -> bool:
+	if Person.refusal(code) != "": return false
+	person = code
+	if avatar != null: avatar.body.wear_soon(code)
+	return true
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()

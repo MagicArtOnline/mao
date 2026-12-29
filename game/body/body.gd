@@ -1,7 +1,7 @@
 extends Node3D
-## A body that can be shown, posed and dressed: all the game knows about a character's looks. What stands behind it can change (now a
-## finished preset, preset_body.gd; later the character maker), and nothing else has to. The skeleton must have the 53 named bones, look
-## along +z and rest without rotation; body/motion/ moves it, whatever its height and build.
+## A body that can be shown, posed and dressed: all the game knows about a character's looks. What stands behind it (made_body.gd) can
+## change, and nothing else has to. The skeleton must have the 53 named bones, look along +z and rest without rotation; body/motion/ moves
+## it, whatever its height and build.
 
 ## The skeleton is another one now: whoever poses it has to ask for it again.
 signal reshaped
