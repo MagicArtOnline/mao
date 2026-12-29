@@ -11,7 +11,7 @@ var _still: bool
 func _init(size_now: Vector2i, still: bool) -> void:
 	_still = still
 	stretch = true
-	custom_minimum_size = size_now
+	custom_minimum_size.y = size_now.y
 	mouse_default_cursor_shape = Control.CURSOR_DRAG
 	stage = ItemStage.new(size_now)
 	add_child(stage)

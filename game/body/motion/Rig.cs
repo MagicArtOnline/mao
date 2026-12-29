@@ -52,6 +52,7 @@ public sealed class Rig
         {
             _parent[b] = skeleton.GetBoneParent(b);
             _rest[b] = skeleton.GetBoneGlobalRest(b).Origin;
+            (_at[b], _turn[b]) = (_rest[b], Quaternion.Identity);  // at rest until the first Solve, so a hand can be asked for at once
         }
         (_root, _pelvis, _spine1, _spine2, _spine3, _neck, _head) = (Bone("Root"), Bone("pelvis"), Bone("spine_01"), Bone("spine_02"), Bone("spine_03"), Bone("neck_01"), Bone("head"));
         Lift = Meta("lift", 0);

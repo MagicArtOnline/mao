@@ -208,8 +208,11 @@ plates with a brass hairline over the world, paper cards on the workbench. It is
 | `icons.gd` | every icon, written as SVG in this project and rasterised by the engine |
 | `inspect_panel.gd`, `warmth_scale.gd` | the closer look: the panel beside the object, its lines to the parts it speaks of, and the three steps of warmth. `scripts/inspect.gd` runs it; the grey world is `look/reading/` |
 | `hud.gd` | puts the HUD together; the lab hands it state, it reads no model |
-| `breath_guide.gd`, `calm_veil.gdshader`, `mana_gauge.gd`, `spell_slot.gd`, `reticle.gd`, `name_tag.gd`, `toast_stack.gd`, `key_prompts.gd`, `key_cap.gd`, `help_panel.gd`, `debug_overlay.gd` | the HUD's parts |
+| `breath_guide.gd`, `calm_veil.gdshader`, `mana_gauge.gd`, `level_ring.gd`, `finding_notes.gd`, `title_card.gd`, `spell_slot.gd`, `reticle.gd`, `name_tag.gd`, `toast_stack.gd`, `key_prompts.gd`, `key_cap.gd`, `help_panel.gd`, `debug_overlay.gd` | the HUD's parts |
 | `step_book.gd`, `spell_card.gd`, `spell_board.gd`, `trace_timeline.gd` | the workbench's parts |
+
+In play the display keeps to the two lower corners (level and mana left, the slots right) and the upper edge: in third person the figure
+stands in the middle and nothing lies on it. The full-screen pages over the held world are `game/screens/` ([its README](../game/screens/README.md)).
 
 Rules for the interface: every word comes from `game/scripts/workbench_text.gd` (names of things from `lab_objects.gd`); meaning is never shown by colour alone (an
 icon, a shape or a word goes with it); nothing is shown that the model or the lab does not provide, so a slot is dimmed only

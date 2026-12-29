@@ -41,6 +41,7 @@ func build() -> void:
 	_build_foot(left)
 	detail = ThingDetail.new(tokens, world.fx.limiter.reduce)
 	page.add_child(detail)
+	resized.connect(func() -> void: detail.custom_minimum_size.x = minf(ThingDetail.WIDTH, size.x * 0.46))
 	detail.put_down.connect(_put_down)
 	detail.split_off.connect(_split_off)
 	detail.hold.connect(_hold)
@@ -62,7 +63,9 @@ func _build_categories(parent: Node) -> void:
 		_names[id] = one
 
 func _build_foot(parent: Node) -> void:
-	var foot := row(parent, 12)
+	var foot := HFlowContainer.new()
+	foot.add_theme_constant_override("h_separation", 12)
+	parent.add_child(foot)
 	label(foot, Text.t("bag_carried"), "HintLabel")
 	_line = WeightLine.new(tokens)
 	foot.add_child(_line)

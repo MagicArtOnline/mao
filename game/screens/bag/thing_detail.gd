@@ -7,7 +7,8 @@ const Icons = preload("res://ui/icons.gd")
 const Belongings = preload("res://adapters/belongings.gd")
 const WarmthScale = preload("res://ui/warmth_scale.gd")
 const ThingView = preload("res://screens/bag/thing_view.gd")
-const VIEW := Vector2i(392, 136)
+const VIEW := Vector2i(300, 136)
+const WIDTH := 392.0
 const QUICK_KEYS := [Controls.QUICK_1, Controls.QUICK_2]
 
 signal put_down(amount: int)
@@ -22,7 +23,7 @@ var _most := 1
 var _kind := ""
 var _title: Label
 var _under: Label
-var _facts := HBoxContainer.new()
+var _facts := HFlowContainer.new()
 var _about: Label
 var _amount_row := HBoxContainer.new()
 var _amount: Label
@@ -35,7 +36,6 @@ var _why: Label
 
 func _init(ui_tokens, still: bool) -> void:
 	tokens = ui_tokens
-	custom_minimum_size.x = VIEW.x
 	add_theme_constant_override("separation", 10)
 	# what there is to read gives way in a small window, what can be done stays in sight
 	var scroll := ScrollContainer.new()
@@ -58,7 +58,7 @@ func _init(ui_tokens, still: bool) -> void:
 	_under = _label(names, "HintLabel")
 	_build_quick(head)
 	_space(reading, 4)
-	_facts.add_theme_constant_override("separation", 26)
+	_facts.add_theme_constant_override("h_separation", 26)
 	reading.add_child(_facts)
 	_space(reading, 2)
 	_about = _label(reading, "BodyLabel", true)

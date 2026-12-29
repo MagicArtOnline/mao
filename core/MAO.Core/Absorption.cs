@@ -56,7 +56,9 @@ internal sealed class Absorption
 
     public int CapacityGain { get; private set; }
     public int Calm { get; private set; }
-    public int Capacity => Tunables.MaxMana + CapacityGain;
+    /// <summary>What the levels added to the store (DESIGN 3.10). Not a part of this state: training neither reads nor changes it.</summary>
+    public int LevelGain { get; set; }
+    public int Capacity => Tunables.MaxMana + LevelGain + CapacityGain;
     public int Remainder => _remainder;
 
     /// <summary>What the next larger store costs: dearer every time (D63).</summary>
@@ -123,9 +125,9 @@ internal sealed class Absorption
         _taken.Count == 0 && CapacityGain == 0 && _progress == 0 && Calm == 0 ? null : new AbsorptionSnapshot(_remainder, CapacityGain, _progress, Calm, _taken);
 
     /// <summary>The state a snapshot describes, or null when the rules cannot have produced it. No block means untouched.</summary>
-    public static Absorption? TryRestore(AbsorptionSnapshot? saved, int mana)
+    public static Absorption? TryRestore(AbsorptionSnapshot? saved, int mana, int levelGain = 0)
     {
-        var state = new Absorption();
+        var state = new Absorption { LevelGain = levelGain };
         if (saved is null) return mana <= state.Capacity ? state : null;
         if (saved.CapacityGain < 0 || saved.CapacityGain > Tunables.MaxCapacityGain || saved.Calm < 0 || saved.Calm > Tunables.DeepCalm) return null;
         var trained = saved.CapacityGain == Tunables.MaxCapacityGain;

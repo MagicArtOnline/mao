@@ -40,6 +40,10 @@ def godot_std() -> str:
     return os.environ.get("GODOT") or "godot-std"
 
 
+# a game suite with one of these has failed whatever it counted; the same rule as tools/ci/godot_tests.sh
+GAME_TROUBLE = r"^(FAIL|SCRIPT ERROR)|ERROR: .*FAIL"
+
+
 @dataclass
 class Step:
     name: str
@@ -153,6 +157,8 @@ def run_step(step: Step) -> Result:
     finally:
         if tmp:
             shutil.rmtree(tmp, ignore_errors=True)
+    if rc == 0 and step.temp_user_dir and re.search(GAME_TROUBLE, out, re.M):
+        rc = 1
     lines = out.splitlines()
     if step.keep == "last":
         kept = [l for l in lines if l.strip()][-1:]
@@ -184,7 +190,7 @@ def main(argv: list[str]) -> int:
             print(f"       {l}")
         if not ok:
             failed.append(step.name)
-            errs = [l for l in r.out.splitlines() if re.match(r"^(FAIL|Unhandled|.*error )", l)]
+            errs = [l for l in r.out.splitlines() if re.match(rf"{GAME_TROUBLE}|^(Unhandled|.*error )", l)]
             for l in (errs or r.out.splitlines()[-5:])[:8]:
                 print(f"       ! {l}")
         sys.stdout.flush()

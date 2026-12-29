@@ -108,6 +108,10 @@ func _update_hud() -> void:
 		if spade != (tool != "spell"): tool = "cut" if spade else "spell"
 	super._update_hud()
 
+func take_recipe(actions: Array) -> void:
+	tool = "spell"
+	super.take_recipe(actions)
+
 func _toggle_action(action: String) -> void:
 	if not action in ["heat", "push"]: return
 	_put_spade_away()
@@ -161,7 +165,9 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 	else:
 		_report(Text.t("refused_plain", [action, Text.reason(str(result.status))]), "refused")
 		hud.refuse()
-	if result.status == "ok": unsaved = true
+	if result.status == "ok":
+		unsaved = true
+		learning.did("shape", tool)
 	EventLog.shared().record("terrain", {"outcome": "ok", "tool": tool, "cost": int(result.cost)} if result.status == "ok" else {"outcome": "refused", "code": str(result.status), "tool": tool})
 	_update_hud()
 	return [result]
@@ -184,6 +190,9 @@ func _after_work(cell: Vector3i, result: Dictionary) -> Dictionary:
 func _may_move() -> bool: return open_land == null or not open_land.hold(player, camera)
 
 func _at_lab() -> bool: return open_land == null or open_land.at_lab
+
+func land_here() -> String:
+	return "" if _at_lab() else open_land.stream.RegionAt(player.global_position.x, player.global_position.z)
 
 ## Out of reach of everything in the lab while the scene is somewhere else.
 func workbench_env(id: String) -> Dictionary:

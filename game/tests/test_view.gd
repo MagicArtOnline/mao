@@ -1,5 +1,6 @@
 extends SceneTree
 ## First and third person: the key, the camera, aiming, and the character that is seen (view/, body/).
+const Avatar = preload("res://body/avatar.gd")
 const World = preload("res://scenes/world.tscn")
 ## The world with held keys that count without a captured mouse, which a headless run cannot have.
 class Walked extends "res://scripts/world.gd":
@@ -115,6 +116,10 @@ func _wall(size: Vector3, at: Vector3) -> StaticBody3D:
 # ------------------------------------------------------------------ the parts
 
 func _first_person() -> void:
+	var newcomer := Avatar.new(lab.player)
+	lab.player.add_child(newcomer)
+	check(newcomer.hand().distance_to(lab.player.global_position) < 1.0, "the hand has a place before the first step")
+	newcomer.free()
 	Settings.starts_in_third = Settings.THIRD_PERSON_BY_DEFAULT
 	check(View.new(lab).third_person(), "a player who never chose starts in third person")
 	Settings.starts_in_third = false

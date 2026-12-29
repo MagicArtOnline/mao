@@ -37,6 +37,11 @@ public sealed class MagicModel : IGraphWorld
     /// <see cref="MagicSnapshot.Absorption"/>. Written once anything was absorbed or trained (DESIGN 3.8).
     /// </summary>
     public const int SnapshotVersion6 = 6;
+    /// <summary>
+    /// Version 7 is version 6 (with or without its absorption block) plus <see cref="MagicSnapshot.Growth"/>. Written once anything was
+    /// learned (DESIGN 3.10).
+    /// </summary>
+    public const int SnapshotVersion7 = 7;
     /// <summary>The untrained store. The store this model has now is <see cref="Capacity"/>.</summary>
     public const int MaxMana = Tunables.MaxMana;
     public const int HeatCost = Tunables.HeatCost;
@@ -102,7 +107,7 @@ public sealed class MagicModel : IGraphWorld
     public int Mana => _mana.Available;
 
     private Absorption _absorption = new();
-    /// <summary>The most mana the store holds: <see cref="MaxMana"/> and what training added (DESIGN 3.8).</summary>
+    /// <summary>The most mana the store holds: <see cref="MaxMana"/> and what training (DESIGN 3.8) and the levels (3.10) added.</summary>
     public int Capacity => _absorption.Capacity;
     /// <summary>How deep the present concentration is, 0 to <see cref="Tunables.DeepCalm"/>.</summary>
     public int Calm => _absorption.Calm;
@@ -118,6 +123,30 @@ public sealed class MagicModel : IGraphWorld
     {
         ManaPlaces.TryGet(place, out var row);
         return _absorption.Tick(_mana, row, reach, posture, steadyBreath);
+    }
+
+    private Growth _growth = new();
+    /// <summary>The character's level, from 1 on without an end (DESIGN 3.10). It opens and locks nothing.</summary>
+    public int Level => _growth.Level;
+    public long Experience => _growth.Experience;
+    /// <summary>Experience since this level began, of <see cref="LevelCost"/>.</summary>
+    public long LevelProgress => Experience - Growth.TotalFor(Level);
+    /// <summary>Experience from this level to the next.</summary>
+    public long LevelCost => Growth.CostOf(Level);
+    /// <summary>What the levels, and what training, added to the store.</summary>
+    public int LevelGain => _growth.Store;
+    public int TrainingGain => _absorption.CapacityGain;
+    public IReadOnlyDictionary<string, Deed> Deeds => _growth.Deeds;
+
+    /// <summary>
+    /// The character did something it can learn from (DESIGN 3.10): a kind of <see cref="DeedKinds"/> with a subject, a moment and a land the
+    /// caller names. A larger store is not a fuller one: a level gives no mana. Never called for something that was refused.
+    /// </summary>
+    public LearnResult Learn(string? kind, string? subject, long when = 0, string? where = null)
+    {
+        var result = _growth.Learn(kind, subject, when, where);
+        _absorption.LevelGain = _growth.Store;
+        return result;
     }
 
     /// <summary>Grains one tick would bring to a store with room for them: how strongly a place is felt. Changes nothing.</summary>
@@ -454,6 +483,8 @@ public sealed class MagicModel : IGraphWorld
             if (body.InEverySnapshot) first.Add(body.Id, state);
             else if (state.Temperature != Tunables.InitialTemperature) bodies.Add(body.Id, state);
         }
+        if (_growth.Describe() is { } grown)
+            return new MagicSnapshot(SnapshotVersion7, Mana, CastCount, first, _beat, _nextInstanceId, saved, _zones, _mana.Batched ? _mana.Describe() : null, bodies, _absorption.Describe(), grown);
         if (_absorption.Describe() is { } absorbed)
             return new MagicSnapshot(SnapshotVersion6, Mana, CastCount, first, _beat, _nextInstanceId, saved, _zones, _mana.Batched ? _mana.Describe() : null, bodies, absorbed);
         // A changed body beyond the first three is state every older reader would drop or refuse, so it is version 5 only (DESIGN 3.7).
@@ -487,6 +518,7 @@ public sealed class MagicModel : IGraphWorld
         _zones = restored.Zones;
         if (restored.Ledger is { } ledger) _mana = ledger; else _mana.Restore(restored.Mana);
         _absorption = restored.Absorption;
+        _growth = restored.Growth;
         CastCount = restored.CastCount;
         _instances.Clear();
         _instances.AddRange(restored.Instances);

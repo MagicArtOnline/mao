@@ -12,6 +12,12 @@ Tools views), `tests/`. `scripts/lab.gd` and `chunk_view.gd` began as copies of 
 spikes in `labs/` and are the game's own now: nothing outside `labs/` and `tools/` may
 depend on `labs/`.
 
+## Levels and the game screen
+
+`scripts/learning.gd` tells the core what was done (`MagicModel.Learn`, DESIGN 3.10) and shows what it gave; it is awake only in a game the shell
+runs, so tests and measurements that start the world alone stay repeatable. `scripts/findings.gd` holds the pictures and words of each kind.
+`screens/` holds the pages; its [README](screens/README.md) says how to add one. `tests/test_screens.gd` covers all of it.
+
 ## The shell: title, loading, menu, settings
 
 `shell/shell.tscn` is the main scene. `shell/shell.gd` holds the one state the player is in (title, loading, playing, paused), starts and

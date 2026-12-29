@@ -17,6 +17,7 @@ const Inspect = preload("res://scripts/inspect.gd")
 const Cultivation = preload("res://scripts/cultivation.gd")
 const StrongPlaces = preload("res://look/strong_places.gd")
 const Hud = preload("res://ui/hud.gd")
+const Learning = preload("res://scripts/learning.gd")
 const Reticle = preload("res://ui/reticle.gd")
 const Pages = preload("res://screens/pages.gd")
 const Handling = preload("res://items/handling.gd")
@@ -86,6 +87,8 @@ var strong_places: StrongPlaces
 var handling: Handling
 ## The hold-to-choose wheel of tools (items/wheel_hold.gd).
 var tool_wheel: WheelHold
+## What the character learns from what it does (scripts/learning.gd).
+var learning: Learning
 ## The one thing really looked at, which alone gets a name (scripts/gaze.gd).
 var gaze := Gaze.new()
 var cast_requested := false
@@ -141,6 +144,8 @@ func _build_strong_places() -> void:
 
 func _build_cultivation() -> void:
 	cultivation = Cultivation.new(self)
+	learning = Learning.new(self)
+	learning.show_level()
 
 func _build_handling() -> void:
 	handling = Handling.new(self)
@@ -351,10 +356,11 @@ func workbench_apply_row(row: Dictionary, id: String, direction: Vector3) -> voi
 ## Workbench host API: one beat of the running spell has been committed; show it. targets says which body each step names.
 func workbench_show(trace: Dictionary, id: String, direction: Vector3, targets: Dictionary) -> void:
 	unsaved = true
-	_show_results(trace, id, direction, targets)
+	learning.watch(_show_results(trace, id, direction, targets))
 
-## The one way a spell result reaches the eye: after the commit, as plain events (scripts/spell_events.gd).
-func _show_results(trace: Dictionary, id: String, direction: Vector3, targets: Dictionary = {}) -> void:
+## The one way a spell result reaches the eye: after the commit, as plain events (scripts/spell_events.gd), which it returns. The loading
+## screen shows made-up ones too (shell/warm_up.gd), so it is the callers who tell what was really done to `learning`.
+func _show_results(trace: Dictionary, id: String, direction: Vector3, targets: Dictionary = {}) -> Array:
 	var forward: Vector3 = direction.normalized() if direction.length_squared() > 0.01 else view.direction()
 	var seen := {"beat": model.beat(), "target_id": id, "source": _hand(_deed(trace), forward), "anchor": _ground_under_player(), "direction": forward,
 		"aim": _aim_point()}
@@ -363,6 +369,7 @@ func _show_results(trace: Dictionary, id: String, direction: Vector3, targets: D
 	for event in events:
 		if event.kind == "push" and event.status == "applied": look.push_burst(self, event.base, event.direction, event.impulse)
 	_refresh_waits()
+	return events
 
 ## What the hands do for a trace: the one word body/avatar.gd knows it by, "" for a mere look. A push needs both hands, whatever else is cast.
 func _deed(trace: Dictionary) -> String:
@@ -419,6 +426,7 @@ func _restart_fx() -> void:
 	avatar.start_afresh()
 	inspect.drop()
 	cultivation.drop()
+	learning.show_level()
 	gaze.clear()
 	_refresh_waits()
 
@@ -463,6 +471,11 @@ func _on_action(event: InputEvent) -> void:
 	elif Pages.asked_by(event) != "": screen_wanted.emit(Pages.asked_by(event))
 	_update_hud()
 
+## The page of spells puts a recipe into the hand.
+func take_recipe(actions: Array) -> void:
+	recipe = actions.duplicate()
+	_update_hud()
+
 func _want_menu() -> void:
 	if menu_wanted.get_connections().is_empty(): Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	else: menu_wanted.emit()
@@ -495,6 +508,9 @@ func _may_move() -> bool: return true
 ## False while the scene shows another part of the world than the lab.
 func _at_lab() -> bool: return true
 
+## The land the player is in: "" at the station, else a region of the generated world.
+func land_here() -> String: return ""
+
 func _physics_process(delta: float) -> void:
 	_place_bodies()
 	if workbench != null: workbench.tick(delta)
@@ -504,6 +520,7 @@ func _physics_process(delta: float) -> void:
 	avatar.advance(mover.flying, view.direction(), view.amount == 0.0, delta)
 	view.advance(delta)
 	cultivation.step(delta)
+	learning.step(delta)
 	_aim()
 	gaze.update(delta, _gaze_candidate())
 	hud.set_side(view.amount * view.shoulder)
@@ -524,7 +541,7 @@ func _physics_process(delta: float) -> void:
 
 ## RMB: feel the thing aimed at. A thing in sight but out of reach is looked at too, and its warmth is said to be unknown.
 func _look_closely() -> void:
-	_show_results({"reads": [{"node": "", "target": last_target, "absent": not last_contact}]}, last_target, view.direction())
+	learning.watch(_show_results({"reads": [{"node": "", "target": last_target, "absent": not last_contact}]}, last_target, view.direction()))
 	if last_contact: inspect.start(last_target, _heat_category(model.target(last_target).temperature))
 	elif last_target != "": inspect.start(last_target, "", "blocked" if view.aimed.blocked else "OutOfContact")
 	else: _report(Text.t("read_out_of_reach", [Text.reason("OutOfContact")]), "refused")
@@ -605,7 +622,7 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 	_report("   ".join(messages), "ok" if all_ok else "refused")
 	if not all_ok: hud.refuse()
 	if rows.any(func(r): return r.status == "ok"): unsaved = true
-	_show_results({"rows": rows}, id, direction)
+	learning.watch(_show_results({"rows": rows}, id, direction))
 	_update_hud()
 	return rows
 

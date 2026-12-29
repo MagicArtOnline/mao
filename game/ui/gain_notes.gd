@@ -30,6 +30,10 @@ func gained(kind: String, count: int, in_all: int) -> void:
 	add_child(note.box)
 	if _notes.size() > MOST: _notes[_notes.size() - MOST - 1].left = minf(_notes[_notes.size() - MOST - 1].left, GO)
 
+func clear() -> void:
+	for note in _notes: note.box.queue_free()
+	_notes.clear()
+
 func texts() -> Array: return _notes.map(func(note: Dictionary) -> String: return note.label.text)
 
 func _make(kind: String) -> Dictionary:

@@ -176,6 +176,39 @@ public static class Tunables
     /// <summary>Largest number of one kind a snapshot may account for (DESIGN 10.2); a bound against damage, not a rule.</summary>
     [Tunable("10.2")] public const int MaxItemAccount = 1_000_000;
 
+    // ---- Experience and level (DESIGN 3.10, D61, D62, D66). All of them lab values; the plan has not decided any. ----
+
+    /// <summary>Experience for heating a material the first time; every kind of deed gives half as much each further time (DESIGN 3.10).</summary>
+    [Tunable("3.10")] public const int HeatDeed = 20;
+    /// <summary>Experience for bringing a material to the hot band the first time (DESIGN 3.10).</summary>
+    [Tunable("3.10")] public const int HotDeed = 25;
+    /// <summary>Experience for pushing a material the first time (DESIGN 3.10).</summary>
+    [Tunable("3.10")] public const int PushDeed = 20;
+    /// <summary>Experience for reading the warmth of a material the first time (DESIGN 3.10).</summary>
+    [Tunable("3.10")] public const int ReadDeed = 15;
+    /// <summary>Experience for cutting or filling ground the first time (DESIGN 3.10).</summary>
+    [Tunable("3.10")] public const int ShapeDeed = 15;
+    /// <summary>Experience for reaching full calm in a place the first time (DESIGN 3.10).</summary>
+    [Tunable("3.10")] public const int CalmDeed = 50;
+    /// <summary>Experience for entering a land the first time; nothing after that (DESIGN 3.10).</summary>
+    [Tunable("3.10")] public const int LandDeed = 60;
+    /// <summary>Experience for finding a strong place; nothing after that (DESIGN 3.10).</summary>
+    [Tunable("3.10")] public const int PlaceDeed = 80;
+    /// <summary>Experience from level 1 to level 2 (DESIGN 3.10).</summary>
+    [Tunable("3.10")] public const int LevelFirstCost = 60;
+    /// <summary>Experience each further level costs more than the one before (DESIGN 3.10).</summary>
+    [Tunable("3.10")] public const int LevelCostStep = 30;
+    /// <summary>How much each level adds to the store, in percent of the store the levels have made so far; the factor is open in the plan (D61) (DESIGN 3.10).</summary>
+    [Tunable("3.10")] public const int LevelStorePercent = 5;
+    /// <summary>Where the store of the levels ends; an engineering bound, far beyond any level this lab can give, and no ceiling on levels (DESIGN 3.10).</summary>
+    [Tunable("3.10")] public const int LargestStore = 1_000_000;
+    /// <summary>Different deeds a character may have; a bound against damage, not a rule (DESIGN 10.2).</summary>
+    [Tunable("10.2")] public const int MaxDeeds = 512;
+    /// <summary>Times one deed is counted (DESIGN 10.2).</summary>
+    [Tunable("10.2")] public const int MaxDeedCount = 1_000_000_000;
+    /// <summary>Latest moment a deed may carry, in seconds since 1970 (DESIGN 10.2): the end of the year 9999.</summary>
+    [Tunable("10.2")] public const long LatestStamp = 253_402_300_799;
+
     /// <summary>Longest path in nodes (DESIGN 6 check 16).</summary>
     [Tunable("6")] public const int MaxDepth = 12;
     /// <summary>Shortest wait in beats (DESIGN 6 check 9).</summary>
