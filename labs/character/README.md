@@ -100,15 +100,17 @@ blender -b --factory-startup -P tools/blender/skin.py                  # data/te
 
 | File | Bytes | SHA-256 |
 |---|---|---|
-| `data/hair.bin` | 1491342 | `91f70e35fb70969e65391654b6741eb31bfc4367f833b084f2d2920c511b23a8` |
-| `data/textures/hair.png` | 808602 | `902678b5528a8954dfe6ca067c07225b5d4fd7d0610847266334aad0859a3b13` |
+| `data/hair.bin` | 1995996 | `1910d0427c0b8170ea9390e8c2926e63dc555e5628e7b58d21ce51c24e944e7d` |
+| `data/textures/hair.png` | 3974425 | `28cb9ce173064dcf732270077308f1761e5348fcd36c2f28ba106fadaf2a9d7c` |
 | `data/textures/skin.png` | 601318 | `c1df395bbef52da429a772f164f8b8ff51427949e0b26be163090f4ade8db406` |
 | `data/textures/face.png` | 162262 | `8b0e1acc6b8263b96494e82cc69eb652610c5c2487a97d9336a5d2284205dfc8` |
 
-- **Hair**: `styles.py` grows guide lines from the scalp of the average head and turns them into strips with a baked strand
+- **Hair**: a script per kind (`short_hair.py`, `long_hair.py`, `tied_hair.py`, `coily_hair.py`, `woven_hair.py`; list in `styles.py`) grows guide lines from the scalp of the average head and turns them into strips with a baked strand
   picture. Fine hairs along the hairline soften the edge. `HairFit` lays the strips on the shaped head, keeps them out of
   skin and lets long hair lie on clothes; `Hairdresser` makes the surface. Length, volume, colour, root colour and grey are
-  sliders. To change a style, edit its function in `styles.py` and run `hair.py` with its name.
+  sliders. To change a style, edit its function and run `hair.py` with its name.
+- The skin under hair and brows is tinted by one function, `under_hair` in `shaders/hair_on_skin.gdshaderinc`, called by the skin shader.
+- `shaders/hair.gdshader` cuts strands with alpha to coverage after a depth prepass in Forward+, with a plain scissor in Compatibility.
 - **Beards and brows** (`face_hair.py`) are made the same way. Stubble is painted by the skin shader. On coily hair the
   beard is coily too. **Lashes** (`model/Lashes.cs`) grow along the edge of the lids, whatever shape the eyes have.
 - Hair and beard together have a limit (`Hairdresser.MostTriangles`); a very full pair loses some finer strips evenly.
@@ -176,8 +178,8 @@ server would run the same validation. In first person the head is not drawn and 
 
 ## What needs an artist or more work
 
-- **Hair**: short hair and beards are made of small cards that can be seen as cards very close up; hair does not move by itself.
-  At full length loose hair stands out stiffly over the shoulders. Volume does little to straight and braided styles, and
+- **Hair**: brows and very short hair still show single strokes close up, the pony tail is a plain brush, curls, flat braids and
+  locs are behind the straight styles, and hair does not move by itself. Volume does little to straight and braided styles, and
   length nothing to a bun.
 - **Clothes**: shoulders look a little square, folds are a pattern, not the result of a cut.
 - **Shapes**: some controls are quiet (ribcage width, back muscle, upper arm weight, back of the neck) and a few look alike

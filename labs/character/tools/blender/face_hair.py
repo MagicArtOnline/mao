@@ -34,7 +34,7 @@ def short_growth(g: Groom, count: int, length: float, keep=None, width: float = 
         g.strip(path, 3, width * (0.40 + 0.60 * edge) * g.rng.uniform(0.85, 1.15), tile, FLAT, rank, g.rng.normal(0, 0.2), root=0.95, tip=0.85)
 
 
-def long_growth(g: Groom, count: int, length: float, keep, seed: int = 120, together: float = 0.25) -> None:
+def long_growth(g: Groom, count: int, length: float, keep, seed: int = 120, together: float = 0.25, wide: float = 1.0, shape: int = ARCH) -> None:
     """Locks that leave jaw and chin, fall free and draw together to a point below the chin."""
     for p, n in zip(*g.head.spread(g.head.beard_triangles, count, seed, lambda p: (beard(p) > 0.45) & ~on_lip(p) & keep(p))):
         front = float(smooth(0.050, 0.110, p[2]))
@@ -46,7 +46,7 @@ def long_growth(g: Groom, count: int, length: float, keep, seed: int = 120, toge
 
         path = g.grow(p, n, size, flow, lambda t: 0.001 + 0.010 * smooth(0, 0.4, t) * (0.5 + chance), hold=0.0, step=0.005)
         tile = ("dense", "wavy", "wavy wisp")[min(2, int(chance * 3))]
-        g.strip(path, 6, (0.017, 0.014, 0.008)[min(2, int(chance * 3))], tile, ARCH, int(chance * 3), g.rng.normal(0, 0.2), root=0.8, tip=0.6)
+        g.strip(path, 6, (0.017, 0.014, 0.008)[min(2, int(chance * 3))] * wide, tile, shape, int(chance * 3), g.rng.normal(0, 0.2), root=0.8, tip=0.6)
 
 
 def moustache(g: Groom, length: float, width: float = 0.012, count: int = 60) -> None:
@@ -70,7 +70,7 @@ def short_beard(g: Groom) -> None:
 
 def full_beard(g: Groom) -> None:
     short_growth(g, 1100, 0.012, width=0.009, lift=0.004)
-    long_growth(g, 170, 0.044, lambda p: p[:, 1] < 0.690)
+    long_growth(g, 340, 0.040, lambda p: p[:, 1] < 0.690, wide=0.62, shape=FLAT)
     moustache(g, 0.030)
 
 
@@ -86,7 +86,7 @@ JAW_LINE = lambda p: ~on_lip(p) & (p[:, 1] < 0.632 + 1.05 * np.maximum(0, np.abs
 
 def goatee(g: Groom) -> None:
     short_growth(g, 520, 0.011, CHIN, lift=0.003)
-    long_growth(g, 55, 0.040, lambda p: (np.abs(p[:, 0]) < 0.018) & (p[:, 1] < 0.640), together=0.6)
+    long_growth(g, 105, 0.038, lambda p: (np.abs(p[:, 0]) < 0.018) & (p[:, 1] < 0.640), together=0.6, wide=0.62, shape=FLAT)
 
 
 def moustache_only(g: Groom) -> None:

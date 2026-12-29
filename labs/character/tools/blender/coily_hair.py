@@ -56,7 +56,8 @@ def cloud(g: Groom, high: float, puffs: int, size: float, tile: str = "coils", k
             away = unit(p - SKULL + sky(-0.012))
             out = unit(n * 0.45 + away * 0.55 + sky(0.18 * high / 0.05))
             lump = 1 + lumps * np.sin(p[0] * 71 + 1) * np.sin(p[1] * 63) * np.sin(p[2] * 67 + 2)
-            far = high * share * (0.22 + 0.78 * edge) * lump * g.rng.uniform(0.93, 1.08)
+            beside = 0.28 + 0.72 * float(smooth(0.715, 0.800, p[1]))  # close round the ears and at the nape, not hanging in the air
+            far = high * share * (0.22 + 0.78 * edge) * beside * lump * g.rng.uniform(0.93, 1.08)
             middle = p + out * far
             along = unit(np.cross(out, g.rng.normal(size=3)))
             tilt = g.rng.normal(0, (0.3, 0.5, 0.9)[shell])  # the outer tufts stand up more, so the rim is soft from every side

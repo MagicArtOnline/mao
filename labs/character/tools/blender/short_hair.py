@@ -51,8 +51,8 @@ def swept_back(g: Groom, keep=lambda p: (p[:, 1] > 0.768) | ((p[:, 2] < 0.015) &
             up = (0.003 + lift * top * (0.55 + 0.55 * front)) * (0.5, 0.85, 1.1)[layer] * g.rng.uniform(0.8, 1.2)
             size = (0.055 + (length - 0.055) * top) * g.rng.uniform(0.85, 1.12)
             path = g.grow(p, n, size, lambda q, t: np.array([0.35 * q[0] / 0.07, 0.35 * front * (1 - 2.5 * t) - 0.25 - 0.9 * smooth(0.02, -0.03, q[2]), -1.0]) + off,
-                          lambda t: 0.001 + up * smooth(0, 0.3, t), hold=0.5, step=0.0055)
-            g.strip(path, 7, wide, tile, ARCH if layer < 2 else FLAT, layer, g.rng.normal(0, 0.12), root=0.8)
+                          lambda t: 0.001 + up * smooth(0, 0.3, t) * (1 - 0.8 * smooth(0.5, 1, t)), hold=0.5, step=0.0055)
+            g.strip(path, 7, wide, tile, ARCH if layer < 2 else FLAT, layer, g.rng.normal(0, 0.12), root=0.8, tip=0.45)
     if sides:
         short_cover(g, 700, 0.020, swirl, 0.004, width=0.010, keep=lambda p: p[:, 1] < 0.785, spread=0.2)
         short_cover(g, 450, 0.028, swirl, 0.007, width=0.010, keep=lambda p: (p[:, 1] < 0.790) & (p[:, 2] < 0.03), seed=9, spread=0.25)
