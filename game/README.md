@@ -118,6 +118,10 @@ This does not decide how the game represents terrain: the land is only seen and 
 - What is heard when: `body_sounds.gd` (steps by ground, landing, cloth), `spell_sounds.gd`, `thing_sounds.gd` (knocks, rolling), `air_sounds.gd`
   (wind, animals, stream, fire, the strong places), `surroundings.gd` (closed places, under water, the grey world). `footfall()` is the one place
   that turns a step into a sound; when the avatar has a signal `footstep` it is used, otherwise the gait is watched.
+- What the game tells (something found, a great place, a new level) sounds when its words appear (`ui/finding_notes.gd`, `ui/title_card.gd`),
+  through `interface_sounds.gd`, which also has the buttons and the pages.
+- **The end**: voices stop when they leave the tree, and the shell waits a moment for the sound thread, or the engine reports what still
+  sounded as lost. `tools/ci/clean_exit.sh` leaves the game in every way and fails on anything left over.
 - The ears are between the character's head and the camera, turned like the camera.
 - **Files** are made by `tools/sound/make.py`; `sound/SOURCES.json` says for each whether it was made by script or comes from a recording, with
   link, author, licence and SHA-256. `tools/sound/check.py` measures them, `tools/sound/tour.gd` records a walk through the game and

@@ -1,6 +1,8 @@
 extends Control
 ## The large quiet words of a great moment: a new level, a land entered, a strong place found. One at a time, in the upper part of the
 ## picture over the figure's head; the rest wait their turn. A line opens from the middle, the words come, and all of it goes by itself.
+## A card begins to show; what is the word it was pushed with ("great", "level").
+signal came(what: String)
 const ThemeBuilder = preload("res://ui/theme_builder.gd")
 const OPEN_SECONDS := 0.45
 const HOLD_SECONDS := 2.6
@@ -8,7 +10,7 @@ const GO_SECONDS := 0.7
 const TOP_SHARE := 0.15
 const HALF_LINE := 190.0
 var tokens
-## Waiting cards: [caption, title, below, tint].
+## Waiting cards: [caption, title, below, tint, what].
 var waiting: Array = []
 var _now: Array = []
 var _age := 0.0
@@ -22,8 +24,8 @@ func _init(ui_tokens) -> void:
 	_plain = ThemeBuilder.font(0.2)
 	set_process(false)
 
-func push(caption: String, title: String, below: String, tint: Color) -> void:
-	waiting.append([caption, title, below, tint])
+func push(caption: String, title: String, below: String, tint: Color, what: String) -> void:
+	waiting.append([caption, title, below, tint, what])
 	set_process(true)
 
 func clear() -> void:
@@ -41,6 +43,7 @@ func _process(delta: float) -> void:
 			return
 		_now = waiting.pop_front()
 		_age = 0.0
+		came.emit(_now[4])
 	_age += delta
 	if _age >= OPEN_SECONDS + HOLD_SECONDS + GO_SECONDS: _now = []
 	queue_redraw()

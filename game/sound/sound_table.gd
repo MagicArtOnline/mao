@@ -81,6 +81,11 @@ const ROWS := {
 	"ui_close": {"files": ["ui_close", 0], "like": PRESS, "db": -23.0},
 	"ui_save": {"files": ["ui_save", 0], "like": PRESS, "db": -17.0},
 	"ui_error": {"files": ["ui_error", 0], "like": PRESS, "db": -15.0},
+	"ui_page": {"files": ["page", 3], "like": PRESS, "db": -22.0},
+	# ---- what the game tells
+	"news_small": {"files": ["found", 0], "bus": Buses.INTERFACE, "db": -20.0, "spread": Vector2(0.5, 0.0), "rank": 8, "gap": 0.35},
+	"news_great": {"files": ["great_place", 0], "bus": Buses.INTERFACE, "db": -14.0, "rank": 9, "gap": 1.0},
+	"news_level": {"files": ["level", 0], "bus": Buses.INTERFACE, "db": -14.0, "rank": 9, "gap": 1.0},
 }
 const USUAL := {"db": 0.0, "spread": Vector2.ZERO, "pitch": 1.0, "rank": 5, "gap": 0.05}
 

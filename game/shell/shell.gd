@@ -183,7 +183,9 @@ func open_screen(section: String) -> void:
 	if not state in [State.PLAYING, State.PAUSED]: return
 	if state == State.PLAYING: _stop_play()
 	var screen := GameScreen.new(_tokens, world, section if section != "" else _section, not pages.is_empty())
-	screen.section_shown.connect(func(shown: String) -> void: _section = shown)
+	screen.section_shown.connect(func(shown: String) -> void:
+		_section = shown
+		sounds.say("ui_page"))
 	screen.left_for.connect(func(then: Callable) -> void:
 		resume()
 		then.call())

@@ -182,6 +182,16 @@
 			"from": "made by tools/sound",
 			"sha256": "70256dc28adc9ed0d702bfae6a6f309f4e76a2c7eeba939b3f53abbecf4b113a"
 		},
+		"found.wav": {
+			"kind": "effect",
+			"from": "made by tools/sound",
+			"sha256": "a6bd997c9eb2a7cd0c67d8db879b6427a78db8e0add761697ad431cfd560fefb"
+		},
+		"great_place.ogg": {
+			"kind": "long effect",
+			"from": "made by tools/sound",
+			"sha256": "2db44be27b54daac4c7a71d48bf95aedca567c8575e37c436bed8f14b053c7a6"
+		},
 		"heat_gather_1.wav": {
 			"kind": "effect",
 			"from": "made by tools/sound",
@@ -407,10 +417,30 @@
 			"from": "made by tools/sound",
 			"sha256": "f10b719a0e3ab0965136cdae390e738a02f776b80ac3fb0ce6ef67abdb1888a7"
 		},
+		"level.ogg": {
+			"kind": "long effect",
+			"from": "made by tools/sound",
+			"sha256": "01abfbc14f4ed443497f540bee4b5e8564f6143cd3410c485fee41bee578f3e1"
+		},
 		"mana_flow.ogg": {
 			"kind": "bed",
 			"from": "made by tools/sound",
 			"sha256": "b83ba01675a96e85f839a2e1c1f3279770896ec50b63b11ed8ea18749df8061d"
+		},
+		"page_1.wav": {
+			"kind": "effect",
+			"from": "made by tools/sound",
+			"sha256": "44c80563dcb8cbb729cf0e50f8e2e75a9114cce06ee6af39c6da251754bf468f"
+		},
+		"page_2.wav": {
+			"kind": "effect",
+			"from": "made by tools/sound",
+			"sha256": "c5829f20b38a97d7ab8e58a5702f89876d0559b6ea4ba583c877525aec25a273"
+		},
+		"page_3.wav": {
+			"kind": "effect",
+			"from": "made by tools/sound",
+			"sha256": "67ff8b34f1ab448e6bd22abf5ec06835cc0bbab4f62452bdf40008169d224468"
 		},
 		"place_frost.ogg": {
 			"kind": "bed",
