@@ -58,7 +58,7 @@ jobs:
         run: tools/screenshot/run.sh "$RUNNER_TEMP/shots"
       - name: Fail if a state is missing
         run: |
-          test "$(find "$RUNNER_TEMP/shots" -name '*.png' -not -path '*/side_by_side/*' | wc -l)" -eq 15  # the states of driver.gd
+          test "$(find "$RUNNER_TEMP/shots" -name '*.png' -not -path '*/side_by_side/*' | wc -l)" -eq 19  # the states of driver.gd
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lab-screenshots-${{ matrix.renderer }}-${{ matrix.look }}

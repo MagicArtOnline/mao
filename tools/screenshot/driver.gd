@@ -7,7 +7,7 @@ extends SceneTree
 ## Nothing here writes model, terrain or body state directly.
 ##
 ## Environment: SHOT_OUT (output directory, required), SHOT_ONLY (comma separated state names, default all),
-## SHOT_SIZE ("1920x1080", default 1280x720),
+## SHOT_SIZE ("1920x1080", default 1280x720), SHOT_PAGES (1 = also the shell's other pages),
 ## SHOT_RENDERER ("compatibility" or "forward_plus": quit with 3 when another renderer is running; unset = no check),
 ## SHOT_LOOKS (comma separated look names, default every registered look). Each look is rendered in a fresh world into
 ## OUT/<look>/<state>.png and, when there are two or more, side by side into OUT/side_by_side/<state>.png.
@@ -182,7 +182,7 @@ func _shell_states() -> void:
 	shell._open_settings()
 	await _snap("settings")
 	if OS.get_environment("SHOT_PAGES") != "":
-		only.append_array(["settings_view", "settings_comfort", "controls", "credits", "question"])
+		only.append_array(["settings_view", "settings_comfort", "controls", "credits", "question", "play_help", "play_workbench"])
 		for page in ["view", "comfort"]:
 			shell.pages.back().show_page(page)
 			await _snap("settings_" + page)
@@ -196,6 +196,14 @@ func _shell_states() -> void:
 		shell.world.unsaved = true
 		shell.leave(shell._quit)
 		await _snap("question")
+		# in the shell the interface makes room for these two in a small window
+		shell.pages.back().back()
+		shell.resume()
+		await _press(Controls.HELP)
+		await _snap("play_help")
+		await _press(Controls.HELP)
+		await _press(Controls.WORKBENCH_OPEN)
+		await _snap("play_workbench")
 	shell.queue_free()
 	await _frames(5)
 

@@ -79,7 +79,7 @@ def _steps() -> list[Step]:
         Step("game-build", "dotnet build game/MAO.WorldLab.csproj",
              [DOTNET, "build", "game/MAO.WorldLab.csproj", "-v", "q"], godot=True, in_counts=False),
     ]
-    for t in ("test_world", "test_movement", "test_graph_bridge", "test_graph_persist", "test_spell_workbench", "test_looks", "test_smooth_ground", "test_hud", "test_fx", "test_inspect", "test_sky_light", "test_lab_objects", "test_open_land", "test_terrain_backends"):
+    for t in ("test_world", "test_movement", "test_graph_bridge", "test_graph_persist", "test_spell_workbench", "test_looks", "test_smooth_ground", "test_hud", "test_fx", "test_inspect", "test_sky_light", "test_lab_objects", "test_open_land", "test_shell", "test_terrain_backends"):
         steps.append(Step(
             t, f"godot-mono --headless --path game --script res://tests/{t}.gd",
             [godot_mono(), "--headless", "--path", "game", "--script", f"res://tests/{t}.gd"],

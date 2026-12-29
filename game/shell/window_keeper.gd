@@ -11,8 +11,9 @@ const ROOM := Vector2(800, 450)
 const READABLE := 1.0
 ## How much of the screen a first window takes.
 const FIRST_SHARE := 0.8
-## A window with less than this of its top edge on a screen could not be grabbed again.
-const GRAB := Vector2i(160, 32)
+## The title bar lies above the place the engine reports. Less of it than GRAB on the screen, and the window could not be moved again.
+const TITLE_BAR := 32
+const GRAB := Vector2i(160, 16)
 const MODES := {"windowed": Window.MODE_WINDOWED, "borderless": Window.MODE_FULLSCREEN, "fullscreen": Window.MODE_EXCLUSIVE_FULLSCREEN}
 
 var window: Window
@@ -66,13 +67,14 @@ static func recover(kept: Dictionary, screens: Array, primary: int) -> Dictionar
 	var asked: Variant = kept.get("screen")
 	var there: bool = asked is int and asked >= 0 and asked < screens.size()
 	var screen: int = asked if there else clampi(primary, 0, screens.size() - 1)
-	var area: Rect2i = screens[screen]
+	var whole: Rect2i = screens[screen]
+	var area := whole.grow_side(SIDE_TOP, -TITLE_BAR)
 	var size := Vector2i(Vector2(area.size) * FIRST_SHARE)
 	if kept.get("size") is Vector2i: size = kept.size
 	size = size.clamp(SMALLEST.min(area.size), area.size)
 	var middle := area.position + (area.size - size) / 2
 	var position: Vector2i = kept.position if there and kept.get("position") is Vector2i else middle
-	var grip := Rect2i(position, Vector2i(size.x, GRAB.y)).intersection(area)
+	var grip := Rect2i(position - Vector2i(0, TITLE_BAR), Vector2i(size.x, TITLE_BAR)).intersection(whole)
 	if grip.size.x < GRAB.x or grip.size.y < GRAB.y: position = middle
 	return {"screen": screen, "size": size, "position": position, "maximized": kept.get("maximized") == true}
 
