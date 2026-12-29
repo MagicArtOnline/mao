@@ -2,8 +2,9 @@ extends "res://look/station/piece.gd"
 ## The two built landmarks of the station: the hut and the instrument mast.
 ## The glowing panes and the lantern flame; the time of day turns them up and down.
 var window: StandardMaterial3D
-## The hut's timber, which a spell can heat (objects.gd).
-var timber_work: MeshInstance3D
+## What a spell can heat (objects.gd): the hut's timber, roof and stones, and the mast.
+var hut_work: Array = []
+var mast_work: Array = []
 var _at: Transform3D
 
 ## A one-room hut of thick, slightly crooked timber under a sagging shingle roof; door, two lit windows, chimney, lantern.
@@ -92,7 +93,7 @@ func hut() -> void:
 				if k > 0:
 					b.beam(prev, p, 0.09, 0.24, dark, 0.02)
 				prev = p
-	timber_work = add(b.mesh(), paint.mat("wood"), _at)
+	hut_work.append(add(b.mesh(), paint.mat("wood"), _at))
 	# shingles
 	var r := Kit.new(8)
 	var rows := 15
@@ -114,6 +115,16 @@ func hut() -> void:
 				var bas := Basis(dir, up, dir.cross(up)) * Basis(Vector3.BACK, -0.10) * Basis(Vector3.UP, r.rng.randf_range(-0.05, 0.05))
 				r.plate(Transform3D(bas, (p0 + p1) * 0.5 + up * r.rng.randf_range(0.03, 0.055)), Vector3(0.36 + r.rng.randf_range(-0.03, 0.06), 0.045, sw - 0.012), 0.008, slate[r.rng.randi() % 4])
 				z += sw
+	# boards under the shingles, seen from the eaves and from inside
+	for side in [-1, 1]:
+		for i in 8:
+			var a := Vector3(side * 2.80 * i / 8, _roof_y(2.80 * i / 8), 0)
+			var e := Vector3(side * 2.80 * (i + 1) / 8, _roof_y(2.80 * (i + 1) / 8), 0)
+			for k in 4:
+				var z := (k - 1.5) * (d + 0.96) / 4
+				var down := Vector3(0, _sag(z) - 0.035, z)
+				var dir := (e - a).normalized()
+				r.box(Transform3D(Basis(dir, Vector3.BACK.cross(dir), Vector3.BACK), (a + e) * 0.5 + down), Vector3(a.distance_to(e) + 0.01, 0.03, (d + 0.96) / 4 + 0.01), 0.004, Color("5a4c40"))
 	var prev := Vector3.ZERO
 	for k in 9:
 		var z := lerpf(-d * 0.5 - 0.62, d * 0.5 + 0.62, k / 8.0)
@@ -121,7 +132,7 @@ func hut() -> void:
 		if k > 0:
 			r.beam(prev, p, 0.26, 0.13, Color("5a4c40"), 0.03, 0.01)
 		prev = p
-	add(r.mesh(), paint.mat("shingle"), _at)
+	hut_work.append(add(r.mesh(), paint.mat("shingle"), _at))
 	# footing stones and a leaning chimney
 	var st := Kit.new(12)
 	for i in 26:
@@ -136,7 +147,7 @@ func hut() -> void:
 		for q in 4:
 			var off := Vector3(0.22 if q & 1 else -0.22, 0, 0.22 if q & 2 else -0.22) * (1.0 - i * 0.035)
 			st.rock(Transform3D(Basis(Vector3.UP, q * 1.3 + i).scaled(Vector3(0.34, 0.31, 0.33) * (1.0 - i * 0.03)), Vector3(w * 0.5 + 0.30 + i * 0.03, y, -0.75) + off), st.stone_planes(4), 2, 14.0)
-	add(st.mesh(), paint.mat("rock", {"moss": 0.5, "base": Color(0.50, 0.48, 0.45)}), _at)
+	hut_work.append(add(st.mesh(), paint.mat("rock", {"moss": 0.5, "base": Color(0.50, 0.48, 0.45)}), _at))
 	# warm panes and a hanging lantern
 	window = StandardMaterial3D.new()
 	window.albedo_color = Color(0.30, 0.20, 0.10)
@@ -207,7 +218,7 @@ func mast() -> void:
 		var y := 2.9 + i * 0.42
 		var a := 0.6 if i % 2 else 3.6
 		b.rod(base + Vector3(0.06, y, 0.04), base + Vector3(0.06 + cos(a) * 0.36, y + 0.03, 0.04 + sin(a) * 0.36), 0.022, dark, 5)
-	add(b.mesh(), paint.mat("wood"))
+	mast_work.append(add(b.mesh(), paint.mat("wood")))
 	# guy ropes, bronze rings and the instrument head
 	var m := Kit.new(22)
 	var bronze := Color("9c7a48")

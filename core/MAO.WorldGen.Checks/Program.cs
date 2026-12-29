@@ -53,7 +53,7 @@ if (args is ["--cost"])
 }
 
 // Equal on Linux and Windows CI and on any machine. A different value means the land changed: raise GeneratorVersion.
-(ulong Seed, string Hash)[] golden = [(1, "5505E93895034D0D"), (2, "24BE66FA44532096"), (20261228, "2C29FC600D3D7103")];
+(ulong Seed, string Hash)[] golden = [(1, "EB812ED4D772C33C"), (2, "8355343816B85913"), (20261228, "E38F03A3F87FAD61")];
 List<Action> groups =
 [
     .. golden.Select<(ulong Seed, string Hash), Action>(g => () => Golden(g.Seed, g.Hash)), AnyOrder,

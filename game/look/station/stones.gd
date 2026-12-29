@@ -1,5 +1,5 @@
 extends RefCounted
-## The things on the yard the player works with: the amber stone, the slate stone and the work bench, and how they show heat.
+## The things on the yard the player works with: the amber stone, the slate stone and the work bench, and how the stones show heat (the bench: objects.gd).
 const Kit = preload("res://look/station/mesh_kit.gd")
 const Daylight = preload("res://look/station/daylight.gd")
 const Paint = preload("res://look/station/paint.gd")
@@ -14,12 +14,13 @@ const HOT_LIGHT_COMPAT := 0.45
 ## One object's heat as it is drawn: material, light, steam and sparks, moving towards the current band.
 class Heat extends RefCounted:
 	var material: ShaderMaterial
-	var uniform_name := "heat"
 	var light: OmniLight3D
 	var steam: GPUParticles3D
 	var sparks: GPUParticles3D
 	var band := "cool"
 	var level := 0.0
+	## How much of its heat it throws as light: a scorched sack hardly any.
+	var shine := 1.0
 
 	func show_band(body: Node3D, now: String) -> void:
 		var target: float = GLOW.get(now, 0.0)
@@ -31,8 +32,8 @@ class Heat extends RefCounted:
 			sparks.emitting = band == "hot"
 		if level == target: return
 		level = move_toward(level, target, body.get_physics_process_delta_time() / FADE)
-		material.set_shader_parameter(uniform_name, level)
-		light.light_energy = (HOT_LIGHT if Daylight.full_quality() else HOT_LIGHT_COMPAT) * smoothstep(0.5, 1.0, level)
+		material.set_shader_parameter("heat", level)
+		light.light_energy = (HOT_LIGHT if Daylight.full_quality() else HOT_LIGHT_COMPAT) * shine * smoothstep(0.5, 1.0, level)
 		light.visible = light.light_energy > 0.0
 
 	## Heat in this lab comes from the caster's touch, so it enters on the side that faces the viewer.
@@ -50,10 +51,7 @@ static func build(paint: Paint, body: Node3D, id: String, size: Vector3) -> Heat
 	var heat := Heat.new()
 	match id:
 		"amber": heat.material = _amber(paint, body, size)
-		"slate": heat.material = _slate(paint, body, size)
-		_:
-			heat.material = _bench(paint, body, size)
-			heat.uniform_name = "ember"
+		_: heat.material = _slate(paint, body, size)
 	add_sources(heat, paint, body, size)
 	return heat
 
@@ -62,8 +60,8 @@ static func add_sources(heat: Heat, paint: Paint, body: Node3D, size: Vector3) -
 	var light := OmniLight3D.new()
 	light.name = "heat_light"
 	light.light_color = Color(1.0, 0.42, 0.16)
-	light.omni_range = 2.6
-	light.omni_attenuation = 1.3
+	light.omni_range = clampf(size.length() * 1.3, 0.9, 1.6)
+	light.omni_attenuation = 1.9
 	light.position = Vector3(0, size.y * 0.3, size.z * 0.75)
 	light.visible = false
 	body.add_child(light)
@@ -97,25 +95,50 @@ static func _amber(paint: Paint, body: Node3D, size: Vector3) -> ShaderMaterial:
 	Paint.add(body, kit.mesh(), material).name = "stone"
 	return material
 
-## Four split plates of blue-grey slate, each turned a little on the one below.
+## One leaning block of blue-grey slate: its beds rise steeply to one side, all cut by the same worn faces, and on the high side
+## two of them have broken away in steps.
 static func _slate(paint: Paint, body: Node3D, size: Vector3) -> ShaderMaterial:
 	var kit := Kit.new(302)
-	var y := -size.y * 0.5
-	for plate in [[0.21, 1.0, 0.0, Vector2.ZERO], [0.15, 0.93, 0.10, Vector2(0.015, -0.01)], [0.19, 0.95, -0.07, Vector2(-0.015, 0.01)], [0.15, 0.80, 0.16, Vector2(0.03, -0.03)]]:
-		var half := Vector3(size.x * 0.5 * plate[1], size.y * plate[0] / 0.7 * 0.5, size.z * 0.5 * plate[1])
-		var reach := half.x
-		# built round, then pressed flat, so the plate keeps even detail around its rim
-		var flat: float = half.y / reach
-		var planes := _block(Vector3(reach, reach, reach), [[Vector3(1, 0, 0.9), reach * 1.04], [Vector3(-1, 0, 0.8), reach * 1.09], [Vector3(-0.9, 0, -1), reach * 1.02], [Vector3(1, 0, -1), reach * 1.10]])
-		var turn := Basis(Vector3.UP, plate[2])
-		kit.rock(Transform3D(turn * Basis.from_scale(Vector3(1, flat, 1)), Vector3(plate[3].x, y + half.y, plate[3].y)), planes, 3, 34.0, 0.035)
-		y += half.y * 2.0
-	var material := paint.mat("stone", {"base": Color(0.285, 0.31, 0.35), "vein": Color(0.375, 0.40, 0.44), "layered": 1.0})
+	var half := size * 0.5
+	var bed := Vector3(-0.42, 0.88, 0.22).normalized()
+	var along := bed.cross(Vector3.BACK).normalized()
+	var frame := Basis(along, bed, along.cross(bed))
+	var outline := [[Vector3.DOWN, half.y], [Vector3(0.10, 1, 0.05), half.y * 0.97], [Vector3(1, 0.22, 0.12), half.x * 0.99], [Vector3(-1, -0.12, 0.20), half.x * 0.99], [Vector3(0.14, 0.24, 1), half.z * 0.99], [Vector3(-0.10, -0.08, -1), half.z * 0.99],
+		[Vector3(1, 0.1, 1), half.x * 1.22], [Vector3(-1, 0.2, 0.9), half.x * 1.26], [Vector3(-0.8, 0, -1), half.x * 1.20], [Vector3(1, 0.5, -0.9), half.x * 1.16], [Vector3(0.9, 1, 0.2), half.x * 1.05]]
+	# [thickness, how far its rim stands back, where it has broken off along the bed (or none)], as shares of the box
+	var beds := [[0.36, 0.0, INF], [0.07, 0.045, INF], [0.27, 0.0, INF], [0.06, 0.04, INF], [0.17, 0.012, 0.13], [0.30, 0.03, -0.12]]
+	var low := -0.62 * size.y
+	for layer in beds:
+		var high: float = low + layer[0] * size.y
+		var planes := [[bed, high + 0.012], [-bed, 0.022 - low]]
+		for face in outline: planes.append([(face[0] as Vector3).normalized(), face[1] - (layer[1] * size.x if face[0] != Vector3.DOWN else 0.0)])
+		if layer[2] != INF: planes.append([(along + Vector3(0, 0, 0.25)).normalized(), layer[2] * size.x])
+		_slab(kit, frame, planes, half)
+		low = high
+	var material := paint.mat("stone", {"base": Color(0.285, 0.31, 0.35), "vein": Color(0.375, 0.40, 0.44), "layered": 1.0, "bed": bed})
 	Paint.add(body, kit.mesh(), material).name = "stone"
 	return material
 
+## The thin piece those planes leave inside the box, if any. It is cut round and pressed flat, so its rim keeps even detail.
+static func _slab(kit: Kit, frame: Basis, planes: Array, half: Vector3) -> void:
+	var inside := []
+	for x in 29: for y in 29: for z in 15:
+		var p := Vector3(x / 14.0 - 1.0, y / 14.0 - 1.0, z / 7.0 - 1.0) * half
+		if planes.all(func(plane: Array) -> bool: return p.dot(plane[0]) <= plane[1]): inside.append(p)
+	if inside.size() < 12: return
+	var middle := Vector3.ZERO
+	for p in inside: middle += p / inside.size()
+	var reach := Vector3.ONE * 0.02
+	for p in inside: reach = reach.max((frame.transposed() * (p - middle)).abs())
+	var press := frame * Basis.from_scale(reach)
+	var local := []
+	for plane in planes:
+		var normal: Vector3 = press.transposed() * (plane[0] as Vector3)
+		local.append([normal.normalized(), maxf(plane[1] - middle.dot(plane[0]), 0.004) / normal.length()])
+	kit.rock(Transform3D(press, middle), local, 4, 60.0, 0.03)
+
 ## A thick-topped work bench on trestles with what is used on it: a balance, a clay cup of chalk, a slate, rolled notes.
-static func _bench(paint: Paint, body: Node3D, size: Vector3) -> ShaderMaterial:
+static func bench(paint: Paint, body: Node3D, size: Vector3) -> MeshInstance3D:
 	var wood := Kit.new(303)
 	var top := size.y * 0.5
 	var timber := Color("8a6a4e")
@@ -130,8 +153,8 @@ static func _bench(paint: Paint, body: Node3D, size: Vector3) -> ShaderMaterial:
 	for i in 3: wood.rod(Vector3(-0.62, top + 0.035 + (0.05 if i == 2 else 0.0), -0.16 + i * 0.075 - (0.112 if i == 2 else 0.0)), Vector3(-0.28, top + 0.035 + (0.05 if i == 2 else 0.0), -0.20 + i * 0.075 - (0.112 if i == 2 else 0.0)), 0.034, Color("b8a98a"), 9)
 	wood.lathe(Transform3D(Basis.IDENTITY, Vector3(0.20, top, -0.22)), PackedVector2Array([Vector2(0, 0), Vector2(0.055, 0), Vector2(0.07, 0.11), Vector2(0.058, 0.11), Vector2(0.048, 0.03), Vector2(0, 0.03)]), 14, Color("8c6552"))
 	for k in 3: wood.rod(Vector3(0.20 + 0.02 * (k - 1), top + 0.03, -0.22), Vector3(0.20 + 0.055 * (k - 1), top + 0.17, -0.22 + 0.02 * k), 0.010, Color("c4bba8"), 6)
-	var material := paint.mat("wood")
-	Paint.add(body, wood.mesh(), material).name = "bench"
+	var boards := Paint.add(body, wood.mesh(), paint.mat("wood"))
+	boards.name = "bench"
 	# a two-pan balance: the station measures things
 	var brass := Kit.new(304)
 	var tint := Color("9c7a48")
@@ -144,4 +167,4 @@ static func _bench(paint: Paint, body: Node3D, size: Vector3) -> ShaderMaterial:
 		for k in 3: brass.rod(hook, pan + Vector3(cos(k * TAU / 3) * 0.075, 0.015, sin(k * TAU / 3) * 0.075), 0.0025, tint, 4)
 		brass.lathe(Transform3D(Basis.IDENTITY, pan), PackedVector2Array([Vector2(0, 0), Vector2(0.05, 0.003), Vector2(0.085, 0.018), Vector2(0.08, 0.018), Vector2(0, 0.006)]), 16, tint)
 	Paint.add(body, brass.mesh(), paint.mat("wood", {"grain": 0.0, "rough": 0.38, "metal": 0.8}), Transform3D.IDENTITY, false).name = "balance"
-	return material
+	return boards

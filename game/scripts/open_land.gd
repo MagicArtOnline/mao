@@ -72,6 +72,7 @@ func _present(here: bool) -> void:
 	at_lab = here
 	_world.look.show_site(here)
 	if _world.fx != null: _world.fx.clear()
+	if _world.inspect != null: _world.inspect.drop()
 	if here:
 		for node in _parked:
 			node.process_mode = Node.PROCESS_MODE_INHERIT

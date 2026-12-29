@@ -62,12 +62,32 @@ public static class Tunables
     [Tunable("3.7")] public const int BoulderHeatCapacity = 8;
     /// <summary>Heat capacity of the lab body "lantern" (DESIGN 3.7).</summary>
     [Tunable("3.7")] public const int LanternHeatCapacity = 2;
-    /// <summary>Heat capacity of the immovable lab body "wall", the hut's wall (DESIGN 3.7).</summary>
+    /// <summary>Heat capacity of the immovable lab body "wall", the hut: walls, roof and chimney (DESIGN 3.7).</summary>
     [Tunable("3.7")] public const int WallHeatCapacity = 10;
     /// <summary>Heat capacity of the immovable lab body "rock", the big split rock (DESIGN 3.7).</summary>
     [Tunable("3.7")] public const int RockHeatCapacity = 10;
-    /// <summary>Heat capacity of the immovable lab body "post", a fence post (DESIGN 3.7).</summary>
+    /// <summary>Heat capacity of the immovable lab body "post", the lantern's post (DESIGN 3.7).</summary>
     [Tunable("3.7")] public const int PostHeatCapacity = 5;
+    /// <summary>Heat capacity of the lab body "bucket", empty (DESIGN 3.7).</summary>
+    [Tunable("3.7")] public const int BucketHeatCapacity = 2;
+    /// <summary>Heat capacity of the immovable lab body "hearth", the fire place: ring of stones, burning wood and tripod; the pot over it is a zone of its own (DESIGN 3.7).</summary>
+    [Tunable("3.7")] public const int HearthHeatCapacity = 10;
+    /// <summary>Heat capacity of the immovable lab body "mast", the instrument mast (DESIGN 3.7).</summary>
+    [Tunable("3.7")] public const int MastHeatCapacity = 10;
+    /// <summary>Heat capacity of the immovable lab body "bridge" (DESIGN 3.7).</summary>
+    [Tunable("3.7")] public const int BridgeHeatCapacity = 10;
+    /// <summary>Heat capacity of the immovable lab body "woodpile", the stacked firewood (DESIGN 3.7).</summary>
+    [Tunable("3.7")] public const int WoodpileHeatCapacity = 10;
+    /// <summary>Heat capacity of the immovable lab body "shelter", the thermometers' housing (DESIGN 3.7).</summary>
+    [Tunable("3.7")] public const int ShelterHeatCapacity = 6;
+    /// <summary>Heat capacity of the immovable lab body "gauge", the rain gauge (DESIGN 3.7).</summary>
+    [Tunable("3.7")] public const int GaugeHeatCapacity = 4;
+    /// <summary>Heat capacity of the immovable lab body "rail", a stretch of fence (DESIGN 3.7).</summary>
+    [Tunable("3.7")] public const int RailHeatCapacity = 6;
+    /// <summary>Heat capacity of the immovable lab body "pole", a marked measuring pole (DESIGN 3.7).</summary>
+    [Tunable("3.7")] public const int PoleHeatCapacity = 3;
+    /// <summary>Heat capacity of the immovable lab body "outcrop", half-buried rocks (DESIGN 3.7).</summary>
+    [Tunable("3.7")] public const int OutcropHeatCapacity = 10;
     /// <summary>Heat capacity of the thermal zone "potside", the contact surface of the lab pot (DESIGN 3.6, D145). A lab profile, not a calibration.</summary>
     [Tunable("3.6")] public const int PotSideHeatCapacity = 3;
     /// <summary>Heat capacity of the thermal zone "potbase", the underside of the lab pot (DESIGN 3.6, D145).</summary>

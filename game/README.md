@@ -70,7 +70,10 @@ After a cast or a beat is committed, `lab.gd` (`_show_results`) maps the result 
 effects cannot change the model, a save or a push. Two read-only bridge methods exist only for this: `Waits()` (pending deliveries of
 running spells: beats and repeats left) and `NodeTargets(instance)` (which body a step names, because a result row names only the
 step). `tests/test_fx.gd` covers the mapping, refusals, order against commits, load, caps, flashes and determinism. Limits: the hand is
-a fixed point low in the view, there is no body or hand model; a heated zone without a body in the lab shows nothing.
+a fixed point low in the view, there is no body or hand model; flames on a hot thing are a picture of its band, not a burning rule; a heated zone without a body in the lab shows nothing.
+
+RMB opens the closer look (`scripts/inspect.gd`, `ui/inspect_panel.gd`): one reading by touch, kept as it was felt, shown as a coarse band and never as a
+number. `tests/test_inspect.gd` covers what it says, what it calls unknown and every way it ends.
 
 ## Input actions, refusal codes, the local log
 

@@ -25,8 +25,10 @@ var land := Land.new()
 var earth := Earth.new(paint, land)
 var daylight: Daylight
 var _solid := Callable()
+## Lowest corner of the sky light's texture in the scene.
 var _sky_corner := Vector3.ZERO
-## Scenery that is also a target, by id: the mesh its heat shows on.
+var _fx: SpellFx
+## Scenery that is also a target, by id: the meshes its heat shows on.
 var drawn := {}
 
 func id() -> String: return "station"
@@ -48,7 +50,9 @@ func own_ground() -> Rect2:
 	return Rect2(Land.CENTER - Vector2.ONE * Land.SIZE * 0.5, Vector2.ONE * Land.SIZE).grow(-Land.OVERLAP)
 
 func show_site(here: bool) -> void:
-	paint.give("sky_corner", _sky_corner if here else Vector3.ONE * 1.0e7)
+	var corner := _sky_corner if here else Vector3.ONE * 1.0e7
+	paint.give("sky_corner", corner)
+	if is_instance_valid(_fx): _fx.give({"sky_corner": corner})
 	if daylight != null: daylight.show_site(here)
 
 func build_ground(host: Node3D) -> Dictionary:
@@ -61,7 +65,7 @@ func build_ground(host: Node3D) -> Dictionary:
 	buildings.mast()
 	var camp := Camp.new(scenery, paint, land)
 	camp.build()
-	drawn = {"wall": buildings.timber_work, "rock": camp.split_rock, "potside": camp.pot}
+	drawn = {"wall": buildings.hut_work, "mast": buildings.mast_work, "rock": [camp.split_rock], "hearth": camp.hearth, "potside": [camp.pot]}
 	var plants := Plants.new(scenery, paint, land)
 	plants.trees()
 	var grass := plants.grass(GRASS_FULL if Daylight.full_quality() else GRASS_LIGHT)
@@ -79,6 +83,16 @@ func watch_site(solid: Callable, _size: Vector3i, corner: Vector3) -> void:
 	_sky_corner = corner + sky_light.cells.Corner()
 	paint.give("sky_corner", _sky_corner)
 	sky_light.read(solid)
+	_light_fx()
+
+func build_fx() -> SpellFx:
+	_fx = super.build_fx()
+	_light_fx()
+	return _fx
+
+## Dust and vapour in a dug place are as dark as the place.
+func _light_fx() -> void:
+	if _solid.is_valid() and is_instance_valid(_fx): _fx.give({"sky_cells": sky_light.texture, "sky_corner": _sky_corner, "sky_known": true})
 
 func site_changed(cells: Array) -> void:
 	if _solid.is_valid(): sky_light.change(_solid, cells)
@@ -86,8 +100,8 @@ func site_changed(cells: Array) -> void:
 func cell_material() -> Material: return paint.shared("cells")
 
 func build_prop(body: Node3D, prop_id: String, size: Vector3) -> Object:
-	if prop_id in ["amber", "slate", "bench"]: return Stones.build(paint, body, prop_id, size)
-	return Objects.build(paint, body, prop_id, size, drawn.get(prop_id))
+	if prop_id in ["amber", "slate"]: return Stones.build(paint, body, prop_id, size)
+	return Objects.build(paint, body, prop_id, size, drawn.get(prop_id, []))
 
 func site_margin() -> int: return Earth.MARGIN
 func has_own_ground() -> bool: return true
@@ -106,6 +120,12 @@ func time_of_day() -> String: return daylight.now if daylight != null else ""
 
 func set_time_of_day(time: String) -> void:
 	if daylight != null: daylight.show_time(time if Daylight.TIMES.has(time) else times_of_day()[0])
+
+## The shared effects; what heat leaves on a surface is drawn by heat_skin.gdshader and the stones' own material.
+func fx_tokens() -> FxTokens:
+	var fx := FxTokens.new()
+	fx.char_amount = 0.0
+	return fx
 
 ## Cool dark ink and slightly greyer paper, so the interface sits back in the dusk and still reads in the morning.
 func ui_tokens() -> UiTokens:
