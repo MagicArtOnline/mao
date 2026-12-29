@@ -10,5 +10,6 @@
   <ItemGroup>
     <ProjectReference Include="../core/MAO.Core/MAO.Core.csproj" />
     <ProjectReference Include="../core/MAO.Terrain/MAO.Terrain.csproj" />
+    <ProjectReference Include="../core/MAO.WorldGen/MAO.WorldGen.csproj" />
   </ItemGroup>
 </Project>

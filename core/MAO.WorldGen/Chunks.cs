@@ -22,15 +22,16 @@ public readonly record struct ChunkId(int X, int Y, int Z, int Level)
 public readonly record struct ChunkRequest(ChunkId Id, uint CoarserNeighbours);
 
 /// <summary>
-/// Which chunks to show around a viewer. A chunk is split into eight finer ones when the viewer is closer to it than 1.5 times
-/// its size. Because that distance doubles with the size, touching chunks (corners included) never differ by more than one level.
+/// Which chunks to show around a viewer. A chunk is split into eight finer ones when the viewer is closer to it than its
+/// own size, the least distance at which touching chunks (corners included) never differ by more than one level.
 /// </summary>
 public static class ChunkLayout
 {
     /// <summary>The bit for the neighbour at offset (dx, dy, dz), each -1, 0 or 1.</summary>
     public static uint Bit(int dx, int dy, int dz) => 1u << ((dz + 1) * 9 + (dy + 1) * 3 + dx + 1);
 
-    public static List<ChunkRequest> Around(double x, double y, double z, double viewDistance)
+    /// <param name="finest">No chunk is split below this level: a coarse first picture is ready much sooner.</param>
+    public static List<ChunkRequest> Around(double x, double y, double z, double viewDistance, int finest = 0)
     {
         var requests = new List<ChunkRequest>();
         double size = ChunkId.Cells << ChunkId.MaxLevel;
@@ -65,7 +66,7 @@ public static class ChunkLayout
         bool IsSplit(ChunkId id)
         {
             double Gap(int index, double viewer) => Math.Max(Math.Max(index * (double)id.Size - viewer, viewer - (index + 1.0) * id.Size), 0);
-            return id.Level > 0 && Math.Max(Gap(id.X, x), Math.Max(Gap(id.Y, y), Gap(id.Z, z))) < 1.5 * id.Size;
+            return id.Level > finest && Math.Max(Gap(id.X, x), Math.Max(Gap(id.Y, y), Gap(id.Z, z))) < id.Size;
         }
     }
 }

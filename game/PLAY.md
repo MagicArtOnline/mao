@@ -19,6 +19,8 @@ Godot's Forward+ renderer). Without Vulkan it falls back to OpenGL 3.3 with a pl
 with `MAO-Lab.exe --rendering-method gl_compatibility`. No .NET install is needed: the runtime is in the data folder.
 The exe is **unsigned**, so SmartScreen may warn ("Windows protected your PC"): choose
 *More info*, then *Run anyway* if you trust the source of the zip.
+The land around the clearing is made while you walk or fly. If that is slow on your machine, start the lab without it:
+`MAO-Lab.exe -- --land=closed`.
 Press F3: the debug overlay should name the magic core **CSharp**. If the magic model cannot load, the lab fails visibly
 instead of falling back.
 

@@ -2,11 +2,11 @@
 
 **An experiment, not a decision.** It tries one way to make an almost endless, diggable, natural-looking land: chunks computed
 from a seed, a position and the generator version, with only the changes saved. It does not choose the terrain
-representation, is not used by `game/`, and says nothing about performance in a game.
+representation. The game shows this land around the lab as an experiment (see [game/README.md](../../game/README.md)); no rule reads it.
 
-- `MAO.WorldGen`: the generator. Plain C# (.NET 10), no engine types, no packages, no reference to other projects.
-- `MAO.WorldGen.Checks`: the checks. Only this project references `core/MAO.Terrain`, to prove saved changes fit its delta format.
-- `MAO.WorldGen.Preview`: writes maps, cuts, pictures from the ground and a ranked sheet of seeds.
+- [`core/MAO.WorldGen`](../../core/MAO.WorldGen): the generator, in `core/` because the game uses it and nothing may depend on `labs/`. Plain C# (.NET 10), no engine types, no packages, no reference to other projects.
+- `core/MAO.WorldGen.Checks`: the checks. Only this project references `MAO.Terrain`, to prove saved changes fit its delta format.
+- `MAO.WorldGen.Preview` (here): writes maps, cuts, pictures from the ground and a ranked sheet of seeds.
 
 ```sh
 python3 tools/worldgen.py                 # the checks (also part of tools/run_all.py and CI)
@@ -27,7 +27,7 @@ written down; a player's own map is another. `WorldSpec.EarthHalfSize` is 20,000
 `GeneratorVersion`, and the golden fingerprints in the checks fail until it is raised.
 
 Hand-made places are `Site`s: exact relief inside a radius, blended into the land around it, kept free of rivers, caves and
-scatter. `Station` is a small example. Water is moved round them, so adding a site changes the land near it.
+scatter. `Station` is the site of the lab in the game. Water is moved round them, so adding a site changes the land near it.
 
 ## What a game streamer calls
 

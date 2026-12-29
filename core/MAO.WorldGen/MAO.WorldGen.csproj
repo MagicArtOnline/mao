@@ -4,6 +4,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- The game is built as Debug from the editor; generating land unoptimised takes about five times as long. -->
+    <Optimize>true</Optimize>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="MAO.WorldGen.Checks" />

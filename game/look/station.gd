@@ -6,6 +6,7 @@ extends "res://look/look.gd"
 ## (how much sky reaches a dug or closed place), paint (materials and the one wind), mesh_kit (geometry).
 const Paint = preload("res://look/station/paint.gd")
 const Land = preload("res://look/station/land.gd")
+const LandDress = preload("res://look/station/land_dress.gd")
 const Buildings = preload("res://look/station/buildings.gd")
 const Camp = preload("res://look/station/camp.gd")
 const Plants = preload("res://look/station/plants.gd")
@@ -24,7 +25,8 @@ var land := Land.new()
 var earth := Earth.new(paint, land)
 var daylight: Daylight
 var _solid := Callable()
-var _corner := Vector3.ZERO
+## Lowest corner of the sky light's texture in the scene.
+var _sky_corner := Vector3.ZERO
 var _fx: SpellFx
 ## Scenery that is also a target, by id: the meshes its heat shows on.
 var drawn := {}
@@ -39,6 +41,19 @@ func build_environment(host: Node3D, _camera_node: Node3D) -> Dictionary:
 	host.add_child(daylight)
 	set_time_of_day(wanted_time_of_day())
 	return {"sun": daylight.sun, "nodes": [daylight, daylight.sun, daylight.world_environment]}
+
+func dress_land(around: Callable) -> Object:
+	land.around = around
+	return LandDress.make(paint, GRASS_FULL if Daylight.full_quality() else GRASS_LIGHT)
+
+func own_ground() -> Rect2:
+	return Rect2(Land.CENTER - Vector2.ONE * Land.SIZE * 0.5, Vector2.ONE * Land.SIZE).grow(-Land.OVERLAP)
+
+func show_site(here: bool) -> void:
+	var corner := _sky_corner if here else Vector3.ONE * 1.0e7
+	paint.give("sky_corner", corner)
+	if is_instance_valid(_fx): _fx.give({"sky_corner": corner})
+	if daylight != null: daylight.show_site(here)
 
 func build_ground(host: Node3D) -> Dictionary:
 	var built := land.build(host, paint)
@@ -65,9 +80,9 @@ func prepare_site(solid: Callable, chunks: Array[Rect2i], size_y: int, original:
 
 func watch_site(solid: Callable, _size: Vector3i, corner: Vector3) -> void:
 	_solid = solid
-	paint.give("sky_corner", corner + sky_light.cells.Corner())
+	_sky_corner = corner + sky_light.cells.Corner()
+	paint.give("sky_corner", _sky_corner)
 	sky_light.read(solid)
-	_corner = corner
 	_light_fx()
 
 func build_fx() -> SpellFx:
@@ -77,7 +92,7 @@ func build_fx() -> SpellFx:
 
 ## Dust and vapour in a dug place are as dark as the place.
 func _light_fx() -> void:
-	if _solid.is_valid() and is_instance_valid(_fx): _fx.give({"sky_cells": sky_light.texture, "sky_corner": _corner + sky_light.cells.Corner(), "sky_known": true})
+	if _solid.is_valid() and is_instance_valid(_fx): _fx.give({"sky_cells": sky_light.texture, "sky_corner": _sky_corner, "sky_known": true})
 
 func site_changed(cells: Array) -> void:
 	if _solid.is_valid(): sky_light.change(_solid, cells)

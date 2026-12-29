@@ -7,7 +7,7 @@ namespace MAO.WorldGen;
 /// half is full it becomes the old half and the previous old half is dropped, so memory stays bounded however far a player
 /// walks. Two threads may compute the same key at once; both get equal values.
 /// </summary>
-internal sealed class BoundedCache<TKey, TValue>(int capacity, Func<TKey, TValue> compute) where TKey : notnull
+public sealed class BoundedCache<TKey, TValue>(int capacity, Func<TKey, TValue> compute) where TKey : notnull
 {
     private readonly Lock _turn = new();
     private volatile ConcurrentDictionary<TKey, TValue> _young = new();

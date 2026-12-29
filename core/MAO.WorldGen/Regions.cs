@@ -102,7 +102,8 @@ internal sealed class Regions
     {
         Crater? best = null;
         var bestDistance = CraterReach;
-        foreach (var c in CratersNear(x, z))
+        Span<Crater> near = stackalloc Crater[MostCraters];
+        foreach (var c in near[..CratersNear(x, z, near)])
         {
             var d = Length(x - c.X, z - c.Z) / c.Radius;
             if (d < bestDistance) (best, bestDistance) = (c, d);
@@ -110,10 +111,13 @@ internal sealed class Regions
         return (best, bestDistance);
     }
 
-    /// <summary>Every crater that can matter within 1 km of the place.</summary>
-    public IEnumerable<Crater> CratersNear(double x, double z)
+    public const int MostCraters = 10;
+
+    /// <summary>Every crater that can matter within 1 km of the place. Returns how many were written.</summary>
+    public int CratersNear(double x, double z, Span<Crater> found)
     {
-        yield return _startCrater;
+        var count = 0;
+        found[count++] = _startCrater;
         int cx = (int)Math.Floor(x / CraterGrid), cz = (int)Math.Floor(z / CraterGrid);
         for (var i = cx - 1; i <= cx + 1; i++)
             for (var j = cz - 1; j <= cz + 1; j++)
@@ -121,8 +125,9 @@ internal sealed class Regions
                 var h = Hash.At(_crater, i, j);
                 if (Hash.Unit(h) > 0.45) continue;
                 double px = (i + 0.2 + 0.6 * Hash.Unit(h, 1)) * CraterGrid, pz = (j + 0.2 + 0.6 * Hash.Unit(h, 2)) * CraterGrid;
-                if (Length(px, pz) > 2300) yield return new Crater(px, pz, 140 + 120 * Hash.Unit(h, 3));
+                if (Length(px, pz) > 2300) found[count++] = new Crater(px, pz, 140 + 120 * Hash.Unit(h, 3));
             }
+        return count;
     }
 
     /// <summary>Centres of the three opening lands in world coordinates.</summary>

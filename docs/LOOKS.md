@@ -42,6 +42,7 @@ A look extends `look.gd` and implements:
 | `fx_tokens()`, `ground_tint(at)`, `build_fx()` | optional: the spell effects, see below |
 | `watch_site(solid, size, corner)`, `site_changed(cells)` | optional: read the cells of the editable site once, then hear which changed, whatever backend draws them; for what a look works out besides the mesh, such as light |
 | `cell_material()` | optional: what a backend that draws plain cells itself draws them with |
+| `dress_land(around)`, `own_ground()`, `show_site(here)` | optional: an object that dresses the streamed land around the lab (`game/land/ILandDress.cs`); the rectangle the look still draws itself; hear when the lab itself is out of view. Without `dress_land()` the look keeps its closed scenery |
 | `ui_tokens()` | the interface tokens for this look: a changed copy of `game/ui/ui_tokens.gd` (see below) |
 | `times_of_day()`, `time_of_day()`, `set_time_of_day(time)` | optional: the times this look can show, the first is its default |
 
@@ -55,6 +56,7 @@ use `MultiMesh` for repeated scenery, never one node per block or blade.
 | File | What it is |
 |---|---|
 | `land.gd` | heights, ground cover, stream and ridge, in square patches. The lab floor stays exactly flat |
+| `regions.gd`, `land_dress.gd`, `LandDress.cs`, `shaders/land*.gdshader` | the streamed land: `regions.gd` holds one table row per region and per ground material; a new region is mostly a new row |
 | `buildings.gd`, `camp.gd`, `plants.gd` | hut and mast; fire, split rock and gravel; trees and grass. `piece.gd` is what they share |
 | `earth.gd`, `SmoothEarth.cs` | the editable site: one smooth surface over the solid cells, and the grass, clods, stones and roots on it |
 | `stones.gd` | the amber and slate stones, the bench, and heat |

@@ -120,6 +120,10 @@ func adopt(pieces: Array, window: StandardMaterial3D) -> void:
 	for row in _lights: row.light.shadow_contact_shadows_allow = rich
 	if now != "": show_time(now)
 
+## The mist lies over the station's own stream.
+func show_site(here: bool) -> void:
+	if _mist != null: _mist.visible = here
+
 func show_time(time: String) -> void:
 	now = time
 	var t: Dictionary = TIMES[time]

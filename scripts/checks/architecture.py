@@ -6,7 +6,7 @@
 
 Rules (comments are ignored in C#; paths are relative to the repo root):
   R1  core/ (libraries AND their checks) must not reference Godot or another engine namespace.
-  R2  core/MAO.Core, core/MAO.Terrain and core/MAO.SourceLedger (the libraries) must not use System.IO, the wall clock
+  R2  core/MAO.Core, core/MAO.Terrain, core/MAO.SourceLedger and core/MAO.WorldGen (the libraries) must not use System.IO, the wall clock
       (DateTime/DateTimeOffset Now/UtcNow/Today, Stopwatch, Environment.TickCount) or an unseeded Random.
       The *.Checks projects are test hosts and may read files.
   R3  No <PackageReference> in any core/**/*.csproj (core stays dependency-free), and no
@@ -14,15 +14,15 @@ Rules (comments are ignored in C#; paths are relative to the repo root):
   R4  Nothing outside labs/ and tools/ may depend on labs/: csproj/cs/gd/py/sh/yml/json/godot/tscn
       files there must not reach into labs/ (Markdown may link to it; a workflow's path filter
       `- 'labs/**'` and YAML comments do not count).
-  R5  core/MAO.SourceLedger depends on nothing: no <ProjectReference> at all (not even to another core project).
+  R5  core/MAO.SourceLedger and core/MAO.WorldGen depend on nothing: no <ProjectReference> at all (not even to another core project).
 """
 import pathlib, re, shutil, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SELF = pathlib.Path(__file__).resolve()
 SKIP_DIRS = {'bin', 'obj', '.git', '.godot', '.mono', '__pycache__', 'addons', '.vs'}
-LIBRARIES = ('core/MAO.Core/', 'core/MAO.Terrain/', 'core/MAO.SourceLedger/')
-NO_DEPENDENCY = ('core/MAO.SourceLedger/',)
+LIBRARIES = ('core/MAO.Core/', 'core/MAO.Terrain/', 'core/MAO.SourceLedger/', 'core/MAO.WorldGen/')
+NO_DEPENDENCY = ('core/MAO.SourceLedger/', 'core/MAO.WorldGen/')
 
 ENGINE = re.compile(r'\busing\s+(?:static\s+)?(?:Godot|GodotSharp|UnityEngine|Unity\.|Stride|FlaxEngine)\b'
                     r'|\b(?:Godot|UnityEngine)\.[A-Z]')
@@ -110,7 +110,7 @@ SELFTEST_CASES = (
     ('R3', 'Selftest.csproj', '<Project><ItemGroup><ProjectReference Include="../../../elsewhere/Foo.csproj" /></ItemGroup></Project>\n'),
     ('R4', 'selftest.json', '{"path": "labs/anything"}\n'),
 )
-SELFTEST_PROJECTS = ('MAO.Core', 'MAO.Terrain', 'MAO.SourceLedger')
+SELFTEST_PROJECTS = ('MAO.Core', 'MAO.Terrain', 'MAO.SourceLedger', 'MAO.WorldGen')
 
 
 def selftest():
@@ -133,21 +133,22 @@ def selftest():
                     target.unlink()
                 if not hit:
                     problems.append(f'{rule} did not fire for core/{project}/{name}: {content.strip()[:60]}')
-        # MAO.SourceLedger depends on nothing: a reference to a sibling core project is a violation (R5).
-        target = tmp / 'core' / 'MAO.SourceLedger' / 'Selftest.csproj'
-        target.write_text('<Project><ItemGroup><ProjectReference Include="../MAO.Core/MAO.Core.csproj" /></ItemGroup></Project>\n')
-        try:
-            if not [b for b in scan(tmp) if ': R5 ' in b]:
-                problems.append('R5 did not fire for a ProjectReference from core/MAO.SourceLedger to core/MAO.Core')
-        finally:
-            target.unlink()
+        # These depend on nothing: a reference to a sibling core project is a violation (R5).
+        for alone in NO_DEPENDENCY:
+            target = tmp / alone / 'Selftest.csproj'
+            target.write_text('<Project><ItemGroup><ProjectReference Include="../MAO.Core/MAO.Core.csproj" /></ItemGroup></Project>\n')
+            try:
+                if not [b for b in scan(tmp) if ': R5 ' in b]:
+                    problems.append(f'R5 did not fire for a ProjectReference from {alone} to core/MAO.Core')
+            finally:
+                target.unlink()
         if scan(tmp):
             problems.append('the copy is not clean again after the selftest cleaned up')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     for q in problems:
         print('selftest: ' + q)
-    total = len(SELFTEST_PROJECTS) * len(SELFTEST_CASES) + 1
+    total = len(SELFTEST_PROJECTS) * len(SELFTEST_CASES) + len(NO_DEPENDENCY)
     print(f'architecture selftest: {total - len(problems)}/{total} planted violations caught' if not problems
           else f'architecture selftest: {len(problems)} problem(s)')
     return 1 if problems else 0
