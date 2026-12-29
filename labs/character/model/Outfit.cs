@@ -42,7 +42,8 @@ public sealed class CharacterMeshes
     {
         if (over.Count == 0) return garment.Surface;
         MeshPart all = garment.Surface;
-        bool[] hidden = [.. all.Points.Select(p => over.Any(g => g.Hides(new(p.Place.X, p.Place.Y, p.Place.Z))))];
+        // only trousers go into a boot; a long shirt or coat hangs over it
+        bool[] hidden = [.. all.Points.Select(p => over.Any(g => (g.Slot != Slot.Boots || garment.Slot == Slot.Trousers) && g.Hides(new(p.Place.X, p.Place.Y, p.Place.Z))))];
         var left = new MeshPart();
         left.Points.AddRange(all.Points);
         for (int t = 0; t < all.Triangles.Count; t += 3)

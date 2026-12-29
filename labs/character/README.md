@@ -39,11 +39,11 @@ built-in ornaments or an own drawing, and shirt or tunic, trousers, coat and boo
 
 | | |
 |---|---|
-| Source | [makehumancommunity/mpfb2](https://github.com/makehumancommunity/mpfb2/tree/30c159e4632ce72a6c0c6ec9650987cf432608cc) at `30c159e4632ce72a6c0c6ec9650987cf432608cc`: base mesh, shape targets, rig, weights, masks (463 files) |
+| Source | [makehumancommunity/mpfb2](https://github.com/makehumancommunity/mpfb2/tree/30c159e4632ce72a6c0c6ec9650987cf432608cc) at `30c159e4632ce72a6c0c6ec9650987cf432608cc`: base mesh, shape targets, rig, weights, masks (461 files) |
 | Data licence | CC0 1.0: [LICENSE.md, part C](https://github.com/makehumancommunity/mpfb2/blob/30c159e4632ce72a6c0c6ec9650987cf432608cc/LICENSE.md); the mesh and target files also say so in their own headers |
 | Code licence | GPLv3 there, AGPLv3 in [makehuman](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.md). **No code of either was used or copied**: `bake_body.py` was written here and only reads data |
 | Output | part D of both files: no claim on what is made with the tools |
-| In git | `data/body.bin`, 2905793 bytes, SHA-256 `63c3758152e303513a91601b000979a5769a490486a2b3c08862d534532ddbc8` |
+| In git | `data/body.bin`, 2905236 bytes, SHA-256 `11f1ae9c71c6a437bc460ddca569104f30d6314163451480a2138faef06661a4` |
 | Not in git | the source checkout, the bake's Python packages, all pictures |
 
 Community packs for those tools carry other licences; none is used. Hair, clothes, eyes' surface detail, ornaments and
