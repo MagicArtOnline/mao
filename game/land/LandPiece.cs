@@ -222,10 +222,15 @@ internal sealed class LandPiece
         _patches.Clear();
     }
 
+    // Kept, not left out: for a missing one the binding makes an empty array of its own, and the collector can free that
+    // while the engine still reads it. A long journey ended the game that way.
+    private static readonly Godot.Collections.Array<Godot.Collections.Array> NoShapes = [];
+    private static readonly Godot.Collections.Dictionary NoLods = [];
+
     private static ArrayMesh MeshOf(Godot.Collections.Array arrays, Mesh.ArrayFormat flags)
     {
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, null, null, flags);
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, NoShapes, NoLods, flags);
         arrays.Dispose();
         return mesh;
     }
