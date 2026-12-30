@@ -85,15 +85,16 @@ With Godot 4.8 (the .NET build), without the Voxel Tools addon (with the addon `
 | test_inspect | `godot-mono --headless --path game --script res://tests/test_inspect.gd` | RESULT 32/32 checks passed |
 | test_focus | `godot-mono --headless --path game --script res://tests/test_focus.gd` | RESULT 46/46 checks passed |
 | test_view | `godot-mono --headless --path game --script res://tests/test_view.gd` | RESULT 82/82 checks passed |
-| test_motion | `godot-mono --headless --path game --script res://tests/test_motion.gd` | RESULT 178/178 checks passed |
+| test_motion | `godot-mono --headless --path game --script res://tests/test_motion.gd` | RESULT 183/183 checks passed |
 | test_traveller | `godot-mono --headless --path game --script res://tests/test_traveller.gd` | RESULT 70/70 checks passed |
 | test_sky_light | `godot-mono --headless --path game --script res://tests/test_sky_light.gd` | RESULT 27/27 checks passed |
 | test_lab_objects | `godot-mono --headless --path game --script res://tests/test_lab_objects.gd` | RESULT 171/171 checks passed |
 | test_open_land | `godot-mono --headless --path game --script res://tests/test_open_land.gd` | RESULT 39/39 checks passed |
 | test_cultivation | `godot-mono --headless --path game --script res://tests/test_cultivation.gd` | RESULT 72/72 checks passed |
-| test_shell | `godot-mono --headless --path game --script res://tests/test_shell.gd` | RESULT 69/69 checks passed |
-| test_sound | `godot-mono --headless --path game --script res://tests/test_sound.gd` | RESULT 51/51 checks passed |
-| test_screens | `godot-mono --headless --path game --script res://tests/test_screens.gd` | RESULT 43/43 checks passed |
+| test_shell | `godot-mono --headless --path game --script res://tests/test_shell.gd` | RESULT 70/70 checks passed |
+| test_sound | `godot-mono --headless --path game --script res://tests/test_sound.gd` | RESULT 55/55 checks passed |
+| test_screens | `godot-mono --headless --path game --script res://tests/test_screens.gd` | RESULT 45/45 checks passed |
+| test_items | `godot-mono --headless --path game --script res://tests/test_items.gd` | RESULT 95/95 checks passed |
 | test_terrain_backends | `godot-mono --headless --path game --script res://tests/test_terrain_backends.gd` | RESULT 85/85 checks passed |
 <!-- counts:godot:end -->
 

@@ -81,6 +81,12 @@ func place_material(_kind: String) -> Material: return null
 ## handle that apply_heat receives. size is the box around the body.
 func build_prop(_body: Node3D, _id: String, _size: Vector3) -> Object: return null
 
+## The look's own surface for the things that can be picked up: a name of look/item_view.gd PLAIN. Null takes the plain one there.
+func item_surface(_name: String) -> Material: return null
+
+## Makes the heat of such a thing visible: a handle for apply_heat, or null where the look shows none on them. meshes hang under body.
+func warm_item(_body: Node3D, _meshes: Array, _size: Vector3) -> Object: return null
+
 ## The meshes that show the thing with this id, so that it can stay in colour while the rest goes grey. Default: whatever hangs under its body.
 func parts_of(_id: String, body: Node3D) -> Array:
 	return body.find_children("*", "MeshInstance3D", true, false)

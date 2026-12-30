@@ -178,7 +178,7 @@ func _refusal_section() -> void:
 	d = good.duplicate(true); d.lab.workbench = {"direction": "left"}; broken["a run record with a bad direction"] = d
 	d = good.duplicate(true); d.lab.workbench = {"direction": Vector3(INF, 0, 0)}; broken["a run record with a non-finite direction"] = d
 	d = good.duplicate(true); d.lab.erase("workbench"); broken["a lab save without its run record"] = d
-	d = good.duplicate(true); d.lab.version = 4; broken["a lab save of a newer version"] = d
+	d = good.duplicate(true); d.lab.version = 5; broken["a lab save of a newer version"] = d
 	d = good.duplicate(true); d.lab.version = 0; broken["a lab save of version 0"] = d
 	d = good.duplicate(true); d.lab.player = 5; broken["a player pose that is not a transform"] = d
 	for label in broken:
@@ -208,7 +208,7 @@ func _version_section() -> void:
 	var scene = make_scene()
 	await physics_frame
 	var wb = scene.workbench
-	check(scene.LAB_SAVE_VERSION == 3 and scene._capture_state().version == 3 and scene._capture_state().has("workbench"), "the lab writes lab save version 3 with a run record")
+	check(scene.LAB_SAVE_VERSION == 4 and scene._capture_state().version == 4 and scene._capture_state().has("workbench"), "the lab writes lab save version 4 with a run record")
 	# An old save: lab version 1 (no run record, version 1 magic snapshot), exactly what the previous build wrote.
 	scene.model.try_spend(9)
 	var old: Dictionary = scene._capture_world()
@@ -242,10 +242,10 @@ func _version_section() -> void:
 	scene._load()
 	check(fingerprint(scene) == live and scene.last_load_error == "save_version_unsupported" and scene.last_load_detail == "3" and wb.message_text.contains(Text.reason("save_version_unsupported")), "a newer world save is refused by name: " + scene.last_load_error)
 	var lab_newer: Dictionary = running.duplicate(true)
-	lab_newer.lab.version = 4
+	lab_newer.lab.version = 5
 	write_save(scene, lab_newer)
 	scene._load()
-	check(fingerprint(scene) == live and scene.last_load_error == "save_version_unsupported" and scene.last_load_detail == "4", "a newer lab save is refused by name: " + scene.last_load_error)
+	check(fingerprint(scene) == live and scene.last_load_error == "save_version_unsupported" and scene.last_load_detail == "5", "a newer lab save is refused by name: " + scene.last_load_error)
 	# a save of the old world format (world version 1, terrain dictionary) with an old lab still migrates
 	check(scene.WORLD_SAVE != "", "world save file is the same one as before")
 	# size: the biggest legal save (four running instances) fits the load limit

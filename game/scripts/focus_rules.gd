@@ -39,7 +39,8 @@ const LAMP_COLOR := Color(1.0, 0.95, 0.88)
 const LAMP_SIDE := 38.0
 const LAMP_UP := 30.0
 ## How strongly the fine relief of each material shows, and how large its grain is in metres.
-const RELIEF := {"stone": [1.0, 0.011], "wood": [0.7, 0.006], "metal": [0.4, 0.004], "clay": [0.6, 0.005], "cloth": [0.8, 0.004]}
+const RELIEF := {"stone": [1.0, 0.011], "wood": [0.7, 0.006], "metal": [0.4, 0.004], "clay": [0.6, 0.005], "cloth": [0.8, 0.004],
+	"plant": [0.3, 0.003], "earth": [1.0, 0.007], "crystal": [0.2, 0.004]}
 ## Rings at the touched place: how many for each warmth, so that their number says it as well as their colour. Unknown is one broken ring.
 const RINGS := {"cool": 1, "warm": 2, "hot": 3, "": 1}
 ## Size of the smallest ring as a share of the distance to it.

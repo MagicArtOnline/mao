@@ -4,6 +4,7 @@ extends RefCounted
 const Controls = preload("res://scripts/controls.gd")
 const ROWS := [
 	{"id": "character", "icon": "person", "action": Controls.SCREEN_CHARACTER, "page": "res://screens/character/character_page.gd"},
+	{"id": "bag", "icon": "bag", "action": Controls.SCREEN_BAG, "page": "res://screens/bag/bag_page.gd"},
 	{"id": "spells", "icon": "spellbook", "action": Controls.SCREEN_SPELLS, "page": "res://screens/spells/spells_page.gd"},
 ]
 

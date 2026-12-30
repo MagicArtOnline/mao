@@ -43,8 +43,35 @@ func _run() -> void:
 			await _shot("example", 0.4)
 		shell.resume()
 		await process_frame
+	await _bag()
 	print("DONE screens")
 	quit()
+
+## The bag with what a first walk brings home, at some of its things; "bag_few" as it is at the start.
+func _bag() -> void:
+	shell.open_screen("bag")
+	await _shot("bag_few", 0.5)
+	shell.resume()
+	var bag = shell.world.model.belongings
+	for id: String in bag.things():
+		if bag.count("stone") + bag.count("slate") + bag.count("branch") + bag.count("herb") + bag.count("clay") + bag.count("splinter") < 24:
+			bag.pick_up(id)
+			shell.world.handling.loose.refresh(id)
+	for i in 3: bag.dig()
+	bag.draw_splinter()
+	for kind in ["stone", "herb", "splinter"]: bag.learn(kind)
+	bag.hold("lantern")
+	shell.world._update_hud()
+	for kind: String in ["stone", "branch", "herb", "clay", "splinter", "lantern", "spade"]:
+		if not only.is_empty() and not "bag_" + kind in only: continue
+		shell.open_screen("bag")
+		await process_frame
+		var page = shell.pages.back().page()
+		page._choose(bag.place_of(kind))
+		page._cell_of(page.chosen).grab_focus()
+		await _shot("bag_" + kind, 0.5)
+		shell.resume()
+		await process_frame
 
 ## Drawing costs far more than playing here, so it only happens for the pictures.
 func _draw(on: bool) -> void:

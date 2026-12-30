@@ -246,6 +246,13 @@ func _pause_section() -> void:
 	_top().turn_to(_top().section + 1)
 	await _frames(3)
 	check(said == ["ui_page"], "and turning to another page is heard as a page %s" % [said])
+	shell.resume()
+	# until the sounds before it have died away
+	await create_timer(1.0).timeout
+	said.clear()
+	shell.open_screen("bag")
+	await _frames(3)
+	check(said == ["bag_open"], "the bag's own key is heard as the bag %s" % [said])
 	shell.sounds.voices.started.disconnect(hear)
 	shell.resume()
 	await _frames(2)

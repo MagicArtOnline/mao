@@ -18,6 +18,10 @@ const ManaGauge = preload("res://ui/mana_gauge.gd")
 const NameTag = preload("res://ui/name_tag.gd")
 const Reticle = preload("res://ui/reticle.gd")
 const SpellSlot = preload("res://ui/spell_slot.gd")
+const GainNotes = preload("res://ui/gain_notes.gd")
+const ItemPictures = preload("res://ui/item_pictures.gd")
+const ToolRow = preload("res://ui/tool_row.gd")
+const ToolWheel = preload("res://ui/tool_wheel.gd")
 const ToastStack = preload("res://ui/toast_stack.gd")
 ## Icon, name and key of the slots, in the order of the lab's slot numbers.
 const SLOTS := [["heat", "action_heat", Controls.RECIPE_HEAT], ["push", "action_push", Controls.RECIPE_PUSH], ["both", "action_both", Controls.RECIPE_BOTH], ["dig", "action_cut", Controls.TOOL_CUT], ["fill", "action_fill", Controls.TOOL_FILL]]
@@ -27,6 +31,8 @@ const EDGE := Vector2(30, 26)
 const SLOT_GAP := 14
 ## How far the slots step back while the player sits.
 const SEATED_FADE := 0.75
+## How far the strip of keys stands beside the character in third person.
+const PROMPT_ASIDE := 175.0
 
 var tokens
 var gauge: ManaGauge
@@ -42,6 +48,10 @@ var help: HelpPanel
 var debug: DebugOverlay
 var inspect_panel: InspectPanel
 var material_chip: PanelContainer
+## The tool in the hand and the quick things, over the slots.
+var tools: ToolRow
+var wheel: ToolWheel
+var gains: GainNotes
 var _material_count: Label
 var _slot_row: HBoxContainer
 var _intro: KeyPrompts
@@ -65,6 +75,9 @@ func _init(ui_tokens) -> void:
 	prompts = KeyPrompts.new(tokens)
 	_pin(prompts, Control.PRESET_CENTER, Vector2(0, 74))
 	_build_corners()
+	wheel = ToolWheel.new(tokens)
+	add_child(wheel)
+	wheel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	cards = TitleCard.new(tokens)
 	add_child(cards)
 	cards.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -81,11 +94,12 @@ func _init(ui_tokens) -> void:
 ## The player has changed keys: everything that names one is written again.
 func refresh_keys() -> void:
 	for i in slots.size(): slots[i].set_key(Controls.label(SLOTS[i][2]))
+	tools.refresh_keys()
 	help.queue_free()
 	_show_keys()
 
 func _show_keys() -> void:
-	_intro.show_prompts([{"key": Controls.label(Controls.SCREEN_CHARACTER), "text": Text.t("screen_character")}, {"key": Controls.label(Controls.HELP), "text": Text.t("help_title")}, {"key": Controls.label(Controls.WORKBENCH_OPEN), "text": Text.t("workbench")}])
+	_intro.show_prompts([{"key": Controls.label(Controls.SCREEN_CHARACTER), "text": Text.t("screen_character")}, {"key": Controls.label(Controls.SCREEN_BAG), "text": Text.t("screen_bag")}, {"key": Controls.label(Controls.HELP), "text": Text.t("help_title")}, {"key": Controls.label(Controls.WORKBENCH_OPEN), "text": Text.t("workbench")}])
 	help = HelpPanel.new(tokens)
 	add_child(help)
 
@@ -111,6 +125,8 @@ func _pin(control: Control, preset: int, offset: Vector2) -> void:
 ## just found. Right, what the hands can do: the slots, over them what the last deed did; the material count hangs off their left end.
 func _build_corners() -> void:
 	var left := _corner(BoxContainer.ALIGNMENT_BEGIN)
+	gains = GainNotes.new(tokens)
+	left.add_child(gains)
 	notes = FindingNotes.new(tokens)
 	notes.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	left.add_child(notes)
@@ -126,6 +142,15 @@ func _build_corners() -> void:
 	var right := _corner(BoxContainer.ALIGNMENT_END)
 	toasts = ToastStack.new(tokens)
 	right.add_child(toasts)
+	tools = ToolRow.new(tokens)
+	tools.size_flags_horizontal = Control.SIZE_SHRINK_END
+	tools.add_theme_constant_override("separation", SLOT_GAP)
+	# clear of the name that stands over the chosen slot
+	var above := MarginContainer.new()
+	above.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	above.add_theme_constant_override("margin_bottom", 22)
+	above.add_child(tools)
+	right.add_child(above)
 	_slot_row = HBoxContainer.new()
 	_slot_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_slot_row.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -141,8 +166,10 @@ func _build_corners() -> void:
 	var chip := HBoxContainer.new()
 	material_chip.add_child(chip)
 	var icon := TextureRect.new()
-	icon.texture = Icons.get_icon("material", 20, tokens.icon_stroke)
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	icon.texture = ItemPictures.of("earth")
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.custom_minimum_size = Vector2(26, 20)
 	chip.add_child(icon)
 	_material_count = Label.new()
 	_material_count.theme_type_variation = "StrongLabel"
@@ -172,23 +199,34 @@ func _place_chip() -> void:
 	var row := _slot_row.get_global_rect()
 	material_chip.position = Vector2(row.position.x - material_chip.size.x - 16, row.position.y + (row.size.y - material_chip.size.y) / 2.0) - global_position
 
-## state: {mana, max_mana, slot (-1 none), available: [bool per slot], material: int, or -1 when it does not apply now}.
+## state: {mana, max_mana, slot (-1 none), available: [bool per slot], material: int, or -1 when it does not apply now, things: see tool_row.gd}.
 func set_state(state: Dictionary) -> void:
 	gauge.set_mana(state.mana, state.max_mana)
 	for i in slots.size(): slots[i].set_state(i == state.slot, state.available[i])
 	material_chip.visible = state.material >= 0
 	_material_count.text = str(maxi(state.material, 0))
+	if state.has("things"): tools.show_things(state.things)
 	_place_chip.call_deferred()
+
+## Something went into the bag: count of it now, in_all that are there.
+func gained(kind: String, count: int, in_all: int) -> void:
+	gains.gained(kind, count, in_all)
 
 ## The breath of a seated player (ui/breath_guide.gd); what they cannot use while they sit steps back.
 func show_breath(shown: float, level: float, calm: float, steady: bool) -> void:
 	breath_guide.set_breath(shown, level, calm, steady)
-	_slot_row.modulate.a = 1.0 - SEATED_FADE * shown
+	for one in [_slot_row, tools]: one.modulate.a = 1.0 - SEATED_FADE * shown
 
 ## Marks the place where something stands in the way of the character's hand, a point in the world; Vector3.INF for no mark.
 func set_block(place: Vector3, camera: Camera3D) -> void:
 	var seen := place.is_finite() and not camera.is_position_behind(place)
 	reticle.set_block(camera.unproject_position(place) - get_viewport_rect().size * 0.5 if seen else Vector2.INF)
+
+## In third person the strip of keys stands beside the character, not over it. side: 1 the camera looks over the right shoulder, -1 the left,
+## 0 first person.
+func set_side(side: float) -> void:
+	prompts.offset_left = PROMPT_ASIDE * side
+	prompts.offset_right = prompts.offset_left
 
 ## What the player is looking at: a Reticle state and the prompts that apply right now (KeyPrompts.offer).
 func set_aim(reticle_state: int, prompt_list: Array) -> void:
@@ -230,6 +268,7 @@ func level_reached(new_level: int, store: int) -> void:
 ## What was told belongs to a moment that is gone (a load, a reset).
 func forget_news() -> void:
 	notes.clear()
+	gains.clear()
 	cards.clear()
 
 ## An action was refused: the gauge and the crosshair answer at once, the toast says why.

@@ -182,6 +182,8 @@ what hides the thing; compositor effects need Forward+ or Mobile; a saturation s
 
 What a look has to do:
 
+- `item_surface(name)` may return its own material for a surface of the things one can carry (`look/item_view.gd` lists the names); null takes the plain one.
+- `warm_item(body, meshes, size)` shows a carried thing's warmth; the default shows nothing.
 - `parts_of(id, body)` returns the meshes that show a body. The default is every mesh under it; a look that draws a body elsewhere overrides it.
 - Solid things must be solid to Godot: a shader that writes `ALPHA` is drawn after the copy, keeps its colour and cannot be read.
 - See-through shaders ask for their own colour: `#include "res://look/reading/dead.gdshaderinc"` and wrap the result in

@@ -45,6 +45,11 @@ const WORKBENCH_REDO_ALT := "mao_workbench_redo_alt"
 const WORKBENCH_CAST := "mao_workbench_cast"
 const WORKBENCH_CAST_PAD := "mao_workbench_cast_pad"
 const FULLSCREEN := "mao_fullscreen"
+const GATHER := "mao_gather"
+const QUICK_1 := "mao_quick_1"
+const QUICK_2 := "mao_quick_2"
+const TOOL_WHEEL := "mao_tool_wheel"
+const SCREEN_BAG := "mao_screen_bag"
 const SCREEN_CHARACTER := "mao_screen_character"
 const SCREEN_SPELLS := "mao_screen_spells"
 const SCREEN_PREVIOUS := "mao_screen_previous"
@@ -60,14 +65,18 @@ const BINDINGS := {
 	JUMP: {"scope": "lab", "what": "Jump; rise while flying", "keys": [{"key": KEY_SPACE}]},
 	FLY_DOWN: {"scope": "lab", "what": "Sink while flying", "keys": [{"key": KEY_CTRL}]},
 	TOGGLE_FLY: {"scope": "lab", "what": "Lab flight on or off (a lab tool, not a spell)", "keys": [{"key": KEY_F}]},
+	GATHER: {"scope": "lab", "what": "Take what lies or grows in front of you", "keys": [{"key": KEY_G}]},
+	TOOL_WHEEL: {"scope": "lab", "what": "Hold: choose the tool in the hand with the mouse. Short press: the one before", "keys": [{"key": KEY_Z}]},
+	QUICK_1: {"scope": "lab", "what": "Throw or use what is in the first quick slot", "keys": [{"key": KEY_6}]},
+	QUICK_2: {"scope": "lab", "what": "The same for the second", "keys": [{"key": KEY_7}]},
 	CULTIVATE: {"scope": "lab", "what": "Sit down and draw in mana; then hold it to breathe in, or just sit", "keys": [{"key": KEY_C}]},
 	RECIPE_HEAT: {"scope": "lab", "what": "Select heat", "keys": [{"key": KEY_1}]},
 	RECIPE_PUSH: {"scope": "lab", "what": "Select push", "keys": [{"key": KEY_2}]},
 	RECIPE_BOTH: {"scope": "lab", "what": "Select heat then push", "keys": [{"key": KEY_3}]},
 	TOGGLE_HEAT: {"scope": "world", "what": "Toggle heat in the recipe", "keys": [{"key": KEY_Q}]},
 	TOGGLE_PUSH: {"scope": "world", "what": "Toggle push in the recipe", "keys": [{"key": KEY_E}]},
-	TOOL_CUT: {"scope": "world", "what": "Excavate tool (experimental)", "keys": [{"key": KEY_4}]},
-	TOOL_FILL: {"scope": "world", "what": "Fill tool (experimental)", "keys": [{"key": KEY_5}]},
+	TOOL_CUT: {"scope": "world", "what": "Take the spade in the hand, to dig", "keys": [{"key": KEY_4}]},
+	TOOL_FILL: {"scope": "world", "what": "Take the spade in the hand, to put earth back", "keys": [{"key": KEY_5}]},
 	SAVE: {"scope": "lab", "what": "Save the world", "keys": [{"key": KEY_F5}]},
 	LOAD: {"scope": "lab", "what": "Load the saved world", "keys": [{"key": KEY_F9}]},
 	RESET: {"scope": "lab", "what": "Reset the world (the save is kept)", "keys": [{"key": KEY_R}]},
@@ -80,6 +89,7 @@ const BINDINGS := {
 	REDUCE_FLASHES: {"scope": "lab", "what": "Calmer spell effects (reduce flashes) on or off", "keys": [{"key": KEY_F4}]},
 	WORKBENCH_OPEN: {"scope": "lab", "what": "Open the spell workbench", "keys": [{"key": KEY_TAB}]},
 	SCREEN_CHARACTER: {"scope": "lab", "what": "Open the game screen at Character; again to close it", "keys": [{"key": KEY_I}]},
+	SCREEN_BAG: {"scope": "lab", "what": "Open the game screen at the bag; again to close it", "keys": [{"key": KEY_B}]},
 	SCREEN_SPELLS: {"scope": "lab", "what": "Open the game screen at Spells; again to close it", "keys": [{"key": KEY_K}]},
 	SCREEN_PREVIOUS: {"scope": "screen", "what": "Game screen: the section to the left (gamepad: left shoulder)", "keys": [{"key": KEY_Q}]},
 	SCREEN_NEXT: {"scope": "screen", "what": "Game screen: the section to the right (gamepad: right shoulder)", "keys": [{"key": KEY_E}]},

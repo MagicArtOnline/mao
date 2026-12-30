@@ -9,7 +9,7 @@ const Reactions = preload("res://body/reactions.gd")
 ## The player's collision shape ends this far under its middle (scripts/lab.gd).
 const FEET := 0.9
 ## What act() can be asked for, by the names the spells and tools have; the numbers are Motion.Deed.
-const DEEDS := {"heat": 1, "push": 2, "cut": 3, "fill": 4, "both": 5, "refused": 6, "pick_up": 7}
+const DEEDS := {"heat": 1, "push": 2, "cut": 3, "fill": 4, "both": 5, "refused": 6, "pick_up": 7, "put_down": 8}
 ## Ways to carry a thing, for give().
 const LANTERN := "lantern"
 const TOOL := "tool"
@@ -60,9 +60,10 @@ func advance(flying: bool, aim: Vector3, face_it: bool, delta: float) -> void:
 func start_afresh() -> void:
 	motion.StartAfresh()
 
-## Plays what the hands do for a spell or a tool.
-func act(deed: String) -> void:
+## Plays what the hands do for a spell or a tool, turned to the aim, or to a place in the world.
+func act(deed: String, at := Vector3.INF) -> void:
 	if not DEEDS.has(deed): return
+	motion.At = at
 	motion.Do(DEEDS[deed])
 	_reactions.deed(deed)
 

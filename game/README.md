@@ -118,7 +118,7 @@ This does not decide how the game represents terrain: the land is only seen and 
 - **`sound/sound_table.gd`** has a row for every sound: files, bus, loudness, spread, distance, importance. Level changes belong there.
 - **`sound/voices.gd`** plays them: a limited number at once, never the same one twice in a moment, no two equal variations in a row, a fade
   instead of a cut. **`sound/buses.gd`** has the buses (World with the Air in it, Magic, Interface) and a limiter. There is no music and so no bus for it.
-- What is heard when: `body_sounds.gd` (steps by ground, landing, cloth), `spell_sounds.gd`, `thing_sounds.gd` (knocks, rolling), `air_sounds.gd`
+- What is heard when: `body_sounds.gd` (steps by ground, landing, cloth), `spell_sounds.gd`, `thing_sounds.gd` (knocks, rolling), `item_sounds.gd` (hands and bag), `air_sounds.gd`
   (wind, animals, stream, fire, the strong places), `surroundings.gd` (closed places, under water, the grey world). `footfall()` is the one place
   that turns a step into a sound; when the avatar has a signal `footstep` it is used, otherwise the gait is watched.
 - What the game tells (something found, a great place, a new level) sounds when its words appear (`ui/finding_notes.gd`, `ui/title_card.gd`),
@@ -130,6 +130,29 @@ This does not decide how the game represents terrain: the land is only seen and 
   link, author, licence and SHA-256. `tools/sound/check.py` measures them, `tools/sound/tour.gd` records a walk through the game and
   `tools/sound/listen.py` measures that. Numbers can find clicks and wrong levels, not whether it sounds good: that needs an ear.
 - `tests/test_sound.gd` covers the table, the buses, the limits of the voices and that things sound when they happen.
+
+## Things, bag and tools
+
+The rules are in the core (`core/MAO.Core/Items/`, DESIGN 3.9): what kinds there are, the bag, what lies about, and that nothing is created or
+lost. The scene asks and shows.
+
+- `adapters/belongings.gd` wraps the bridge (`MagicBridge.Items.cs`); every model has its own as `model.belongings`.
+- `items/handling.gd` takes, puts down, throws, uses and changes the tool; `loose_things.gd` keeps one body for each thing that lies about;
+  `held_tool.gd` gives the tool to the character (`body/avatar.gd`, `give`); `item_spots.gd` says where the first things lie; `item_rules.gd` holds the scene's own numbers.
+- `items/put_spot.gd` finds the place where a thing is put down: beside the character on the camera's side, where his hands reach, on the ground, free, and refused if there is none.
+- A deed is decided at once and shown when the hands are there. `items/soon.gd` keeps what is still to be seen and heard, `items/carrying.gd` shows things
+  between the ground, the hand and the bag, and the terrain port holds a change back from its view (`held_back`, `let_go`). A save, a load or a reset first shows it all
+  (`handling.stop_and_show`).
+- `items/blade_earth.gd` is the earth that is seen when the spade works: clods, dust and a load on the blade, in the colour of the ground. It covers the frame
+  in which the ground changes, and with "Reduce flashes" (F4) there is none of it.
+- `items/approach.gd` is the step he takes to a thing that is too far for his hand. Whatever the player does ends it.
+- `items/evening_edge.gdshader` is the light on the upper edges of small things and of the tool in the hand, at dusk only.
+- `look/item_shapes.gd` draws the things, `look/item_view.gd` gives them a look's surfaces, `look/item_stage.gd` shows one on its own.
+- `ui/items/` holds their pictures, rendered from those shapes by `tools/screenshot/item_icons.gd`; run it again after changing a shape.
+- `screens/bag/` is the bag page; `ui/tool_row.gd`, `ui/tool_wheel.gd` and `ui/gain_notes.gd` belong to the display in play.
+- `scripts/site_work.gd` digs and fills: earth goes into the bag and comes out of it. The terrain rules are unchanged.
+
+A new kind: a row in `ItemKinds.cs`, its name and an `about_` line in `scripts/workbench_text.gd`, a shape, a picture. `tests/test_items.gd` finds what is missing.
 
 ## Spell workbench
 

@@ -56,6 +56,7 @@ func _run() -> void:
 	await _test_spells()
 	await _test_reading()
 	await _test_things()
+	await _test_items()
 	await _test_breath()
 	await _test_load()
 	await _test_news()
@@ -262,6 +263,28 @@ func _test_things() -> void:
 	crate.global_position += Vector3.UP * 1.5
 	await _live(1.2)
 	check(_count("hit_wood") >= 1, "a crate that falls knocks like wood %s" % [heard])
+
+func _test_items() -> void:
+	heard.clear()
+	var stone: RigidBody3D = lab.handling.loose.body("wild_stone_1")
+	_stand(Vector3(stone.global_position.x, 0.0, stone.global_position.z + 1.0))
+	await _live(0.5)
+	heard.clear()
+	lab.handling.gather()
+	await _live(1.6)
+	check(_count("take") == 1 and _count("stow") == 1 and heard.find("take") < heard.find("stow"), "a stone is taken up and goes into the bag %s" % [heard])
+	heard.clear()
+	lab.handling.put_down(lab.model.belongings.place_of("stone"), 1)
+	await _live(0.25)
+	check(_count("hit_") == 0, "nothing knocks before his hands are down %s" % [heard])
+	await _live(0.8)
+	check(_count("stow") == 1 and heard.count("hit_stone_soft") == 1 and _count("hit_") == 1, "and comes out again and is set down once %s" % [heard])
+	heard.clear()
+	lab.handling.gather()
+	await _live(1.6)
+	lab.handling._throw("stone", lab.model.belongings.place_of("stone"))
+	await _live(1.5)
+	check(_count("hit_stone") >= 1, "a thrown stone knocks where it lands %s" % [heard])
 
 func _test_breath() -> void:
 	_stand(Vector3(6, 0.0, 4))

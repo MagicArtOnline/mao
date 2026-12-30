@@ -13,6 +13,8 @@ const REST := 0.11
 ## Speeds at which rolling is just heard and full.
 const ROLLING := Vector2(0.35, 3.2)
 const MOST_ROLLS := 3
+## Materials without a knock of their own, and the one they sound like.
+const LIKE := {"plant": "cloth", "earth": "cloth", "crystal": "clay"}
 ## A thing this large, in metres, sounds as recorded; smaller ones higher.
 const USUAL_SIZE := 0.5
 ## After everything has been put somewhere, bodies settle; that is no event.
@@ -27,12 +29,10 @@ var _pull: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 func _init(lab, voices) -> void:
 	_lab = lab
 	_voices = voices
-	for id in lab.objects:
-		var body: PhysicsBody3D = lab.objects[id]
-		if not body is RigidBody3D: continue
-		body.contact_monitor = true
-		body.max_contacts_reported = maxi(body.max_contacts_reported, 2)
-		_before[id] = {"speed": Vector3.ZERO, "y": 0.0, "rest": 0.0, "touched": false}
+
+## The name of a knock on this material.
+static func knock(material: String, hard: bool) -> String:
+	return "hit_%s_%s" % [LIKE.get(material, material), "hard" if hard else "soft"]
 
 func drop() -> void:
 	_quiet = SETTLE
@@ -41,25 +41,35 @@ func step(delta: float) -> void:
 	_quiet = maxf(_quiet - delta, 0.0)
 	var rolls := {}
 	if _lab._at_lab():
-		for id in _before: _listen(id, _lab.objects[id], delta, rolls)
+		for id in _lab.bodies:
+			var body: RigidBody3D = _lab.bodies[id] as RigidBody3D
+			if body == null: continue
+			if not _before.has(id) or _before[id].body != body: _meet(id, body)
+			_listen(id, body, delta, rolls)
 	_voices.hold("rolls", _loudest(rolls))
+
+## A thing that was put down has a new body: it settles in silence, as at the start. One that is thrown is heard.
+func _meet(id: String, body: RigidBody3D) -> void:
+	body.contact_monitor = true
+	body.max_contacts_reported = maxi(body.max_contacts_reported, 2)
+	_before[id] = {"body": body, "speed": body.linear_velocity, "y": body.global_position.y, "rest": SETTLE if body.linear_velocity.is_zero_approx() else REST, "touched": false}
 
 func _listen(id: String, body: RigidBody3D, delta: float, rolls: Dictionary) -> void:
 	var was: Dictionary = _before[id]
 	var speed := body.linear_velocity
 	var touches := body.get_contact_count() > 0
-	var knock: float = (speed - was.speed - Vector3.DOWN * _pull * delta * float(not touches)).length()
+	var jump: float = (speed - was.speed - Vector3.DOWN * _pull * delta * float(not touches)).length()
 	was.rest = maxf(was.rest - delta, 0.0)
 	var material := Materials.name_of(body)
 	# a push or a throw also changes the speed at once, but only what meets something knocks
 	var meets: bool = touches or was.touched
-	if _quiet == 0.0 and meets and knock > LEAST and was.rest == 0.0:
-		var hard: bool = knock > HARD
-		var share := clampf(inverse_lerp(LEAST, MOST, knock), 0.0, 1.0)
-		if _voices.play("hit_%s_%s" % [material, "hard" if hard else "soft"], body.global_position, lerpf(-15.0, 3.0, sqrt(share)), _pitch(body)): was.rest = REST
+	if _quiet == 0.0 and meets and jump > LEAST and was.rest == 0.0:
+		var hard: bool = jump > HARD
+		var share := clampf(inverse_lerp(LEAST, MOST, jump), 0.0, 1.0)
+		if _voices.play(knock(material, hard), body.global_position, lerpf(-15.0, 3.0, sqrt(share)), _pitch(body)): was.rest = REST
 	if _falls_in(was.y, body.global_position) and _quiet == 0.0: _voices.play("splash", body.global_position, lerpf(-10.0, 2.0, clampf(speed.length() / MOST, 0.0, 1.0)), _pitch(body))
 	var level := clampf(inverse_lerp(ROLLING.x, ROLLING.y, Vector2(speed.x, speed.z).length()), 0.0, 1.0)
-	if _quiet == 0.0 and touches and level > 0.0 and Table.ROWS.has("roll_" + material):
+	if _quiet == 0.0 and was.rest == 0.0 and touches and level > 0.0 and Table.ROWS.has("roll_" + material):
 		rolls["roll:" + id] = {"sound": "roll_" + material, "level": sqrt(level), "at": body.global_position, "pitch": _pitch(body) * lerpf(0.75, 1.25, level)}
 	was.speed = speed
 	was.y = body.global_position.y

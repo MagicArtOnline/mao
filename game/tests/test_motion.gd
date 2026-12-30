@@ -19,7 +19,7 @@ const PIECES := [["tail_front_3_l", "tail_side_3_l", "tail_back_3_l"], ["tail_fr
 const PARTED := 1.45
 ## Metres a knee may be out to the side of its hip.
 const KNEE_OUT := 0.14
-const FLAT := ["idle", "walk", "run", "sprint", "turn", "turn_sprint", "weave", "jump", "jump_run", "fall", "sit", "heat", "push", "both", "refused", "heat_run", "dig", "fill", "pick_up", "hold", "pushed"]
+const FLAT := ["idle", "walk", "run", "sprint", "turn", "turn_sprint", "weave", "jump", "jump_run", "fall", "sit", "heat", "push", "both", "refused", "heat_run", "dig", "fill", "pick_up", "put_down", "hold", "pushed"]
 var checks := 0
 var failures: Array[String] = []
 var stage

@@ -60,7 +60,11 @@ If it is still slow, lower **Render scale** next: the text stays sharp.
 | X / mouse wheel | Third person: look over the other shoulder / closer or further |
 | 1 / 2 / 3 | Heat / push / heat then push |
 | Q / E | Toggle heat / push in the recipe; insertion order is execution order |
-| 4 / 5 | Experimental excavate / fill tools |
+| G | Take what lies or grows in front of you |
+| 4 / 5 | Take the spade in the hand to dig / to put earth back; then the left mouse button works with it. Also lab tools: both cost a little mana |
+| Z (hold) | The tool wheel: empty hand, spade, lantern. Time runs slower meanwhile; a short press changes to the tool before |
+| 6 / 7 | Throw or use what is in the two quick slots |
+| B | The bag; Q and E change the section, Esc or B closes it |
 | LMB / RMB | Execute selected action / look closely at the target (again to stop) |
 | F5 / F9 | Save / load the integrated world |
 | R | Reset the world (the existing save is kept) |
@@ -134,8 +138,12 @@ wins. Players change the `lab` and `world` keys on the Controls page (Esc except
 | `mao_recipe_both` | 3 | lab | Select heat then push |
 | `mao_toggle_heat` | Q | world | Toggle heat in the recipe |
 | `mao_toggle_push` | E | world | Toggle push in the recipe |
-| `mao_tool_cut` | 4 | world | Excavate tool (experimental) |
-| `mao_tool_fill` | 5 | world | Fill tool (experimental) |
+| `mao_gather` | G | lab | Take what lies or grows in front of you. In third person you step up to it if it is too far for your hand; any movement key ends the step |
+| `mao_tool_wheel` | Z | lab | Hold: choose the tool in the hand with the mouse. Short press: the one before |
+| `mao_quick_1` | 6 | lab | Throw or use what is in the first quick slot |
+| `mao_quick_2` | 7 | lab | The same for the second |
+| `mao_tool_cut` | 4 | world | Take the spade in the hand, to dig |
+| `mao_tool_fill` | 5 | world | Take the spade in the hand, to put earth back |
 | `mao_save` | F5 | lab | Save the world |
 | `mao_load` | F9 | lab | Load the saved world |
 | `mao_reset` | R | lab | Reset the world (the save is kept) |
@@ -148,6 +156,7 @@ wins. Players change the `lab` and `world` keys on the Controls page (Esc except
 | `mao_reduce_flashes` | F4 | lab | Calmer spell effects (reduce flashes) on or off |
 | `mao_workbench_open` | Tab | lab | Open the spell workbench |
 | `mao_screen_character` | I | lab | Open the game screen at Character; again to close it |
+| `mao_screen_bag` | B | lab | Open the game screen at the bag; again to close it |
 | `mao_screen_spells` | K | lab | Open the game screen at Spells; again to close it |
 | `mao_screen_previous` | Q | screen | Game screen: the section to the left (gamepad: left shoulder) |
 | `mao_screen_next` | E | screen | Game screen: the section to the right (gamepad: right shoulder) |
@@ -161,6 +170,21 @@ wins. Players change the `lab` and `world` keys on the Controls page (Esc except
 
 Ctrl and Shift are matched exactly: Ctrl+Z is undo and never Ctrl+Shift+Z. Esc is shared by two actions on purpose: the lab
 reads it only while the workbench is closed. A test checks that this list names every action in the table.
+
+## Things, bag and tools
+
+Loose stones, slate, branches, yarrow, clay at the bank of the stream and splinters around the great crystal can be taken with G. A small glint
+shows where something lies. Each keeps what it is made of, its weight and its warmth. The bag carries 30 kg in 40 places; what does not fit
+stays where it is. Nothing grows back yet.
+
+- **Bag (B).** Arrow keys or the mouse choose a thing; it turns on the right, with weight, warmth and, once you have looked at one
+  closely (right mouse button) in the world, what it is made of. G puts it down in front of you (not where there is no room), 6 and 7 put it on a quick slot. Drag one place onto another to
+  join or to change their order; "Split off" makes a second place.
+- **Spade.** What you dig out is earth in the bag, and putting it back takes it out again. With a full bag it lies beside the hole as a heap.
+  The spade reaches further than the hand, so you can dig about three times from one place before you have to step closer.
+- **Lantern.** Lights the way in the hand, and goes on burning where you set it down. It needs no oil yet.
+- **Mana splinter.** On a quick slot it gives its 15 mana once and is a grey splinter afterwards. There are three around the crystal.
+- A thing in a save that this version does not know is kept and shown as unknown.
 
 ## Spell workbench (Tab)
 
@@ -214,8 +238,8 @@ Stones you can heat and shove, a ridge you can dig into, one shared mana bar, on
 slot (F5/F9) stored under `%APPDATA%\Godot\app_userdata\` in a folder named after the project ("MAO _ World Lab").
 Loading returns you to the safe platform.
 
-**What F5 / F9 keep.** Mana, the cast counter, stone temperatures and positions, the recipe, terrain edits and retained
-material, and now a **spell that is still running**: its pending ticks and requested reactions (for example the next beat of a repeating wait, or the heat a reading asked for),
+**What F5 / F9 keep.** Mana, the cast counter, stone temperatures and positions, the recipe, terrain edits, the bag,
+the tool in the hand and everything put down or thrown, and now a **spell that is still running**: its pending ticks and requested reactions (for example the next beat of a repeating wait, or the heat a reading asked for),
 what it remembered, and the beat counter. After F9 the workbench says in one line that the spell resumes at that beat and
 carries on from the next beat: nothing already cast is cast again, nothing is debited twice, and time that passed
 while saved is not played back. The workbench's trace text and your open graph are not part of the world save (the graph

@@ -6,6 +6,7 @@ const Buses = preload("res://sound/buses.gd")
 const BodySounds = preload("res://sound/body_sounds.gd")
 const SpellSounds = preload("res://sound/spell_sounds.gd")
 const ThingSounds = preload("res://sound/thing_sounds.gd")
+const ItemSounds = preload("res://sound/item_sounds.gd")
 const AirSounds = preload("res://sound/air_sounds.gd")
 const Surroundings = preload("res://sound/surroundings.gd")
 const Materials = preload("res://look/fx/materials.gd")
@@ -23,6 +24,7 @@ var voices := Voices.new(24, 10)
 var body: BodySounds
 var spells: SpellSounds
 var things: ThingSounds
+var items: ItemSounds
 var air: AirSounds
 var surroundings: Surroundings
 var ears := AudioListener3D.new()
@@ -38,6 +40,7 @@ func _init(lab) -> void:
 	body = BodySounds.new(lab, voices)
 	spells = SpellSounds.new(lab, voices)
 	things = ThingSounds.new(lab, voices)
+	items = ItemSounds.new(voices)
 	air = AirSounds.new(lab, voices)
 	surroundings = Surroundings.new(lab)
 
@@ -63,7 +66,7 @@ func play(events: Array) -> void:
 	if events.any(func(e: Dictionary) -> bool: return e.kind != "read"): body.reach_out()
 	spells.play(events)
 
-## Ground that was cut away or filled in.
+## The spade cuts ground away or puts it back.
 func work(tool: String, at: Vector3) -> void:
 	voices.play("dig" if tool == "cut" else "fill", at)
 
@@ -80,6 +83,6 @@ func _read() -> void:
 	if (id == "") != (_reading == ""): voices.play_flat("read_open" if id != "" else "read_close")
 	_reading = id
 	var out := {}
-	if id != "" and is_instance_valid(_lab.objects.get(id)):
-		out["read:" + id] = {"sound": "read_tone", "level": _lab.inspect.attention, "at": _lab.objects[id].global_position, "pitch": READ_PITCH[Materials.name_of(_lab.objects[id])]}
+	if id != "" and is_instance_valid(_lab.bodies.get(id)):
+		out["read:" + id] = {"sound": "read_tone", "level": _lab.inspect.attention, "at": _lab.bodies[id].global_position, "pitch": READ_PITCH[Materials.name_of(_lab.objects[id])]}
 	voices.hold("read", out)

@@ -177,9 +177,12 @@ func _fade() -> void:
 
 func _not_in_the_way() -> Array[RID]:
 	var out: Array[RID] = [_lab.player.get_rid()]
-	for id in _lab.objects:
-		var size: Vector3 = LabObjects.of(id).size
-		if _lab.objects[id] is RigidBody3D and maxf(size.x, maxf(size.y, size.z)) < SMALL_THING: out.append(_lab.objects[id].get_rid())
+	for body: Node3D in _lab.bodies.values():
+		# what can be picked up (items/loose_things.gd) is never in the way
+		if body.has_meta("size"): out.append(body.get_rid())
+		elif body is RigidBody3D:
+			var size: Vector3 = LabObjects.of(body.get_meta("target_id")).size
+			if maxf(size.x, maxf(size.y, size.z)) < SMALL_THING: out.append(body.get_rid())
 	return out
 
 func _space() -> PhysicsDirectSpaceState3D:

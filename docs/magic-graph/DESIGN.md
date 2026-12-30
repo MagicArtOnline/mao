@@ -251,6 +251,25 @@ the store, breathing and concentration make the store itself a little larger, an
 - **The ledger** (8.7) has no refill and is not changed: its adapter carries the committed state onto a ledger with the larger balance. A
   destroyed source takes nothing in.
 
+### 3.9 Things, the bag and what lies about (temporary prototype choices)
+
+`Belongings` (`core/MAO.Core/Items/`) holds everything that can be carried. A thing is in one place at a time: in the bag, or loose or rooted
+in the world. `ItemKinds` is the one table of kinds: material, weight, number to a place, heat capacity, category and real uses. All its
+numbers are lab values; one unit of earth stands for a whole dug cell and weighs far too little.
+
+- **Temperature goes along.** A lot in the bag keeps the sum of its temperatures. Splitting and joining only move that sum; lots of a
+  kind join by themselves when they feel alike (bands of 4.3) and become equally warm when the player joins them.
+- **In the world a thing is a target** like any body: `heat` works on all, `push` on what is not rooted. The magic model owns its temperature;
+  the model's snapshot does not mention it (`Belongings` saves it), so the snapshot versions of section 10 are unchanged. A running
+  spell whose thing was picked up finds no target.
+- **Accounts.** For each kind the number that must exist is kept: what lay there at the start, plus what was dug, less what was filled in or
+  used up. A save that does not add up is taken as it is and the difference is told (`Unexplained`), never repaired in silence.
+- **The bag** is limited by weight. Digging never fails for a full bag: what no longer fits lies beside as a heap. A bag from an older save may be
+  heavier than the limit; it keeps all of it and takes nothing more.
+- **A splinter** of the meteor shard holds a fixed amount of mana. Drawing it is a transfer (D48): all of it or none, and an empty splinter is
+  left. There are three in the lab and nothing grows back.
+- **An unknown or impossible row of a save** stays in the bag as an unknown thing, word for word, so a version that knows it can read it again.
+
 ### 3.10 Experience and level (temporary prototype choices)
 
 A character learns from what it does for the first time, and grows a level with enough of it `[D61][D62][D66]`. The rules are in `Growth.cs`, the kinds
@@ -870,6 +889,12 @@ temporary lab values, none a balance or product decision. The table below is gen
 | `TrainingCostStep` | `60` | 3.8 |
 | `MaxCapacityGain` | `30` | 3.8 |
 | `MaxTakenGrains` | `1000000000000000` | 10.2 |
+| `BagGrams` | `30000` | 3.9 |
+| `BagPlaces` | `40` | 3.9 |
+| `QuickPlaces` | `2` | 3.9 |
+| `MaxThings` | `96` | 3.9 |
+| `SplinterMana` | `15` | 3.9 |
+| `MaxItemAccount` | `1000000` | 10.2 |
 | `HeatDeed` | `20` | 3.10 |
 | `HotDeed` | `25` | 3.10 |
 | `PushDeed` | `20` | 3.10 |

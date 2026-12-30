@@ -134,6 +134,52 @@ public static class Acts
         return f;
     }
 
+    /// <summary>
+    /// The same work with a spade in the hands. The right hand holds the shaft near the blade, the left its end. steep: degrees the blade
+    /// points down.
+    /// </summary>
+    public static Figure Spade(in Figure under, float at, bool fill)
+    {
+        Figure f = under;
+        float down, steep;
+        Vector3 hand;
+        if (fill)
+        {
+            // earth is tipped off the blade, then its back pats the place twice
+            float pat = Turns.Ease(0.5f, 0.6f, at) * Turns.Ease(0.7f, 0.62f, at) + Turns.Ease(0.76f, 0.86f, at) * Turns.Ease(1, 0.9f, at);
+            down = 0.55f * Turns.Ease(0, 0.4f, at) + 0.35f * pat;
+            steep = 8 + 34 * Turns.Ease(0.05f, 0.4f, at) - 6 * pat;
+            hand = new Vector3(0, -0.60f, 0.62f) + new Vector3(0, -0.14f, 0.04f) * pat;
+        }
+        else
+        {
+            float bite = Turns.Ease(0, 0.24f, at), lift = Turns.Ease(0.40f, 0.80f, at);
+            down = bite - 0.8f * lift;
+            steep = 34 + 24 * bite - 62 * lift;
+            hand = new Vector3(0, -0.66f, 0.42f).Lerp(new Vector3(-0.08f, -0.80f, 0.64f), bite).Lerp(new Vector3(0.02f, -0.52f, 0.62f), lift);
+        }
+        f.Hips += new Vector3(20 * down, 0, 0);
+        f.Chest += new Vector3(16 * down, 0, 0);
+        f.Head += new Vector3(-8 * down, 0, 0);
+        f.Shift += new Vector3(0, -0.14f * down, 0.02f * down);
+        f.RightArm = OnShaft(hand, steep);
+        Vector3 end = hand - Blade(steep) * 0.62f;
+        f.LeftArm = OnShaft(end with { X = -BetweenShoulders - end.X }, steep);
+        return f;
+    }
+
+    /// <summary>In arm lengths.</summary>
+    private const float BetweenShoulders = 0.6f;
+
+    private static Vector3 Blade(float steep) => new(0, -Mathf.Sin(Mathf.DegToRad(steep)), Mathf.Cos(Mathf.DegToRad(steep)));
+
+    /// <summary>A fist round a shaft that points forward and down: the thumb lies towards the blade.</summary>
+    private static Arm OnShaft(Vector3 hand, float steep) => new()
+    {
+        Hand = hand, Elbow = new Vector3(0.6f, -0.4f, -1), Fingers = new Vector3(0, -Mathf.Cos(Mathf.DegToRad(steep)), -Mathf.Sin(Mathf.DegToRad(steep))), Palm = new Vector3(-1, 0, 0),
+        Held = 1, Level = 1, Curl = 2.4f,
+    };
+
     /// <summary>The other arm while one works: bent and ready, not forgotten.</summary>
     private static readonly Arm Guard = new()
     {
