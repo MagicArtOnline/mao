@@ -174,9 +174,11 @@ func _process(_delta: float) -> void:
 
 func _tell(voice: Voice) -> void:
 	var db := SILENT if voice.level <= 0.0 else voice.db + linear_to_db(voice.level * voice.level)
-	voice.player.volume_db = db
+	# Only a new level is handed over. The engine (4.8) puts a fresh record beside the old one each time and frees the old one two frames
+	# later without asking whether its sound thread is still reading it: a needless write every frame ended the game now and then.
+	if not is_equal_approx(voice.player.volume_db, db): voice.player.volume_db = db
 	# nothing grows beyond its row by being close
-	if voice.placed: voice.player.max_db = db
+	if voice.placed and not is_equal_approx(voice.player.max_db, db): voice.player.max_db = db
 
 func _clock_now() -> float:
 	return Time.get_ticks_msec() / 1000.0
