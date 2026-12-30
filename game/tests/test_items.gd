@@ -46,6 +46,8 @@ func _run() -> void:
 	await _edge_section()
 	await _throwing_section()
 	await _tools_section()
+	await _clear_section()
+	await _turning_section()
 	await _digging_section()
 	await _wheel_section()
 	await _page_section()
@@ -260,6 +262,64 @@ func _tools_section() -> void:
 	check(scene.handling.loose.body(id).find_child("lamp", true, false) != null, "it goes on giving light where it stands")
 	bag.pick_up(id)
 	scene.handling.loose.refresh(id)
+
+## Before the eyes a tool covers nothing of the display, whatever the lens and the shape of the window. (The spade's blade may cross the
+## upper row while he works; at rest it does not.)
+func _clear_section() -> void:
+	var was: bool = scene.view.third_person()
+	if was: _press(Controls.TOGGLE_VIEW)
+	await ticks(60)
+	scene.handling.take("lantern")
+	var size := root.size
+	var lens: float = scene.camera.fov
+	var covered := []
+	for shape: Vector2i in [Vector2i(1280, 720), Vector2i(1280, 800), Vector2i(1024, 768), Vector2i(2560, 1080)]:
+		root.size = shape
+		for degrees: float in [55.0, 75.0, 95.0]:
+			scene.fx.feel.set_base_fov(degrees)
+			await ticks(90)
+			for i in 2: await process_frame
+			var seen := _on_screen(scene.handling.held._near)
+			for part: Control in [scene.hud.level, scene.hud.gauge, scene.hud._slot_row, scene.hud.tools, scene.hud.toasts, scene.hud.prompts, scene.hud.reticle]:
+				if part == scene.hud.reticle:
+					if seen.has_point(root.get_visible_rect().get_center()): covered.append([shape, degrees, "reticle"])
+				elif part.is_visible_in_tree() and part.get_global_rect().has_area() and seen.intersects(part.get_global_rect()): covered.append([shape, degrees, part.name, seen, part.get_global_rect()])
+	check(covered.is_empty(), "the lantern before the eyes covers nothing of the display %s" % str(covered.slice(0, 2)))
+	root.size = size
+	scene.fx.feel.set_base_fov(lens)
+	scene.handling.take("")
+	if was: _press(Controls.TOGGLE_VIEW)
+	await ticks(60)
+
+func _on_screen(shown: Node3D) -> Rect2:
+	var out := Rect2()
+	for mesh in shown.get_children():
+		if not mesh is MeshInstance3D: continue
+		for corner in 8:
+			var at: Vector2 = scene.camera.unproject_position(mesh.global_transform * mesh.mesh.get_aabb().get_endpoint(corner))
+			out = Rect2(at, Vector2.ZERO) if out == Rect2() else out.expand(at)
+	return out
+
+## With his face to the camera he takes the lantern: he stays so while he stands, and goes on the way the camera looks.
+func _turning_section() -> void:
+	scene.player.position = Vector3(0, 0.95, 5)
+	scene.player.rotation.y = 0.0
+	scene.avatar.start_afresh()
+	await ticks(10)
+	scene.player.rotation.y = PI
+	await ticks(30)
+	var off := func() -> float: return absf(wrapf(scene.avatar.motion.Heading - rad_to_deg(scene.player.rotation.y), -180.0, 180.0))
+	check(off.call() > 150.0, "standing he may face the camera (%.0f)" % off.call())
+	scene.handling.take("lantern")
+	await ticks(40)
+	check(off.call() > 150.0, "taking the lantern does not turn him by itself (%.0f)" % off.call())
+	# to the side: without a mouse no key moves him here, so he is moved from outside
+	scene.recoil = Vector3(4, 0, 0)
+	await ticks(20)
+	check(off.call() < 15.0, "when he moves next he turns the way the camera looks (%.0f)" % off.call())
+	scene.handling.take("")
+	scene.player.rotation.y = 0.0
+	await ticks(100)
 
 func _digging_section() -> void:
 	_press(Controls.TOOL_CUT)

@@ -5,7 +5,7 @@ extends SceneTree
 const World = preload("res://scenes/world.tscn")
 const Controls = preload("res://scripts/controls.gd")
 const Spots = preload("res://items/item_spots.gd")
-const STATES := ["stone", "slate", "branch", "herb", "clay", "splinter", "gather", "gained", "put", "throw", "spade", "spade_side", "spade_walk", "dig", "dig_side", "dig_lift", "dig_more", "fill_side", "lantern", "lantern_side", "lantern_ground", "wheel", "first_spade", "first_dig", "first_lantern"]
+const STATES := ["stone", "slate", "slate_near", "branch", "herb", "clay", "splinter", "gather", "gather_side", "gained", "lay", "lay_side", "put", "throw", "spade", "spade_side", "spade_walk", "dig", "dig_side", "dig_lift", "dig_more", "fill_side", "lantern", "lantern_side", "lantern_ground", "wheel", "first_spade", "first_dig", "first_lantern"]
 const FIND := {"stone": "wild_stone_1", "slate": "wild_slate_1", "branch": "wild_branch_1", "herb": "wild_herb_2", "clay": "wild_clay_1", "splinter": "wild_splinter_1"}
 var lab: Node
 var watch := Camera3D.new()
@@ -79,10 +79,24 @@ func _from(degrees: float, far: float = 3.6) -> void:
 func _state(state: String) -> void:
 	if FIND.has(state): await _go_to(FIND[state])
 	match state:
-		"gather", "gained":
+		"slate_near":
+			await _go_to("wild_slate_1", 2.6)
+			var over: Vector3 = lab.camera.global_position
+			_from(0.0)
+			watch.look_at_from_position(over, lab.handling.loose.body("wild_slate_1").global_position)
+		"gather", "gather_side", "gained":
 			await _go_to("wild_stone_1")
 			_press(Controls.GATHER)
-			await _wait(0.3 if state == "gather" else 0.9)
+			while lab.handling.approach.on(): await physics_frame
+			await _wait(0.42 if state != "gained" else 0.9)
+			if state == "gather_side": _from(-60.0)
+		"lay", "lay_side":
+			_give("stone", 5)
+			await _stand(Vector3(0, 0.95, 3), Vector3(0.4, 0.6, -4))
+			await _wait(0.5)
+			lab.handling.put_down(lab.model.belongings.place_of("stone"), 1)
+			await _wait(0.43)
+			if state == "lay_side": _from(-60.0)
 		"put", "throw":
 			_give("stone", 5)
 			_give("branch", 3)

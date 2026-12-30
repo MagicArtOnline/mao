@@ -138,7 +138,7 @@ wins. Players change the `lab` and `world` keys on the Controls page (Esc except
 | `mao_recipe_both` | 3 | lab | Select heat then push |
 | `mao_toggle_heat` | Q | world | Toggle heat in the recipe |
 | `mao_toggle_push` | E | world | Toggle push in the recipe |
-| `mao_gather` | G | lab | Take what lies or grows in front of you |
+| `mao_gather` | G | lab | Take what lies or grows in front of you. In third person you step up to it if it is too far for your hand; any movement key ends the step |
 | `mao_tool_wheel` | Z | lab | Hold: choose the tool in the hand with the mouse. Short press: the one before |
 | `mao_quick_1` | 6 | lab | Throw or use what is in the first quick slot |
 | `mao_quick_2` | 7 | lab | The same for the second |

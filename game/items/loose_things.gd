@@ -94,6 +94,7 @@ func _add(id: String, row: Dictionary, at: Transform3D, linear := Vector3.ZERO, 
 	var shown := ItemView.node(_lab.look, row.kind, Shapes.variant(row.kind, id), row.count, row.rooted)
 	shown.name = "drawing"
 	out.add_child(shown)
+	for mesh: MeshInstance3D in shown.get_children(): mesh.set_instance_shader_parameter("lies_flat", float(row.kind == "slate"))
 	if row.kind == "lantern": out.add_child(ItemView.lamp())
 	else: out.add_child(_glint())
 	_handles[id] = _lab.look.warm_item(out, shown.get_children(), size)

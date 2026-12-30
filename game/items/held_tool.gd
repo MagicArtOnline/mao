@@ -6,10 +6,12 @@ const Shapes = preload("res://look/item_shapes.gd")
 const Avatar = preload("res://body/avatar.gd")
 ## How each tool sits in the fist. grip: the point of the drawing the hand closes round. turn: degrees of the drawing in the fist (y out of
 ## it at the thumb, z along the fingers). carry: how the avatar holds it. hangs: it always hangs straight down from the hand.
-## first: its place and turn (degrees) before the camera.
+## first: its place and turn (degrees) before the camera, for the lens LENS; the picture of it is the same through every other. The lantern
+## hangs between the mana and the spells, in his left hand.
+const LENS := 75.0
 const HOLD := {
 	"spade": {"carry": Avatar.TOOL, "grip": Vector3(0, 0.12, 0), "turn": Vector3(180, 0, 0), "first": [Vector3(0.34, -0.33, -0.62), Vector3(116, -10, 0)]},
-	"lantern": {"carry": Avatar.LANTERN, "grip": Vector3(0, 0.166, 0), "turn": Vector3.ZERO, "hangs": true, "first": [Vector3(0.38, -0.36, -0.66), Vector3.ZERO]},
+	"lantern": {"carry": Avatar.LANTERN, "grip": Vector3(0, 0.166, 0), "turn": Vector3.ZERO, "hangs": true, "first": [Vector3(-0.145, -0.36, -0.66), Vector3.ZERO]},
 }
 ## The spade at work before the camera: at these shares of the time, metres and degrees away from its place. The body does the same in Acts.cs.
 const WORK_SECONDS := 0.75
@@ -102,8 +104,8 @@ func _place(delta: float) -> void:
 		elif mesh is MeshInstance3D: mesh.visible = third > 0.0
 	_near.visible = third == 0.0 and _lab.avatar.seated() == 0.0
 	var moved := _work_now(delta)
-	_near.position = how.first[0] + moved[0]
-	_near.rotation_degrees = how.first[1] + moved[1]
+	var lens: float = tan(deg_to_rad(_lab.camera.fov) / 2.0) / tan(deg_to_rad(LENS) / 2.0)
+	_near.transform = Transform3D(Basis.from_scale(Vector3(lens, lens, 1.0)), Vector3.ZERO) * Transform3D(Basis.from_euler((how.first[1] + moved[1]) * PI / 180.0), how.first[0] + moved[0])
 
 ## A weight on a short string: it lags behind when the hand is moved and comes to rest again.
 func _sway(palm: Vector3, delta: float) -> void:
