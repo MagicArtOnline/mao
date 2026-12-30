@@ -91,9 +91,10 @@ With Godot 4.8 (the .NET build), without the Voxel Tools addon (with the addon `
 | test_lab_objects | `godot-mono --headless --path game --script res://tests/test_lab_objects.gd` | RESULT 171/171 checks passed |
 | test_open_land | `godot-mono --headless --path game --script res://tests/test_open_land.gd` | RESULT 39/39 checks passed |
 | test_cultivation | `godot-mono --headless --path game --script res://tests/test_cultivation.gd` | RESULT 72/72 checks passed |
-| test_shell | `godot-mono --headless --path game --script res://tests/test_shell.gd` | RESULT 69/69 checks passed |
-| test_sound | `godot-mono --headless --path game --script res://tests/test_sound.gd` | RESULT 51/51 checks passed |
-| test_screens | `godot-mono --headless --path game --script res://tests/test_screens.gd` | RESULT 43/43 checks passed |
+| test_shell | `godot-mono --headless --path game --script res://tests/test_shell.gd` | RESULT 70/70 checks passed |
+| test_sound | `godot-mono --headless --path game --script res://tests/test_sound.gd` | RESULT 54/54 checks passed |
+| test_screens | `godot-mono --headless --path game --script res://tests/test_screens.gd` | RESULT 45/45 checks passed |
+| test_items | `godot-mono --headless --path game --script res://tests/test_items.gd` | RESULT 64/64 checks passed |
 | test_terrain_backends | `godot-mono --headless --path game --script res://tests/test_terrain_backends.gd` | RESULT 85/85 checks passed |
 <!-- counts:godot:end -->
 
