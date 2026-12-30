@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Makes game/body/traveller/traveller.glb.
+"""Makes game/body/traveller/traveller.glb and, for the folds of his clothes, cloth_folds.png beside it.
 
   git clone https://github.com/makehumancommunity/mpfb2 DIR && git -C DIR checkout <COMMIT in source.py>
-  uv run --with numpy --with scipy --with embreex --with fast-simplification art/traveller/build.py DIR
+  uv run --with numpy --with scipy --with embreex --with fast-simplification --with pillow art/traveller/build.py DIR
 """
 from __future__ import annotations
 
@@ -27,6 +27,7 @@ from source import Source
 from tokens import colour
 
 OUT = Path(__file__).resolve().parents[2] / "game" / "body" / "traveller" / "traveller.glb"
+FOLDS = OUT.with_name("cloth_folds.png")
 HAND = ("hand", "thumb", "index", "middle", "ring", "pinky")
 
 
@@ -42,7 +43,8 @@ def fewer(s: glb.Surface, share: float) -> glb.Surface:
     points, triangles_ = fast_simplification.simplify(s.points.astype(np.float32), s.triangles.astype(np.int32), 1 - share)
     near = cKDTree(s.points).query(points)[1]
     uv2 = None if s.uv2 is None else s.uv2[near]
-    return glb.Surface(s.material, points.astype(float), s.normals[near], triangles_, s.uv[near], s.weights[near], s.colour[near], uv2)
+    uv3 = None if s.uv3 is None else s.uv3[near]
+    return glb.Surface(s.material, points.astype(float), s.normals[near], triangles_, s.uv[near], s.weights[near], s.colour[near], uv2, uv3)
 
 
 def hands(f: form.Form, share: float) -> glb.Surface:
@@ -119,7 +121,6 @@ def level(f: form.Form, tailor: outfit.Tailor, detail: float, step: float, hand:
     clothes = glb.joined(outfit.dressed(tailor))
     around = shade.scene([skin, clothes] + on_head)
     shade.paint(clothes, around, 0.85)
-    shade.deepen(clothes, 0.75 * smooth(0.10, 0.20, clothes.points[:, 1]))
     shade.paint(on_head[4], around, 0.40)  # the locks; the shell under them would only show as black holes
     pieces = [skin, *on_head, clothes]
     return [glb.joined([s for s in pieces if s.material == m]) for m in ("skin", "eyes", "hair", "cloth")]
@@ -133,6 +134,7 @@ def main() -> None:
     levels["far"] = [fewer(s, FAR_KEEPS) for s in levels["far"]]
     extras = {"height": f.height, "lift": 0.0, "arms_out": 0.12, "feet_apart": 0.098}
     glb.write(OUT, bones, parents, joints, levels, extras)
+    cloth.patches.save(FOLDS)
     print(f"{OUT.name}: {OUT.stat().st_size / 1e6:.2f} MB, {len(bones)} bones")
     for name, surfaces in levels.items():
         print(f"  {name}: {sum(len(s.triangles) for s in surfaces)} triangles; " + ", ".join(f"{s.material} {len(s.triangles)}" for s in surfaces))

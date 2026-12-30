@@ -49,7 +49,7 @@ class Drawn:
         rest = points(Look())
         still = np.zeros_like(rest)
         shapes = {name: (points(look) - rest, still) for name, look in LOOKS.items()}
-        return Surface(material, rest, self.sculpt.normal(xy), np.concatenate(self.tris), xy, weights(rest), np.concatenate(self.rgba), None, shapes)
+        return Surface(material, rest, self.sculpt.normal(xy), np.concatenate(self.tris), xy, weights(rest), np.concatenate(self.rgba), shapes=shapes)
 
 
 def skin_colour(p: np.ndarray, lips: bool = True) -> np.ndarray:

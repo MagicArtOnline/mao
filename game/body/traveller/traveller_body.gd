@@ -3,6 +3,7 @@ extends "res://body/body.gd"
 const FIGURE := preload("res://body/traveller/traveller.glb")
 ## Half the height of the view in metres up to which the near and the middle level are shown.
 const LEVELS := [4.5, 12.0]
+const FOLDS := preload("res://body/traveller/cloth_folds.png")
 const SHADERS := {
 	"skin": preload("res://body/traveller/shaders/skin.gdshader"), "eyes": preload("res://body/traveller/shaders/eyes.gdshader"),
 	"hair": preload("res://body/traveller/shaders/hair.gdshader"), "cloth": preload("res://body/traveller/shaders/cloth.gdshader"),
@@ -34,6 +35,7 @@ func _material(name_: String) -> ShaderMaterial:
 	if not _materials.has(name_):
 		var made := ShaderMaterial.new()
 		made.shader = SHADERS[name_]
+		if name_ == "cloth": made.set_shader_parameter("folds", FOLDS)
 		_materials[name_] = made
 	return _materials[name_]
 

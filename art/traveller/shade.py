@@ -46,13 +46,6 @@ def evened(s: Surface, values: np.ndarray, rounds: int) -> np.ndarray:
     return values
 
 
-def deepen(s: Surface, strength: np.ndarray) -> None:
-    """Draws the valleys of the folds: dark where the cloth bends inwards."""
-    middle = np.stack([evened(s, s.points[:, k], 2) for k in range(3)], axis=1)
-    bent = ((middle - s.points) * s.normals).sum(axis=1)  # metres a point lies below what is round it
-    s.colour[:, 3] *= 1 - strength * np.clip((evened(s, bent, 1) - 0.0004) / 0.0035, 0, 1)
-
-
 def paint(s: Surface, around: rtcore_scene.EmbreeScene, strength: float) -> None:
     """Into the colour's fourth number; what was drawn there by hand stays."""
     value = evened(s, openness(s, around), 2)
