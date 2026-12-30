@@ -28,7 +28,7 @@ public sealed class Trail
     ];
     /// <summary>How far neighbours stay apart the way they were sewn and how far at all, in shares of what was sewn; how much of a fault one round takes away and how many rounds a step has.</summary>
     private const float Gathered = 0.45f, Stretched = 1.12f, Evens = 0.7f;
-    private const int Evened = 3;
+    private const int Evened = 6;
     private const float Gravity = 9.8f, Longest = 1 / 30f, Jump = 1.5f, Usual = 0.08f;
     /// <summary>The air a moving body meets: push for each m/s, how soon it is felt (1/s; the player's shape changes speed at once, cloth must not), flutter in it and the fastest turn of a bone (rad/s), in the world and on what carries it.</summary>
     private const float Air = 0.9f, Felt = 7, Flutter = 0.3f, Fastest = 12, Sharpest = 30;
@@ -63,9 +63,11 @@ public sealed class Trail
     private readonly int[] _until;  // where each depth of the chains ends in the list
     private readonly Dictionary<int, Transform3D> _shown = [];
     private readonly (int From, int To, float Wide)[] _body;
+    private readonly (Vector3 From, Vector3 To, float Wide)[] _solid;  // the same in the world, in this step
     private readonly int _collar, _shoulder, _elbow;
     private readonly Vector3 _arm;  // at rest, in the space of the collarbone
-    private Vector3 _was, _moving;
+    private Vector3 _was, _moving, _joint;
+    private Quaternion _carried;  // the collarbone's turn and the arm's swing, in the world
     private Quaternion _swing = Quaternion.Identity;
     private float _time, _raised;
     private bool _started;
@@ -89,6 +91,7 @@ public sealed class Trail
         for (int d = 0; d < depths; d++) (_beside[d], _until[d]) = (Neighbours(d), _links.FindLastIndex(l => l.Depth == d) + 1);
         int Find(string name) => skeleton.FindBone(name);
         _body = [(Find("thigh_l"), Find("calf_l"), Thigh), (Find("thigh_r"), Find("calf_r"), Thigh), (Find("calf_l"), Find("foot_l"), Calf), (Find("calf_r"), Find("foot_r"), Calf), (Find("spine_01"), Find("neck_01"), Trunk), (Find("head"), Find("head"), Skull)];
+        _solid = new (Vector3, Vector3, float)[_body.Length];
         (_collar, _shoulder, _elbow) = (Find("clavicle_l"), Find("upperarm_l"), Find("lowerarm_l"));
         if (_elbow < 0) return;
         Transform3D collar = skeleton.GetBoneGlobalRest(_collar).AffineInverse();
@@ -136,6 +139,7 @@ public sealed class Trail
         _moving = _started ? _moving.Lerp(moved.Length() > Jump ? Vector3.Zero : moved / delta, Turns.Share(Felt, delta)) : Vector3.Zero;
         _time += delta;
         _shown.Clear();
+        for (int i = 0; i < _body.Length; i++) _solid[i] = (Place(world, _body[i].From), Place(world, _body[i].To), _body[i].Wide);
         if (_elbow >= 0) FollowArm(world, delta);
         for (int d = 0, first = 0; d < _until.Length; first = _until[d++])
         {
@@ -214,6 +218,8 @@ public sealed class Trail
         return aside * Mathf.Sqrt(Mathf.Max(length * length - lowest * lowest, 0)) + Vector3.Up * lowest;
     }
 
+    private Vector3 Place(Transform3D world, int bone) => bone < 0 ? Vector3.Inf : world * _skeleton.GetBoneGlobalPose(bone).Origin;
+
     /// <summary>How the left upper arm is turned from its rest, seen from the collarbone and without its twist, and how high it is held: 0 hanging, 1 level or higher.</summary>
     private void FollowArm(Transform3D world, float delta)
     {
@@ -221,6 +227,8 @@ public sealed class Trail
         Quaternion swing = Turns.Arc(_arm, (world.Basis * _skeleton.GetBoneGlobalPose(_collar).Basis).Inverse() * along);
         _swing = _started ? _swing.Slerp(swing, Mathf.Min(1, Swings * delta / Mathf.Max(_swing.AngleTo(swing), 0.001f))) : swing;
         _raised = 1 - Mathf.Max(-along.Y, 0);
+        _carried = (world.Basis * _skeleton.GetBoneGlobalPose(_collar).Basis).GetRotationQuaternion() * _swing;
+        _joint = Place(world, _shoulder);
     }
 
     /// <summary>The higher the arm, the more the cloth falls on both sides of it, the hem first.</summary>
@@ -229,18 +237,16 @@ public sealed class Trail
     private Vector3 OffArm(Vector3 at, Link link)
     {
         if (!link.Cloth.OnArm || _elbow < 0) return at;
-        Transform3D world = _skeleton.GlobalTransform;
-        Vector3 side = world.Basis * _skeleton.GetBoneGlobalPose(_collar).Basis * (_swing * link.Side);
-        return at + side * Mathf.Max(Arm * (link.Hem ? 1 - 0.35f * _raised : 1) - (at - world * _skeleton.GetBoneGlobalPose(_shoulder).Origin).Dot(side), 0);
+        Vector3 side = _carried * link.Side;
+        return at + side * Mathf.Max(Arm * (link.Hem ? 1 - 0.35f * _raised : 1) - (at - _joint).Dot(side), 0);
     }
 
     private Vector3 Outside(Vector3 at)
     {
-        Transform3D world = _skeleton.GlobalTransform;
-        foreach ((int from, int to, float wide) in _body)
+        foreach ((Vector3 from, Vector3 to, float wide) in _solid)
         {
-            if (from < 0 || to < 0) continue;
-            Vector3 near = Geometry3D.GetClosestPointToSegment(at, world * _skeleton.GetBoneGlobalPose(from).Origin, world * _skeleton.GetBoneGlobalPose(to).Origin);
+            if (!from.IsFinite() || !to.IsFinite()) continue;
+            Vector3 way = to - from, near = from + way * Mathf.Clamp((at - from).Dot(way) / Mathf.Max(way.LengthSquared(), 1e-8f), 0, 1);
             Vector3 out_ = at - near;
             if (out_.Length() < wide && out_.LengthSquared() > 1e-8f) at = near + out_.Normalized() * wide;
         }

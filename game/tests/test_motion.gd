@@ -14,6 +14,9 @@ const NECK := 88.0
 const SUNK := 0.035
 ## The same on stairs, where a sole on an edge may dip a little.
 const STAIR_SUNK := 0.06
+## Bones side by side in one piece of cloth, and how far their joints may part, in shares of how far apart they were sewn.
+const PIECES := [["tail_front_3_l", "tail_side_3_l", "tail_back_3_l"], ["tail_front_3_r", "tail_side_3_r", "tail_back_3_r"], ["cape_arm_fore_2", "cape_arm_side_2", "cape_arm_rear_2", "cape_arm_aft_2", "cape_2"]]
+const PARTED := 1.45
 ## Metres a knee may be out to the side of its hip.
 const KNEE_OUT := 0.14
 const FLAT := ["idle", "walk", "run", "sprint", "turn", "turn_sprint", "weave", "jump", "jump_run", "fall", "sit", "heat", "push", "both", "refused", "heat_run", "dig", "fill", "pick_up", "hold", "pushed"]
@@ -50,6 +53,7 @@ func _run() -> void:
 	await _coat()
 	_face()
 	await _cloth()
+	await _pieces()
 	print("RESULT %d/%d checks passed" % [checks - failures.size(), checks])
 	quit(1 if failures else 0)
 
@@ -303,3 +307,17 @@ func _cloth() -> void:
 	check(whole, "a chain of hair keeps its length")
 	check(off > 0.03, "it stays behind when he starts (%.3f m)" % off)
 	check((_bone("head").affine_inverse() * _bone(name).origin).distance_to(rest) < 0.02, "and hangs still when he stands")
+
+## Coat and mantle stay one piece of cloth, however he moves.
+func _pieces() -> void:
+	var skeleton: Skeleton3D = stage.avatar.body.skeleton()
+	var sewn := func(name: String) -> Vector3: return skeleton.get_bone_global_rest(skeleton.find_bone(name)).origin
+	for move: String in ["sprint", "turn_sprint", "weave", "jump_run", "sit"]:
+		var most := [0.0, ""]
+		await stage.play(move, func(frame: int) -> void:
+			if frame < 3: return
+			for piece: Array in PIECES:
+				for i in range(1, piece.size()):
+					var share: float = _bone(piece[i]).origin.distance_to(_bone(piece[i - 1]).origin) / sewn.call(piece[i]).distance_to(sewn.call(piece[i - 1]))
+					if share > most[0]: most.assign([share, "%s at frame %d" % [piece[i], frame]]))
+		check(most[0] < PARTED, "%s: the cloth stays one piece (%.2f of its width, %s)" % [move, most[0], most[1]])

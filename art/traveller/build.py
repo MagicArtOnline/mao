@@ -18,18 +18,17 @@ import face_parts
 import form
 import glb
 import hair
+import hand
 import head
 import outfit
 import shade
 from express import Sculpt
-from shape import compact, normals, smooth, triangles
+from shape import smooth
 from source import Source
 from tokens import colour
 
 OUT = Path(__file__).resolve().parents[2] / "game" / "body" / "traveller" / "traveller.glb"
 FOLDS = OUT.with_name("cloth_folds.png")
-HAND = ("hand", "thumb", "index", "middle", "ring", "pinky")
-
 
 HEAD_SIZE = 1.055  # drawn a little larger than life
 HEAD_FROM = np.array([0.0, 1.600, 0.030])
@@ -45,15 +44,6 @@ def fewer(s: glb.Surface, share: float) -> glb.Surface:
     uv2 = None if s.uv2 is None else s.uv2[near]
     uv3 = None if s.uv3 is None else s.uv3[near]
     return glb.Surface(s.material, points.astype(float), s.normals[near], triangles_, s.uv[near], s.weights[near], s.colour[near], uv2, uv3)
-
-
-def hands(f: form.Form, share: float) -> glb.Surface:
-    skin = triangles(f.quads)
-    skin = skin[(f.share(*HAND)[skin] > 0.5).all(axis=1)]
-    tris, points, weights = compact(skin, f.points, f.weights)
-    n = normals(points, tris)
-    whole = glb.Surface("skin", points, n, tris, np.zeros((len(points), 2)), weights, np.tile(colour("skin"), (len(points), 1)))
-    return fewer(whole, share)
 
 
 def head_surfaces(f: form.Form, tailor: outfit.Tailor, step: float) -> list[glb.Surface]:
@@ -111,12 +101,14 @@ def skeleton(f: form.Form) -> tuple[list[str], list[int], np.ndarray]:
     return bones, parents, np.array(joints)
 
 
-LEVELS = {"near": (0.95, head.STEP, 0.42), "middle": (0.38, 0.015, 0.14), "far": (0.30, 0.020, 0.07)}  # detail, points of the face, share of the hands
+LEVELS = {"near": (0.95, head.STEP, 0.45), "middle": (0.38, 0.015, 0.14), "far": (0.30, 0.020, 0.07)}  # detail, points of the face, share of the hands
 
 
-def level(f: form.Form, tailor: outfit.Tailor, detail: float, step: float, hand: float) -> list[glb.Surface]:
+def level(f: form.Form, tailor: outfit.Tailor, detail: float, step: float, hands: float) -> list[glb.Surface]:
     cloth.detail = hair.detail = detail
-    skin = hands(f, hand)
+    skin = fewer(hand.surface(f), hands)
+    if step == head.STEP:
+        skin = glb.joined([skin, *hand.nails(f)])
     on_head = head_surfaces(f, tailor, step)
     clothes = glb.joined(outfit.dressed(tailor))
     around = shade.scene([skin, clothes] + on_head)

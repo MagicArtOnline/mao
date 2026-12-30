@@ -15,11 +15,11 @@ SLICES = np.array([
     (1.5822, 0.1300, 0.1080, 0.0080, 2.0),
     (1.5835, 0.1355, 0.0980, 0.0200, 2.0),
     (1.5880, 0.1405, 0.0830, 0.0285, 2.05),
-    (1.5970, 0.1430, 0.0620, 0.0388, 2.05),
-    (1.6090, 0.1418, 0.0330, 0.0500, 2.1),
-    (1.6225, 0.1425, 0.0020, 0.0582, 2.15),
-    (1.6400, 0.1450, -0.0300, 0.0640, 2.25),
-    (1.6600, 0.1465, -0.0520, 0.0688, 2.35),
+    (1.5970, 0.1430, 0.0620, 0.0372, 1.95),
+    (1.6090, 0.1418, 0.0330, 0.0480, 1.90),
+    (1.6225, 0.1425, 0.0020, 0.0566, 1.88),
+    (1.6400, 0.1450, -0.0300, 0.0634, 1.98),
+    (1.6600, 0.1465, -0.0520, 0.0692, 2.28),
     (1.6800, 0.1455, -0.0660, 0.0730, 2.45),
     (1.7000, 0.1440, -0.0730, 0.0760, 2.55),
     (1.7220, 0.1470, -0.0760, 0.0770, 2.5),
@@ -88,12 +88,18 @@ class Face:
         out -= 0.0022 * np.exp(-((np.abs(x) - 0.0400) / 0.0170) ** 2 - ((y - 1.6970) / 0.0110) ** 2)
         out += 0.0018 * np.exp(-((np.abs(x) - 0.0360) / 0.0200) ** 2 - ((y - 1.7170) / 0.0080) ** 2)
         out += 0.0015 * np.exp(-((np.abs(x) - 0.0420) / 0.0170) ** 2 - ((y - 1.6720) / 0.0130) ** 2)
+        # the cheekbone, the hollow under it that runs to the corner of the mouth, and the chin
+        off = np.abs(x)
+        out += 0.0026 * np.exp(-((off - 0.0500) / 0.0150) ** 2 - ((y - 1.6750) / 0.0100) ** 2) - 0.0034 * np.exp(-((off - 0.0440) / 0.0140) ** 2 - ((y - 1.6430) / 0.0130) ** 2)
+        out += 0.0022 * np.exp(-(x / 0.0170) ** 2 - ((y - 1.5970) / 0.0075) ** 2)
+        aside = 0.0022 * np.exp(-((y - 1.6770) / 0.0120) ** 2) - 0.0026 * np.exp(-((y - 1.6440) / 0.0140) ** 2) + 0.0010 * np.exp(-((y - 1.6130) / 0.0090) ** 2)
+        aside = np.sign(x) * aside * smooth(0.050, 0.062, off + 0.6 * np.maximum(1.66 - y, 0))
         # lips: hardly more than a line, a soft edge above and a fuller one below
         line = y - mouth_line(np.clip(x, -MOUTH_X, MOUTH_X))
         across = np.exp(-(np.abs(x) / 0.0165) ** 3.0)
         out += across * (0.0024 * np.exp(-((line - 0.0042) / 0.0030) ** 2) + 0.0032 * np.exp(-((line + 0.0048) / 0.0036) ** 2) - 0.0016 * np.exp(-(line / 0.0014) ** 2))
         out -= 0.0022 * np.exp(-(x / 0.0130) ** 2 - ((y - 1.6125) / 0.0045) ** 2)
-        return p + np.stack([0 * x, 0 * x, out * ahead], axis=-1)
+        return p + np.stack([aside * ahead, 0 * x, out * ahead], axis=-1)
 
     def chart(self, xy: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Front view to (t, a)."""
@@ -122,12 +128,13 @@ class Face:
         return n / np.linalg.norm(n, axis=-1, keepdims=True)
 
     def skin_normal(self, t: np.ndarray, a: np.ndarray) -> np.ndarray:
-        """What the light falls on: the calm egg, and of the features only the nose."""
+        """What the light falls on: the calm egg, and of the features only the nose, the cheekbone and the jaw."""
         p = self.slice(t, a)
         x, y = np.abs(p[:, 0]), p[:, 1]
         nose = 0.62 * np.exp(-(x / 0.0150) ** 4) * smooth(1.644, 1.654, y) * smooth(1.712, 1.690, y) * (p[:, 2] > 0.08)
         calm, true = self.normal(t, a), self.normal(t, a, False, 0.004)
-        n = calm + (true - calm) * nose[:, None]
+        cheek = 0.40 * smooth(0.024, 0.042, x) * smooth(1.592, 1.606, y) * smooth(1.700, 1.684, y) * smooth(-0.005, 0.030, p[:, 2])
+        n = calm + (true - calm) * nose[:, None] + (self.normal(t, a, False) - calm) * cheek[:, None]
         return n / np.linalg.norm(n, axis=-1, keepdims=True)
 
 

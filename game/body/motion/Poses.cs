@@ -16,7 +16,7 @@ public static class Poses
     public static Arm Hanging(float hang) => new()
     {
         Hand = new Vector3(hang, -0.955f, 0.05f), Elbow = new Vector3(0.18f, 0, -1), Fingers = new Vector3(-0.05f, -1, 0.12f), Palm = new Vector3(-1, 0, -0.25f),
-        Held = 0.8f, Curl = 1.3f,
+        Held = 0.8f, Curl = 1.0f,
     };
 
     /// <summary>Standing at ease: the weight on the left leg, the hip out over it, the right leg free; the breath runs up through chest, shoulders and hands.</summary>
