@@ -308,7 +308,7 @@ func _on_screen(shown: Node3D) -> Rect2:
 			out = Rect2(at, Vector2.ZERO) if out == Rect2() else out.expand(at)
 	return out
 
-## With his face to the camera he takes the lantern: he stays so while he stands, and goes on the way the camera looks.
+## With his face to the camera he takes the lantern: he stays so while he stands, and then turns to where he walks, as always.
 func _turning_section() -> void:
 	scene.player.position = Vector3(0, 0.95, 5)
 	scene.player.rotation.y = 0.0
@@ -324,7 +324,8 @@ func _turning_section() -> void:
 	# to the side: without a mouse no key moves him here, so he is moved from outside
 	scene.recoil = Vector3(4, 0, 0)
 	await ticks(20)
-	check(off.call() < 15.0, "when he moves next he turns the way the camera looks (%.0f)" % off.call())
+	var walks := func() -> float: return absf(wrapf(scene.avatar.motion.Heading + 90.0, -180.0, 180.0))
+	check(walks.call() < 25.0, "when he walks he turns at once to where he walks (%.0f)" % walks.call())
 	scene.handling.take("")
 	scene.player.rotation.y = 0.0
 	await ticks(100)
@@ -403,7 +404,74 @@ func _waiting_section() -> void:
 	check(scene.handling.held.kind == "" and bag.count("lantern") == 1 and scene.handling.carrying.laying.is_empty() and bag.things().size() == scene.handling.loose.ids().size() and not scene.terrain.held_back, "and is what was saved, with nothing left over")
 	scene._restore_world(before)
 	bag = scene.model.belongings
+	await _ending_section(before)
+	await _flying_section()
+	scene._restore_world(before)
+	bag = scene.model.belongings
 	scene.terrain.changed.disconnect(hear)
+
+func _dig_and_put() -> void:
+	scene.handling.take("spade")
+	scene.tool = "cut"
+	scene.model.mana = 100
+	scene.player.position = Vector3(1.2, scene._ground_height(Vector3(1.2, 9, -4.4), [scene.player.get_rid()] as Array[RID], 0.0) + 0.95, -4.4)
+	scene.camera.rotation.x = -0.9
+	scene.player.rotation.y = 0.0
+	await ticks(20)
+	scene.cast_requested = true
+	await ticks(1)
+	check(scene.terrain.held_back, "a deed waits to be seen")
+
+## A reset and the end of the game in the middle of a deed.
+func _ending_section(before: Dictionary) -> void:
+	await _dig_and_put()
+	scene._reset()
+	bag = scene.model.belongings
+	await ticks(40)
+	check(scene.terrain.edit_count() == 0 and not scene.terrain.held_back and bag.count("earth") == 0 and bag.things().size() == scene.handling.loose.ids().size() and scene.handling.held.kind == "", "a reset in between leaves nothing of it behind")
+	await _dig_and_put()
+	scene.handling.put_down(bag.place_of("lantern"), 1)
+	scene.cast_requested = false
+	var text: String = scene.terrain.export_json()
+	check(scene._save(), "it is saved while a thing is on its way down")
+	# the same file in a game that has only just begun
+	var other = World.instantiate()
+	other.requested_backend = "handmade"
+	var apart := SubViewport.new()
+	apart.own_world_3d = true
+	# not within a physics step, where the ground has no place yet
+	await process_frame
+	root.add_child(apart)
+	apart.add_child(other)
+	await ticks(4)
+	check(other._load() and other.terrain.export_json() == text and other.terrain.edit_count() == 1 and other.model.belongings.count("earth") == 1, "who leaves then finds the hole and the earth again")
+	var there: Array = other.handling.loose.ids().filter(func(id: String) -> bool: return other.model.belongings.thing(id).kind == "lantern")
+	check(there.size() == 1 and other.model.belongings.count("lantern") == 0 and other.handling.loose.body(there[0]).global_position.distance_to(scene.handling.loose.body(there[0]).global_position) < 0.4, "and the lantern where he put it")
+	apart.free()
+	await ticks(2)
+	scene._restore_world(before)
+	bag = scene.model.belongings
+
+## With reduced effects no earth flies.
+func _flying_section() -> void:
+	var fx = scene.fx
+	fx.clear()
+	await _dig_and_put()
+	await ticks(15)
+	for i in 3: await process_frame
+	var load_on_it: Node3D = scene.handling.held._seen.get_child(-1)
+	check(fx.dust.live(fx.clock) > 15 and load_on_it.visible, "clods and dust fly, and there is earth on the blade")
+	check(not scene.terrain.held_back and not scene.target_marker.visible, "no mark lies over it")
+	await ticks(60)
+	check(not load_on_it.visible and scene.target_marker.visible, "neither stays so")
+	var was: bool = fx.limiter.reduce
+	fx.limiter.reduce = true
+	fx.clear()
+	await _dig_and_put()
+	await ticks(15)
+	check(fx.dust.live(fx.clock) == 0 and not load_on_it.visible, "with reduced effects there is none of it")
+	fx.limiter.reduce = was
+	await ticks(30)
 
 func _spade_in_both_hands() -> void:
 	var spade: Node3D = scene.handling.held._seen

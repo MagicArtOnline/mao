@@ -135,8 +135,8 @@ func _aim() -> void:
 		if cell == CellPick.NONE: return
 		terrain_hit = found
 		target_marker.global_position = TERRAIN_ORIGIN + Vector3(cell) + Vector3.ONE * 0.5
-		# no working mark while somebody looks closely: it would lie in full colour on the grey ground; and none while the last deed is not to be seen yet
-		target_marker.visible = inspect.amount == 0.0 and not terrain.held_back
+		# no working mark while somebody looks closely: it would lie in full colour on the grey ground; and none while the last deed is still to be seen
+		target_marker.visible = inspect.amount == 0.0 and not terrain.held_back and not handling.held.earth.flies()
 
 ## Why the spade has nothing under the crosshair, in words: too far (a dig moves the ground back, out of reach), not earth, or nothing at all.
 func _no_ground() -> String:
@@ -175,6 +175,7 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 	if result.status == "ok":
 		avatar.act(tool)
 		handling.held.work(tool)
+		handling.held.earth.start(tool, at, terrain_hit.normal, wait)
 		# the sound of filling begins with the earth on its way off the blade, that of digging with the blade in the ground
 		handling.soon.after(wait if tool == "cut" else 0.0, sound.work.bind(tool, at))
 		_report(Text.t("action_done", [action, result.cost]), "ok")

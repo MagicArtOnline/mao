@@ -203,6 +203,7 @@ func stop_and_show() -> void:
 ## A load or a reset: the bodies and the hand are drawn anew from the core.
 func start_afresh(places: Dictionary = {}) -> void:
 	carrying.drop()
+	held.earth.stop()
 	loose.rebuild(places)
 	_check_hand()
 

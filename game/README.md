@@ -143,6 +143,8 @@ lost. The scene asks and shows.
 - A deed is decided at once and shown when the hands are there. `items/soon.gd` keeps what is still to be seen and heard, `items/carrying.gd` shows things
   between the ground, the hand and the bag, and the terrain port holds a change back from its view (`held_back`, `let_go`). A save, a load or a reset first shows it all
   (`handling.stop_and_show`).
+- `items/blade_earth.gd` is the earth that is seen when the spade works: clods, dust and a load on the blade, in the colour of the ground. It covers the frame
+  in which the ground changes, and with "Reduce flashes" (F4) there is none of it.
 - `items/approach.gd` is the step he takes to a thing that is too far for his hand. Whatever the player does ends it.
 - `items/evening_edge.gdshader` is the light on the upper edges of small things and of the tool in the hand, at dusk only.
 - `look/item_shapes.gd` draws the things, `look/item_view.gd` gives them a look's surfaces, `look/item_stage.gd` shows one on its own.

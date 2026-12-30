@@ -3,6 +3,7 @@ extends Node3D
 ## camera in first person. It only shows what the core says is in the hand.
 const ItemView = preload("res://look/item_view.gd")
 const Shapes = preload("res://look/item_shapes.gd")
+const BladeEarth = preload("res://items/blade_earth.gd")
 const Avatar = preload("res://body/avatar.gd")
 ## How each tool sits in the fist. grip: the point of the drawing the hand closes round. turn: degrees of the drawing in the fist (y out of
 ## it at the thumb, z along the fingers). carry: how the avatar holds it. hangs: it always hangs straight down from the hand.
@@ -20,6 +21,7 @@ const FILL := [[0.0, Vector3.ZERO, Vector3.ZERO], [0.35, Vector3(-0.12, 0.10, -0
 const SWING_BACK := 26.0
 const SWING_DAMP := 3.2
 var kind := ""
+var earth: BladeEarth
 var _lab
 var _seen: Node3D
 var _near: Node3D
@@ -35,6 +37,7 @@ var _last_velocity := Vector3.ZERO
 
 func _init(lab) -> void:
 	_lab = lab
+	earth = BladeEarth.new(lab)
 	name = "held_tool"
 	top_level = true
 	add_child(_fist)
@@ -44,6 +47,7 @@ func _init(lab) -> void:
 func show_tool(now: String) -> void:
 	if now == kind: return
 	kind = now
+	earth.off_spades()
 	for node: Node3D in [_seen, _near]:
 		if node != null: node.queue_free()
 	_seen = null
@@ -57,6 +61,7 @@ func show_tool(now: String) -> void:
 	for mesh: MeshInstance3D in _seen.get_children(): mesh.material_overlay = _lab.handling.loose.evening_edge
 	_near = ItemView.node(_lab.look, kind, 0, 1, false, false)
 	_lab.camera.add_child(_near)
+	if kind == "spade": earth.on_spades([_seen, _near])
 	if kind == "lantern":
 		var light := ItemView.lamp()
 		_seen.add_child(light)
@@ -106,6 +111,7 @@ func _place(delta: float) -> void:
 	var moved := _work_now(delta)
 	var lens: float = tan(deg_to_rad(_lab.camera.fov) / 2.0) / tan(deg_to_rad(LENS) / 2.0)
 	_near.transform = Transform3D(Basis.from_scale(Vector3(lens, lens, 1.0)), Vector3.ZERO) * Transform3D(Basis.from_euler((how.first[1] + moved[1]) * PI / 180.0), how.first[0] + moved[0])
+	earth.advance(third == 0.0, delta)
 
 ## A weight on a short string: it lags behind when the hand is moved and comes to rest again.
 func _sway(palm: Vector3, delta: float) -> void:
