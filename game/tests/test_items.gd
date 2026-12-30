@@ -46,6 +46,8 @@ func _run() -> void:
 	await _edge_section()
 	await _throwing_section()
 	await _tools_section()
+	await _clear_section()
+	await _turning_section()
 	await _digging_section()
 	await _wheel_section()
 	await _page_section()
@@ -78,23 +80,73 @@ func _taking_section() -> void:
 	check(bag.grams() == 2700, "with nothing near, the key takes nothing")
 	await _go_to("wild_stone_1")
 	check(scene.handling.within_reach() == "wild_stone_1" and scene.handling.prompt()[0].text == "Take loose stone", "a stone in front of the feet can be taken, and the strip of keys says so")
-	_press(Controls.GATHER)
+	await _step_section()
 	check(bag.count("stone") == 1 and scene.handling.loose.body("wild_stone_1") == null and not scene.bodies.has("wild_stone_1") and bag.quick()[0] == "stone",
 		"the key takes it: into the bag, out of the world, and ready on the first quick slot")
-	check(scene.hud.gains.get_child_count() == 0 and scene.handling._flights.size() == 1, "it is on its way first")
+	check(scene.hud.gains.get_child_count() == 0 and scene.handling.carrying.flights.size() == 1, "it is on its way first")
 	for i in 90: await process_frame
 	await create_timer(0.7).timeout
-	check(scene.handling._flights.is_empty() and scene.hud.gains.get_child_count() == 1, "then a note says what came")
+	check(scene.handling.carrying.flights.is_empty() and scene.hud.gains.get_child_count() == 1, "then a note says what came")
 	await _go_to("wild_clay_1")
 	_press(Controls.GATHER)
+	await ticks(40)
 	check(bag.count("clay") == 1 and bag.thing("wild_clay_1").count == 5 and scene.handling.loose.body("wild_clay_1") != null, "clay is taken a handful at a time and the bank stays")
+
+## To a stone that is too far for his hand he steps up; whatever the player does ends the step.
+func _step_section() -> void:
+	var stone: Vector3 = scene.handling.loose.body("wild_stone_1").global_position
+	var stood: Vector3 = scene.player.global_position
+	var far := func() -> float: return ((stone - scene.player.global_position) * Vector3(1, 0, 1)).length()
+	_press(Controls.GATHER)
+	check(scene.handling.approach.on() and bag.count("stone") == 0 and far.call() > 1.1, "to a thing too far for his hand he steps up first")
+	await ticks(5)
+	scene.cast_requested = true
+	await ticks(2)
+	var there: Vector3 = scene.player.global_position
+	await ticks(20)
+	check(not scene.handling.approach.on() and bag.count("stone") == 0 and scene.player.global_position.distance_to(there) < 0.05, "a spell in between ends the step, and the thing stays where it is")
+	scene.player.global_position = stood
+	await ticks(5)
+	_press(Controls.GATHER)
+	await ticks(4)
+	_press(Controls.CULTIVATE)
+	await ticks(20)
+	check(not scene.handling.approach.on() and bag.count("stone") == 0 and scene.cultivation.seated, "so does sitting down")
+	scene.cultivation.stand()
+	scene.player.global_position = stood
+	await ticks(60)
+	_press(Controls.GATHER)
+	await ticks(4)
+	var wanted: Vector3 = scene.handling.approach.wish(Vector3(0, 0, 1), 1.0 / 60.0)
+	check(wanted == Vector3(0, 0, 1) and not scene.handling.approach.on() and bag.count("stone") == 1, "who walks on goes his own way at once, and has the thing")
+	scene._reset()
+	bag = scene.model.belongings
+	# a wall between them: he stays and reaches out
+	await _go_to("wild_stone_1")
+	var wall := StaticBody3D.new()
+	wall.add_child(CollisionShape3D.new())
+	wall.get_child(0).shape = BoxShape3D.new()
+	wall.get_child(0).shape.size = Vector3(0.3, 1.0, 0.3)
+	wall.position = scene.player.global_position.lerp(stone, 0.5) + Vector3(0, 0.2, 0)
+	scene.add_child(wall)
+	await ticks(2)
+	check(not scene.handling.approach.start("wild_stone_1"), "where something stands in the way he does not step")
+	wall.free()
+	await ticks(2)
+	_press(Controls.GATHER)
+	await ticks(40)
+	check(far.call() < Rules.ARM + 0.1 and far.call() > Rules.ARM - 0.15, "he stands before it when he takes it (%.2f m)" % far.call())
 
 func _putting_section() -> void:
 	scene.player.position = Vector3(0, 0.95, 3)
 	scene.player.rotation.y = 0
 	await ticks(3)
 	var weight := bag.grams()
+	var bodies: int = scene.handling.loose.ids().size()
 	check(scene.handling.put_down(bag.place_of("clay"), 1) and bag.grams() == weight - 800, "putting down takes the weight out of the bag")
+	check(scene.handling.loose.ids().size() == bodies and scene.handling.carrying.laying.size() == 1, "it is in the hands on the way down first")
+	await ticks(int(Rules.LAY_SECONDS * 60) + 3)
+	check(scene.handling.loose.ids().size() == bodies + 1 and scene.handling.carrying.laying.is_empty(), "and lies there when they reach the ground")
 	var fresh: String = scene.handling.loose.ids().filter(func(id: String) -> bool: return bag.thing(id).kind == "clay" and not bag.thing(id).rooted)[0]
 	var body: RigidBody3D = scene.handling.loose.body(fresh)
 	await ticks(90)
@@ -213,10 +265,70 @@ func _tools_section() -> void:
 	check(scene.handling.held.flame().distance_to(scene.avatar.chest()) < 1.6, "its light is where the hand is")
 	check(scene.handling.put_down(bag.place_of("lantern"), 1) and scene.handling.held.kind == "" and bag.hand() == "", "set down, it is in the hand no more")
 	check(not scene.handling.take("lantern"), "and cannot be held from afar")
+	scene.handling.soon.now()
 	var id: String = scene.handling.loose.ids().filter(func(one: String) -> bool: return bag.thing(one).kind == "lantern")[0]
 	check(scene.handling.loose.body(id).find_child("lamp", true, false) != null, "it goes on giving light where it stands")
 	bag.pick_up(id)
 	scene.handling.loose.refresh(id)
+
+## Before the eyes a tool covers nothing of the display, whatever the lens and the shape of the window. (The spade's blade may cross the
+## upper row while he works; at rest it does not.)
+func _clear_section() -> void:
+	var was: bool = scene.view.third_person()
+	if was: _press(Controls.TOGGLE_VIEW)
+	await ticks(60)
+	scene.handling.take("lantern")
+	var size := root.size
+	var lens: float = scene.camera.fov
+	var covered := []
+	for shape: Vector2i in [Vector2i(1280, 720), Vector2i(1280, 800), Vector2i(1024, 768), Vector2i(2560, 1080)]:
+		root.size = shape
+		for degrees: float in [55.0, 75.0, 95.0]:
+			scene.fx.feel.set_base_fov(degrees)
+			await ticks(90)
+			for i in 2: await process_frame
+			var seen := _on_screen(scene.handling.held._near)
+			for part: Control in [scene.hud.level, scene.hud.gauge, scene.hud._slot_row, scene.hud.tools, scene.hud.toasts, scene.hud.prompts, scene.hud.reticle]:
+				if part == scene.hud.reticle:
+					if seen.has_point(root.get_visible_rect().get_center()): covered.append([shape, degrees, "reticle"])
+				elif part.is_visible_in_tree() and part.get_global_rect().has_area() and seen.intersects(part.get_global_rect()): covered.append([shape, degrees, part.name, seen, part.get_global_rect()])
+	check(covered.is_empty(), "the lantern before the eyes covers nothing of the display %s" % str(covered.slice(0, 2)))
+	root.size = size
+	scene.fx.feel.set_base_fov(lens)
+	scene.handling.take("")
+	if was: _press(Controls.TOGGLE_VIEW)
+	await ticks(60)
+
+func _on_screen(shown: Node3D) -> Rect2:
+	var out := Rect2()
+	for mesh in shown.get_children():
+		if not mesh is MeshInstance3D: continue
+		for corner in 8:
+			var at: Vector2 = scene.camera.unproject_position(mesh.global_transform * mesh.mesh.get_aabb().get_endpoint(corner))
+			out = Rect2(at, Vector2.ZERO) if out == Rect2() else out.expand(at)
+	return out
+
+## With his face to the camera he takes the lantern: he stays so while he stands, and then turns to where he walks, as always.
+func _turning_section() -> void:
+	scene.player.position = Vector3(0, 0.95, 5)
+	scene.player.rotation.y = 0.0
+	scene.avatar.start_afresh()
+	await ticks(10)
+	scene.player.rotation.y = PI
+	await ticks(30)
+	var off := func() -> float: return absf(wrapf(scene.avatar.motion.Heading - rad_to_deg(scene.player.rotation.y), -180.0, 180.0))
+	check(off.call() > 150.0, "standing he may face the camera (%.0f)" % off.call())
+	scene.handling.take("lantern")
+	await ticks(40)
+	check(off.call() > 150.0, "taking the lantern does not turn him by itself (%.0f)" % off.call())
+	# to the side: without a mouse no key moves him here, so he is moved from outside
+	scene.recoil = Vector3(4, 0, 0)
+	await ticks(20)
+	var walks := func() -> float: return absf(wrapf(scene.avatar.motion.Heading + 90.0, -180.0, 180.0))
+	check(walks.call() < 25.0, "when he walks he turns at once to where he walks (%.0f)" % walks.call())
+	scene.handling.take("")
+	scene.player.rotation.y = 0.0
+	await ticks(100)
 
 func _digging_section() -> void:
 	_press(Controls.TOOL_CUT)
@@ -228,6 +340,7 @@ func _digging_section() -> void:
 	check(scene._work(cell, true, true).status == "ok" and bag.count("earth") == 0 and scene.terrain.is_solid(cell), "and filling takes it out again")
 	check(scene._work(Vector3i(7, 2, 11), true, true).status != "ok", "without earth nothing is filled")
 	await _digging_on()
+	await _waiting_section()
 	_press(Controls.TOOL_CUT)
 
 ## The back of a hole can be dug from the same place. When the hole is too deep for that, the words say to step closer.
@@ -254,6 +367,111 @@ func _digging_on() -> void:
 	await ticks(4)
 	check(scene._no_ground() == "spade_no_ground", "towards the sky it asks for open ground")
 	scene.camera.rotation.x = 0.0
+
+## The earth goes when the blade is in it. What was decided is safe before that: in a save, and after a reset.
+func _waiting_section() -> void:
+	var told: Array = []
+	var hear := func(cells: Array) -> void: told.append_array(cells)
+	scene.terrain.changed.connect(hear)
+	scene.model.mana = 100
+	scene.player.position = Vector3(1.2, scene._ground_height(Vector3(1.2, 9, -4.4), [scene.player.get_rid()] as Array[RID], 0.0) + 0.95, -4.4)
+	scene.camera.rotation.x = -0.9
+	scene.player.rotation.y = 0.0
+	await ticks(20)
+	var before: Dictionary = scene._capture_world()
+	var edits: int = scene.terrain.edit_count()
+	scene.cast_requested = true
+	await ticks(1)
+	check(scene.terrain.edit_count() == edits + 1 and told.is_empty(), "a dig is decided at once, and the ground is still to be seen")
+	scene.cast_requested = true
+	await ticks(3)
+	check(scene.terrain.edit_count() == edits + 1, "the next one waits for it")
+	scene.cast_requested = false
+	await ticks(int(Rules.DIG_SECONDS * 60))
+	check(told.size() == 1, "when the blade is in, the earth is out")
+	var stones := bag.rows().size()
+	scene.cast_requested = true
+	await ticks(1)
+	scene.handling.put_down(bag.place_of("spade"), 1)
+	var saved: Dictionary = scene._capture_world()
+	check(told.size() == 2 and saved.terrain == scene.terrain.export_json() and saved.lab.places.size() == scene.handling.loose.ids().filter(func(id: String) -> bool: return not bag.thing(id).rooted).size(), "a save in between has the hole and the place of the thing, and shows them")
+	check(bag.things().keys().all(func(id: String) -> bool: return scene.handling.loose.body(id) != null) and stones == bag.rows().size() + 1, "nothing is without its body")
+	scene.handling.take("lantern")
+	scene.handling.put_down(bag.place_of("lantern"), 1)
+	check(scene._restore_world(saved), "a load in between opens")
+	bag = scene.model.belongings
+	await ticks(40)
+	check(scene.handling.held.kind == "" and bag.count("lantern") == 1 and scene.handling.carrying.laying.is_empty() and bag.things().size() == scene.handling.loose.ids().size() and not scene.terrain.held_back, "and is what was saved, with nothing left over")
+	scene._restore_world(before)
+	bag = scene.model.belongings
+	await _ending_section(before)
+	await _flying_section()
+	scene._restore_world(before)
+	bag = scene.model.belongings
+	scene.terrain.changed.disconnect(hear)
+
+func _dig_and_put() -> void:
+	scene.handling.take("spade")
+	scene.tool = "cut"
+	scene.model.mana = 100
+	scene.player.position = Vector3(1.2, scene._ground_height(Vector3(1.2, 9, -4.4), [scene.player.get_rid()] as Array[RID], 0.0) + 0.95, -4.4)
+	scene.camera.rotation.x = -0.9
+	scene.player.rotation.y = 0.0
+	await ticks(20)
+	scene.cast_requested = true
+	await ticks(1)
+	check(scene.terrain.held_back, "a deed waits to be seen")
+
+## A reset and the end of the game in the middle of a deed.
+func _ending_section(before: Dictionary) -> void:
+	await _dig_and_put()
+	scene._reset()
+	bag = scene.model.belongings
+	await ticks(40)
+	check(scene.terrain.edit_count() == 0 and not scene.terrain.held_back and bag.count("earth") == 0 and bag.things().size() == scene.handling.loose.ids().size() and scene.handling.held.kind == "", "a reset in between leaves nothing of it behind")
+	await _dig_and_put()
+	scene.handling.put_down(bag.place_of("lantern"), 1)
+	scene.cast_requested = false
+	var text: String = scene.terrain.export_json()
+	check(scene._save(), "it is saved while a thing is on its way down")
+	# the same file in a game that has only just begun
+	var other = World.instantiate()
+	other.requested_backend = "handmade"
+	var apart := SubViewport.new()
+	apart.own_world_3d = true
+	# not within a physics step, where the ground has no place yet
+	await process_frame
+	root.add_child(apart)
+	apart.add_child(other)
+	await ticks(4)
+	check(other._load() and other.terrain.export_json() == text and other.terrain.edit_count() == 1 and other.model.belongings.count("earth") == 1, "who leaves then finds the hole and the earth again")
+	var there: Array = other.handling.loose.ids().filter(func(id: String) -> bool: return other.model.belongings.thing(id).kind == "lantern")
+	check(there.size() == 1 and other.model.belongings.count("lantern") == 0 and other.handling.loose.body(there[0]).global_position.distance_to(scene.handling.loose.body(there[0]).global_position) < 0.4, "and the lantern where he put it")
+	apart.free()
+	await ticks(2)
+	scene._restore_world(before)
+	bag = scene.model.belongings
+
+## With reduced effects no earth flies.
+func _flying_section() -> void:
+	var fx = scene.fx
+	fx.clear()
+	await _dig_and_put()
+	await ticks(15)
+	for i in 3: await process_frame
+	var load_on_it: Node3D = scene.handling.held._seen.get_child(-1)
+	check(fx.dust.live(fx.clock) > 15 and load_on_it.visible, "clods and dust fly, and there is earth on the blade")
+	check(not scene.terrain.held_back and not scene.target_marker.visible, "no mark lies over it")
+	await ticks(60)
+	check(not load_on_it.visible and scene.target_marker.visible, "neither stays so")
+	var was: bool = fx.limiter.reduce
+	fx.limiter.reduce = true
+	fx.clear()
+	await _dig_and_put()
+	await ticks(15)
+	check(fx.dust.live(fx.clock) == 0 and not load_on_it.visible, "with reduced effects there is none of it")
+	fx.limiter.reduce = was
+	await ticks(30)
 
 func _spade_in_both_hands() -> void:
 	var spade: Node3D = scene.handling.held._seen
@@ -318,6 +536,7 @@ func _page_section() -> void:
 	page.queue_free()
 	await process_frame
 	then[0].call()
+	await ticks(40)
 	check(bag.count("slate") == 0, "and is then done in the world")
 
 func _save_section() -> void:

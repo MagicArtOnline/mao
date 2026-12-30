@@ -20,7 +20,7 @@ look() { # name, arguments...
 }
 for ((i = 0; i < ${TRIES:-2}; i++)); do
   look stopped --quit-after 400
-  for way in title menu window loading cut; do look "$way" --script res://tests/leaving.gd -- "$way"; done
+  for way in title menu window loading deed cut; do look "$way" --script res://tests/leaving.gd -- "$way"; done
 done
 echo "RESULT $((runs - bad))/$runs checks passed"
 [[ $bad -eq 0 ]]

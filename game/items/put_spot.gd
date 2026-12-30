@@ -1,8 +1,8 @@
 extends RefCounted
 ## Where a thing is put down: in front of the character, on ground that is there, where the player can see it, never inside anything.
 const Rules = preload("res://items/item_rules.gd")
-## How far ahead is tried first, and nearer where that is not free; and to which side, in metres (1 is the side the camera looks past).
-const AHEAD := [1.35, 1.0, 0.7]
+## How far ahead is tried first, where his hands reach, and further off where that is not free or not seen; and to which side, in metres (1 is the side the camera looks past).
+const AHEAD := [0.65, 0.9, 1.2, 1.35]
 const ASIDE := [0.42, 0.75, -0.55, 0.0]
 ## Several are laid side by side, this far apart, in rows of so many.
 const APART := 0.32

@@ -3,14 +3,14 @@ using Godot;
 namespace MAO.WorldLab.Body;
 
 /// <summary>Things the upper body does on request. The numbers are the ones avatar.gd sends.</summary>
-public enum Deed { None, Heat, Push, Dig, Fill, Both, Refused, PickUp }
+public enum Deed { None, Heat, Push, Dig, Fill, Both, Refused, PickUp, PutDown }
 
 /// <summary>What the hands are doing: when a deed is out, how long it holds and how it is let go, over any pose of the legs.</summary>
 public sealed class Deeds
 {
     /// <summary>Seconds until the hand is out: as long as the effect takes to gather (look/fx/heat_fx.gd).</summary>
     public const float Release = 0.08f;
-    private const float Hold = 0.30f, Recover = 0.55f, WorkTime = 0.75f, RefusedTime = 0.62f, PickUpTime = 0.95f;
+    private const float Hold = 0.30f, Recover = 0.55f, WorkTime = 0.75f, RefusedTime = 0.62f, PickUpTime = 0.95f, PutDownTime = 0.75f;
 
     private float _time = 99, _weight;
     private Deed _deed;
@@ -27,7 +27,7 @@ public sealed class Deeds
 
     private static float Length(Deed deed) => deed switch
     {
-        Deed.Dig or Deed.Fill => WorkTime, Deed.Refused => RefusedTime, Deed.PickUp => PickUpTime, _ => Release + Hold,
+        Deed.Dig or Deed.Fill => WorkTime, Deed.Refused => RefusedTime, Deed.PickUp => PickUpTime, Deed.PutDown => PutDownTime, _ => Release + Hold,
     };
 
     public void Advance(float delta)
@@ -60,6 +60,8 @@ public sealed class Deeds
             Deed.Fill => Acts.Press(f, aim, through),
             Deed.Refused => Acts.Refused(f, aim, through),
             Deed.PickUp => Acts.PickUp(f, aim, through),
+            // the same way backwards: from the chest down to the ground, the hand opens, and up without it
+            Deed.PutDown => Acts.PickUp(f, aim, 1 - through),
             _ => f,
         };
     }

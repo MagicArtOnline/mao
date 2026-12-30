@@ -5,7 +5,7 @@ extends SceneTree
 const World = preload("res://scenes/world.tscn")
 const Controls = preload("res://scripts/controls.gd")
 const Spots = preload("res://items/item_spots.gd")
-const STATES := ["stone", "slate", "branch", "herb", "clay", "splinter", "gather", "gained", "put", "throw", "spade", "spade_side", "spade_walk", "dig", "dig_side", "dig_lift", "dig_more", "fill_side", "lantern", "lantern_side", "lantern_ground", "wheel", "first_spade", "first_dig", "first_lantern"]
+const STATES := ["stone", "slate", "slate_near", "branch", "herb", "clay", "splinter", "gather", "gather_side", "gained", "lay", "lay_side", "put", "throw", "spade", "spade_side", "spade_walk", "dig_early", "dig", "dig_side", "dig_lift", "dig_more", "fill", "fill_side", "lantern", "lantern_side", "lantern_ground", "wheel", "first_spade", "first_dig", "first_lantern"]
 const FIND := {"stone": "wild_stone_1", "slate": "wild_slate_1", "branch": "wild_branch_1", "herb": "wild_herb_2", "clay": "wild_clay_1", "splinter": "wild_splinter_1"}
 var lab: Node
 var watch := Camera3D.new()
@@ -79,10 +79,24 @@ func _from(degrees: float, far: float = 3.6) -> void:
 func _state(state: String) -> void:
 	if FIND.has(state): await _go_to(FIND[state])
 	match state:
-		"gather", "gained":
+		"slate_near":
+			await _go_to("wild_slate_1", 2.6)
+			var over: Vector3 = lab.camera.global_position
+			_from(0.0)
+			watch.look_at_from_position(over, lab.handling.loose.body("wild_slate_1").global_position)
+		"gather", "gather_side", "gained":
 			await _go_to("wild_stone_1")
 			_press(Controls.GATHER)
-			await _wait(0.3 if state == "gather" else 0.9)
+			while lab.handling.approach.on(): await physics_frame
+			await _wait(0.42 if state != "gained" else 0.9)
+			if state == "gather_side": _from(-60.0)
+		"lay", "lay_side":
+			_give("stone", 5)
+			await _stand(Vector3(0, 0.95, 3), Vector3(0.4, 0.6, -4))
+			await _wait(0.5)
+			lab.handling.put_down(lab.model.belongings.place_of("stone"), 1)
+			await _wait(0.43)
+			if state == "lay_side": _from(-60.0)
 		"put", "throw":
 			_give("stone", 5)
 			_give("branch", 3)
@@ -95,25 +109,25 @@ func _state(state: String) -> void:
 			else:
 				_press(Controls.QUICK_1)
 				await _wait(0.22)
-		"spade", "dig", "dig_side", "dig_lift", "dig_more", "fill_side", "spade_side", "spade_walk", "first_spade", "first_dig":
+		"spade", "dig_early", "dig", "dig_side", "dig_lift", "dig_more", "fill", "fill_side", "spade_side", "spade_walk", "first_spade", "first_dig":
 			var free: Array[RID] = [lab.player.get_rid()]
 			var ahead: float = lab._ground_height(Vector3(0.2, 9, -6.2), free, 0.0)
 			await _stand(Vector3(0, lab._ground_height(Vector3(0, 9, -4.4), free, 0.0) + 0.95, -4.4), Vector3(0.2, ahead, -6.2))
 			_press(Controls.TOOL_CUT)
 			if state in ["first_spade", "first_dig"]: _press(Controls.TOGGLE_VIEW)
 			await _wait(0.6)
-			if state in ["dig", "dig_side", "dig_lift", "dig_more", "first_dig", "fill_side"]:
+			if state in ["dig_early", "dig", "dig_side", "dig_lift", "dig_more", "first_dig", "fill", "fill_side"]:
 				lab.cast_requested = true
-				await _wait({"dig": 0.24, "dig_side": 0.24, "dig_lift": 0.5, "first_dig": 0.2}.get(state, 0.9))
+				await _wait({"dig_early": 0.14, "dig": 0.24, "dig_side": 0.24, "dig_lift": 0.42, "first_dig": 0.2}.get(state, 0.9))
 			if state == "dig_more":
 				for i in 2:
 					lab.cast_requested = true
 					await _wait(0.9)
-			if state == "fill_side":
+			if state in ["fill", "fill_side"]:
 				_press(Controls.TOOL_FILL)
 				await _wait(0.2)
 				lab.cast_requested = true
-				await _wait(0.3)
+				await _wait(0.24 if state == "fill_side" else 0.36)
 			if state == "spade_walk":
 				lab.player.rotation.y += PI * 0.5
 				Input.action_press(Controls.MOVE_FORWARD)

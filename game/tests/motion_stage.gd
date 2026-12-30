@@ -41,6 +41,7 @@ const MOVES := {
 	"dig": [[0.4, {}], [1.5, {"act": "cut", "pitch": -40}]],
 	"fill": [[0.4, {}], [1.5, {"act": "fill", "pitch": -40}]],
 	"pick_up": [[0.4, {}], [1.6, {"act": "pick_up", "pitch": -30}]],
+	"put_down": [[0.4, {}], [1.5, {"act": "put_down", "pitch": -30}]],
 	"hold": [[0.4, {}], [0.8, {"hold": "lantern"}], [1.4, {"hold": "lantern", "wish": AHEAD}], [0.6, {"hold": "lantern"}]],
 	"read": [[0.4, {}], [1.6, {"read": true, "pitch": -20}], [0.8, {}]],
 	"pushed": [[0.4, {}], [1.4, {"push": Vector3(0, 0, 6)}]],

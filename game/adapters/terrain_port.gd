@@ -24,6 +24,9 @@ var fallback_reason := ""
 var view: Node3D
 ## Cells the rules have changed, after the view has followed. For whoever shows more than the ground itself.
 signal changed(cells: Array)
+## While true a change is decided, but the view and whoever listens to `changed` do not hear of it yet: let_go() tells them.
+var held_back := false
+var _late: Array = []
 
 static func voxel_addon_present() -> bool:
 	return ClassDB.class_exists("VoxelTerrain") and ClassDB.can_instantiate("VoxelTerrain")
@@ -115,8 +118,15 @@ func material_balance() -> int:
 
 func _follow(cells: Array) -> void:
 	if cells.is_empty(): return
+	if held_back: return _late.append_array(cells)
 	if view != null: view.apply(cells)
 	changed.emit(cells)
+
+func let_go() -> void:
+	held_back = false
+	var cells := _late
+	_late = []
+	_follow(cells)
 
 func is_terrain_hit(hit: Dictionary) -> bool:
 	return view != null and view.is_terrain_hit(hit)

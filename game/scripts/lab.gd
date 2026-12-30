@@ -524,6 +524,9 @@ func _wish() -> Vector3:
 ## False while the ground around the player is not there yet: they wait in place.
 func _may_move() -> bool: return true
 
+## False for the moment in which the last deed is not to be seen yet: the next one waits for it.
+func _may_cast() -> bool: return true
+
 ## False while the scene shows another part of the world than the lab.
 func _at_lab() -> bool: return true
 
@@ -533,7 +536,9 @@ func land_here() -> String: return ""
 func _physics_process(delta: float) -> void:
 	_place_bodies()
 	if workbench != null: workbench.tick(delta)
-	if _may_move(): mover.step(player, camera.global_basis, _wish(), Controls.held(Controls.RUN), recoil, delta)
+	if _may_move():
+		var wish := handling.approach.wish(_wish(), delta)
+		mover.step(player, camera.global_basis, wish, Controls.held(Controls.RUN) and not handling.approach.on(), recoil, delta)
 	recoil = recoil.move_toward(Vector3.ZERO, 8.0 * delta)
 	avatar.look_closely = inspect.active()
 	avatar.advance(mover.flying, view.direction(), view.amount == 0.0, delta)
@@ -546,8 +551,9 @@ func _physics_process(delta: float) -> void:
 	hud.set_aim(_reticle(), cultivation.prompts(handling.prompt() + _prompts()))
 	hud.set_tags(_name_tags())
 	if hud.debug.visible: hud.debug.set_rows(_debug_rows())
-	if cast_requested:
+	if cast_requested and _may_cast():
 		cast_requested = false
+		handling.approach.drop()
 		inspect.stop()
 		_apply_cast(last_target, last_contact, view.direction())
 	if read_requested:
@@ -686,6 +692,7 @@ func _report(message: String, kind: String = "info") -> void:
 	hud.toast(message, kind)
 
 func _capture_state() -> Dictionary:
+	handling.stop_and_show()
 	var body_states := {}
 	for id in objects:
 		if objects[id] is RigidBody3D:
@@ -735,6 +742,7 @@ func _restore_state(data: Dictionary) -> bool:
 			if not row.get(key) is Vector3 or not row[key].is_finite() or row[key].length() > 100: return _refuse("lab_state_invalid", id)
 		if not LabObjects.within_reach(id, row.transform.origin, spawns): return _refuse("lab_state_invalid", id)
 	if version >= 4 and not (data.get("belongings") is Dictionary and candidate.belongings.restore(data.belongings)): return _refuse("belongings_refused")
+	handling.stop_and_show()
 	model = candidate
 	recipe = selected.duplicate()
 	player.transform = data.player
@@ -800,6 +808,7 @@ func _log_io(kind: String, code: String) -> void:
 	EventLog.shared().record(kind, {"outcome": "refused", "code": code} if code != "" else {"outcome": "ok"})
 
 func _reset() -> void:
+	handling.stop_and_show()
 	model = _new_model()
 	_place_bodies()
 	for id in LabObjects.movable(): _put(id, spawns[id])

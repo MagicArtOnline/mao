@@ -16,7 +16,7 @@ const SUNK := 0.035
 const STAIR_SUNK := 0.06
 ## Metres a knee may be out to the side of its hip.
 const KNEE_OUT := 0.14
-const FLAT := ["idle", "walk", "run", "sprint", "turn", "turn_sprint", "weave", "jump", "jump_run", "fall", "sit", "heat", "push", "both", "refused", "heat_run", "dig", "fill", "pick_up", "hold", "pushed"]
+const FLAT := ["idle", "walk", "run", "sprint", "turn", "turn_sprint", "weave", "jump", "jump_run", "fall", "sit", "heat", "push", "both", "refused", "heat_run", "dig", "fill", "pick_up", "put_down", "hold", "pushed"]
 var checks := 0
 var failures: Array[String] = []
 var stage
