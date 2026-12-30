@@ -11,6 +11,10 @@ const HOLD := {
 	"spade": {"carry": Avatar.TOOL, "grip": Vector3(0, 0.12, 0), "turn": Vector3(180, 0, 0), "first": [Vector3(0.34, -0.33, -0.62), Vector3(116, -10, 0)]},
 	"lantern": {"carry": Avatar.LANTERN, "grip": Vector3(0, 0.166, 0), "turn": Vector3.ZERO, "hangs": true, "first": [Vector3(0.38, -0.36, -0.66), Vector3.ZERO]},
 }
+## The spade at work before the camera: at these shares of the time, metres and degrees away from its place. The body does the same in Acts.cs.
+const WORK_SECONDS := 0.75
+const DIG := [[0.0, Vector3.ZERO, Vector3.ZERO], [0.24, Vector3(-0.12, -0.10, -0.30), Vector3(-14, 6, 0)], [0.42, Vector3(-0.12, -0.15, -0.26), Vector3(-4, 6, 0)], [0.75, Vector3(-0.06, 0.12, -0.06), Vector3(30, 4, 8)], [1.0, Vector3.ZERO, Vector3.ZERO]]
+const FILL := [[0.0, Vector3.ZERO, Vector3.ZERO], [0.35, Vector3(-0.12, 0.10, -0.22), Vector3(-6, 6, -38)], [0.60, Vector3(-0.12, -0.12, -0.28), Vector3(-2, 6, 0)], [0.72, Vector3(-0.12, 0.0, -0.24), Vector3(4, 6, 0)], [0.84, Vector3(-0.12, -0.12, -0.28), Vector3(-2, 6, 0)], [1.0, Vector3.ZERO, Vector3.ZERO]]
 const SWING_BACK := 26.0
 const SWING_DAMP := 3.2
 var kind := ""
@@ -23,6 +27,8 @@ var _fist := Node3D.new()
 var _swing := Vector3.ZERO
 var _speed := Vector3.ZERO
 var _last := Vector3.ZERO
+var _moves: Array = []
+var _working := 0.0
 var _last_velocity := Vector3.ZERO
 
 func _init(lab) -> void:
@@ -56,6 +62,22 @@ func show_tool(now: String) -> void:
 	_speed = Vector3.ZERO
 	_place(0.0)
 
+## The spade digs ("cut") or puts earth back ("fill").
+func work(tool: String) -> void:
+	_moves = DIG if tool == "cut" else FILL
+	_working = 0.0
+
+## Where the work has the tool now, away from its place: metres, degrees.
+func _work_now(delta: float) -> Array:
+	if _moves.is_empty(): return [Vector3.ZERO, Vector3.ZERO]
+	_working += delta / WORK_SECONDS
+	for i in _moves.size() - 1:
+		if _working > _moves[i + 1][0]: continue
+		var t := smoothstep(_moves[i][0], _moves[i + 1][0], _working)
+		return [_moves[i][1].lerp(_moves[i + 1][1], t), _moves[i][2].lerp(_moves[i + 1][2], t)]
+	_moves = []
+	return [Vector3.ZERO, Vector3.ZERO]
+
 ## Where the light of the hand comes from, or INF.
 func flame() -> Vector3:
 	return _seen.global_transform * Shapes.FLAME if kind == "lantern" and _seen != null else Vector3.INF
@@ -79,8 +101,9 @@ func _place(delta: float) -> void:
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if third == 0.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		elif mesh is MeshInstance3D: mesh.visible = third > 0.0
 	_near.visible = third == 0.0 and _lab.avatar.seated() == 0.0
-	_near.position = how.first[0]
-	_near.rotation_degrees = how.first[1]
+	var moved := _work_now(delta)
+	_near.position = how.first[0] + moved[0]
+	_near.rotation_degrees = how.first[1] + moved[1]
 
 ## A weight on a short string: it lags behind when the hand is moved and comes to rest again.
 func _sway(palm: Vector3, delta: float) -> void:

@@ -38,13 +38,14 @@ public sealed class Deeds
         else _weight = Mathf.MoveToward(_weight, 0, delta / Recover);
     }
 
-    public void On(ref Figure f, Vector3 aim)
+    /// <summary>tool: his right hand holds one, and digging is done with it.</summary>
+    public void On(ref Figure f, Vector3 aim, bool tool)
     {
-        if (_weight > 0) f = Figure.Mix(f, Show(_deed, f, aim, _time), Turns.Ease(0, 1, _weight));
+        if (_weight > 0) f = Figure.Mix(f, Show(_deed, f, aim, _time, tool), Turns.Ease(0, 1, _weight));
     }
 
     /// <summary>A deed at a moment of it, over a pose.</summary>
-    public static Figure Show(Deed deed, in Figure f, Vector3 aim, float time)
+    public static Figure Show(Deed deed, in Figure f, Vector3 aim, float time, bool tool = false)
     {
         // the hand goes out, a little too far, and gives once the spell has left it
         float at = Turns.Ease(-Release, Release, time) - 0.26f * Turns.Ease(Release, Release + 0.10f, time) + 0.10f * Turns.Ease(Release + 0.10f, Release + Hold, time);
@@ -54,6 +55,7 @@ public sealed class Deeds
             Deed.Heat => Acts.Heat(f, aim, at),
             Deed.Push => Acts.Push(f, aim, at),
             Deed.Both => Acts.Both(f, aim, at),
+            Deed.Dig or Deed.Fill when tool => Acts.Spade(f, through, deed == Deed.Fill),
             Deed.Dig => Acts.Scoop(f, aim, through),
             Deed.Fill => Acts.Press(f, aim, through),
             Deed.Refused => Acts.Refused(f, aim, through),

@@ -69,7 +69,7 @@ def wade(rng):
     return out * edge(len(out), 0.002, 0.08)
 
 
-def dig(rng, fill):
+def earth(rng, fill):
     """Earth that is torn loose and falls, or falls and is patted down."""
     seconds = 0.75
     pull = np.zeros(samples(seconds))
@@ -82,9 +82,6 @@ def dig(rng, fill):
 
 def make(put):
     for i in range(5): put.effect(f"step_water_{i + 1}", wade)
-    for i in range(3):
-        put.effect(f"dig_{i + 1}", lambda rng: dig(rng, False))
-        put.effect(f"fill_{i + 1}", lambda rng: dig(rng, True))
     for hard in (False, True):
         size = "hard" if hard else "soft"
         for material in MATERIALS:

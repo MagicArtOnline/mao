@@ -4,6 +4,7 @@ const TerrainPort = preload("res://adapters/terrain_port.gd")
 const SiteWork = preload("res://scripts/site_work.gd")
 const OpenLand = preload("res://scripts/open_land.gd")
 const CellPick = preload("res://scripts/cell_pick.gd")
+const Rules = preload("res://items/item_rules.gd")
 const WORLD_SAVE := preload("res://scripts/save_files.gd").WORLD
 ## Save versions. 1: the lab's private GDScript terrain snapshot (Vector3i-keyed dictionary). 2: our delta list as text.
 ## 1 is read and migrated; anything newer than 2 is refused by name. Saves are always written as 2. The lab state
@@ -126,8 +127,10 @@ func _aim() -> void:
 	terrain_hit = {}
 	target_marker.visible = false
 	if tool == "spell": return
-	var found := {"collider": view.aimed.collider, "position": view.aimed.point, "normal": view.aimed.normal}
-	if view.aimed.in_reach and terrain.is_terrain_hit(found):
+	# what the blade meets first on the way to the crosshair
+	var eye := view.eye()
+	var found := _ray(eye, eye + view.direction() * Rules.SPADE_REACH, [player.get_rid()])
+	if not found.is_empty() and terrain.is_terrain_hit(found):
 		var cell := _surface_cell(found.position, found.normal, tool == "fill")
 		if cell == CellPick.NONE: return
 		terrain_hit = found
@@ -139,11 +142,11 @@ func _aim() -> void:
 func _no_ground() -> String:
 	if view.aimed.collider == null: return "spade_no_ground"
 	if not terrain.is_terrain_hit({"collider": view.aimed.collider}): return "spade_not_earth"
-	return "spade_not_earth" if view.aimed.in_reach else "spade_too_far"
+	return "spade_not_earth" if view.aimed.distance <= Rules.SPADE_REACH else "spade_too_far"
 
 func _aims_at_something() -> bool:
 	if tool == "spell": return super._aims_at_something()
-	return view.aimed.collider != null and view.aimed.distance <= Model.TOUCH_RANGE
+	return view.aimed.collider != null and view.aimed.distance <= Rules.SPADE_REACH
 
 ## The cell a hit on the terrain means: the nearest one to dig, or to fill (scripts/cell_pick.gd).
 func _surface_cell(at: Vector3, normal: Vector3, fill: bool) -> Vector3i:
@@ -168,6 +171,7 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 	var action := Text.t("action_" + tool)
 	if result.status == "ok":
 		avatar.act(tool)
+		handling.held.work(tool)
 		sound.work(tool, terrain_hit.position)
 		_report(Text.t("action_done", [action, result.cost]), "ok")
 	else:

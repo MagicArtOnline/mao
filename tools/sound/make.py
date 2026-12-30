@@ -4,7 +4,8 @@
   python3 -I tools/sound/make.py ORIGINALS [name ...]
 
 ORIGINALS is a folder with the four recordings of sources.json under their "original" names (fetch them from their pages; the script
-checks each SHA-256). With names, only sounds whose name begins with one of them are made again. Needs numpy, scipy, soundfile and
+checks each SHA-256). With names, only sounds whose name begins with one of them are made again; ORIGINALS may
+then be "-" when none of them is a recording. Needs numpy, scipy, soundfile and
 pyloudnorm; the game itself needs none of this. tools/sound/check.py measures the result."""
 import hashlib
 import json
@@ -26,6 +27,7 @@ import magic
 import news
 import recordings
 import steps
+import things
 import world
 
 GAME = HERE.parents[1] / "game/sound"
@@ -91,8 +93,8 @@ def main():
     (GAME / "files").mkdir(parents=True, exist_ok=True)
     sources = json.loads((HERE / "sources.json").read_text(encoding="utf-8"))
     put = Put(sys.argv[2:])
-    for maker in (steps, hits, magic, world, interface, news): maker.make(put)
-    recordings.make(put, sys.argv[1], sources)
+    for maker in (steps, hits, magic, world, interface, news, things): maker.make(put)
+    if sys.argv[1] != "-" or not put.only: recordings.make(put, sys.argv[1], sources)
     listed = GAME / "SOURCES.json"
     old = json.loads(listed.read_text(encoding="utf-8"))["files"] if put.only and listed.exists() else {}
     out = {"recordings": {k: {f: v for f, v in row.items() if f != "original"} for k, row in sources.items()}, "files": dict(sorted({**old, **put.rows}.items()))}

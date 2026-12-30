@@ -181,6 +181,7 @@ stays where it is. Nothing grows back yet.
   closely (right mouse button) in the world, what it is made of. G puts it down in front of you (not where there is no room), 6 and 7 put it on a quick slot. Drag one place onto another to
   join or to change their order; "Split off" makes a second place.
 - **Spade.** What you dig out is earth in the bag, and putting it back takes it out again. With a full bag it lies beside the hole as a heap.
+  The spade reaches further than the hand, so you can dig about three times from one place before you have to step closer.
 - **Lantern.** Lights the way in the hand, and goes on burning where you set it down. It needs no oil yet.
 - **Mana splinter.** On a quick slot it gives its 15 mana once and is a grey splinter afterwards. There are three around the crystal.
 - A thing in a save that this version does not know is kept and shown as unknown.

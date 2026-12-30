@@ -72,7 +72,7 @@ public static class Poses
         return f;
     }
 
-    /// <summary>What an arm does with a thing in its hand: a lantern is held up to give light, a tool hangs ready. swing: the arm's share of the walk.</summary>
+    /// <summary>What an arm does with a thing in its hand: a lantern is held up to give light, a tool is carried at the thigh, its head forward and low. swing: the arm's share of the walk.</summary>
     public static Arm Holding(bool lantern, float swing) => lantern
         ? new Arm
         {
@@ -81,7 +81,7 @@ public static class Poses
         }
         : new Arm
         {
-            Hand = new Vector3(0.24f, -0.74f, 0.20f + 0.22f * swing), Elbow = new Vector3(0.5f, -0.1f, -1), Fingers = new Vector3(-0.1f, -0.45f, 1), Palm = new Vector3(-1, -0.1f, -0.1f),
+            Hand = new Vector3(0.22f, -0.90f, 0.12f + 0.20f * swing), Elbow = new Vector3(0.5f, -0.1f, -1), Fingers = new Vector3(0, -0.95f, -0.32f), Palm = new Vector3(-1, 0, 0),
             Held = 0.9f, Curl = 2.4f,
         };
 

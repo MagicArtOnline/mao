@@ -76,29 +76,36 @@ func gather() -> void:
 	loose.refresh(id)
 	if rooted: from.origin += from.basis.y * Shapes.size(kind, true).y * 0.2
 	_lab.avatar.act("pick_up")
-	_fly(kind, Shapes.variant(kind, id), from, taken.count)
+	_fly(kind, Shapes.variant(kind, id), from, taken.count, rooted)
 	_changed()
 	EventLog.shared().record("item", {"outcome": "ok", "tool": "gather"})
 
-func _fly(kind: String, seed_value: int, from: Transform3D, count: int) -> void:
+func _fly(kind: String, seed_value: int, from: Transform3D, count: int, rooted: bool) -> void:
 	var node := ItemView.node(_lab.look, kind, seed_value, count, false, false)
 	add_child(node)
 	node.global_transform = from
-	_flights.append({"node": node, "from": from, "age": 0.0, "kind": kind, "count": count})
+	_flights.append({"node": node, "from": from, "age": 0.0, "kind": kind, "count": count, "rooted": rooted, "held": false})
 
 func _process(delta: float) -> void:
 	for flight in _flights.duplicate():
 		flight.age += delta
-		var t := clampf((flight.age - Rules.REACH_SECONDS) / Rules.FLIGHT_SECONDS, 0.0, 1.0)
+		var seen: bool = _lab.view.amount > 0.0
+		var t := clampf((flight.age - (Rules.REACH_SECONDS if seen else Rules.REACH_FIRST)) / Rules.FLIGHT_SECONDS, 0.0, 1.0)
 		var node: Node3D = flight.node
 		if t <= 0.0: continue
-		var goal: Vector3 = _lab.avatar.chest() + _lab.player.global_basis * Vector3(0.12, -0.12, 0.0) if _lab.view.amount > 0.0 else _lab.camera.global_transform * Vector3(0.25, -0.45, -0.35)
-		var eased := t * t * (3.0 - 2.0 * t)
-		node.global_position = flight.from.origin.lerp(goal, eased) + Vector3.UP * sin(PI * t) * 0.28
+		if not flight.held: _lab.sound.items.taken(flight.rooted, flight.from.origin)
+		flight.held = true
+		# out of the grass into the hand, and with the hand to the bag
+		var hand: Vector3 = _lab.avatar.hand() if seen else flight.from.origin.lerp(_bag_at(), t)
+		node.global_position = flight.from.origin.lerp(hand, smoothstep(0.0, Rules.IN_HAND, t)).lerp(_bag_at(), smoothstep(Rules.IN_HAND, 1.0, t))
 		node.global_basis = flight.from.basis * Basis(Vector3(0.4, 1.0, 0.1).normalized(), t * 2.6) * Basis.from_scale(Vector3.ONE * lerpf(1.0, 0.32, smoothstep(0.45, 1.0, t)))
 		if t >= 1.0: _arrive(flight)
 
+func _bag_at() -> Vector3:
+	return _lab.player.global_transform * Rules.BAG if _lab.view.amount > 0.0 else _lab.camera.global_transform * Vector3(0.25, -0.45, -0.35)
+
 func _arrive(flight: Dictionary) -> void:
+	_lab.sound.items.stowed(_bag_at())
 	_flights.erase(flight)
 	flight.node.queue_free()
 	_lab.hud.gained(flight.kind, flight.count, bag().count(flight.kind))
@@ -122,6 +129,7 @@ func put_down(place: int, count: int) -> bool:
 		# where there is room for one only, they are piled up
 		if spot == null: spot = first.translated(Vector3.UP * (Shapes.size(kind).y + 0.03) * i)
 		loose.appear(result.ids[i], spot)
+	_lab.sound.items.put(loose.body(result.ids[0]), _bag_at())
 	_check_hand()
 	_changed()
 	return true

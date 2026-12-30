@@ -118,7 +118,7 @@ This does not decide how the game represents terrain: the land is only seen and 
 - **`sound/sound_table.gd`** has a row for every sound: files, bus, loudness, spread, distance, importance. Level changes belong there.
 - **`sound/voices.gd`** plays them: a limited number at once, never the same one twice in a moment, no two equal variations in a row, a fade
   instead of a cut. **`sound/buses.gd`** has the buses (World with the Air in it, Magic, Interface) and a limiter. There is no music and so no bus for it.
-- What is heard when: `body_sounds.gd` (steps by ground, landing, cloth), `spell_sounds.gd`, `thing_sounds.gd` (knocks, rolling), `air_sounds.gd`
+- What is heard when: `body_sounds.gd` (steps by ground, landing, cloth), `spell_sounds.gd`, `thing_sounds.gd` (knocks, rolling), `item_sounds.gd` (hands and bag), `air_sounds.gd`
   (wind, animals, stream, fire, the strong places), `surroundings.gd` (closed places, under water, the grey world). `footfall()` is the one place
   that turns a step into a sound; when the avatar has a signal `footstep` it is used, otherwise the gait is watched.
 - What the game tells (something found, a great place, a new level) sounds when its words appear (`ui/finding_notes.gd`, `ui/title_card.gd`),

@@ -3,9 +3,17 @@ extends RefCounted
 ## The nearest thing in front of the character can be taken without aiming at it: metres from the feet, and the widest angle to the side.
 const NEAR := 1.9
 const NEAR_COSINE := 0.35
-## Seconds until the hand has it, and seconds it flies.
-const REACH_SECONDS := 0.16
-const FLIGHT_SECONDS := 0.34
+## Seconds until the hand closes round a thing, and until it is in the bag: the times of the body's own "pick_up" (body/motion/Deeds.cs).
+const REACH_SECONDS := 0.34
+const FLIGHT_SECONDS := 0.42
+## Before one's own eyes no hand is seen reaching, so nothing waits for it.
+const REACH_FIRST := 0.10
+## The share of the flight after which the thing lies in the hand, and where the bag hangs, from the middle of the body.
+const IN_HAND := 0.35
+const BAG := Vector3(0.20, -0.02, 0.05)
+## Metres from the eyes that ground is worked at: further than a hand reaches (Model.TOUCH_RANGE), because the spade is a metre long. So the
+## back of a hole just dug can be dug from the same place.
+const SPADE_REACH := 3.4
 ## Metres per second a thing is thrown with, and the most for a heavy one: this many kilogram metres per second.
 const THROW := 10.0
 const THROW_IMPULSE := 9.0

@@ -227,11 +227,11 @@ func _digging_section() -> void:
 	check(cut.status == "ok" and bag.count("earth") == 1, "what is dug out is earth in the bag")
 	check(scene._work(cell, true, true).status == "ok" and bag.count("earth") == 0 and scene.terrain.is_solid(cell), "and filling takes it out again")
 	check(scene._work(Vector3i(7, 2, 11), true, true).status != "ok", "without earth nothing is filled")
-	await _hint_after_a_dig()
+	await _digging_on()
 	_press(Controls.TOOL_CUT)
 
-## A dig that worked takes the ground out from under the crosshair: the words then say to step closer, not to look for open ground.
-func _hint_after_a_dig() -> void:
+## The back of a hole can be dug from the same place. When the hole is too deep for that, the words say to step closer.
+func _digging_on() -> void:
 	var free: Array[RID] = [scene.player.get_rid()]
 	var there := Vector3(0.2, scene._ground_height(Vector3(0.2, 9, -6.2), free, 0.0), -6.2)
 	scene.player.position = Vector3(0, scene._ground_height(Vector3(0, 9, -4.4), free, 0.0) + 0.95, -4.4)
@@ -242,12 +242,25 @@ func _hint_after_a_dig() -> void:
 		await ticks(1)
 	check(not scene.terrain_hit.is_empty(), "the spade has ground under the crosshair")
 	scene.cast_requested = true
-	await ticks(20)
-	check(bag.count("earth") == 1 and scene.terrain_hit.is_empty() and scene._no_ground() == "spade_too_far", "after a dig the ground is further off, and the hint says to step closer")
+	await ticks(16)
+	_spade_in_both_hands()
+	await ticks(30)
+	for i in 2:
+		scene.cast_requested = true
+		await ticks(46)
+	check(bag.count("earth") == 3, "three digs follow each other from one place (%d)" % bag.count("earth"))
+	check(scene.terrain_hit.is_empty() and scene._no_ground() == "spade_too_far", "then the ground is too far off, and the hint says to step closer")
 	scene.camera.rotation.x = 1.2
 	await ticks(4)
 	check(scene._no_ground() == "spade_no_ground", "towards the sky it asks for open ground")
 	scene.camera.rotation.x = 0.0
+
+func _spade_in_both_hands() -> void:
+	var spade: Node3D = scene.handling.held._seen
+	var along: Vector3 = spade.global_basis.y.normalized()
+	var off := func(side: int) -> float: return (scene.avatar.hand(side) - spade.global_position).slide(along).length()
+	check(off.call(1) < 0.06 and off.call(-1) < 0.12, "he digs with both hands on the shaft (%.2f, %.2f m beside it)" % [off.call(1), off.call(-1)])
+	check(along.y > 0.2, "and the blade points into the ground (%.2f)" % along.y)
 
 func _wheel_section() -> void:
 	var event := Controls.action_event(Controls.TOOL_WHEEL)
