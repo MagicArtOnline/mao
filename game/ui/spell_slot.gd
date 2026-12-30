@@ -65,10 +65,13 @@ func _draw() -> void:
 	else:
 		for i in 12: draw_arc(middle, reach - 1.0, TAU * i / 12.0, TAU * (i + 0.55) / 12.0, 6, Color(tokens.text_dim, 0.8), 1.2, true)
 	var ink: Color = tokens.text.lerp(tokens.paper_text, _chosen)
-	draw_texture_rect(Icons.get_icon(icon, ICON, tokens.icon_stroke), Rect2(middle - Vector2(ICON, ICON) * 0.5, Vector2(ICON, ICON)), false, Color(ink, fade))
+	_draw_icon(middle, Color(ink, fade))
 	if not available: draw_line(middle + Vector2(-13, 13), middle + Vector2(13, -13), tokens.refused_paper if selected else tokens.refused, 2.0, true)
 	if _chosen > 0.0:
 		var wide := _font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 		var at := Vector2(middle.x - wide * 0.5, -12)
 		draw_string_outline(_font, at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Color(tokens.ink, 0.75 * _chosen))
 		draw_string(_font, at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(tokens.paper_raised, _chosen))
+
+func _draw_icon(middle: Vector2, tint: Color) -> void:
+	draw_texture_rect(Icons.get_icon(icon, ICON, tokens.icon_stroke), Rect2(middle - Vector2(ICON, ICON) * 0.5, Vector2(ICON, ICON)), false, tint)

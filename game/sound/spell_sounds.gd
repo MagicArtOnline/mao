@@ -82,8 +82,8 @@ func _fires() -> Dictionary:
 	elif _lab.inspect.amount == 0.0: _read = ""
 	var out := {}
 	for slot in _lab.fx.blaze.slots:
-		if slot.level <= 0.0 or not is_instance_valid(_lab.objects.get(slot.id)): continue
-		out["fire:" + slot.id] = {"sound": "fire_small", "level": slot.level, "at": _lab.objects[slot.id].to_global(slot.spot),
+		if slot.level <= 0.0 or not is_instance_valid(_lab.bodies.get(slot.id)): continue
+		out["fire:" + slot.id] = {"sound": "fire_small", "level": slot.level, "at": _lab.bodies[slot.id].to_global(slot.spot),
 			"pitch": lerpf(FIRE_PITCH.x, FIRE_PITCH.y, clampf(slot.size, 0.0, 1.0)), "bus": Buses.WORLD if slot.id == _read else Buses.AIR}
 	return out
 

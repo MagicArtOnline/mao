@@ -189,6 +189,7 @@ func open_screen(section: String) -> void:
 	screen.left_for.connect(func(then: Callable) -> void:
 		resume()
 		then.call())
+	if section == "bag": sounds.say("bag_open")
 	_push(screen)
 
 func _stop_play() -> void:

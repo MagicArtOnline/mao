@@ -20,6 +20,8 @@ const Hud = preload("res://ui/hud.gd")
 const Learning = preload("res://scripts/learning.gd")
 const Reticle = preload("res://ui/reticle.gd")
 const Pages = preload("res://screens/pages.gd")
+const Handling = preload("res://items/handling.gd")
+const WheelHold = preload("res://items/wheel_hold.gd")
 const View = preload("res://view/view.gd")
 const Avatar = preload("res://body/avatar.gd")
 const LabSound = preload("res://sound/lab_sound.gd")
@@ -28,8 +30,10 @@ const SAVE_FILE := "user://magic-sandbox-v1.save"
 ## (the run record) and lets "model" be a magic snapshot with running graph instances (version 2 or 3). Version 1 is
 ## read and migrated (no running spell). 3: "bodies" may hold every movable body of scripts/lab_objects.gd (1 and 2 hold exactly
 ## OLD_BODIES) and "model" a magic snapshot of version 5. A body a save does not name is at its starting place. Anything newer is
-## refused by name. Saves are always written as 3; the magic snapshot inside has its own version, 6 once mana was absorbed.
-const LAB_SAVE_VERSION := 3
+## refused by name. 4: adds "belongings" (the core's own record of the bag, the hand and what lies about) and "places" (where the loose
+## things lie); an older save opens with the bag and the things of an untouched lab. Saves are always written as 4; the magic snapshot
+## inside has its own version, 6 once mana was absorbed.
+const LAB_SAVE_VERSION := 4
 const OLD_BODIES := ["amber", "slate"]
 const MAX_SAVE_BYTES := 200000
 ## A saved place further out than this is damage, not travel.
@@ -64,6 +68,8 @@ var view: View
 var avatar: Avatar
 var mover := Mover.new()
 var objects: Dictionary = {}
+## Everything a spell can act on, by id: objects, and the loose and rooted things (items/loose_things.gd), which come and go.
+var bodies: Dictionary = {}
 var materials: Dictionary = {}
 var recipe: Array = ["heat"]
 var recoil := Vector3.ZERO
@@ -78,6 +84,10 @@ var inspect: Inspect
 ## Mana coming in from the world, and sitting down for more of it (scripts/cultivation.gd).
 var cultivation: Cultivation
 var strong_places: StrongPlaces
+## Taking, putting down, throwing, and the tool in the hand (items/handling.gd).
+var handling: Handling
+## The hold-to-choose wheel of tools (items/wheel_hold.gd).
+var tool_wheel: WheelHold
 ## What all of it sounds like (sound/lab_sound.gd).
 var sound: LabSound
 ## What the character learns from what it does (scripts/learning.gd).
@@ -113,7 +123,7 @@ func _ready() -> void:
 ## What the world is built from, in order: [[text key of what is being made, what makes it], ...].
 func build_steps() -> Array:
 	return _room_steps() + [["load_player", _build_player], ["load_effects", _build_fx], ["load_effects", _build_strong_places],
-		["load_screen", _build_hud], ["load_screen", _build_workbench], ["load_screen", _build_cultivation], ["load_effects", _build_sound]]
+		["load_screen", _build_hud], ["load_screen", _build_workbench], ["load_screen", _build_cultivation], ["load_things", _build_handling], ["load_effects", _build_sound]]
 
 func _room_steps() -> Array:
 	return [["load_land", _build_room]]
@@ -126,7 +136,7 @@ func begin() -> void:
 
 func _build_fx() -> void:
 	fx = look.build_fx()
-	fx.bodies = objects
+	fx.bodies = bodies
 	fx.limiter.reduce = FxSettings.reduce_flashes()
 	fx.feel.camera = camera
 	add_child(fx)
@@ -139,6 +149,12 @@ func _build_cultivation() -> void:
 	cultivation = Cultivation.new(self)
 	learning = Learning.new(self)
 	learning.show_level()
+
+func _build_handling() -> void:
+	handling = Handling.new(self)
+	add_child(handling)
+	tool_wheel = WheelHold.new(self)
+	add_child(tool_wheel)
 
 func _build_sound() -> void:
 	sound = LabSound.new(self)
@@ -229,18 +245,20 @@ func _build_targets() -> void:
 		add_child(body)
 		materials[id] = look.build_prop(body, id, LabObjects.of(id).size)
 		objects[id] = body
+		bodies[id] = body
 
 ## Sets every body on whatever ground is under its place and ties up the hanging ones. Once, before the first physics step.
 func _place_bodies() -> void:
 	if not spawns.is_empty(): return
-	var bodies: Array[RID] = [player.get_rid()]
-	for id in objects: bodies.append(objects[id].get_rid())
-	var ground := func(at: Vector3) -> float: return _ground_height(at + Vector3.UP * 6.0, bodies, 0.0)
+	var not_ground: Array[RID] = [player.get_rid()]
+	for id in objects: not_ground.append(objects[id].get_rid())
+	var ground := func(at: Vector3) -> float: return _ground_height(at + Vector3.UP * 6.0, not_ground, 0.0)
 	strong_places.settle(ground)
 	for id in objects:
 		spawns[id] = LabObjects.spawn(id, ground, spawns)
 		objects[id].transform = spawns[id]
 	hang_up()
+	handling.loose.settle(ground)
 
 ## Ties the hanging bodies to their hooks. A joint does not outlive its bodies leaving the physics world, so this is done again whenever
 ## they come back (open_land.gd).
@@ -331,14 +349,14 @@ func _page_swallows(event: InputEvent) -> bool:
 ## Workbench host API: contact is a lab proxy (the character's eye is within reach of the target's centre or of its near side).
 func workbench_env(id: String) -> Dictionary:
 	var direction: Vector3 = view.direction()
-	var contact: bool = objects.has(id) and (view.eye().distance_to(objects[id].global_position) <= Model.TOUCH_RANGE + 0.5
+	var contact: bool = bodies.has(id) and (view.eye().distance_to(bodies[id].global_position) <= Model.TOUCH_RANGE + 0.5
 		or view.eye().distance_to(_contact_place(id).target) <= Model.TOUCH_RANGE)
 	return {"contact": contact, "reaction_valid": direction.length_squared() > 0.01, "direction": direction}
 
 func workbench_apply_row(row: Dictionary, id: String, direction: Vector3) -> void:
 	cultivation.stand()
-	if row.get("action", "") == "push" and objects.has(id) and objects[id] is RigidBody3D and direction.length_squared() > 0.01:
-		objects[id].apply_central_impulse(direction.normalized() * row.impulse)
+	if row.get("action", "") == "push" and bodies.has(id) and bodies[id] is RigidBody3D and direction.length_squared() > 0.01:
+		bodies[id].apply_central_impulse(direction.normalized() * row.impulse)
 		_recoil(-direction.normalized() * row.impulse / BODY_MASS)
 	_update_hud()
 
@@ -402,15 +420,15 @@ func _ray(from: Vector3, to: Vector3, leave_out: Array) -> Dictionary:
 ## Where a spell meets a target as seen from the caster: the surface point, its normal and the ground under it; the coarse
 ## band it has now and what it is made of. Empty for an id that has no body here.
 func _contact_place(id: String) -> Dictionary:
-	if not objects.has(id): return {}
-	var center: Vector3 = objects[id].global_position
+	if not bodies.has(id): return {}
+	var center: Vector3 = bodies[id].global_position
 	var eye: Vector3 = view.eye()
-	var place := {"target": center, "normal": (eye - center).normalized(), "base": Vector3(center.x, _ground_height(center, [player.get_rid(), objects[id].get_rid()], center.y - 0.35), center.z),
-		"band": _heat_category(model.target(id).temperature), "material": str(objects[id].get_meta("material", "stone"))}
+	var place := {"target": center, "normal": (eye - center).normalized(), "base": Vector3(center.x, _ground_height(center, [player.get_rid(), bodies[id].get_rid()], center.y - 0.35), center.z),
+		"band": _heat_category(model.target(id).temperature), "material": str(bodies[id].get_meta("material", "stone"))}
 	# the aimed point first, else the side of the object that faces the caster
 	for toward in [eye + view.direction() * View.LENGTH, center]:
 		var hit := _ray(eye, toward, [player.get_rid()])
-		if hit.get("collider") == objects[id]:
+		if hit.get("collider") == bodies[id]:
 			place.target = hit.position
 			place.normal = hit.normal
 			break
@@ -432,7 +450,7 @@ func _restart_fx() -> void:
 	_refresh_waits()
 
 func _input(event: InputEvent) -> void:
-	if _page_swallows(event): return
+	if _page_swallows(event) or tool_wheel.takes(event): return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		# screen_relative: the same hand movement turns the same way at every window size
 		player.rotate_y(-event.screen_relative.x * mouse_turn.x)
@@ -460,6 +478,9 @@ func _on_action(event: InputEvent) -> void:
 	elif Controls.pressed(event, Controls.RESET): _reset()
 	elif Controls.pressed(event, Controls.TOGGLE_FLY): _toggle_fly()
 	elif Controls.pressed(event, Controls.CULTIVATE): cultivation.sit()
+	elif Controls.pressed(event, Controls.GATHER): handling.gather()
+	elif Controls.pressed(event, Controls.QUICK_1): handling.use_quick(0)
+	elif Controls.pressed(event, Controls.QUICK_2): handling.use_quick(1)
 	elif Controls.pressed(event, Controls.TOGGLE_VIEW): _toggle_view()
 	elif Controls.pressed(event, Controls.SWAP_SHOULDER): view.swap_shoulder()
 	elif Controls.pressed(event, Controls.DEBUG): hud.toggle_debug()
@@ -521,7 +542,8 @@ func _physics_process(delta: float) -> void:
 	learning.step(delta)
 	_aim()
 	gaze.update(delta, _gaze_candidate())
-	hud.set_aim(_reticle(), cultivation.prompts(_prompts()))
+	hud.set_side(view.amount * view.shoulder)
+	hud.set_aim(_reticle(), cultivation.prompts(handling.prompt() + _prompts()))
 	hud.set_tags(_name_tags())
 	if hud.debug.visible: hud.debug.set_rows(_debug_rows())
 	if cast_requested:
@@ -562,7 +584,7 @@ func _aims_at_something() -> bool:
 	return last_target != ""
 
 func _object_name(id: String) -> String:
-	return LabObjects.title(id)
+	return Handling.title(bodies[id].get_meta("kind")) if handling != null and handling.loose.body(id) != null else LabObjects.title(id)
 
 ## How the crosshair answers to what is aimed at.
 func _reticle() -> int:
@@ -583,13 +605,13 @@ func _recipe_name() -> String:
 
 ## What the gaze may settle on now: the thing aimed at, near enough for its size to be told by name.
 func _gaze_candidate() -> String:
-	return last_target if last_target != "" and view.aimed.distance <= FocusRules.name_range(LabObjects.of(last_target).size) else ""
+	return last_target if last_target != "" and view.aimed.distance <= FocusRules.name_range(bodies[last_target].get_meta("size") if bodies[last_target].has_meta("size") else LabObjects.of(last_target).size) else ""
 
 ## The one name tag: of the thing that is really looked at (scripts/gaze.gd), over it, or at the aimed place when its top is out of view.
 func _name_tags() -> Dictionary:
-	if gaze.id == "" or not objects.has(gaze.id): return {}
-	var body: Node3D = objects[gaze.id]
-	var top := body.global_position + (Vector3(0, 0.5, 0) if body is RigidBody3D else body.global_basis * LabObjects.tag(gaze.id))
+	if gaze.id == "" or not bodies.has(gaze.id): return {}
+	var body: Node3D = bodies[gaze.id]
+	var top := body.global_position + (Vector3(0, body.get_meta("size").y * 0.5 + 0.14, 0) if body.has_meta("size") else Vector3(0, 0.5, 0) if body is RigidBody3D else body.global_basis * LabObjects.tag(gaze.id))
 	if camera.is_position_behind(top) or not get_viewport().get_visible_rect().has_point(camera.unproject_position(top)):
 		if last_target != gaze.id: return {}
 		top = view.aimed.point
@@ -608,7 +630,7 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 	for row in rows:
 		if row.status == "ok":
 			if row.action == "push":
-				objects[id].apply_central_impulse(direction.normalized() * row.impulse)
+				bodies[id].apply_central_impulse(direction.normalized() * row.impulse)
 				_recoil(-direction.normalized() * row.impulse / BODY_MASS)
 			messages.append(Text.t("action_done", [Text.t("action_" + row.action), row.cost]))
 		else:
@@ -627,7 +649,11 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 	return rows
 
 func _update_hud() -> void:
-	if hud != null: hud.set_state({"mana": model.mana, "max_mana": model.capacity(), "slot": _slot(), "available": _available(), "material": _material_shown()})
+	if hud != null: hud.set_state({"mana": model.mana, "max_mana": model.capacity(), "slot": _slot(), "available": _available(), "material": _material_shown(), "things": _things_shown()})
+
+func _things_shown() -> Dictionary:
+	var bag = model.belongings
+	return {"tool": bag.hand(), "quick": Array(bag.quick()).map(func(kind: String) -> Array: return [kind, bag.count(kind)])}
 
 ## The slot that is selected: 0 heat, 1 push, 2 both (either order), -1 for an empty recipe. The world adds the tools.
 func _slot() -> int:
@@ -666,7 +692,8 @@ func _capture_state() -> Dictionary:
 			var body: RigidBody3D = objects[id]
 			body_states[id] = {"transform": body.transform, "linear": body.linear_velocity, "angular": body.angular_velocity}
 	return {"version": LAB_SAVE_VERSION, "model": model.snapshot(), "bodies": body_states, "player": player.transform, "pitch": camera.rotation.x, "recoil": recoil, "recipe": recipe.duplicate(),
-		"workbench": workbench.export_run() if workbench != null else {"direction": Vector3.FORWARD}}
+		"workbench": workbench.export_run() if workbench != null else {"direction": Vector3.FORWARD},
+		"belongings": model.belongings.snapshot(), "places": handling.loose.places()}
 
 func _refuse(code: String, detail: String = "") -> bool:
 	last_load_error = code
@@ -707,6 +734,7 @@ func _restore_state(data: Dictionary) -> bool:
 		for key in ["linear", "angular"]:
 			if not row.get(key) is Vector3 or not row[key].is_finite() or row[key].length() > 100: return _refuse("lab_state_invalid", id)
 		if not LabObjects.within_reach(id, row.transform.origin, spawns): return _refuse("lab_state_invalid", id)
+	if version >= 4 and not (data.get("belongings") is Dictionary and candidate.belongings.restore(data.belongings)): return _refuse("belongings_refused")
 	model = candidate
 	recipe = selected.duplicate()
 	player.transform = data.player
@@ -719,6 +747,7 @@ func _restore_state(data: Dictionary) -> bool:
 		else: _put(id, spawns[id])
 	if workbench != null: workbench.sync_to_model(run_direction, true)
 	_restart_fx()
+	handling.start_afresh(Handling.LooseThings.sound_places(data.get("places"), _valid_transform))
 	_update_hud()
 	return true
 
@@ -782,6 +811,7 @@ func _reset() -> void:
 	recipe = ["heat"]
 	if workbench != null: workbench.sync_to_model(Vector3.FORWARD, false)
 	_restart_fx()
+	handling.start_afresh()
 	_update_hud()
 	unsaved = false
 	_report(Text.t("lab_reset"))

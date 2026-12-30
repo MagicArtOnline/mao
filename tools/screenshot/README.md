@@ -8,6 +8,7 @@ godot-mono --headless --path game --import                  # once
 tools/screenshot/run.sh [OUT_DIR]                           # default: tools/screenshot/out (git-ignored)
 SHOT_ONLY=lab_idle,wb_empty tools/screenshot/run.sh         # a subset
 SHOT_SIZE=1920x1080 tools/screenshot/run.sh                 # another window size (default 1280x720)
+SHOT_LIMIT=300 tools/screenshot/run.sh                     # stop after so many seconds (default 900): the engine sometimes does not end
 ```
 
 `SHOT_RENDERER=forward_plus` uses Godot's Forward+ renderer on software Vulkan (lavapipe; Ubuntu: `apt-get install
@@ -49,6 +50,8 @@ look prints `RENDERINFO` with its draw calls and primitives (software renderer n
 | `settings` | the first page of the settings |
 
 `SHOT_PAGES=1` adds the other pages of the shell (more settings, controls, credits, a question) when one of its four states is asked for.
+`SHOT_DRIVER=items` shows things, tools and the tool wheel in play, `SHOT_DRIVER=screens` the game screen with the bag, and
+`SHOT_DRIVER=item_icons` with `game/ui/items` as the folder makes the pictures of the things themselves.
 `SHOT_DRIVER=shell_art` makes the title picture, the boot picture and the icon themselves (see `shell_art.gd`).
 
 ## How states are reached

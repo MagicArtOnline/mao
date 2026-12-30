@@ -42,6 +42,16 @@
 		}
 	},
 	"files": {
+		"bag_open_1.wav": {
+			"kind": "effect",
+			"from": "made by tools/sound",
+			"sha256": "bd058b01cadd8b2b0ecad6ed238e9fd65fc3d96a738695d9b4376daa1c45e62b"
+		},
+		"bag_open_2.wav": {
+			"kind": "effect",
+			"from": "made by tools/sound",
+			"sha256": "360d38dfadd025583980c9377fbb45586022b6472ed1c3247e5d606b95e6c900"
+		},
 		"bird_blackbird_1.wav": {
 			"kind": "effect",
 			"from": "blackbird",
@@ -145,32 +155,32 @@
 		"dig_1.wav": {
 			"kind": "effect",
 			"from": "made by tools/sound",
-			"sha256": "99bc3a7b910e72c04a165988f94220c1f506c2fd560ffc15dc65bbdb5ad827c1"
+			"sha256": "4e362e5260687278e0c46ab152a7af790fe737451672bc665ab0bf4bc6211803"
 		},
 		"dig_2.wav": {
 			"kind": "effect",
 			"from": "made by tools/sound",
-			"sha256": "cf65d2f2b4b9010f1d507c51ed8d96853d85972293a1daa186b79583249d5b7a"
+			"sha256": "bebe179c6902a5dfaf5d0b732a8f4fcbf092d2c7af49f49c32fdb7c192aac3dc"
 		},
 		"dig_3.wav": {
 			"kind": "effect",
 			"from": "made by tools/sound",
-			"sha256": "d68833bcf3ccf03bfdb22079c5926bcfc2ff99d3361b4e21b3c9f65d02d38c81"
+			"sha256": "26e47036447ccc8e7238f6a3a3901f8b36b884bcbd2b97cd213c59f8e407fb87"
 		},
 		"fill_1.wav": {
 			"kind": "effect",
 			"from": "made by tools/sound",
-			"sha256": "2b1aec23273ce5cbb59733c3c6fcf85b3a4303bdb55c1e83480cb6d7a3a84cd8"
+			"sha256": "71fba8e3769eb58e8e8ca048e36995b4781354f2f6dcd2377c0179f07ea9a657"
 		},
 		"fill_2.wav": {
 			"kind": "effect",
 			"from": "made by tools/sound",
-			"sha256": "aef4913c8fe0a692c0590a75ea756ca4fc059676cd0869e51fce3c86d6d8afb3"
+			"sha256": "0c7bd2c99c90faf80285ce77cf7269707b310bb946efd155cae9006f3e8e06cf"
 		},
 		"fill_3.wav": {
 			"kind": "effect",
 			"from": "made by tools/sound",
-			"sha256": "f94415b68f50e97c06cf8f6f21ac10e22d7fe1a4423d011528b9fd52d9490b17"
+			"sha256": "6043f5138fbced7bd9b0027eebc9190512ffc805c5c7a2aa06386268f4b6af66"
 		},
 		"fire_camp.ogg": {
 			"kind": "bed",
@@ -782,10 +792,55 @@
 			"from": "made by tools/sound",
 			"sha256": "9a15f8e742a93cc64ecc4afd4b8aef5da44d685f721912ad27b3f7b3c1bcd8fe"
 		},
+		"stow_1.wav": {
+			"kind": "effect",
+			"from": "made by tools/sound",
+			"sha256": "75b8430182686d5ff654382e380a4cb4a055f9a9c533107660a7aa708bc84049"
+		},
+		"stow_2.wav": {
+			"kind": "effect",
+			"from": "made by tools/sound",
+			"sha256": "0c89b51d9a4b549a840a3330eee6a1982dfb84f226c1a9de6eb0f8b3c72222b5"
+		},
+		"stow_3.wav": {
+			"kind": "effect",
+			"from": "made by tools/sound",
+			"sha256": "9e0af6e553cb7595c51409b2a5293bbbfd66bff35aa31b39ec330cedd01f7564"
+		},
 		"stream.ogg": {
 			"kind": "bed",
 			"from": "stream rill",
 			"sha256": "f4bf204eae542329d5efa599032db52cf38d81afe90a605899a5199a2cbc0b16"
+		},
+		"take_1.wav": {
+			"kind": "effect",
+			"from": "made by tools/sound",
+			"sha256": "56544672fc5f8b42b6b4122895486b8ca80ab149019f0069632c6ae5aab0a28c"
+		},
+		"take_2.wav": {
+			"kind": "effect",
+			"from": "made by tools/sound",
+			"sha256": "cc074a6f5d1d4a724c352e39243a714bce9e7e9f0e3494635a1567b5feba0b43"
+		},
+		"take_3.wav": {
+			"kind": "effect",
+			"from": "made by tools/sound",
+			"sha256": "8f1f575a1e756e54bada5410f0182989a756d7ea5088a27972ae5e30ddfc9b24"
+		},
+		"take_plant_1.wav": {
+			"kind": "effect",
+			"from": "made by tools/sound",
+			"sha256": "41eeeb603f20bcd476222efdcc84802694a3ccd06a090b58787541914d55dfd8"
+		},
+		"take_plant_2.wav": {
+			"kind": "effect",
+			"from": "made by tools/sound",
+			"sha256": "512f187ac7b4a02dc1cfd23b02237775109c3702803ada7687bbec0f68ca6094"
+		},
+		"take_plant_3.wav": {
+			"kind": "effect",
+			"from": "made by tools/sound",
+			"sha256": "15da8f8cdf42886ca5b74d160ecf418d86724d8ddd005f5e1e7ce364d302e500"
 		},
 		"ui_close.wav": {
 			"kind": "effect",

@@ -2,7 +2,7 @@ extends Node
 ## The sounds of the menus and pages. It finds the buttons by itself: whatever button or slider appears under the node it watches is heard.
 ## Several things often happen in one frame (a press that opens a page that takes the focus); only the most telling one sounds.
 const Voices = preload("res://sound/voices.gd")
-const RANKS := ["", "ui_hover", "ui_press", "ui_page", "ui_close", "ui_open", "ui_save", "ui_error"]
+const RANKS := ["", "ui_hover", "ui_press", "ui_page", "ui_close", "ui_open", "bag_open", "ui_save", "ui_error"]
 ## The clearing at dusk behind the title.
 const TITLE := {"title_wind": {"sound": "wind_low", "level": 0.6}, "title_insects": {"sound": "insects", "level": 0.6}, "title_fire": {"sound": "camp_fire", "level": 0.35}}
 

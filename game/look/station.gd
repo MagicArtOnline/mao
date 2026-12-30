@@ -14,6 +14,7 @@ const Earth = preload("res://look/station/earth.gd")
 const Stones = preload("res://look/station/stones.gd")
 const SkyLight = preload("res://look/station/sky_light.gd")
 const Objects = preload("res://look/station/objects.gd")
+const ItemSurfaces = preload("res://look/station/item_surfaces.gd")
 const ManaPlaces = preload("res://scripts/mana_places.gd")
 const Daylight = preload("res://look/station/daylight.gd")
 ## How much of the meadow is planted: the full picture, and the lighter Compatibility one.
@@ -152,6 +153,10 @@ func build_prop(body: Node3D, prop_id: String, size: Vector3) -> Object:
 	if prop_id in ["amber", "slate"]: return Stones.build(paint, body, prop_id, size)
 	return Objects.build(paint, body, prop_id, size, drawn.get(prop_id, []))
 
+func item_surface(name: String) -> Material: return ItemSurfaces.of(paint, name)
+
+func warm_item(body: Node3D, meshes: Array, size: Vector3) -> Object: return ItemSurfaces.warm(paint, body, meshes, size)
+
 func parts_of(prop_id: String, body: Node3D) -> Array:
 	return super.parts_of(prop_id, body) + drawn.get(prop_id, []) + fittings.get(prop_id, [])
 
@@ -160,7 +165,7 @@ func has_own_ground() -> bool: return true
 
 ## The number is ignored on purpose: the picture may not say more than the band does.
 func apply_heat(handle: Object, body: Node3D, _temperature: int, band: String) -> void:
-	(handle as Stones.Heat).show_band(body, band)
+	if handle != null: (handle as Stones.Heat).show_band(body, band)
 
 ## The colour of loose ground, for whatever lifts it as dust: pale trodden earth, greener and darker where turf covers it.
 func ground_tint(at: Vector3) -> Color:

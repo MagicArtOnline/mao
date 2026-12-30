@@ -44,9 +44,10 @@ func start(target: String, band: String, reason: String = "") -> void:
 	id = target
 	_stood = lab.player.global_position
 	_age = 0.0
-	facts = {"title": lab._object_name(target), "material": Text.t("material_" + Materials.name_of(lab.objects[target])), "band": band, "reason": _why_unknown(reason) if band == "" else "",
+	facts = {"title": lab._object_name(target), "material": Text.t("material_" + Materials.name_of(lab.bodies[target])), "band": band, "reason": _why_unknown(reason) if band == "" else "",
 		"beat": lab.model.beat(), "unknown": (["inspect_how_warm"] if band == "" else ["inspect_exact"]) + ["inspect_inside", "inspect_weight"]}
-	var body: Node3D = lab.objects[target]
+	if band != "": lab.model.belongings.learn(lab.model.belongings.thing(target).get("kind", ""))
+	var body: Node3D = lab.bodies[target]
 	var box: AABB = lab.fx.box_of(body)
 	var touch: Vector3 = lab._contact_place(target).target
 	grey.begin(body, lab.look.parts_of(target, body), box, touch, lab.camera.global_transform, band, Bands.color(band, lab.hud.tokens))
@@ -80,15 +81,15 @@ func _process(delta: float) -> void:
 	amount = move_toward(amount, float(on), delta / seconds)
 	attention = move_toward(attention, float(on), delta / Rules.ATTEND)
 	if on:
-		_outline = outline(lab.camera, lab.objects[id], lab.fx.box_of(lab.objects[id]))
-		lab.hud.inspect_panel.place(_outline, _age, _on_screen(grey.touched()), _on_screen(lab.objects[id].global_transform * _surface) if _surface.is_finite() else Vector2.INF)
+		_outline = outline(lab.camera, lab.bodies[id], lab.fx.box_of(lab.bodies[id]))
+		lab.hud.inspect_panel.place(_outline, _age, _on_screen(grey.touched()), _on_screen(lab.bodies[id].global_transform * _surface) if _surface.is_finite() else Vector2.INF)
 	_apply()
 
 ## True when the player has turned to something else.
 func _broken() -> bool:
-	if not is_instance_valid(lab.objects.get(id)) or lab.hud.help.visible or (lab.workbench != null and lab.workbench.is_open): return true
+	if not is_instance_valid(lab.bodies.get(id)) or lab.hud.help.visible or (lab.workbench != null and lab.workbench.is_open): return true
 	if lab.player.global_position.distance_to(_stood) > STEP_AWAY: return true
-	return not _in_view(lab.objects[id].global_position) and not _in_view(grey.touched())
+	return not _in_view(lab.bodies[id].global_position) and not _in_view(grey.touched())
 
 func _in_view(at: Vector3) -> bool:
 	return Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size).has_point(_on_screen(at))

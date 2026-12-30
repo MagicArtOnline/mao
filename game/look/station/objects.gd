@@ -6,8 +6,8 @@ const Kit = preload("res://look/station/mesh_kit.gd")
 const Paint = preload("res://look/station/paint.gd")
 const Stones = preload("res://look/station/stones.gd")
 ## What heat does to the surface of each material (kind in heat_skin.gdshader); anything else answers like stone.
-const SKIN := {"stone": 0, "wood": 1, "metal": 2, "clay": 3, "cloth": 4}
-const SHINE := {"wood": 0.6, "clay": 0.35, "cloth": 0.15}
+const SKIN := {"stone": 0, "wood": 1, "metal": 2, "clay": 3, "cloth": 4, "plant": 1, "earth": 3}
+const SHINE := {"wood": 0.6, "clay": 0.35, "cloth": 0.15, "plant": 0.15, "earth": 0.3}
 ## How far the heat spreads in it, against stone.
 const SPREAD := {"wood": 0.8, "cloth": 0.62}
 const TIMBER := Color("8a6a4e")
@@ -51,20 +51,23 @@ class Warm extends Stones.Heat:
 ## drawn: the scenery that already shows this thing (the hut, the split rock, the pot over the fire), or empty. Things of a kind
 ## share one mesh; stones are each cut to their own shape.
 static func build(paint: Paint, body: Node3D, id: String, size: Vector3, drawn: Array) -> Warm:
-	var warm := Warm.new()
-	warm.paint = paint
-	warm.size = size
 	var made_of: String = body.get_meta("material", "")
-	if not drawn.is_empty(): warm.skins = drawn
-	elif id == "bench": warm.skins = [Stones.bench(paint, body, size)]
-	else:
-		var kind: String = body.get_meta("kind", id)
-		var key: String = id if made_of == "stone" else kind
-		var parts: Array = paint.once("prop " + key, func() -> Array: return _parts(paint, body, kind, size).map(func(part: Array) -> Array: return [part[0].mesh(), part[1]]))
-		warm.skins = parts.map(func(part: Array) -> MeshInstance3D: return Paint.add(body, part[0], part[1], Transform3D.IDENTITY, not kind in NO_SHADOW))
-	warm.shine = SHINE.get(made_of, 1.0)
-	warm.material = paint.mat("heat_skin", {"kind": SKIN.get(made_of, 0), "reach": clampf(size.length() * 0.45, 0.16, 0.6) * SPREAD.get(made_of, 1.0)})
-	return warm
+	if not drawn.is_empty(): return warm(paint, drawn, made_of, size)
+	if id == "bench": return warm(paint, [Stones.bench(paint, body, size)], made_of, size)
+	var kind: String = body.get_meta("kind", id)
+	var key: String = id if made_of == "stone" else kind
+	var parts: Array = paint.once("prop " + key, func() -> Array: return _parts(paint, body, kind, size).map(func(part: Array) -> Array: return [part[0].mesh(), part[1]]))
+	return warm(paint, parts.map(func(part: Array) -> MeshInstance3D: return Paint.add(body, part[0], part[1], Transform3D.IDENTITY, not kind in NO_SHADOW)), made_of, size)
+
+## What shows the heat of these meshes.
+static func warm(paint: Paint, skins: Array, made_of: String, size: Vector3) -> Warm:
+	var out := Warm.new()
+	out.paint = paint
+	out.size = size
+	out.skins = skins
+	out.shine = SHINE.get(made_of, 1.0)
+	out.material = paint.mat("heat_skin", {"kind": SKIN.get(made_of, 0), "reach": clampf(size.length() * 0.45, 0.16, 0.6) * SPREAD.get(made_of, 1.0)})
+	return out
 
 ## [[Kit, material], ...]: everything of one material is one mesh.
 static func _parts(paint: Paint, body: Node3D, id: String, size: Vector3) -> Array:

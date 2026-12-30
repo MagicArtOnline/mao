@@ -161,6 +161,21 @@ public static class Tunables
     /// <summary>Largest total a snapshot may say was taken from one place (DESIGN 10.2); a bound against damage, not a rule.</summary>
     [Tunable("10.2")] public const long MaxTakenGrains = 1_000_000_000_000_000;
 
+    // ---- Things and the bag (DESIGN 3.9); the numbers of each kind are the rows of ItemKinds ----
+
+    /// <summary>The weight a bag takes, in grams (DESIGN 3.9).</summary>
+    [Tunable("3.9")] public const int BagGrams = 30_000;
+    /// <summary>Places in a bag; a bound for the page and the save, seldom met before the weight is (DESIGN 3.9).</summary>
+    [Tunable("3.9")] public const int BagPlaces = 40;
+    /// <summary>Kinds that lie ready beside the tool (DESIGN 3.9).</summary>
+    [Tunable("3.9")] public const int QuickPlaces = 2;
+    /// <summary>Things that may lie or grow about at once (DESIGN 3.9); an engineering bound.</summary>
+    [Tunable("3.9")] public const int MaxThings = 96;
+    /// <summary>Mana in one fresh splinter of the meteor shard (DESIGN 3.9).</summary>
+    [Tunable("3.9")] public const int SplinterMana = 15;
+    /// <summary>Largest number of one kind a snapshot may account for (DESIGN 10.2); a bound against damage, not a rule.</summary>
+    [Tunable("10.2")] public const int MaxItemAccount = 1_000_000;
+
     // ---- Experience and level (DESIGN 3.10, D61, D62, D66). All of them lab values; the plan has not decided any. ----
 
     /// <summary>Experience for heating a material the first time; every kind of deed gives half as much each further time (DESIGN 3.10).</summary>

@@ -8,7 +8,10 @@ const MAX_MANA := 100
 const TOUCH_RANGE := 2.4
 ## What the body does while mana reaches it, in the core's order (MAO.Core Posture).
 enum { MOVING, RESTING, FOCUSED }
+const Belongings = preload("res://adapters/belongings.gd")
 var bridge = preload("res://adapters/MagicBridge.cs").new()
+## The bag, the tools and what lies about (DESIGN 3.9). Not part of snapshot(): it has its own.
+var belongings := Belongings.new(bridge)
 var mana: int:
 	get: return bridge.GetMana()
 var cast_count: int:

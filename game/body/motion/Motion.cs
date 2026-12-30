@@ -255,7 +255,7 @@ public partial class Motion : RefCounted
         Carry(ref f);
         Look(ref f, yaw, delta);
         if (_closely > 0.001f) f = Figure.Mix(f, Acts.Closely(f, LocalAim(yaw)), _closely);
-        _deeds.On(ref f, ArmAim(yaw));
+        _deeds.On(ref f, ArmAim(yaw), _hold && !_lantern);
         if (_onFoot && _seat <= 0) Settle(ref f, delta);
         return f;
     }

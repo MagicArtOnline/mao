@@ -47,6 +47,10 @@ const ROWS := {
 	"cloth": {"files": ["cloth", 5], "bus": Buses.AIR, "db": -31.0, "spread": Vector2(2.0, 0.08), "near": 2.5, "reach": 12.0, "rank": 1, "gap": 0.2},
 	"dig": {"files": ["dig", 3], "bus": Buses.AIR, "db": -12.0, "spread": Vector2(1.0, 0.06), "near": 3.0, "reach": 35.0, "rank": 6},
 	"fill": {"files": ["fill", 3], "bus": Buses.AIR, "db": -12.0, "spread": Vector2(1.0, 0.06), "near": 3.0, "reach": 35.0, "rank": 6},
+	# ---- the hands and the bag
+	"take": {"files": ["take", 3], "bus": Buses.AIR, "db": -17.0, "spread": Vector2(1.5, 0.06), "near": 2.5, "reach": 18.0, "rank": 5},
+	"take_plant": {"files": ["take_plant", 3], "bus": Buses.AIR, "db": -17.0, "spread": Vector2(1.5, 0.06), "near": 2.5, "reach": 18.0, "rank": 5},
+	"stow": {"files": ["stow", 3], "bus": Buses.AIR, "db": -20.0, "spread": Vector2(1.5, 0.05), "near": 2.5, "reach": 15.0, "rank": 5},
 	# ---- things
 	"hit_stone_soft": {"files": ["hit_stone_soft", 3], "like": HIT},
 	"hit_stone_hard": {"files": ["hit_stone_hard", 3], "like": HIT},
@@ -77,6 +81,7 @@ const ROWS := {
 	# ---- the menus
 	"ui_hover": {"files": ["ui_hover", 3], "like": PRESS, "db": -29.0, "rank": 1, "gap": 0.05},
 	"ui_press": {"files": ["ui_press", 3], "like": PRESS},
+	"bag_open": {"files": ["bag_open", 2], "like": PRESS, "db": -20.0, "gap": 0.2},
 	"ui_open": {"files": ["ui_open", 0], "like": PRESS, "db": -22.0},
 	"ui_close": {"files": ["ui_close", 0], "like": PRESS, "db": -23.0},
 	"ui_save": {"files": ["ui_save", 0], "like": PRESS, "db": -17.0},
