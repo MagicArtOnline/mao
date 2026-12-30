@@ -135,8 +135,8 @@ func _aim() -> void:
 		if cell == CellPick.NONE: return
 		terrain_hit = found
 		target_marker.global_position = TERRAIN_ORIGIN + Vector3(cell) + Vector3.ONE * 0.5
-		# no working mark while somebody looks closely: it would lie in full colour on the grey ground
-		target_marker.visible = inspect.amount == 0.0
+		# no working mark while somebody looks closely: it would lie in full colour on the grey ground; and none while the last deed is not to be seen yet
+		target_marker.visible = inspect.amount == 0.0 and not terrain.held_back
 
 ## Why the spade has nothing under the crosshair, in words: too far (a dig moves the ground back, out of reach), not earth, or nothing at all.
 func _no_ground() -> String:

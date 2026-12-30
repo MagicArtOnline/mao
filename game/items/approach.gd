@@ -29,6 +29,7 @@ func start(id: String) -> bool:
 
 ## What the player's body is to walk: what they want, and while they want nothing the step.
 func wish(wanted: Vector3, delta: float) -> Vector3:
+	if on() and _busy(): drop()
 	if not on(): return wanted
 	var way := _way_to(_id)
 	_left -= delta
@@ -38,6 +39,10 @@ func wish(wanted: Vector3, delta: float) -> Vector3:
 		if way.is_finite(): _take.call(id)
 		return wanted
 	return _lab.player.basis.inverse() * way.normalized() * Rules.STEP_PACE
+
+## He was told to do something else meanwhile.
+func _busy() -> bool:
+	return _lab.mover.flying or _lab.cultivation.seated or _lab.inspect.active() or not _lab.view.third_person()
 
 func _way_to(id: String) -> Vector3:
 	var body: PhysicsBody3D = _lab.handling.loose.body(id)
