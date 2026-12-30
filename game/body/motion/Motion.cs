@@ -34,13 +34,15 @@ public partial class Motion : RefCounted
     private float _height, _time, _breathTime, _fly, _speed, _seat, _closely, _facing, _fallSpeed, _holding, _glance, _hipTurn, _settled, _staggers;
     private Quaternion _lean = Quaternion.Identity;
     private Figure _shown;
-    private bool _started, _grounded = true, _onFoot, _sitting, _hold, _lantern;
+    private bool _started, _grounded = true, _onFoot, _sitting, _hold, _lantern, _turnsNext;
 
     /// <summary>Which way the body faces, degrees about y; 0 looks along -z like the player's own node.</summary>
     public float Heading { get; private set; }
     /// <summary>-1: breathe by yourself. 0..1: how full the chest is.</summary>
     public float Breath { get; set; } = -1;
     public bool LookClosely { get; set; }
+    /// <summary>The place the last deed is done at, in the world; not finite for one that goes where the player aims.</summary>
+    public Vector3 At { get; set; } = Vector3.Inf;
     public float Seated => Turns.Ease(0, 1, _seat);
     public float InAir => _airborne.Amount;
     /// <summary>0..1: how much of a rare moment of standing is shown.</summary>
@@ -66,6 +68,7 @@ public partial class Motion : RefCounted
         _airborne.StartAfresh();
         _resting.StartAfresh();
         _deeds.StartAfresh();
+        (At, _turnsNext) = (Vector3.Inf, false);
         _trail.StartAfresh();
         _gait.Lose();
         _rig.StartAfresh();
@@ -83,6 +86,8 @@ public partial class Motion : RefCounted
     public void Hold(bool on, bool lantern)
     {
         if (on && _holding > 0.01f && lantern != _lantern) _holding = 0;
+        // whoever took something into the hand goes on the way his player looks, wherever he faced while he stood
+        _turnsNext = on && (!_hold || lantern != _lantern);
         if (on) _lantern = lantern;
         _hold = on;
     }
@@ -189,10 +194,13 @@ public partial class Motion : RefCounted
         float aim = Yaw(_aim);
         Vector3 flat = velocity with { Y = 0 };
         _staggers = Mathf.Max(_staggers - delta, 0);
+        bool moves = flat.Length() > 0.6f;
+        if (moves && At.IsFinite()) (At, _facing) = (Vector3.Inf, 0);
+        if (moves && _turnsNext) (_turnsNext, _facing) = (false, FaceTime);
         if (face) Heading = aim;
         else if (_staggers > 0) return;
-        else if (_facing > 0 || LookClosely) Heading += Gait.Off(Heading, aim) * Turns.Share(FaceTurn, delta);
-        else if (flat.Length() > 0.6f) Heading += Gait.Off(Heading, Yaw(flat)) * Turns.Share(FreeTurn, delta);
+        else if (_facing > 0 || LookClosely) Heading += Gait.Off(Heading, At.IsFinite() ? Yaw(At - _feet) : aim) * Turns.Share(FaceTurn, delta);
+        else if (moves) Heading += Gait.Off(Heading, Yaw(flat)) * Turns.Share(FreeTurn, delta);
         Heading = Gait.Off(0, Heading);
     }
 
@@ -306,7 +314,7 @@ public partial class Motion : RefCounted
     /// <summary>The aim as an arm may follow it: never behind the body, and undone from the tilt of the flight.</summary>
     private Vector3 ArmAim(float yaw)
     {
-        Vector3 aim = LocalAim(yaw);
+        Vector3 aim = At.IsFinite() && At.DistanceTo(_feet) > 0.1f ? Turns.About(Vector3.Up, -yaw) * (At - _feet - Vector3.Up * 1.3f).Normalized() : LocalAim(yaw);
         aim.Z = Mathf.Max(aim.Z, 0.25f);
         return (_lean.Inverse() * aim.Normalized()).Normalized();
     }

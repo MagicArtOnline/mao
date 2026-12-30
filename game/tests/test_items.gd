@@ -78,23 +78,65 @@ func _taking_section() -> void:
 	check(bag.grams() == 2700, "with nothing near, the key takes nothing")
 	await _go_to("wild_stone_1")
 	check(scene.handling.within_reach() == "wild_stone_1" and scene.handling.prompt()[0].text == "Take loose stone", "a stone in front of the feet can be taken, and the strip of keys says so")
-	_press(Controls.GATHER)
+	await _step_section()
 	check(bag.count("stone") == 1 and scene.handling.loose.body("wild_stone_1") == null and not scene.bodies.has("wild_stone_1") and bag.quick()[0] == "stone",
 		"the key takes it: into the bag, out of the world, and ready on the first quick slot")
-	check(scene.hud.gains.get_child_count() == 0 and scene.handling._flights.size() == 1, "it is on its way first")
+	check(scene.hud.gains.get_child_count() == 0 and scene.handling.carrying.flights.size() == 1, "it is on its way first")
 	for i in 90: await process_frame
 	await create_timer(0.7).timeout
-	check(scene.handling._flights.is_empty() and scene.hud.gains.get_child_count() == 1, "then a note says what came")
+	check(scene.handling.carrying.flights.is_empty() and scene.hud.gains.get_child_count() == 1, "then a note says what came")
 	await _go_to("wild_clay_1")
 	_press(Controls.GATHER)
+	await ticks(40)
 	check(bag.count("clay") == 1 and bag.thing("wild_clay_1").count == 5 and scene.handling.loose.body("wild_clay_1") != null, "clay is taken a handful at a time and the bank stays")
+
+## To a stone that is too far for his hand he steps up; whatever the player does ends the step.
+func _step_section() -> void:
+	var stone: Vector3 = scene.handling.loose.body("wild_stone_1").global_position
+	var stood: Vector3 = scene.player.global_position
+	var far := func() -> float: return ((stone - scene.player.global_position) * Vector3(1, 0, 1)).length()
+	_press(Controls.GATHER)
+	check(scene.handling.approach.on() and bag.count("stone") == 0 and far.call() > 1.1, "to a thing too far for his hand he steps up first")
+	await ticks(5)
+	scene.cast_requested = true
+	await ticks(2)
+	var there: Vector3 = scene.player.global_position
+	await ticks(20)
+	check(not scene.handling.approach.on() and bag.count("stone") == 0 and scene.player.global_position.distance_to(there) < 0.05, "a spell in between ends the step, and the thing stays where it is")
+	scene.player.global_position = stood
+	await ticks(5)
+	_press(Controls.GATHER)
+	await ticks(4)
+	var wanted: Vector3 = scene.handling.approach.wish(Vector3(0, 0, 1), 1.0 / 60.0)
+	check(wanted == Vector3(0, 0, 1) and not scene.handling.approach.on() and bag.count("stone") == 1, "who walks on goes his own way at once, and has the thing")
+	scene._reset()
+	bag = scene.model.belongings
+	# a wall between them: he stays and reaches out
+	await _go_to("wild_stone_1")
+	var wall := StaticBody3D.new()
+	wall.add_child(CollisionShape3D.new())
+	wall.get_child(0).shape = BoxShape3D.new()
+	wall.get_child(0).shape.size = Vector3(0.3, 1.0, 0.3)
+	wall.position = scene.player.global_position.lerp(stone, 0.5) + Vector3(0, 0.2, 0)
+	scene.add_child(wall)
+	await ticks(2)
+	check(not scene.handling.approach.start("wild_stone_1"), "where something stands in the way he does not step")
+	wall.free()
+	await ticks(2)
+	_press(Controls.GATHER)
+	await ticks(40)
+	check(far.call() < Rules.ARM + 0.1 and far.call() > Rules.ARM - 0.15, "he stands before it when he takes it (%.2f m)" % far.call())
 
 func _putting_section() -> void:
 	scene.player.position = Vector3(0, 0.95, 3)
 	scene.player.rotation.y = 0
 	await ticks(3)
 	var weight := bag.grams()
+	var bodies: int = scene.handling.loose.ids().size()
 	check(scene.handling.put_down(bag.place_of("clay"), 1) and bag.grams() == weight - 800, "putting down takes the weight out of the bag")
+	check(scene.handling.loose.ids().size() == bodies and scene.handling.carrying.laying.size() == 1, "it is in the hands on the way down first")
+	await ticks(int(Rules.LAY_SECONDS * 60) + 3)
+	check(scene.handling.loose.ids().size() == bodies + 1 and scene.handling.carrying.laying.is_empty(), "and lies there when they reach the ground")
 	var fresh: String = scene.handling.loose.ids().filter(func(id: String) -> bool: return bag.thing(id).kind == "clay" and not bag.thing(id).rooted)[0]
 	var body: RigidBody3D = scene.handling.loose.body(fresh)
 	await ticks(90)
@@ -213,6 +255,7 @@ func _tools_section() -> void:
 	check(scene.handling.held.flame().distance_to(scene.avatar.chest()) < 1.6, "its light is where the hand is")
 	check(scene.handling.put_down(bag.place_of("lantern"), 1) and scene.handling.held.kind == "" and bag.hand() == "", "set down, it is in the hand no more")
 	check(not scene.handling.take("lantern"), "and cannot be held from afar")
+	scene.handling.soon.now()
 	var id: String = scene.handling.loose.ids().filter(func(one: String) -> bool: return bag.thing(one).kind == "lantern")[0]
 	check(scene.handling.loose.body(id).find_child("lamp", true, false) != null, "it goes on giving light where it stands")
 	bag.pick_up(id)
@@ -228,6 +271,7 @@ func _digging_section() -> void:
 	check(scene._work(cell, true, true).status == "ok" and bag.count("earth") == 0 and scene.terrain.is_solid(cell), "and filling takes it out again")
 	check(scene._work(Vector3i(7, 2, 11), true, true).status != "ok", "without earth nothing is filled")
 	await _digging_on()
+	await _waiting_section()
 	_press(Controls.TOOL_CUT)
 
 ## The back of a hole can be dug from the same place. When the hole is too deep for that, the words say to step closer.
@@ -254,6 +298,44 @@ func _digging_on() -> void:
 	await ticks(4)
 	check(scene._no_ground() == "spade_no_ground", "towards the sky it asks for open ground")
 	scene.camera.rotation.x = 0.0
+
+## The earth goes when the blade is in it. What was decided is safe before that: in a save, and after a reset.
+func _waiting_section() -> void:
+	var told: Array = []
+	var hear := func(cells: Array) -> void: told.append_array(cells)
+	scene.terrain.changed.connect(hear)
+	scene.model.mana = 100
+	scene.player.position = Vector3(1.2, scene._ground_height(Vector3(1.2, 9, -4.4), [scene.player.get_rid()] as Array[RID], 0.0) + 0.95, -4.4)
+	scene.camera.rotation.x = -0.9
+	scene.player.rotation.y = 0.0
+	await ticks(20)
+	var before: Dictionary = scene._capture_world()
+	var edits: int = scene.terrain.edit_count()
+	scene.cast_requested = true
+	await ticks(1)
+	check(scene.terrain.edit_count() == edits + 1 and told.is_empty(), "a dig is decided at once, and the ground is still to be seen")
+	scene.cast_requested = true
+	await ticks(3)
+	check(scene.terrain.edit_count() == edits + 1, "the next one waits for it")
+	scene.cast_requested = false
+	await ticks(int(Rules.DIG_SECONDS * 60))
+	check(told.size() == 1, "when the blade is in, the earth is out")
+	var stones := bag.rows().size()
+	scene.cast_requested = true
+	await ticks(1)
+	scene.handling.put_down(bag.place_of("spade"), 1)
+	var saved: Dictionary = scene._capture_world()
+	check(told.size() == 2 and saved.terrain == scene.terrain.export_json() and saved.lab.places.size() == scene.handling.loose.ids().filter(func(id: String) -> bool: return not bag.thing(id).rooted).size(), "a save in between has the hole and the place of the thing, and shows them")
+	check(bag.things().keys().all(func(id: String) -> bool: return scene.handling.loose.body(id) != null) and stones == bag.rows().size() + 1, "nothing is without its body")
+	scene.handling.take("lantern")
+	scene.handling.put_down(bag.place_of("lantern"), 1)
+	check(scene._restore_world(saved), "a load in between opens")
+	bag = scene.model.belongings
+	await ticks(40)
+	check(scene.handling.held.kind == "" and bag.count("lantern") == 1 and scene.handling.carrying.laying.is_empty() and bag.things().size() == scene.handling.loose.ids().size() and not scene.terrain.held_back, "and is what was saved, with nothing left over")
+	scene._restore_world(before)
+	bag = scene.model.belongings
+	scene.terrain.changed.disconnect(hear)
 
 func _spade_in_both_hands() -> void:
 	var spade: Node3D = scene.handling.held._seen
@@ -318,6 +400,7 @@ func _page_section() -> void:
 	page.queue_free()
 	await process_frame
 	then[0].call()
+	await ticks(40)
 	check(bag.count("slate") == 0, "and is then done in the world")
 
 func _save_section() -> void:

@@ -167,12 +167,16 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 		sound.spells.refuse(avatar.hand())
 		EventLog.shared().record("terrain", {"outcome": "refused", "code": "no_terrain", "tool": tool})
 		return [{"status": "out_of_contact", "cost": 0}]
-	var result := _work(_surface_cell(terrain_hit.position, terrain_hit.normal, tool == "fill"), tool == "fill", true)
+	handling.soon.now()
+	var at: Vector3 = terrain_hit.position
+	var wait := Rules.DIG_SECONDS if tool == "cut" else Rules.FILL_SECONDS
+	var result := _work(_surface_cell(at, terrain_hit.normal, tool == "fill"), tool == "fill", true, wait)
 	var action := Text.t("action_" + tool)
 	if result.status == "ok":
 		avatar.act(tool)
 		handling.held.work(tool)
-		sound.work(tool, terrain_hit.position)
+		# the sound of filling begins with the earth on its way off the blade, that of digging with the blade in the ground
+		handling.soon.after(wait if tool == "cut" else 0.0, sound.work.bind(tool, at))
 		_report(Text.t("action_done", [action, result.cost]), "ok")
 	else:
 		_report(Text.t("refused_plain", [action, Text.reason(str(result.status))]), "refused")
@@ -185,20 +189,35 @@ func _apply_cast(id: String, contact: bool, direction: Vector3) -> Array:
 	_update_hud()
 	return [result]
 
-func _work(cell: Vector3i, fill: bool, contact: bool) -> Dictionary:
+## wait: seconds until the change is seen; it is decided at once.
+func _work(cell: Vector3i, fill: bool, contact: bool, wait := 0.0) -> Dictionary:
 	var player_box := AABB(player.position - Vector3(0.31, 0.91, 0.31), Vector3(0.62, 1.82, 0.62))
 	var cell_box := AABB(TERRAIN_ORIGIN + Vector3(cell), Vector3.ONE)
 	# The port keeps the view in step with whatever the terrain rules changed.
-	return _after_work(cell, site_work.apply(model, terrain, cell, fill, contact, player_box.intersects(cell_box)))
+	terrain.held_back = wait > 0.0
+	var result: Dictionary = site_work.apply(model, terrain, cell, fill, contact, player_box.intersects(cell_box))
+	if result.status == "ok": handling.soon.after(wait, _show_work.bind(cell_box, result, _keep_clear(cell_box) if fill and wait > 0.0 else null))
+	else: terrain.let_go()
+	return result
+
+## Where earth is about to lie nobody can walk in any more.
+func _keep_clear(box: AABB) -> StaticBody3D:
+	var out := StaticBody3D.new()
+	out.set_meta("terrain", true)
+	_add_shape(out, box.size)
+	add_child(out)
+	out.global_position = box.get_center()
+	return out
 
 ## A clod that did not fit into the bag lies in the hole it came from, and what lost its ground falls.
-func _after_work(cell: Vector3i, result: Dictionary) -> Dictionary:
-	if result.status != "ok": return result
-	var middle := TERRAIN_ORIGIN + Vector3(cell) + Vector3.ONE * 0.5
+func _show_work(box: AABB, result: Dictionary, guard: StaticBody3D) -> void:
+	if guard != null: guard.free()
+	terrain.let_go()
 	if result.get("heap") == "": hud.gained("earth", 1, model.belongings.count("earth"))
-	elif result.has("heap"): handling.loose.appear(result.heap, Transform3D(Basis.IDENTITY, middle))
-	handling.loose.wake(middle)
-	return result
+	elif result.has("heap"): handling.loose.appear(result.heap, Transform3D(Basis.IDENTITY, box.get_center()))
+	handling.loose.wake(box.get_center())
+
+func _may_cast() -> bool: return not terrain.held_back
 
 func _may_move() -> bool: return open_land == null or not open_land.hold(player, camera)
 
@@ -283,6 +302,7 @@ func _restore_world(data: Dictionary) -> bool:
 		if not data.get("terrain") is String:
 			return _refuse("save_malformed")
 		text = data.terrain
+	handling.stop_and_show()
 	var previous: String = terrain.export_json()
 	var imported: Dictionary = terrain.import_json(text)
 	if not imported.accepted:
@@ -346,6 +366,7 @@ func _load() -> bool:
 	return false
 
 func _reset() -> void:
+	handling.stop_and_show()
 	if open_land != null: open_land.return_to_lab()
 	terrain.reset()
 	tool = "spell"

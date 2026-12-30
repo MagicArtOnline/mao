@@ -18,6 +18,8 @@ func taken(plant: bool, at: Vector3) -> void:
 func stowed(at: Vector3) -> void:
 	_voices.play("stow", at)
 
-func put(body: RigidBody3D, bag: Vector3) -> void:
+func out_of_bag(bag: Vector3) -> void:
 	_voices.play("stow", bag, OUT_OF_BAG)
+
+func set_down(body: RigidBody3D) -> void:
 	_voices.play(ThingSounds.knock(Materials.name_of(body), false), body.global_position, SET_DOWN)
