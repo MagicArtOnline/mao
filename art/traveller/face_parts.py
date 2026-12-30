@@ -49,7 +49,7 @@ class Drawn:
         rest = points(Look())
         still = np.zeros_like(rest)
         shapes = {name: (points(look) - rest, still) for name, look in LOOKS.items()}
-        return Surface(material, rest, self.sculpt.normal(xy), np.concatenate(self.tris), xy, weights(rest), np.concatenate(self.rgba), None, shapes)
+        return Surface(material, rest, self.sculpt.normal(xy), np.concatenate(self.tris), xy, weights(rest), np.concatenate(self.rgba), shapes=shapes)
 
 
 def skin_colour(p: np.ndarray, lips: bool = True) -> np.ndarray:
@@ -68,7 +68,11 @@ def skin_colour(p: np.ndarray, lips: bool = True) -> np.ndarray:
     # a shaved beard: a cool breath over jaw, chin and upper lip
     beard = 0.30 * smooth(1.652, 1.640, y - 0.55 * np.maximum(x - 0.030, 0)) * (1 - 0.9 * np.exp(-(x / 0.020) ** 4 - ((y - mouth_line(np.clip(x, 0, MOUTH_X))) / 0.0065) ** 4))
     rgb = mixed(rgb, "beard", beard)
-    shade = 1 - 0.55 * smooth(1.600, 1.584, y) * smooth(0.135, 0.11, z) - 0.40 * smooth(1.735, 1.762, y)
+    # under the cheekbone, from the ear towards the corner of the mouth
+    under_bone = y - (1.664 - 0.22 * z)
+    hollow = smooth(0.010, -0.010, under_bone) * smooth(-0.046, -0.010, under_bone) * smooth(0.118, 0.030, z) * smooth(-0.030, 0.015, z)
+    rgb = mixed(rgb, "line", 0.13 * hollow)
+    shade = 1 - 0.12 * hollow - 0.55 * smooth(1.600, 1.584, y) * smooth(0.135, 0.11, z) - 0.40 * smooth(1.735, 1.762, y)
     return np.concatenate([rgb, shade[:, None]], axis=1)
 
 

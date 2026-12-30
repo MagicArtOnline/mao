@@ -12,9 +12,12 @@ from scipy.interpolate import PchipInterpolator
 
 import shape
 from glb import Surface, joined
+from patches import Patches, nowhere
+from relief import Ground, Relief
 from shape import smooth
 from tokens import COLOURS
 
+patches = Patches()
 detail = 1.0  # of the level that is being made: how many rows and columns of what is asked for
 
 Weigh = Callable[[np.ndarray, np.ndarray, np.ndarray], np.ndarray]  # points, u, v to weights
@@ -68,8 +71,9 @@ def _steps(count: int, first: float, last: float) -> tuple[np.ndarray, np.ndarra
 
 def sew(sheet: Sheet, weigh: Weigh, main: str, rows: int, cols: int, trim: Trim | None = None, lining: str | None = None, thick: float = 0.004,
         shade: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None, material: str = "cloth", gloss: float = 0.0, tint: Callable | None = None,
-        drawn: Callable | None = None) -> Surface:
-    """gloss: 0 cloth, 0.5 leather, 1 metal. drawn: how strongly the pattern of lines shows at u, v."""
+        drawn: Callable | None = None, relief: Relief | None = None, name: str = "") -> Surface:
+    """gloss: 0 cloth, 0.5 leather, 1 metal. drawn: how strongly the pattern of lines shows at u, v. relief: its folds and seams, drawn
+    under a name of its own on the picture of the folds; the big ones bend the sheet itself too."""
     trim = trim or Trim()
     rows, cols = max(round(rows * detail), 3), max(round(cols * detail), 6)
     wide, long = sheet.size()
@@ -79,7 +83,12 @@ def sew(sheet: Sheet, weigh: Weigh, main: str, rows: int, cols: int, trim: Trim 
     is_trim = tv[:, None] | tu[None]
     base, out = sheet.at(uu, vv), sheet.at(uu, vv, "out")
     out /= np.maximum(np.linalg.norm(out, axis=-1, keepdims=True), 1e-9)
-    outer = base + out * (is_trim * trim.rise)[..., None]
+    rise = is_trim * trim.rise
+    if relief:
+        patches.place(name, relief + hems(trim), wide, long, sheet.closed)
+        folds = relief.at(Ground(uu, vv, wide, long, sheet.closed))[0]
+        base = base + out * folds[..., None]
+    outer = base + out * rise[..., None]
     n_rows, n_cols = uu.shape
     i, j = np.meshgrid(np.arange(n_rows - 1), np.arange(n_cols - 1), indexing="ij")
     quads = np.stack([i * n_cols + j, (i + 1) * n_cols + j, (i + 1) * n_cols + j + 1, i * n_cols + j + 1], axis=-1).reshape(-1, 4)
@@ -89,15 +98,18 @@ def sew(sheet: Sheet, weigh: Weigh, main: str, rows: int, cols: int, trim: Trim 
 
     around, down = uu.ravel(), vv.ravel()
 
-    def part(points, normals, faces, name, dark, us, vs) -> Surface:
-        rgb = np.tile(COLOURS[name], (len(points), 1))
-        if tint is not None and name == main:
+    def part(points, normals, faces, colour, dark, us, vs, inside=False) -> Surface:
+        rgb = np.tile(COLOURS[colour], (len(points), 1))
+        if tint is not None and colour == main:
             rgb = np.clip(rgb * tint(us, vs)[:, None], 0, 1)
         uv = np.stack([us * wide, vs * long], axis=1)
         tris, points, normals, rgb, dark, weights, uv = shape.compact(shape.triangles(faces), points, normals, rgb, dark, weigh(points, us, vs), uv)
-        line = drawn(uv[:, 0] / wide, uv[:, 1] / long) if drawn is not None and name == main else np.zeros(len(points))
+        line = drawn(uv[:, 0] / wide, uv[:, 1] / long) if drawn is not None and colour == main else np.zeros(len(points))
+        spot = patches.uv(name, uv[:, 0], uv[:, 1]) if relief else nowhere(len(points))
+        if inside:
+            uv = -uv  # seen from the inside a ridge is a valley: against the run of these the shader turns the lean round
         kind = np.stack([np.full(len(points), gloss), line], axis=1)
-        return Surface(material, points, normals, tris, uv, weights, np.concatenate([rgb, dark[:, None]], axis=1), kind)
+        return Surface(material, points, normals, tris, uv, weights, np.concatenate([rgb, dark[:, None]], axis=1), kind, spot)
     flat_o, flat_i, flat_n = outer.reshape(-1, 3), (base - out * thick).reshape(-1, 3), out.reshape(-1, 3)
     parts = [part(flat_o, flat_n, quads[~of_trim], main, paint.ravel(), around, down)]
     if of_trim.any():
@@ -114,8 +126,20 @@ def sew(sheet: Sheet, weigh: Weigh, main: str, rows: int, cols: int, trim: Trim 
         parts.append(part(np.concatenate([a, b]), np.concatenate([n, n]), faces, trim.colour if of_trim.any() else main, np.full(2 * len(line), 0.85),
                           np.tile(around[line], 2), np.tile(down[line], 2)))
     if lining:
-        parts.append(part(flat_i, -flat_n, quads[:, ::-1], lining, 0.55 * paint.ravel(), around, down))
+        parts.append(part(flat_i, -flat_n, quads[:, ::-1], lining, 0.55 * paint.ravel(), around, down, True))
     return joined(parts)
+
+
+def hems(trim: Trim) -> Relief:
+    """The line where a trim is sewn on."""
+    def draw(g: Ground):
+        x, y = g.u * g.wide, g.v * g.long
+        away = [np.abs(d - at) for d, at in ((x, trim.sides), (g.wide - x, trim.sides), (y, trim.high), (g.long - y, trim.low)) if at > 0]
+        if not away:
+            return 0.0, 0.0, 0.0
+        near = np.min(away, axis=0)
+        return -0.0012 * np.exp(-(near / 0.0018) ** 2), -0.5 * np.exp(-(near / 0.0020) ** 2), 0.0
+    return Relief([draw])
 
 
 # ---------------------------------------------------------------- places for sheets
@@ -125,7 +149,7 @@ def table(rows: list[tuple], v: np.ndarray) -> np.ndarray:
     return PchipInterpolator(np.linspace(0, 1, len(k)), k)(v)
 
 
-def round_body(rows: list[tuple], columns: int = 96, count: int = 80, start=0.0, end=1.0, square: float = 2.3, fold: Callable | None = None) -> np.ndarray:
+def round_body(rows: list[tuple], columns: int = 96, count: int = 80, start=0.0, end=1.0, square: float = 2.3) -> np.ndarray:
     """Rings round the body: height, half width, front, back (places on z). start..end: the part of a turn, 0 in front, by his left;
     either may be a row of (height, share) pairs."""
     v = np.linspace(0, 1, count)
@@ -137,13 +161,12 @@ def round_body(rows: list[tuple], columns: int = 96, count: int = 80, start=0.0,
     c, s = np.cos(a), np.sin(a)
     c, s = np.sign(c) * np.abs(c) ** (2 / square), np.sign(s) * np.abs(s) ** (2 / square)
     middle, deep = (front + back) / 2, (front - back) / 2
-    more = fold(u, v[:, None]) if fold else 0.0
-    x = wide[:, None] * s + more * np.sin(a)
-    z = middle[:, None] + deep[:, None] * c + more * np.cos(a)
+    x = wide[:, None] * s
+    z = middle[:, None] + deep[:, None] * c
     return np.stack(np.broadcast_arrays(x, y[:, None], z), axis=-1).copy()
 
 
-def along(path: np.ndarray, rows: list[tuple], front: np.ndarray, columns: int = 64, count: int = 90, fold: Callable | None = None) -> np.ndarray:
+def along(path: np.ndarray, rows: list[tuple], front: np.ndarray, columns: int = 64, count: int = 90) -> np.ndarray:
     """Rings along a curve through places: how far to the front, the back, his left and his right of it."""
     run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]) 
     line = PchipInterpolator(run / run[-1], path)(np.linspace(0, 1, count))
@@ -158,9 +181,8 @@ def along(path: np.ndarray, rows: list[tuple], front: np.ndarray, columns: int =
     f, b, l, r = table(rows, v).T
     u = np.arange(columns) / columns
     c, s = np.cos(u * 2 * np.pi), np.sin(u * 2 * np.pi)
-    more = fold(u[None], v[:, None]) if fold else 0
-    c = c[None] * (np.where(c[None] > 0, f[:, None], b[:, None]) + more)
-    s = s[None] * (np.where(s[None] > 0, l[:, None], r[:, None]) + more)
+    c = c[None] * (np.where(c[None] > 0, f[:, None], b[:, None]))
+    s = s[None] * (np.where(s[None] > 0, l[:, None], r[:, None]))
     # counted so that the outer face looks outwards
     return (line[:, None] + ahead[:, None] * c[..., None] + side[:, None] * s[..., None])[:, -np.arange(columns) % columns]
 
@@ -168,7 +190,7 @@ def along(path: np.ndarray, rows: list[tuple], front: np.ndarray, columns: int =
 def mirror(s: Surface, swap: np.ndarray) -> Surface:
     """The other side of him; swap tells for each bone its fellow."""
     m = np.array([-1, 1, 1])
-    return Surface(s.material, s.points * m, s.normals * m, s.triangles[:, ::-1], s.uv, s.weights[:, swap], s.colour, s.uv2, dict(s.shapes))
+    return Surface(s.material, s.points * m, s.normals * m, s.triangles[:, ::-1], s.uv, s.weights[:, swap], s.colour, s.uv2, s.uv3, dict(s.shapes))
 
 
 def ribbon(path: np.ndarray, out: np.ndarray, wide: float, thick: float, weigh: Weigh, colour: str, gloss: float = 0.5, count: int = 60, closed: bool = False, rise: float = 0.0) -> Surface:
@@ -198,7 +220,7 @@ def ribbon(path: np.ndarray, out: np.ndarray, wide: float, thick: float, weigh: 
         tris = tris[:, ::-1]
     v = np.repeat(np.linspace(0, 1, k), m)
     rgba = np.tile([*COLOURS[colour], 1.0], (len(points), 1))
-    return Surface("cloth", points, normals, tris, np.zeros((len(points), 2)), weigh(points, 0 * v, v), rgba, np.stack([np.full(len(points), gloss), 0 * v], axis=1))
+    return Surface("cloth", points, normals, tris, np.zeros((len(points), 2)), weigh(points, 0 * v, v), rgba, np.stack([np.full(len(points), gloss), 0 * v], axis=1), nowhere(len(points)))
 
 
 def lump(middle, size, turn: np.ndarray, weigh: Weigh, colour: str, gloss: float, square: float = 6.0, cols: int = 20, rows: int = 10) -> Surface:
@@ -215,7 +237,7 @@ def lump(middle, size, turn: np.ndarray, weigh: Weigh, colour: str, gloss: float
     quads = np.stack([i * cols + j, i * cols + (j + 1) % cols, (i + 1) * cols + (j + 1) % cols, (i + 1) * cols + j], axis=-1).reshape(-1, 4)
     tris = shape.triangles(quads if np.linalg.det(turn) > 0 else quads[:, ::-1])
     v = np.zeros(len(points))
-    return Surface("cloth", points, normals, tris, np.zeros((len(points), 2)), weigh(points, v, v), np.tile([*COLOURS[colour], 1.0], (len(points), 1)), np.stack([v + gloss, v], axis=1))
+    return Surface("cloth", points, normals, tris, np.zeros((len(points), 2)), weigh(points, v, v), np.tile([*COLOURS[colour], 1.0], (len(points), 1)), np.stack([v + gloss, v], axis=1), nowhere(len(points)))
 
 
 def facing(way: np.ndarray, up: np.ndarray = np.array([0.0, 1, 0])) -> np.ndarray:

@@ -24,7 +24,7 @@ Nothing here is a rule of the game: reach, targets and the collision shape do no
 
 An adult man, 1.8 m, made by the scripts in [art/traveller](../../art/traveller/SOURCES.md), which write `traveller/traveller.glb`:
 
-    uv run --with numpy --with scipy --with embreex --with fast-simplification art/traveller/build.py DIR
+    uv run --with numpy --with scipy --with embreex --with fast-simplification --with pillow art/traveller/build.py DIR
 
 DIR is a checkout of the source named there. `tokens.py` holds every colour, `outfit.py` the clothes, `hair.py` the locks, `head.py` the
 shape of the face, `express.py` its looks. Pictures: `SHOT_DRIVER=traveller tools/screenshot/run.sh`.
@@ -34,7 +34,8 @@ shape of the face, `express.py` its looks. Pictures: `SHOT_DRIVER=traveller tool
 - Light: two soft steps with coloured shade, for sun, fire and lantern alike. His own nose throws no shade on his face; in Forward+ his
   fringe throws none either, because shadows are looked up a little in front of the skin, which Compatibility cannot do.
 - Paint is in the colours of the points (the fourth number is painted shade); the second texture place says cloth, leather or metal and how
-  strongly the sewn lines show. There are no textures.
+  strongly the sewn lines show. The one texture, `cloth_folds.png`, holds folds and seams of the clothes: how the surface
+  leans (red, green), painted shade (blue) and how light the cloth is (alpha), found by the third texture place. The build makes it too.
 
 ## Another body
 

@@ -5,7 +5,7 @@
 | Base body mesh, adult male shapes, joint places and skin weights | The MakeHuman team (MPFB2) | CC0 1.0 (LICENSE.md, part C: core assets) | https://github.com/makehumancommunity/mpfb2/tree/30c159e4632ce72a6c0c6ec9650987cf432608cc, 2026-12-20 |
 
 Of it the game shows only the hands; the body serves for measures, joints and weights and is not in any file of the game. The scripts read no file about children or private parts (`FORBIDDEN` in [source.py](source.py)). Head, hair, eyes,
-clothes and all shading are made by the scripts here; there are no picture files.
+clothes and all shading are made by the scripts here; the one picture, `cloth_folds.png`, is drawn by `patches.py` from the folds and seams told in `outfit.py`.
 
 SHA-256 of the files that are read, below `src/mpfb/data/`:
 

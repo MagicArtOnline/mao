@@ -112,4 +112,6 @@ func _seen() -> void:
 	check(_shown()[0] and body.only_shadow(), "but his shadow is")
 	body.set_shadow_only(false)
 	body.set_seen(1.0)
+	var folds: Texture2D = body._materials["cloth"].get_shader_parameter("folds")
+	check(folds != null and folds.get_image().has_mipmaps(), "the clothes have their folds, which fade with distance")
 	check(body.given("seen") == 1.0, "every material hears how much of him is seen")

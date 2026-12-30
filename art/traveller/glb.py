@@ -25,6 +25,7 @@ class Surface:
     weights: np.ndarray  # points x bones, any number of them; the four strongest are kept
     colour: np.ndarray | None = None  # four numbers from 0 to 1 a point, for the shaders
     uv2: np.ndarray | None = None
+    uv3: np.ndarray | None = None  # on the picture of the folds (patches.py)
     shapes: dict[str, tuple[np.ndarray, np.ndarray]] = field(default_factory=dict)  # name: moves of points and of normals
 
 
@@ -44,7 +45,7 @@ def joined(parts: list[Surface]) -> Surface:
     def shape(name: str, k: int) -> np.ndarray:
         return np.concatenate([p.shapes[name][k] if name in p.shapes else np.zeros_like(p.points) for p in parts])
     return Surface(parts[0].material, all_of("points"), all_of("normals"), np.concatenate([p.triangles + s for p, s in zip(parts, start)]), all_of("uv"), all_of("weights"),
-                   all_of("colour"), all_of("uv2"), {n: (shape(n, 0), shape(n, 1)) for n in names})
+                   all_of("colour"), all_of("uv2"), all_of("uv3"), {n: (shape(n, 0), shape(n, 1)) for n in names})
 
 
 def strongest(weights: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -119,6 +120,8 @@ def write(path: Path, bones: list[str], parents: list[int], joints: np.ndarray, 
                 "TEXCOORD_0": out.put(s.uv, FLOAT, 34962), "JOINTS_0": out.put(index, U16 if wide else U8, 34962), "WEIGHTS_0": out.put(weight, FLOAT, 34962)}
             if s.uv2 is not None:
                 attributes["TEXCOORD_1"] = out.put(s.uv2, FLOAT, 34962)
+            if s.uv3 is not None:
+                attributes["TEXCOORD_2"] = out.put(s.uv3, FLOAT, 34962)
             if s.colour is not None:
                 attributes["COLOR_0"] = out.put(np.round(np.clip(s.colour, 0, 1) * 255), U8, 34962, normalized=True)
             part = {"attributes": attributes, "indices": out.put(s.triangles.ravel(), U32, 34963), "material": materials.index(s.material)}
